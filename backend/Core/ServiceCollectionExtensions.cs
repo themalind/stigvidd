@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.DomainEvents;
-using Core.Interfaces.Repositories;
 using Core.Interfaces.Services;
-using Core.Repositories;
 using Core.Services;
 using Core.Telemetry;
 using Infrastructure;

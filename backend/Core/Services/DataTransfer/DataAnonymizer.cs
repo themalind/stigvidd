@@ -13,10 +13,11 @@ public static class DataAnonymizer
     public const string Moderator = "moderator";
 
     // Emptied outright: contact channels and live secrets. keep-comment: why these tables are not scrubbed column by column
+    // keep-comment: ContentReportImages copies reported content, like ContentSnapshot, but its ImageUrl cannot be null
     public static readonly IReadOnlySet<string> EmptiedTables = new HashSet<string>
     {
         "UserPushTokens", "EmailVerificationTokens", "PasswordResetTokens", "OutboxEmails", "UserKeycloakMappings",
-        "FriendNotes", "UserActionLogs", "DomainEvents",
+        "FriendNotes", "UserActionLogs", "DomainEvents", "ContentReportImages",
     };
 
     // Every column of every other table. ClassificationTests fails on any column missing here, so a new personal column cannot reach an anonymized export unreviewed. keep-comment: the guard this list exists for
@@ -63,6 +64,7 @@ public static class DataAnonymizer
             ["UserWishList"] = Table(kept: "UserId TrailId"),
             ["TrailObstacles"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt Description IncidentLocation IssueType ModerationState TrailId UserId ClientRequestId"),
             ["TrailObstacleSolvedVotes"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt TrailObstacleId UserId"),
+            ["TrailObstacleImages"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt ImageUrl TrailObstacleId"),
             ["TrailImages"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt AltText Caption Height ImageUrl SizeBytes SortOrder TrailId Width"),
             ["TrailLinks"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt Link Title TrailId"),
             ["TrailRelations"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt FromTrailId Sequence ToTrailId Type"),
@@ -137,6 +139,7 @@ public static class DataAnonymizer
             .SetProperty(r => r.ReporterNote, (string?)null)
             .SetProperty(r => r.DecisionNote, (string?)null)
             .SetProperty(r => r.DecidedBy, r => r.DecidedBy == null ? null : Moderator), ctoken);
+        await db.ContentReportImages.ExecuteDeleteAsync(ctoken);
 
         await db.UserBans.ExecuteUpdateAsync(s => s
             .SetProperty(b => b.Reason, (string?)null)

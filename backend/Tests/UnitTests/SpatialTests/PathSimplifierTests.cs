@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Core.Services.Events;
-using Core.Spatial;
 using NetTopologySuite.Geometries;
 
 namespace UnitTests.SpatialTests;

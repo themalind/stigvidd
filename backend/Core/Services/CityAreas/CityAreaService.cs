@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Linq.Expressions;
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using Infrastructure.Data.Entities;
 using NetTopologySuite.Geometries;
 using WebDataContracts.RequestModels.CityArea;

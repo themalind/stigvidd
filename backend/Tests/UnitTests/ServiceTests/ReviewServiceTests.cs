@@ -2,10 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Telemetry;
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Interfaces.Repositories.Trails.Models;
-using Core.Services;
+using Core.Validators.Trails;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Microsoft.AspNetCore.Http;
@@ -556,7 +553,7 @@ public class ReviewServiceTests
         var mediaUpload = Utilities.MockFactory.MediaUploadService();
 
         // Act
-        var result = await Build(repo, mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Images(ReviewService.MaxReviewImages + 1), TestContext.Current.CancellationToken);
+        var result = await Build(repo, mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Images(ReviewLimits.Images + 1), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -725,7 +722,7 @@ public class ReviewServiceTests
         var mediaUpload = Utilities.MockFactory.MediaUploadService();
 
         // Act
-        var result = await Build(repo, mediaUpload: mediaUpload).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(ReviewService.MaxReviewImages), TestContext.Current.CancellationToken);
+        var result = await Build(repo, mediaUpload: mediaUpload).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(ReviewLimits.Images), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -746,13 +743,13 @@ public class ReviewServiceTests
         var request = new UpdateReviewRequest { Rating = 3M, RemovedImageIdentifiers = ["img-1"] };
 
         // Act
-        var result = await Build(repo).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, request, Images(ReviewService.MaxReviewImages), TestContext.Current.CancellationToken);
+        var result = await Build(repo).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, request, Images(ReviewLimits.Images), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
         saved.Should().NotBeNull();
         saved.RemovedImageIdentifiers.Should().BeEquivalentTo(["img-1"]);
-        saved.AddedImageUrls.Should().HaveCount(ReviewService.MaxReviewImages).And.AllBe("reviews/test-image.jpg");
+        saved.AddedImageUrls.Should().HaveCount(ReviewLimits.Images).And.AllBe("reviews/test-image.jpg");
     }
 
     [Fact]

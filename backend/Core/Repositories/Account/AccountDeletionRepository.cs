@@ -1,9 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Repositories.Reporting;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
@@ -46,6 +43,7 @@ public class AccountDeletionRepository : IAccountDeletionRepository
             // keep-comment: URLs are read before their rows go, and only for rows that really go.
             var fileUrls = await GetDeletableHikeImageUrlsAsync(context, user.Id, ctoken);
             fileUrls.AddRange(await GetReviewImageUrlsAsync(context, user.Id, ctoken));
+            fileUrls.AddRange(await UserObstacleImages(context, user.Id).Select(image => image.ImageUrl).ToListAsync(ctoken));
 
             await DeleteUnsharedHikesAsync(context, user.Id, ctoken);
             await AnonymizeSharedHikesAsync(context, user.Id, ctoken);
@@ -116,6 +114,16 @@ public class AccountDeletionRepository : IAccountDeletionRepository
             .ToListAsync(ctoken);
     }
 
+    private static IQueryable<TrailObstacleImage> UserObstacleImages(StigViddDbContext context, int userId)
+    {
+        var obstacleIds = context.TrailObstacles
+            .IgnoreQueryFilters(["Moderation"])
+            .Where(to => to.UserId == userId)
+            .Select(to => to.Id);
+
+        return context.TrailObstacleImages.Where(image => obstacleIds.Contains(image.TrailObstacleId));
+    }
+
     private Task<List<string>> GetReviewImageUrlsAsync(StigViddDbContext context, int userId, CancellationToken ctoken)
     {
         var reviewIds = UserReviews(context, userId).Select(r => r.Id);
@@ -183,16 +191,29 @@ public class AccountDeletionRepository : IAccountDeletionRepository
         await context.SaveChangesAsync(ctoken);
     }
 
-    // keep-comment: Other keeps its text since the category says nothing on its own.
+    // keep-comment: Other keeps its text since the category says nothing on its own; a photo-only obstacle has nothing left, so it goes.
     private async Task AnonymizeObstaclesAsync(StigViddDbContext context, int userId, CancellationToken ctoken)
     {
+        context.TrailObstacleImages.RemoveRange(await UserObstacleImages(context, userId).ToListAsync(ctoken));
+
         var obstacles = await context.TrailObstacles
             .IgnoreQueryFilters(["Moderation"])
-            .Where(to => to.UserId == userId && to.IssueType != TrailIssueType.Other)
+            .Include(to => to.SolvedVotes)
+            .Where(to => to.UserId == userId)
             .ToListAsync(ctoken);
 
         foreach (var obstacle in obstacles)
-            obstacle.Description = string.Empty;
+        {
+            if (string.IsNullOrWhiteSpace(obstacle.Description))
+            {
+                context.TrailObstacleSolvedVotes.RemoveRange(obstacle.SolvedVotes);
+                context.TrailObstacles.Remove(obstacle);
+            }
+            else if (obstacle.IssueType != TrailIssueType.Other)
+            {
+                obstacle.Description = string.Empty;
+            }
+        }
 
         await context.SaveChangesAsync(ctoken);
     }
@@ -232,6 +253,7 @@ public class AccountDeletionRepository : IAccountDeletionRepository
             return;
 
         report.ContentSnapshot = null;
+        context.ContentReportImages.RemoveRange(context.ContentReportImages.Where(i => i.ContentReportId == report.Id));
 
         if (report.Status == ReportStatus.Pending)
             report.Status = ReportStatus.ContentExpired;

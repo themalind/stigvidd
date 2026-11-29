@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Interfaces.Services;
-using Core.Interfaces.Repositories;
 
 namespace StigviddAPI.BackgroundServices;
 
-// Deletes obstacle reports past their retention period, on every trail, on a fixed schedule.
 public class ExpiredObstacleCleanupService : BackgroundService
 {
     private const int DefaultIntervalHours = 24;
@@ -37,7 +35,6 @@ public class ExpiredObstacleCleanupService : BackgroundService
     {
         using var timer = new PeriodicTimer(_interval);
 
-        // Once at startup, then on the interval
         do
         {
             await RunCleanupAsync(stoppingToken);
@@ -51,9 +48,10 @@ public class ExpiredObstacleCleanupService : BackgroundService
 
         try
         {
-            // A hosted service is a singleton, so the repository is resolved per run.
+            // keep-comment: a hosted service is a singleton, so scoped services are resolved per run
             using var scope = _scopeFactory.CreateScope();
             var repository = scope.ServiceProvider.GetRequiredService<ITrailObstacleRepository>();
+            var webDavService = scope.ServiceProvider.GetRequiredService<IWebDavService>();
 
             var result = await repository.DeleteExpiredObstaclesAsync(stoppingToken);
 
@@ -63,16 +61,18 @@ public class ExpiredObstacleCleanupService : BackgroundService
                 return;
             }
 
-            if (result.Value > 0)
-                _logger.LogInformation("ExpiredObstacleCleanupService: Deleted {count} expired obstacle reports.", result.Value);
+            await MediaFiles.DeleteAsync(webDavService, _logger, result.Value.ImageUrls, "Expired obstacle cleanup");
+
+            if (result.Value.Count > 0)
+                _logger.LogInformation("ExpiredObstacleCleanupService: Deleted {count} expired obstacle reports.", result.Value.Count);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Shutting down
+            // keep-comment: shutting down
         }
         catch (Exception ex)
         {
-            // Swallowed so a failed run does not stop the host; the next tick retries.
+            // keep-comment: swallowed so a failed run does not stop the host; the next tick retries
             _logger.LogError(ex, "ExpiredObstacleCleanupService: Unexpected error during cleanup.");
         }
     }

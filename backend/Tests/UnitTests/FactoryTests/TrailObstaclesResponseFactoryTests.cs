@@ -11,7 +11,26 @@ public class TrailObstaclesResponseFactoryTests
 {
     private static TrailObstaclesResponseFactory BuildFactory()
     {
-        return new();
+        return Utilities.Stubs.TrailObstaclesResponseFactory();
+    }
+
+    [Fact]
+    public void Create_MapsImagesWithThePresentableBaseUrlInUploadOrder()
+    {
+        // Arrange
+        var obstacle = Utilities.Stubs.Obstacle();
+        obstacle.Images =
+        [
+            new TrailObstacleImage { Id = 2, Identifier = "img-2", ImageUrl = "obstacles/b.jpg" },
+            new TrailObstacleImage { Id = 1, Identifier = "img-1", ImageUrl = "obstacles/a.jpg" },
+        ];
+
+        // Act
+        var result = BuildFactory().Create(obstacle);
+
+        // Assert
+        result.Images.Select(i => i.Identifier).Should().Equal("img-1", "img-2");
+        result.Images[0].ImageUrl.Should().Be(Utilities.Stubs.PresentableBaseUrl + "obstacles/a.jpg");
     }
 
     [Fact]

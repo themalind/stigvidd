@@ -9,6 +9,7 @@ import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import CountedTextInput from "@/components/form/counted-text-input";
 import InfoHeading from "@/components/layout/info-heading";
+import { FormImage } from "@/components/media/add-images";
 import { asTranslationKey } from "@/i18n";
 import { BORDER_RADIUS, MAX_REVIEW_IMAGES, MAX_REVIEW_LENGTH } from "@/constants/constants";
 import { Review } from "@/data/types";
@@ -24,7 +25,7 @@ import { StyleSheet, View } from "react-native";
 import { Button, Divider, Text, useTheme } from "react-native-paper";
 import StarRating from "react-native-star-rating-widget";
 import { z } from "zod";
-import AddReviewImages, { ReviewFormImage } from "./add-review-images";
+import AddReviewImages from "./add-review-images";
 
 interface ReviewFormProps {
   trailIdentifier: string;
@@ -43,7 +44,7 @@ const newReviewForm = z.object({
 
 type FormFields = z.infer<typeof newReviewForm>;
 
-function storedImages(review: Review | undefined): ReviewFormImage[] {
+function storedImages(review: Review | undefined): FormImage[] {
   return (review?.reviewImages ?? []).map((image) => ({
     kind: "stored",
     identifier: image.identifier,

@@ -14,4 +14,7 @@ public record ReportableContent(
     int? TrailId,
     string? TrailIdentifier,
     string? Snapshot,
-    ModerationState ModerationState);
+    ModerationState ModerationState)
+{
+    public IReadOnlyList<string> ImageUrls { get; init; } = [];
+}

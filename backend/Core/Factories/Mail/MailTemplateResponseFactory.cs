@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Services;
 using Infrastructure.Data.Entities;
 using WebDataContracts.ResponseModels.MailTemplate;
 
@@ -50,8 +49,6 @@ public class MailTemplateResponseFactory
 
     public MailTemplateListItemResponse CreateListItem(MailTemplate template, MailTemplateDefinition? definition)
     {
-        var (_, declared, _) = Analyse(template, definition);
-
         return MailTemplateListItemResponse.Create(
             template.Identifier,
             template.Key,

@@ -533,4 +533,112 @@ public class TrailObstaclesControllerIntegrationTests : IClassFixture<StigViddWe
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    private static MultipartFormDataContent ObstacleForm(string? description, int imageCount)
+    {
+        var form = new MultipartFormDataContent
+        {
+            { new StringContent(GesebolIdentifier), "TrailIdentifier" },
+            { new StringContent("FallenTree"), "IssueType" },
+            { new StringContent("57.7"), "IncidentLatitude" },
+            { new StringContent("12.9"), "IncidentLongitude" },
+        };
+
+        if (description is not null)
+            form.Add(new StringContent(description), "Description");
+
+        for (var i = 0; i < imageCount; i++)
+        {
+            var image = new ByteArrayContent(TestImages.JpegWithGps());
+            image.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            form.Add(image, "images", $"obstacle-{i}.jpg");
+        }
+
+        return form;
+    }
+
+    [Fact]
+    public async Task CreateWithImages_WithOnlyAnImage_ShouldReturnCreatedWithTheImage()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", AuthenticatedUser);
+
+        // Act
+        var response = await client.PostAsync("/api/v1/trailobstacles/with-images", ObstacleForm(null, 1), TestContext.Current.CancellationToken);
+        var created = await response.Content.ReadFromJsonAsync<TrailObstacleResponse>(TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        created.Should().NotBeNull();
+        created.Description.Should().BeEmpty();
+        created.Images.Should().ContainSingle().Which.ImageUrl.Should().StartWith("https://");
+        created.IncidentLatitude.Should().Be(57.7m);
+
+        var listed = await client.GetFromJsonAsync<List<TrailObstacleResponse>>($"/api/v1/trailobstacles/trail/{GesebolIdentifier}", TestContext.Current.CancellationToken);
+        listed.Should().NotBeNull();
+        listed.Should().ContainSingle(o => o.Identifier == created.Identifier).Which.Images.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task CreateWithImages_WithTextAndImages_ShouldReturnCreated()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", AuthenticatedUser);
+
+        // Act
+        var response = await client.PostAsync("/api/v1/trailobstacles/with-images", ObstacleForm("Stor gran över stigen efter bron.", 2), TestContext.Current.CancellationToken);
+        var created = await response.Content.ReadFromJsonAsync<TrailObstacleResponse>(TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        created.Should().NotBeNull();
+        created.Images.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task CreateWithImages_WithNeitherTextNorImage_ShouldReturnBadRequest()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", AuthenticatedUser);
+
+        // Act
+        var response = await client.PostAsync("/api/v1/trailobstacles/with-images", ObstacleForm(null, 0), TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateWithImages_WithShortTextAndAnImage_ShouldReturnBadRequest()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", AuthenticatedUser);
+
+        // Act
+        var response = await client.PostAsync("/api/v1/trailobstacles/with-images", ObstacleForm("Träd", 1), TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateWithImages_WithoutSigningIn_ShouldReturnUnauthorized()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+
+        // Act
+        var response = await client.PostAsync("/api/v1/trailobstacles/with-images", ObstacleForm(null, 1), TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
 }

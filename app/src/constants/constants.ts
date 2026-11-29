@@ -22,8 +22,13 @@ export const MAX_SHARE_RECIPIENTS = 10;
 export const MAX_HIKE_IMAGES = 10;
 // keep-comment: must match HikeSubmissionLimits.PendingPerUser in the backend
 export const MAX_PENDING_SUBMISSIONS = 3;
-// keep-comment: must match ReviewService.MaxReviewImages in the backend
+// keep-comment: must match ReviewLimits.Images in the backend
 export const MAX_REVIEW_IMAGES = 3;
+// keep-comment: must match TrailObstacleLimits.Images in the backend
+export const MAX_OBSTACLE_IMAGES = 3;
+// keep-comment: must match TrailObstacleLimits.DescriptionMin and DescriptionMax in the backend
+export const MIN_OBSTACLE_DESCRIPTION_LENGTH = 15;
+export const MAX_OBSTACLE_DESCRIPTION_LENGTH = 500;
 // keep-comment: must match the review request validators in the backend
 export const MAX_REVIEW_LENGTH = 500;
 // keep-comment: must match CreateUserRequestValidator in the backend

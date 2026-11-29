@@ -3,7 +3,6 @@
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using StigviddAPI.Extensions;
 
 namespace StigviddAPI.Authorization;
 

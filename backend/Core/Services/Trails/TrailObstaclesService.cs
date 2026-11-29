@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
+using Core.Validators.Trails;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 using WebDataContracts.ResponseModels.TrailObstacle;
 
 namespace Core.Services.Trails;
@@ -16,19 +17,28 @@ public class TrailObstaclesService : ITrailObstaclesService
     private readonly TrailObstaclesResponseFactory _responseFactory;
     private readonly IUserService _userService;
     private readonly ITrailService _trailService;
+    private readonly IMediaUploadService _mediaUploadService;
+    private readonly IWebDavService _webDavService;
+    private readonly ILogger<TrailObstaclesService> _logger;
 
     public TrailObstaclesService(
         ITrailObstacleRepository obstacleResponseRepository,
         IUserBlockService userBlockService,
         TrailObstaclesResponseFactory responseFactory,
         IUserService userService,
-        ITrailService trailService)
+        ITrailService trailService,
+        IMediaUploadService mediaUploadService,
+        IWebDavService webDavService,
+        ILogger<TrailObstaclesService> logger)
     {
         _obstacleRepository = obstacleResponseRepository;
         _userBlockService = userBlockService;
         _responseFactory = responseFactory;
         _userService = userService;
         _trailService = trailService;
+        _mediaUploadService = mediaUploadService;
+        _webDavService = webDavService;
+        _logger = logger;
     }
 
     public async Task<Result<IReadOnlyCollection<TrailObstacleResponse>>> GetTrailObstaclesByTrailIdentifierAsync(string identifier, string? viewerIdentifier, CancellationToken ctoken)
@@ -43,8 +53,16 @@ public class TrailObstaclesService : ITrailObstaclesService
         return Result.Ok(_responseFactory.Create(result.Value, hiddenUserIds));
     }
 
-    public async Task<Result<TrailObstacleResponse?>> AddTrailObstacle(string userIdentifier, string trailIdentifier, string description, string issueType, decimal? longitude, decimal? latitude, Guid? clientRequestId, CancellationToken ctoken)
+    public async Task<Result<TrailObstacleResponse?>> AddTrailObstacle(string userIdentifier, string trailIdentifier, string? description, string issueType, decimal? longitude, decimal? latitude, Guid? clientRequestId, IFormFileCollection? images, CancellationToken ctoken)
     {
+        var imageCount = images?.Count ?? 0;
+
+        if (string.IsNullOrWhiteSpace(description) && imageCount == 0)
+            return Result.Fail<TrailObstacleResponse?>(new Message(400, "An obstacle needs a description or an image."));
+
+        if (imageCount > TrailObstacleLimits.Images)
+            return Result.Fail<TrailObstacleResponse?>(new Message(400, $"An obstacle can have at most {TrailObstacleLimits.Images} images."));
+
         var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
         if (!userIdResult.Success)
@@ -55,22 +73,39 @@ public class TrailObstaclesService : ITrailObstaclesService
         if (!trailIdResult.Success)
             return Result.Fail<TrailObstacleResponse?>(new Message(404, $"{trailIdResult.Message}"));
 
+        var uploadedUrls = new List<string>();
+        var logContext = $"UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}";
+
+        if (!await MediaFiles.UploadAsync(_mediaUploadService, images, "obstacles", uploadedUrls))
+        {
+            await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed obstacle upload. {logContext}");
+            return Result.Fail<TrailObstacleResponse?>(new Message(500, "An error occurred while uploading the obstacle images."));
+        }
+
         var isParsed = Enum.TryParse<TrailIssueType>(issueType, out var issueTypeResult);
 
         var obstacle = new TrailObstacle
         {
-            Description = description,
+            Description = description?.Trim() ?? string.Empty,
             IssueType = isParsed ? issueTypeResult : TrailIssueType.Other,
             UserId = userIdResult.Value,
             TrailId = trailIdResult.Value,
             IncidentLocation = GeoPointFactory.FromLonLat(longitude, latitude),
             ClientRequestId = clientRequestId,
+            Images = uploadedUrls.Select(url => new TrailObstacleImage { ImageUrl = url }).ToList(),
         };
 
         var result = await _obstacleRepository.AddTrailObstacleAsync(obstacle, ctoken);
 
         if (!result.IsSuccess)
+        {
+            await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of an obstacle that could not be saved. {logContext}");
             return Result.Fail<TrailObstacleResponse?>(new Message(500, "An error occurred while adding trail obstacle."));
+        }
+
+        // keep-comment: a retry returns the row the first attempt saved, so this attempt's uploads belong to nothing
+        if (!ReferenceEquals(result.Value, obstacle))
+            await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Uploads of a retried obstacle. {logContext}");
 
         return Result.Ok<TrailObstacleResponse?>(_responseFactory.Create(result.Value));
     }
@@ -184,10 +219,14 @@ public class TrailObstaclesService : ITrailObstaclesService
         if (!obstacleResult.IsSuccess)
             return Result.Fail(new Message(404, $"No trail obstacle found for user {userIdentifier} with identifier: {trailObstacleIdentifier}"));
 
+        var imageUrls = obstacleResult.Value.Images.Select(image => image.ImageUrl).ToList();
+
         var deleteResult = await _obstacleRepository.DeleteTrailObstacleAsync(obstacleResult.Value, ctoken);
 
         if (deleteResult.Status == RepositoryResultStatus.Error)
             return Result.Fail(new Message(500, "An error occurred while deleting trail obstacle."));
+
+        await MediaFiles.DeleteAsync(_webDavService, _logger, imageUrls, $"Deleted obstacle {trailObstacleIdentifier}");
 
         return Result.Ok();
     }

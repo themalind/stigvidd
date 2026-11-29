@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
-using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -59,6 +57,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
                 .Include(to => to.User)
                 .Include(to => to.SolvedVotes)
                     .ThenInclude(sv => sv.User)
+                .Include(to => to.Images)
                 .Where(to => to.Trail != null && to.Trail.Identifier == identifier)
                 .Where(to => to.UserId == null || !hiddenUserIds.Contains(to.UserId.Value))
                 .Select(selector)
@@ -120,6 +119,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             .IgnoreQueryFilters(["Moderation"])
             .Include(o => o.User)
             .Include(o => o.SolvedVotes)
+            .Include(o => o.Images)
             .FirstOrDefaultAsync(o => o.ClientRequestId == obstacle.ClientRequestId && o.UserId == obstacle.UserId, ctoken);
     }
 
@@ -170,7 +170,8 @@ public class TrailObstacleRepository : ITrailObstacleRepository
 
             trailObstacle.LastUpdatedAt = DateTime.UtcNow;
 
-            context.TrailObstacles.Update(trailObstacle);
+            // keep-comment: Attach leaves the loaded images Unchanged; Update would rewrite every image row
+            context.TrailObstacles.Attach(trailObstacle).State = EntityState.Modified;
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<TrailObstacle>.Success(trailObstacle);
@@ -189,6 +190,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             using var context = await _context.CreateDbContextAsync(ctoken);
 
             var obstacle = await context.TrailObstacles
+                .Include(to => to.Images)
                 .FirstOrDefaultAsync(to => to.Identifier == obstacleIdentifier && to.UserId == userId, ctoken);
 
             return obstacle is null
@@ -263,8 +265,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
         }
     }
 
-    // Deletes every expired report and returns how many rows went.
-    public async Task<RepositoryResult<int>> DeleteExpiredObstaclesAsync(CancellationToken ctoken)
+    public async Task<RepositoryResult<ExpiredObstacles>> DeleteExpiredObstaclesAsync(CancellationToken ctoken)
     {
         try
         {
@@ -272,23 +273,27 @@ public class TrailObstacleRepository : ITrailObstacleRepository
 
             var expired = await ExpiredObstacles(context)
                 .Include(to => to.SolvedVotes)
+                .Include(to => to.Images)
                 .ToListAsync(ctoken);
 
             if (expired.Count == 0)
-                return RepositoryResult<int>.Success(0);
+                return RepositoryResult<ExpiredObstacles>.Success(new ExpiredObstacles(0, []));
 
             // The obstacle FK is NoAction, so votes go first.
             context.TrailObstacleSolvedVotes.RemoveRange(expired.SelectMany(to => to.SolvedVotes));
+            context.TrailObstacleImages.RemoveRange(expired.SelectMany(to => to.Images));
             context.TrailObstacles.RemoveRange(expired);
 
             await context.SaveChangesAsync(ctoken);
 
-            return RepositoryResult<int>.Success(expired.Count);
+            var imageUrls = expired.SelectMany(to => to.Images).Select(image => image.ImageUrl).ToList();
+
+            return RepositoryResult<ExpiredObstacles>.Success(new ExpiredObstacles(expired.Count, imageUrls));
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "TrailObstacleRepository: DeleteExpiredObstaclesAsync -> Something went wrong when deleting expired obstacles.");
-            return RepositoryResult<int>.Error();
+            return RepositoryResult<ExpiredObstacles>.Error();
         }
     }
 }

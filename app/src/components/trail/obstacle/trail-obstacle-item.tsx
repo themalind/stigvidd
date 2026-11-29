@@ -11,6 +11,7 @@ import AlertDialog from "@/components/dialog/alert-dialog";
 import InfoHeading from "@/components/layout/info-heading";
 import AccountBannedDialog from "@/components/auth/account-banned-dialog";
 import NotAuthenticatedDialog from "@/components/auth/not-authenticated-msg-dialog";
+import ImageStrip from "@/components/media/image-strip";
 import ReportContentForm from "@/components/report/report-content-form";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailObstacle } from "@/data/types";
@@ -60,6 +61,9 @@ export default function TrailObstacleItem({
   const hasVoted = obstacle.solvedVotes?.some((v) => v.userIdentifier === stigviddUser?.identifier);
   const isOwner = !!obstacle.userIdentifier && stigviddUser?.identifier === obstacle.userIdentifier;
   const labelStyle = [s.label, { color: theme.colors.onSurfaceVariant }];
+  // keep-comment: trailing newlines from the input would render as blank lines
+  const description = obstacle.description.trim();
+  const images = obstacle.images ?? [];
 
   const { mutate, isPending } = useMutation({
     mutationFn: () => addSolvedVote(obstacle.identifier),
@@ -177,13 +181,15 @@ export default function TrailObstacleItem({
           )}
         </View>
         <Divider />
-        <View style={s.field}>
-          <Text style={labelStyle}>{t("obstacle.description")}</Text>
-          {/* keep-comment: trailing newlines from the input would render as blank lines */}
-          <Text style={[s.description, { color: theme.colors.onSurface }]}>
-            {obstacle.description.trim() || t("obstacle.removedDescription")}
-          </Text>
-        </View>
+        {(description || images.length === 0) && (
+          <View style={s.field}>
+            <Text style={labelStyle}>{t("obstacle.description")}</Text>
+            <Text style={[s.description, { color: theme.colors.onSurface }]}>
+              {description || t("obstacle.removedDescription")}
+            </Text>
+          </View>
+        )}
+        <ImageStrip images={images} variant="plain" onReport={isOwner ? undefined : handleReport} />
         <View style={s.footer}>
           <View style={s.field}>
             <Text style={labelStyle}>{t("obstacle.date")}</Text>
@@ -230,6 +236,7 @@ export default function TrailObstacleItem({
         trailIdentifier={trailIdentifier}
         initialDescription={obstacle.description}
         initialIssueType={obstacle.issueType}
+        allowEmptyDescription={!description && images.length > 0}
       />
       <AlertDialog
         visible={showDeleteDialog}

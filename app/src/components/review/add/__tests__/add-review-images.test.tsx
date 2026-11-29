@@ -6,7 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
-import AddReviewImages, { ReviewFormImage } from "@/components/review/add/add-review-images";
+import type { FormImage } from "@/components/media/add-images";
+import AddReviewImages from "@/components/review/add/add-review-images";
 import { getAllByType } from "@/test/composites";
 import { settle } from "@/test/flush";
 import { getDialog, hideDialog } from "@/services/dialog";
@@ -32,7 +33,7 @@ const resize = resizeImage as jest.Mock;
 const onChange = jest.fn();
 
 // keep-comment: the component is controlled, so the test plays the form that holds the list
-function Form({ initial = [] }: { initial?: ReviewFormImage[] }) {
+function Form({ initial = [] }: { initial?: FormImage[] }) {
   const [images, setImages] = useState(initial);
   return (
     <AddReviewImages
@@ -265,7 +266,7 @@ it("opens a tapped picture full screen", async () => {
 });
 
 describe("with the images a review already has", () => {
-  const stored: ReviewFormImage[] = [
+  const stored: FormImage[] = [
     { kind: "stored", identifier: "img-1", uri: "https://media.stigvidd.se/reviews/1.jpg" },
     { kind: "stored", identifier: "img-2", uri: "https://media.stigvidd.se/reviews/2.jpg" },
   ];

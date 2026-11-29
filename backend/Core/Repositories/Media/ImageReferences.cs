@@ -17,6 +17,7 @@ internal static class ImageReferences
         return await context.HikeImages.AnyAsync(hi => paths.Contains(hi.ImageUrl), ctoken)
             || await context.HikeSubmissionImages.AnyAsync(si => paths.Contains(si.ImageUrl), ctoken)
             || await context.ReviewImages.AnyAsync(ri => paths.Contains(ri.ImageUrl), ctoken)
+            || await context.TrailObstacleImages.AnyAsync(oi => paths.Contains(oi.ImageUrl), ctoken)
             || await context.TrailImages.AnyAsync(ti => paths.Contains(ti.ImageUrl), ctoken)
             || await context.FacilityImages.AnyAsync(fi => paths.Contains(fi.ImageUrl), ctoken)
             || await context.EventImages.AnyAsync(ei => paths.Contains(ei.ImageUrl), ctoken)

@@ -17,6 +17,12 @@ export interface CreateTrailObstacleRequest {
   incidentLongitude: number | null;
   incidentLatitude: number | null;
   clientRequestId: string;
+  imageUris: string[];
+}
+
+export interface TrailObstacleImage {
+  identifier: string;
+  imageUrl: string;
 }
 
 export interface TrailObstacle {
@@ -30,6 +36,8 @@ export interface TrailObstacle {
   createdAt: string;
   solvedVotes?: TrailObstacleSolvedVote[];
   solvedVoteCount?: number;
+  // keep-comment: optional because an API deployed before obstacle images sends none
+  images?: TrailObstacleImage[];
 }
 
 export interface TrailObstacleSolvedVote {

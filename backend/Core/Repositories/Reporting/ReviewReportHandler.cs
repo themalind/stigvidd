@@ -1,7 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
 using Infrastructure.Data;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +17,7 @@ public class ReviewReportHandler : IReportableContentHandler
 
     public async Task<ReportableContent?> FindAsync(StigViddDbContext context, string contentIdentifier, int reporterUserId, CancellationToken ctoken)
     {
-        return await context.Reviews
+        var content = await context.Reviews
             .IgnoreQueryFilters(["Moderation"])
             .AsNoTracking()
             .Where(r => r.Identifier == contentIdentifier)
@@ -26,6 +25,17 @@ public class ReviewReportHandler : IReportableContentHandler
                 r.Id, r.Identifier, r.UserId, r.User != null ? r.User.NickName : null,
                 r.TrailId, r.Trail != null ? r.Trail.Identifier : null, r.TrailReview, r.ModerationState))
             .FirstOrDefaultAsync(ctoken);
+
+        if (content is null)
+            return null;
+
+        var imageUrls = await context.ReviewImages
+            .Where(i => i.ReviewId == content.ContentId)
+            .OrderBy(i => i.Id)
+            .Select(i => i.ImageUrl)
+            .ToListAsync(ctoken);
+
+        return content with { ImageUrls = imageUrls };
     }
 
     public async Task<bool> SetModerationStateAsync(StigViddDbContext context, int contentId, ModerationState state, CancellationToken ctoken)

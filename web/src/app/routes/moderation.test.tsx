@@ -44,6 +44,7 @@ function summary(overrides: Partial<ContentReportSummaryResponse> = {}): Content
     authorBannedAt: null,
     contentSnapshot: "Something unpleasant",
     contentImageUrl: null,
+    contentPhotoUrls: [],
     contentStillExists: true,
     decidedBy: null,
     decidedAt: null,
@@ -466,6 +467,70 @@ describe("images", () => {
     await user.click(screen.getByTestId("uphold"));
 
     expect(await screen.findByTestId("confirm-body")).toHaveTextContent("hike image for good");
+  });
+
+  it("shows the text and every photo of a reported review", async () => {
+    renderPage([
+      summary({
+        contentPhotoUrls: ["https://media.stigvidd.se/reviews/a.jpg", "https://media.stigvidd.se/reviews/b.jpg"],
+      }),
+    ]);
+
+    expect(await screen.findByTestId("content-snapshot")).toHaveTextContent("Something unpleasant");
+    const photos = screen.getAllByTestId("content-photo");
+    expect(photos.map((photo) => photo.getAttribute("src"))).toEqual([
+      "https://media.stigvidd.se/reviews/a.jpg",
+      "https://media.stigvidd.se/reviews/b.jpg",
+    ]);
+    expect(photos[0]).toHaveAttribute("alt", "Photo 1 of 2 on the reported review");
+  });
+
+  it("shows only the photo of an obstacle reported without text", async () => {
+    renderPage([
+      summary({
+        contentType: "TrailObstacle",
+        contentSnapshot: "",
+        contentPhotoUrls: ["https://media.stigvidd.se/obstacles/tree.jpg"],
+      }),
+    ]);
+
+    expect(await screen.findByTestId("content-photo")).toHaveAttribute(
+      "src",
+      "https://media.stigvidd.se/obstacles/tree.jpg",
+    );
+    expect(screen.queryByTestId("content-snapshot")).toBeNull();
+  });
+
+  it("says the photos are gone instead of showing broken ones once the content is gone", async () => {
+    renderPage([
+      summary({
+        contentType: "TrailObstacle",
+        contentSnapshot: "",
+        contentPhotoUrls: ["https://media.stigvidd.se/obstacles/tree.jpg"],
+        contentStillExists: false,
+      }),
+    ]);
+
+    expect(await screen.findByTestId("content-photos-gone")).toHaveTextContent(
+      "The photos were removed with the content.",
+    );
+    expect(screen.queryByTestId("content-photo")).toBeNull();
+  });
+
+  it("lets a moderator uphold once they have looked at a photo", async () => {
+    const user = userEvent.setup();
+    renderPage([
+      summary({
+        contentType: "TrailObstacle",
+        contentSnapshot: "",
+        contentPhotoUrls: ["https://media.stigvidd.se/obstacles/tree.jpg"],
+      }),
+    ]);
+
+    await user.hover(await screen.findByTestId("content-photo"));
+
+    expect(screen.queryByTestId("mark-read")).toBeNull();
+    expect(screen.getByTestId("uphold")).toBeEnabled();
   });
 
   it("shows a reported event cover as a picture and names it in the warning", async () => {

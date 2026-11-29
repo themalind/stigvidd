@@ -4,9 +4,6 @@
 using Core.TrailImport.Apply;
 using Core.TrailImport.Review;
 using Core.TrailImport.Source;
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Services;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;

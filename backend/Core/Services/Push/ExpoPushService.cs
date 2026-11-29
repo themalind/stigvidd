@@ -1,8 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -21,7 +19,6 @@ public class ExpoPushService : IPushNotificationService
     private readonly IUserRepository _userRepository;
     private readonly IUserBlockRepository _userBlockRepository;
     private readonly HttpClient _httpClient;
-    private readonly IConfiguration _configuration;
     private readonly ILogger _logger;
 
 
@@ -37,7 +34,6 @@ public class ExpoPushService : IPushNotificationService
         _userRepository = userRepository;
         _userBlockRepository = userBlockRepository;
         _httpClient = httpClient;
-        _configuration = configuration;
         _logger = logger;
 
         // Without an access token requests still work, but Expo rate-limits them harder. keep-comment: why the token is optional

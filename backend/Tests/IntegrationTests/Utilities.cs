@@ -34,12 +34,12 @@ public static class Utilities
     {
         var trails = GetSeedingTrails();
         var users = GetSeedingUsers(trails);
-        var reviews = GetSeedingReviews(trails, users);
+        var reviews = GetSeedingReviews();
         var hikes = GetSeedingHikes(users);
-        var obstacles = GetSeedingTrailObstacles(trails, users);
-        var solvedVotes = GetSeedingTrailObstacleSolvedVotes(obstacles, users);
+        var obstacles = GetSeedingTrailObstacles();
+        var solvedVotes = GetSeedingTrailObstacleSolvedVotes();
         var facilities = GetSeedingFacilities();
-        var hikeShares = GetSeedingHikeShares(hikes, users);
+        var hikeShares = GetSeedingHikeShares();
         var cityAreas = GetSeedingCityAreas(trails, facilities);
 
         db.Trails.AddRange(trails);
@@ -502,7 +502,7 @@ public static class Utilities
     /// <param name="trails">The list of trails to reference when creating reviews.</param>
     /// <param name="users">The list of users to reference when creating reviews.</param>
     /// <returns>A list of Review entities with varying configurations for comprehensive testing.</returns>
-    public static List<Review> GetSeedingReviews(List<Trail> trails, List<User> users)
+    public static List<Review> GetSeedingReviews()
     {
         return new List<Review>
         {
@@ -699,7 +699,7 @@ public static class Utilities
         ];
     }
 
-    public static List<TrailObstacle> GetSeedingTrailObstacles(List<Trail> trails, List<User> users)
+    public static List<TrailObstacle> GetSeedingTrailObstacles()
     {
         return
         [
@@ -755,7 +755,7 @@ public static class Utilities
         ];
     }
 
-    public static List<TrailObstacleSolvedVote> GetSeedingTrailObstacleSolvedVotes(List<TrailObstacle> obstacles, List<User> users)
+    public static List<TrailObstacleSolvedVote> GetSeedingTrailObstacleSolvedVotes()
     {
         return
         [
@@ -808,7 +808,7 @@ public static class Utilities
     /// The two rows also differ in AllowResharing, which gives the reshare tests both an
     /// allowed and a forbidden accepted share to work from.
     /// </summary>
-    public static List<HikeShare> GetSeedingHikeShares(List<Hike> hikes, List<User> users)
+    public static List<HikeShare> GetSeedingHikeShares()
     {
         return
         [

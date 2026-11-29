@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Repositories;
 using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
@@ -405,7 +404,8 @@ public class TrailObstacleRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(2);
+        result.Value.Should().NotBeNull();
+        result.Value.Count.Should().Be(2);
 
         var expiredByAge = await repo.GetTrailObstacleByIdentifierAsync(Obstacle4Identifier, TestContext.Current.CancellationToken);
         expiredByAge.IsSuccess.Should().BeFalse();
@@ -448,7 +448,8 @@ public class TrailObstacleRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(0);
+        result.Value.Should().NotBeNull();
+        result.Value.Count.Should().Be(0);
     }
 
     [Fact]
@@ -464,7 +465,74 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().Be(1);
+        result.Value.Should().NotBeNull();
+        result.Value.Count.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task DeleteAccount_RemovesTheirObstacleImagesAndReturnsTheFiles()
+    {
+        // Arrange — Obstacle1 belongs to UserIdentifier1, ObstacleId2 to someone else
+        var factory = CreateSeededFactory(db =>
+        {
+            var theirs = db.TrailObstacles.IgnoreQueryFilters(["Moderation"]).Single(o => o.Identifier == Obstacle1Identifier);
+            db.TrailObstacleImages.Add(new TrailObstacleImage { ImageUrl = "obstacles/theirs.jpg", TrailObstacleId = theirs.Id });
+            db.TrailObstacleImages.Add(new TrailObstacleImage { ImageUrl = "obstacles/other.jpg", TrailObstacleId = ObstacleId2 });
+        });
+
+        // Act
+        var result = await DeleteAccountAsync(factory, UserIdentifier1);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.FileUrls.Should().Contain("obstacles/theirs.jpg").And.NotContain("obstacles/other.jpg");
+
+        using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        context.TrailObstacleImages.Select(i => i.ImageUrl).Should().Equal("obstacles/other.jpg");
+    }
+
+    [Fact]
+    public async Task ReportHandlerDelete_HandsOverTheObstacleImageFiles()
+    {
+        // Arrange
+        var factory = CreateSeededFactory(db =>
+            db.TrailObstacleImages.Add(new TrailObstacleImage { ImageUrl = "obstacles/reported.jpg", TrailObstacleId = ObstacleId2 }));
+        var effects = new ContentDeletionEffects();
+
+        // Act
+        using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        var deleted = await new Core.Repositories.Reporting.TrailObstacleReportHandler().DeleteAsync(context, ObstacleId2, effects, TestContext.Current.CancellationToken);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        deleted.Should().BeTrue();
+        effects.ImageUrls.Should().Equal("obstacles/reported.jpg");
+        context.TrailObstacleImages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteExpiredObstacles_ReturnsTheImageUrlsOfOnlyTheDeletedRows()
+    {
+        // Arrange — Obstacle3 is expired, ObstacleId2 is still active
+        var factory = CreateSeededFactory();
+        using (var seed = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken))
+        {
+            seed.TrailObstacleImages.Add(new TrailObstacleImage { ImageUrl = "obstacles/expired.jpg", TrailObstacleId = ObstacleId3 });
+            seed.TrailObstacleImages.Add(new TrailObstacleImage { ImageUrl = "obstacles/active.jpg", TrailObstacleId = ObstacleId2 });
+            await seed.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        // Act
+        var result = await BuildRepo(factory).DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.ImageUrls.Should().Equal("obstacles/expired.jpg");
+
+        using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        context.TrailObstacleImages.Select(i => i.ImageUrl).Should().Equal("obstacles/active.jpg");
     }
 
     [Fact]

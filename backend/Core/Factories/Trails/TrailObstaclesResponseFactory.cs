@@ -2,12 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Infrastructure.Data.Entities;
+using Microsoft.Extensions.Configuration;
 using WebDataContracts.ResponseModels.TrailObstacle;
 
 namespace Core.Factories.Trails;
 
 public class TrailObstaclesResponseFactory
 {
+    private readonly string _presentableBaseUrl;
+
+    public TrailObstaclesResponseFactory(IConfiguration configuration)
+    {
+        _presentableBaseUrl = configuration["PresentableBaseUrl"] ?? throw new InvalidOperationException("PresentableBaseUrl configuration is missing");
+    }
+
     public IReadOnlyCollection<TrailObstacleResponse> Create(IReadOnlyCollection<TrailObstacle> trailObstacles, int[] hiddenUserIds)
     {
         return trailObstacles.Select(trailObstacle => Create(trailObstacle, hiddenUserIds)).ToList();
@@ -18,7 +26,7 @@ public class TrailObstaclesResponseFactory
         return Create(trailObstacle, []);
     }
 
-    private static TrailObstacleResponse Create(TrailObstacle trailObstacle, int[] hiddenUserIds)
+    private TrailObstacleResponse Create(TrailObstacle trailObstacle, int[] hiddenUserIds)
     {
         return TrailObstacleResponse.Create(
             trailObstacle.Identifier,
@@ -34,6 +42,10 @@ public class TrailObstaclesResponseFactory
                     solvedVote.User?.Identifier ?? throw new InvalidOperationException("TrailObstaclesResponseFactory: UserIdentifier can not be null"),
                     trailObstacle.Identifier))
                 .ToList(),
-            trailObstacle.SolvedVotes.Count);
+            trailObstacle.SolvedVotes.Count,
+            trailObstacle.Images
+                .OrderBy(image => image.Id)
+                .Select(image => TrailObstacleImageResponse.Create(_presentableBaseUrl, image.Identifier, image.ImageUrl))
+                .ToList());
     }
 }

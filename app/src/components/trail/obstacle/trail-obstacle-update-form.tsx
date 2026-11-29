@@ -10,7 +10,7 @@ import { asTranslationKey } from "@/i18n";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import CountedTextInput from "@/components/form/counted-text-input";
 import SelectInput from "@/components/form/select-input";
-import { BORDER_RADIUS } from "@/constants/constants";
+import { BORDER_RADIUS, MAX_OBSTACLE_DESCRIPTION_LENGTH, MIN_OBSTACLE_DESCRIPTION_LENGTH } from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { TrailObstacle, UpdateTrailObstacleRequest } from "@/data/types";
 import issueTypeParser from "@/components/trail/issue-type-parser";
@@ -27,16 +27,23 @@ import { Button, Modal, Portal, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-const updateObstacleFields = z.object({
-  description: z
-    .string({ error: "obstacle.descriptionRequired" })
-    .trim()
-    .min(15, "obstacle.descriptionTooShort")
-    .max(500, "obstacle.descriptionMax"),
-  issueType: z.string().nonempty("obstacle.categoryRequired"),
-});
+// keep-comment: an obstacle reported with only a photo may stay without text; the API keeps the text when none is sent
+function updateObstacleFields(allowEmptyDescription: boolean) {
+  return z.object({
+    description: z
+      .string({ error: "obstacle.descriptionRequired" })
+      .trim()
+      .max(MAX_OBSTACLE_DESCRIPTION_LENGTH, "obstacle.descriptionMax")
+      .refine((text) => text.length > 0 || allowEmptyDescription, "obstacle.descriptionRequired")
+      .refine(
+        (text) => text.length === 0 || text.length >= MIN_OBSTACLE_DESCRIPTION_LENGTH,
+        "obstacle.descriptionTooShort",
+      ),
+    issueType: z.string().nonempty("obstacle.categoryRequired"),
+  });
+}
 
-type FormFields = z.infer<typeof updateObstacleFields>;
+type FormFields = z.infer<ReturnType<typeof updateObstacleFields>>;
 
 const { width } = Dimensions.get("screen");
 
@@ -53,6 +60,7 @@ interface Props {
   trailIdentifier: string;
   initialDescription: string;
   initialIssueType: string;
+  allowEmptyDescription?: boolean;
   visible: boolean;
   onDismiss: () => void;
 }
@@ -62,6 +70,7 @@ export default function TrailObstacleUpdateForm({
   trailIdentifier,
   initialDescription,
   initialIssueType,
+  allowEmptyDescription = false,
   visible,
   onDismiss,
 }: Props) {
@@ -100,7 +109,7 @@ export default function TrailObstacleUpdateForm({
     reset,
     formState: { errors },
   } = useForm<FormFields>({
-    resolver: zodResolver(updateObstacleFields),
+    resolver: zodResolver(updateObstacleFields(allowEmptyDescription)),
     defaultValues: {
       description: initialDescription,
       issueType: initialIssueType,
@@ -117,7 +126,7 @@ export default function TrailObstacleUpdateForm({
   }, [visible, initialDescription, initialIssueType, reset]);
 
   const onSubmit: SubmitHandler<FormFields> = (data) => {
-    mutate({ description: data.description, issueType: data.issueType });
+    mutate({ description: data.description || undefined, issueType: data.issueType });
   };
 
   return (
@@ -179,7 +188,7 @@ export default function TrailObstacleUpdateForm({
                     onBlur={onBlur}
                     onChangeText={onChange}
                     value={value}
-                    maxLength={500}
+                    maxLength={MAX_OBSTACLE_DESCRIPTION_LENGTH}
                     label={t("obstacle.description")}
                     autoCapitalize="sentences"
                     multiline

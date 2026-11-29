@@ -112,6 +112,58 @@ public class AdminContentReportsControllerIntegrationTests : IClassFixture<StigV
     }
 
     [Fact]
+    public async Task Queue_ShowsThePhotosOfAReportedObstacle()
+    {
+        // Arrange — obstacle 1 belongs to NaturElskaren; its seeded identifier is 37 characters, which the report form refuses
+        const string obstacleIdentifier = "0b1a1b2c-d4e5-4f6a-7b8c-9d0e1f2a3b4c";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var contextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<StigViddDbContext>>();
+            using var context = await contextFactory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+            var obstacle = await context.TrailObstacles.SingleAsync(o => o.Identifier == "ob1a1b2c3-d4e5-4f6a-7b8c-9d0e1f2a3b4c", TestContext.Current.CancellationToken);
+            obstacle.Identifier = obstacleIdentifier;
+            obstacle.Description = string.Empty;
+            context.TrailObstacleImages.Add(new Infrastructure.Data.Entities.TrailObstacleImage { ImageUrl = "obstacles/a.jpg", TrailObstacleId = obstacle.Id });
+            context.TrailObstacleImages.Add(new Infrastructure.Data.Entities.TrailObstacleImage { ImageUrl = "obstacles/b.jpg", TrailObstacleId = obstacle.Id });
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var reported = await SignedIn().PostAsJsonAsync(
+            "/api/v1/ContentReports",
+            new CreateContentReportRequest
+            {
+                ContentType = nameof(ReportedContentType.TrailObstacle),
+                ContentIdentifier = obstacleIdentifier,
+                Reason = nameof(ReportReason.Offensive),
+            },
+            TestContext.Current.CancellationToken);
+        reported.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // Act
+        var queue = await Admin().GetFromJsonAsync<PagedResult<ContentReportSummaryResponse>>(
+            "/api/v1/admin/content-reports/reports", TestContext.Current.CancellationToken);
+
+        // Assert
+        queue.Should().NotBeNull();
+        var row = queue.Items.Single(r => r.ContentIdentifier == obstacleIdentifier);
+        row.ContentPhotoUrls.Should().HaveCount(2);
+        row.ContentPhotoUrls[0].Should().EndWith("obstacles/a.jpg").And.StartWith("http");
+        row.ContentPhotoUrls[1].Should().EndWith("obstacles/b.jpg");
+    }
+
+    [Fact]
+    public async Task Queue_ShowsThePhotoOfAReportedReview()
+    {
+        await ReportAsync(OtherReviewOnTiveden);
+
+        var queue = await Admin().GetFromJsonAsync<PagedResult<ContentReportSummaryResponse>>(
+            "/api/v1/admin/content-reports/reports", TestContext.Current.CancellationToken);
+
+        queue.Should().NotBeNull();
+        queue.Items.Single().ContentPhotoUrls.Should().ContainSingle().Which.Should().EndWith("review-wildlife.jpg");
+    }
+
+    [Fact]
     public async Task Queue_RejectsAnUnknownFilterValueRatherThanIgnoringIt()
     {
         // Arrange

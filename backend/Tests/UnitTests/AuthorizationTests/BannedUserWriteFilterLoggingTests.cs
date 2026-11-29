@@ -4,7 +4,6 @@
 using System.Linq.Expressions;
 using System.Security.Claims;
 using AwesomeAssertions;
-using Core.Interfaces.Repositories;
 using Infrastructure.Data.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;

@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import AddReviewForm from "@/components/review/add/add-review-form";
-import type { ReviewFormImage } from "@/components/review/add/add-review-images";
+import type { FormImage } from "@/components/media/add-images";
 import { Review } from "@/data/types";
 import { getByType } from "@/test/composites";
 import { settle } from "@/test/flush";
@@ -38,13 +38,13 @@ jest.mock("@/hooks/review/useDeleteReview", () => ({
   }),
 }));
 
-// The picker is a native dialog; the form's own job is to carry whatever it returns.
+// keep-comment: the picker is a native dialog; the form's own job is to carry whatever it returns
 jest.mock("@/components/review/add/add-review-images", () => {
   const { Pressable, Text, View } = jest.requireActual("react-native");
   const ReactActual = jest.requireActual("react");
   return {
     __esModule: true,
-    default: ({ images, onChange }: { images: ReviewFormImage[]; onChange: (images: ReviewFormImage[]) => void }) =>
+    default: ({ images, onChange }: { images: FormImage[]; onChange: (images: FormImage[]) => void }) =>
       ReactActual.createElement(
         View,
         null,
@@ -95,8 +95,8 @@ function showEditing(review: Review = STORED_REVIEW) {
   return renderWithProviders(<AddReviewForm trailIdentifier={TRAIL_ID} review={review} onSuccess={onSuccess} />);
 }
 
-// react-hook-form's field.onChange returns a Promise, so a synchronous act() drops the update;
-// see docs/notes/app-component-testing-what-layout-can-be-asserted.md.
+// keep-comment: react-hook-form's field.onChange returns a Promise, so a synchronous act() drops the update
+// keep-comment: see docs/notes/app-component-testing-what-layout-can-be-asserted.md
 async function setRating(stars: number) {
   const widget = getByType(StarRating);
   await act(async () => {
@@ -137,7 +137,7 @@ it("sends the review, its rating and the trail it belongs to", async () => {
   });
 });
 
-// The text is optional: a rating on its own is a review.
+// keep-comment: the text is optional, a rating on its own is a review
 it("sends an empty review rather than nothing at all", async () => {
   await show();
 
@@ -159,7 +159,7 @@ it("carries the images the picker handed back", async () => {
   );
 });
 
-// The field caps typing at 500; the rule is what stops pasted text or a changed cap reaching the API.
+// keep-comment: the field caps typing at 500; the rule stops pasted text or a changed cap reaching the API
 it("refuses a review longer than the column it is stored in", async () => {
   await show();
 
@@ -182,7 +182,7 @@ it("says it is working, and takes no second submit while it is", async () => {
   expect(mockMutate).not.toHaveBeenCalled();
 });
 
-// Three separate help dialogs share one screen; opening one must not open the others.
+// keep-comment: three help dialogs share one screen; opening one must not open the others
 it("opens each help dialog on its own", async () => {
   await show();
 
@@ -199,7 +199,7 @@ it("opens each help dialog on its own", async () => {
   expect(screen.queryByText("Skriv något")).toBeNull();
 });
 
-// The form opens on no stars, so the required-rating rule is reachable and nothing is sent as a 1 by default.
+// keep-comment: the form opens on no stars, so the required-rating rule is reachable and nothing is sent as a 1
 it("opens with no stars filled in", async () => {
   await show();
 
@@ -229,7 +229,7 @@ it("sends the review once a rating has been picked", async () => {
   expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ rating: 2 }));
 });
 
-// The widget rates in half stars, and CreateReviewRequestValidator requires rating >= 1.
+// keep-comment: the widget rates in half stars, and CreateReviewRequestValidator requires rating >= 1
 it("only lets whole stars be picked, which is what the API accepts", async () => {
   await show();
 

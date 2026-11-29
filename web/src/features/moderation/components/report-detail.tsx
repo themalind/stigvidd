@@ -89,15 +89,46 @@ export function ReportDetail({ identifier, renderAuthorActions }: Props) {
             />
           </a>
         ) : (
-          <p
-            data-testid="content-snapshot"
-            className="mt-2 whitespace-pre-wrap text-sm"
-            onMouseEnter={() => setHasReadContent(true)}
-            onFocus={() => setHasReadContent(true)}
-            tabIndex={0}
-          >
-            {report.contentSnapshot ?? "The snapshot was cleared with the author's account."}
-          </p>
+          <>
+            {(report.contentSnapshot || report.contentPhotoUrls.length === 0) && (
+              <p
+                data-testid="content-snapshot"
+                className="mt-2 whitespace-pre-wrap text-sm"
+                onMouseEnter={() => setHasReadContent(true)}
+                onFocus={() => setHasReadContent(true)}
+                tabIndex={0}
+              >
+                {report.contentSnapshot ?? "The snapshot was cleared with the author's account."}
+              </p>
+            )}
+            {report.contentPhotoUrls.length > 0 && !report.contentStillExists && (
+              <p data-testid="content-photos-gone" className="mt-2 text-sm text-muted-foreground">
+                The photos were removed with the content.
+              </p>
+            )}
+            {report.contentPhotoUrls.length > 0 && report.contentStillExists && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {report.contentPhotoUrls.map((url, index) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block w-fit"
+                    onMouseEnter={() => setHasReadContent(true)}
+                    onFocus={() => setHasReadContent(true)}
+                  >
+                    <img
+                      data-testid="content-photo"
+                      src={url}
+                      alt={`Photo ${index + 1} of ${report.contentPhotoUrls.length} on the reported ${noun ?? "content"}`}
+                      className="h-40 rounded-md border object-cover"
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
+          </>
         )}
         {!hasReadContent && (
           <Button

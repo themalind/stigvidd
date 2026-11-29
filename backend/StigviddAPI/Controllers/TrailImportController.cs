@@ -2,13 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.TrailImport.Review;
-using Core.Interfaces.Services;
 using Infrastructure.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using WebDataContracts.RequestModels.TrailImport;
 using WebDataContracts.ResponseModels.TrailImport;
-using StigviddAPI.Extensions;
 
 namespace StigviddAPI.Controllers;
 

@@ -12,7 +12,13 @@ import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import CountedTextInput from "@/components/form/counted-text-input";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import SelectInput from "@/components/form/select-input";
-import { BORDER_RADIUS } from "@/constants/constants";
+import AddImages, { FormImage } from "@/components/media/add-images";
+import {
+  BORDER_RADIUS,
+  MAX_OBSTACLE_DESCRIPTION_LENGTH,
+  MAX_OBSTACLE_IMAGES,
+  MIN_OBSTACLE_DESCRIPTION_LENGTH,
+} from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { useRetryKey } from "@/hooks/useRetryKey";
 import { CreateTrailObstacleRequest } from "@/data/types";
@@ -35,17 +41,26 @@ import { ActivityIndicator, Button, Modal, Portal, Surface, Text, useTheme } fro
 import { z } from "zod";
 import { logger } from "../../../services/logger";
 
-const obstacleFields = z.object({
-  description: z
-    .string({ error: "obstacle.descriptionRequired" })
-    .trim()
-    .min(15, "obstacle.descriptionTooShort")
-    .max(500, "obstacle.descriptionMax"),
-  issueType: z.string().nonempty("obstacle.categoryRequired"),
-  useLocation: z.boolean().optional(),
-  incidentLatitude: z.number().nullable().optional(),
-  incidentLongitude: z.number().nullable().optional(),
-});
+const obstacleFields = z
+  .object({
+    description: z
+      .string()
+      .trim()
+      .max(MAX_OBSTACLE_DESCRIPTION_LENGTH, "obstacle.descriptionMax")
+      .refine(
+        (text) => text.length === 0 || text.length >= MIN_OBSTACLE_DESCRIPTION_LENGTH,
+        "obstacle.descriptionTooShort",
+      ),
+    images: z.array(z.custom<FormImage>()),
+    issueType: z.string().nonempty("obstacle.categoryRequired"),
+    useLocation: z.boolean().optional(),
+    incidentLatitude: z.number().nullable().optional(),
+    incidentLongitude: z.number().nullable().optional(),
+  })
+  .refine((fields) => fields.description.length > 0 || fields.images.length > 0, {
+    error: "obstacle.descriptionOrImageRequired",
+    path: ["description"],
+  });
 
 type FormFields = z.infer<typeof obstacleFields>;
 
@@ -97,10 +112,13 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
     handleSubmit,
     reset,
     setValue,
-    formState: { errors },
+    trigger,
+    formState: { errors, isSubmitted },
   } = useForm<FormFields>({
     resolver: zodResolver(obstacleFields),
     defaultValues: {
+      description: "",
+      images: [],
       issueType: "Other",
       useLocation: false,
       incidentLatitude: null,
@@ -116,6 +134,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
       issueType: data.issueType,
       incidentLatitude: data.incidentLatitude ?? null,
       incidentLongitude: data.incidentLongitude ?? null,
+      imageUris: data.images.map((image) => image.uri),
     };
 
     mutate({ ...newObstacle, clientRequestId: keyFor(newObstacle) });
@@ -214,7 +233,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
               </View>
               <View style={s.fieldGroup}>
                 <Text style={[s.fieldLabel, { color: theme.colors.onSurfaceVariant }]}>
-                  {t("obstacle.descriptionLabel")}
+                  {t("obstacle.descriptionLabelWithImage")}
                 </Text>
                 <Controller
                   control={control}
@@ -228,7 +247,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
                       onBlur={onBlur}
                       onChangeText={onChange}
                       value={value}
-                      maxLength={500}
+                      maxLength={MAX_OBSTACLE_DESCRIPTION_LENGTH}
                       label={t("obstacle.description")}
                       autoCapitalize="sentences"
                       multiline
@@ -246,6 +265,28 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
                     {t(asTranslationKey(errors.description.message))}
                   </Text>
                 )}
+              </View>
+              <View style={s.fieldGroup}>
+                <Text style={[s.fieldLabel, { color: theme.colors.onSurfaceVariant }]}>
+                  {t("obstacle.imagesLabel")}
+                </Text>
+                <Controller
+                  control={control}
+                  name="images"
+                  render={({ field: { onChange, value } }) => (
+                    <AddImages
+                      images={value}
+                      onChange={(images) => {
+                        onChange(images);
+                        // keep-comment: the either-or error sits on description, which an images change does not revalidate
+                        if (isSubmitted) void trigger("description");
+                      }}
+                      max={MAX_OBSTACLE_IMAGES}
+                      emptyHint={t("obstacle.addImagesHint", { max: MAX_OBSTACLE_IMAGES })}
+                      pickErrorText={t("obstacle.addImageError")}
+                    />
+                  )}
+                />
               </View>
               <View style={s.locationRow}>
                 <Text style={[s.locationLabel, { color: theme.colors.onSurfaceVariant }]}>

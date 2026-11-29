@@ -3,7 +3,6 @@
 
 using AwesomeAssertions;
 using Core;
-using Core.Interfaces.Repositories;
 using Core.Telemetry;
 using Infrastructure.Enums;
 using Microsoft.Extensions.DependencyInjection;

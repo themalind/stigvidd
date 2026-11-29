@@ -26,13 +26,21 @@ const DESCRIPTION = "Ett träd ligger över spången vid bäcken";
 
 const onDismiss = jest.fn();
 
-async function show(props: { visible?: boolean; initialDescription?: string; initialIssueType?: string } = {}) {
+async function show(
+  props: {
+    visible?: boolean;
+    initialDescription?: string;
+    initialIssueType?: string;
+    allowEmptyDescription?: boolean;
+  } = {},
+) {
   const rendered = await renderWithProviders(
     <TrailObstacleUpdateForm
       obstacleIdentifier={OBSTACLE_ID}
       trailIdentifier={TRAIL_ID}
       initialDescription={props.initialDescription ?? DESCRIPTION}
       initialIssueType={props.initialIssueType ?? "FallenTree"}
+      allowEmptyDescription={props.allowEmptyDescription}
       visible={props.visible ?? true}
       onDismiss={onDismiss}
     />,
@@ -187,6 +195,25 @@ it("refuses an emptied description", async () => {
   await show();
 
   await write("");
+  await save();
+
+  expect(screen.getByText("Ge en kort beskrivning")).toBeTruthy();
+  expect(mockUpdate).not.toHaveBeenCalled();
+});
+
+it("lets a photo-only obstacle be saved without text, leaving the text alone", async () => {
+  await show({ initialDescription: "", allowEmptyDescription: true });
+
+  await save();
+  await flushUntil(() => mockUpdate.mock.calls.length > 0);
+
+  expect(mockUpdate).toHaveBeenCalledWith(OBSTACLE_ID, { description: undefined, issueType: "FallenTree" });
+});
+
+it("still refuses a too short text on a photo-only obstacle", async () => {
+  await show({ initialDescription: "", allowEmptyDescription: true });
+
+  await write("Kort");
   await save();
 
   expect(screen.getByText("Beskrivning för kort minst 15 tecken")).toBeTruthy();

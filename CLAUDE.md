@@ -105,6 +105,10 @@ Core/TrailImport/         own namespaces, NOT global using (Core/Results, Core/S
   tables. An apex-derived name (`www.`, `link.{$SITE_DOMAIN}`) needs no `.env` variable.
 - **Media files are shared**: one `ImageUrl` can back many image rows, so check references before any WebDAV
   delete ([note](docs/notes/media-files-are-shared-by-many-image-rows.md)).
+- **Images on user content** (`ReviewImage`, `TrailObstacleImage`): every path that deletes the row must hand its files to
+  `MediaFiles.DeleteAsync` after commit: owner delete, `<X>ReportHandler.DeleteAsync` (`effects.ImageUrls`), retention jobs,
+  `AccountDeletionRepository`. Also list the table in `DataTransferService.GetReferencedMediaPathsAsync`, `DataAnonymizer`
+  and `ImageReferences`. Their uploads get unique paths, so their own deletes need no reference check.
 - **Logs**: one OpenObserve MCP server per org, each taking only its own `org_id` (`default` gives a 401):
   `openobserve` = production `3Igh0Ez9tpaLNBgzzVouYA1NyT5`, `openobserve-staging` = staging
   `3KeRfxpDWf9Hf2CiVsulKJpHWTL` ([note](docs/notes/openobserve-mcp-org-is-not-default.md)). Device-side errors

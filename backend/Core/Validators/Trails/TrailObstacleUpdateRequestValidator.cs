@@ -13,8 +13,8 @@ public class TrailObstacleUpdateRequestValidator : AbstractValidator<TrailObstac
         RuleFor(trailObstacleRequest => trailObstacleRequest.Description)
              .NotEmpty()
              .WithMessage("Description can not be empty")
-             .MinimumLength(15)
-             .MaximumLength(500)
+             .MinimumLength(TrailObstacleLimits.DescriptionMin)
+             .MaximumLength(TrailObstacleLimits.DescriptionMax)
              .When(x => x.Description != null);
         RuleFor(trailObstacleRequest => trailObstacleRequest.IssueType)
             .NotEmpty()

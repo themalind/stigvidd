@@ -2,19 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 global using Core.Factories.Media;
-global using Core.Factories.Trails;
 global using Core.Interfaces.Repositories.Account;
-global using Core.Interfaces.Repositories.CityAreas;
 global using Core.Interfaces.Repositories.DomainEvents;
-global using Core.Interfaces.Repositories.Events;
-global using Core.Interfaces.Repositories.Friends;
-global using Core.Interfaces.Repositories.HikeShares;
-global using Core.Interfaces.Repositories.Hikes;
 global using Core.Interfaces.Repositories.Mail;
 global using Core.Interfaces.Repositories.Media;
-global using Core.Interfaces.Repositories.Push;
-global using Core.Interfaces.Repositories.Reporting;
-global using Core.Interfaces.Repositories.TrailImport;
 global using Core.Interfaces.Repositories.Trails;
 global using Core.Interfaces.Services.Account;
 global using Core.Interfaces.Services.Account.Models;
@@ -33,11 +24,7 @@ global using Core.Interfaces.Services.Reporting;
 global using Core.Interfaces.Services.TrailImport;
 global using Core.Interfaces.Services.Trails;
 global using Core.Results;
-global using Core.Services.DataTransfer;
-global using Core.Services.HikeShares;
-global using Core.Services.Mail;
 global using Core.Services.Media;
-global using Core.Services.TrailImport;
 global using StigviddAPI.Authorization;
 global using StigviddAPI.HealthChecks;
 global using StigviddAPI.Middleware;

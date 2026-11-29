@@ -25,4 +25,7 @@ public record ContentReportSummary(
     string? DecidedBy,
     DateTime? DecidedAt,
     string? DecisionNote,
-    DateTime CreatedAt);
+    DateTime CreatedAt)
+{
+    public IReadOnlyList<string> ContentPhotoUrls { get; init; } = [];
+}

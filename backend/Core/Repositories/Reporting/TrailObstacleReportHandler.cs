@@ -1,7 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
 using Infrastructure.Data;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +17,7 @@ public class TrailObstacleReportHandler : IReportableContentHandler
 
     public async Task<ReportableContent?> FindAsync(StigViddDbContext context, string contentIdentifier, int reporterUserId, CancellationToken ctoken)
     {
-        return await context.TrailObstacles
+        var content = await context.TrailObstacles
             .IgnoreQueryFilters(["Moderation"])
             .AsNoTracking()
             .Where(to => to.Identifier == contentIdentifier)
@@ -26,6 +25,17 @@ public class TrailObstacleReportHandler : IReportableContentHandler
                 to.Id, to.Identifier, to.UserId, to.User != null ? to.User.NickName : null,
                 to.TrailId, to.Trail != null ? to.Trail.Identifier : null, to.Description, to.ModerationState))
             .FirstOrDefaultAsync(ctoken);
+
+        if (content is null)
+            return null;
+
+        var imageUrls = await context.TrailObstacleImages
+            .Where(i => i.TrailObstacleId == content.ContentId)
+            .OrderBy(i => i.Id)
+            .Select(i => i.ImageUrl)
+            .ToListAsync(ctoken);
+
+        return content with { ImageUrls = imageUrls };
     }
 
     public async Task<bool> SetModerationStateAsync(StigViddDbContext context, int contentId, ModerationState state, CancellationToken ctoken)
@@ -46,11 +56,13 @@ public class TrailObstacleReportHandler : IReportableContentHandler
         var obstacle = await context.TrailObstacles
             .IgnoreQueryFilters(["Moderation"])
             .Include(o => o.SolvedVotes)
+            .Include(o => o.Images)
             .FirstOrDefaultAsync(o => o.Id == contentId, ctoken);
 
         if (obstacle is null)
             return false;
 
+        effects.ImageUrls.AddRange(obstacle.Images.Select(i => i.ImageUrl));
         context.TrailObstacleSolvedVotes.RemoveRange(obstacle.SolvedVotes);
         context.TrailObstacles.Remove(obstacle);
         return true;

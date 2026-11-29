@@ -22,6 +22,7 @@ public class TrailObstacle : BaseEntity
     public required int? UserId { get; set; }
     public ModerationState ModerationState { get; set; }
     public List<TrailObstacleSolvedVote> SolvedVotes { get; set; } = [];
+    public List<TrailObstacleImage> Images { get; set; } = [];
 
     public Trail? Trail { get; set; }
     public User? User { get; set; }

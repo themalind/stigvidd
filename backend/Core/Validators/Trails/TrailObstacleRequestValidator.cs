@@ -13,8 +13,8 @@ public class TrailObstacleRequestValidator : AbstractValidator<TrailObstacleRequ
         RuleFor(trailObstacleRequest => trailObstacleRequest.Description)
             .NotEmpty()
             .WithMessage("Description can not be empty")
-            .MinimumLength(15)
-            .MaximumLength(500);
+            .Must(TrailObstacleLimits.FitsDescription)
+            .WithMessage(TrailObstacleLimits.DescriptionMessage);
         RuleFor(trailObstacleRequest => trailObstacleRequest.IssueType)
             .NotEmpty()
             .WithMessage("IssueType can not be empty");
@@ -27,13 +27,9 @@ public class TrailObstacleRequestValidator : AbstractValidator<TrailObstacleRequ
         RuleFor(trailObstacleRequest => trailObstacleRequest.IncidentLatitude)
             .InclusiveBetween(-90, 90).WithMessage("Latitude must be between -90 and 90.")
             .When(x => x.IncidentLatitude.HasValue);
-        // Stored as a single Point, so a half pair is not a location the entity can hold.
+        // keep-comment: stored as one Point, so half a pair is not a location the entity can hold
         RuleFor(trailObstacleRequest => trailObstacleRequest.IncidentLatitude)
             .Must((request, _) => request.IncidentLatitude.HasValue == request.IncidentLongitude.HasValue)
             .WithMessage("IncidentLatitude and IncidentLongitude must be supplied together.");
     }
 }
-
-// WGS84 standard:
-//  - Longitude: -180 to +180 (west to east of the prime meridian)
-//  - Latitude: -90 to +90 (south pole to north pole)

@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Core.Services;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using StigviddAPI;
 
@@ -55,6 +53,7 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
             Reason = ReportReason.Other, ContentSnapshot = "NaturElskaren skrev något", AuthorNickNameSnapshot = user.NickName,
             ContentAuthorUserId = user.Id, ReporterUserId = user.Id, ReporterNote = "Ring mig på 070-1234567",
             DecidedBy = ModeratorName, DecidedAt = DateTime.UtcNow, DecisionNote = "Pratade med NaturElskaren",
+            Images = [new ContentReportImage { ImageUrl = "reviews/reported.jpg" }],
         });
         db.UserBans.Add(new UserBan { UserId = user.Id, BannedBy = ModeratorName, Reason = "Hotade Greta", LiftedBy = ModeratorName, LiftedAt = DateTime.UtcNow });
         db.UserKeycloakMappings.Add(new UserKeycloakMapping
@@ -147,6 +146,7 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
         (await db.OutboxEmails.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.UserKeycloakMappings.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.DomainEvents.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await db.ContentReportImages.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Fact]

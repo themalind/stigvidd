@@ -3,7 +3,6 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
-using StigviddAPI.Extensions;
 
 namespace StigviddAPI.Authorization;
 

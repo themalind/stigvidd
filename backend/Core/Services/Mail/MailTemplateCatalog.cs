@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Services;
-
 namespace Core.Services.Mail;
 
 // The token descriptions the admin editor puts in front of an operator. Adding a token to a

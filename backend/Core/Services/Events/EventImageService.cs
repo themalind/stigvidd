@@ -1,9 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Interfaces.Services.Media;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using System.Runtime.CompilerServices;
@@ -104,6 +101,6 @@ public class EventImageService : IEventImageService
 
     private Task DeleteFileAsync(string url, string eventIdentifier, [CallerMemberName] string operation = "")
     {
-        return EventImageFiles.DeleteAsync(_webDavService, _logger, url, eventIdentifier, $"EventImageService: {operation}");
+        return MediaFiles.DeleteAsync(_webDavService, _logger, [url], $"EventIdentifier: {eventIdentifier}", $"EventImageService: {operation}");
     }
 }

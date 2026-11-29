@@ -37,6 +37,9 @@ jest.mock("expo-linking", () => ({
   openSettings: () => mockOpenSettings(),
 }));
 
+const mockPickImages = jest.fn();
+jest.mock("@/utils/image/pick-images", () => ({ pickImages: (...args: unknown[]) => mockPickImages(...args) }));
+
 // ON_TRAIL is a few metres off the trail and OFF_TRAIL far away, either side of isNearTrail's 500 m.
 const TRAIL = [
   { latitude: 57.72, longitude: 12.94 },
@@ -109,8 +112,67 @@ it("reports the obstacle the form describes", async () => {
     incidentLatitude: null,
     incidentLongitude: null,
     clientRequestId: expect.any(String),
+    imageUris: [],
   });
   await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+});
+
+async function addPhotos(uris: string[]) {
+  mockPickImages.mockResolvedValueOnce(uris);
+  await fireEvent.press(screen.getByTestId("image-strip-empty"));
+  await settle();
+}
+
+it("reports an obstacle with only a photo", async () => {
+  await showLoaded();
+
+  await addPhotos(["file:///cache/tree.jpg"]);
+  await submit();
+
+  expect(mockCreate).toHaveBeenCalledWith(
+    expect.objectContaining({ description: "", imageUris: ["file:///cache/tree.jpg"] }),
+  );
+});
+
+it("clears the text-or-photo error once a photo is added", async () => {
+  await showLoaded();
+  await submit();
+  expect(await screen.findByText("Skriv en beskrivning eller lägg till en bild")).toBeTruthy();
+
+  await addPhotos(["file:///cache/tree.jpg"]);
+
+  expect(screen.queryByText("Skriv en beskrivning eller lägg till en bild")).toBeNull();
+});
+
+it("asks the picker for no more photos than an obstacle can hold", async () => {
+  await showLoaded();
+
+  await addPhotos(["file:///cache/tree.jpg"]);
+
+  expect(mockPickImages).toHaveBeenCalledWith({ limit: 3 });
+});
+
+it("sends text and photos together", async () => {
+  await showLoaded();
+
+  await fillDescription();
+  await addPhotos(["file:///cache/a.jpg", "file:///cache/b.jpg"]);
+  await submit();
+
+  expect(mockCreate).toHaveBeenCalledWith(
+    expect.objectContaining({ description: DESCRIPTION, imageUris: ["file:///cache/a.jpg", "file:///cache/b.jpg"] }),
+  );
+});
+
+it("still refuses a too short text when a photo is attached", async () => {
+  await showLoaded();
+
+  await addPhotos(["file:///cache/tree.jpg"]);
+  await fillDescription("Träd i vägen");
+  await submit();
+
+  expect(await screen.findByText("Beskrivning för kort minst 15 tecken")).toBeTruthy();
+  expect(mockCreate).not.toHaveBeenCalled();
 });
 
 it("sends the same key when a failed report is sent again, and a new one when the text changes", async () => {
@@ -140,11 +202,11 @@ it("sends the description without the blank lines around it", async () => {
 });
 
 // A one-word report helps nobody, and the limit is the backend validator's.
-it("refuses a description that is missing or too short", async () => {
+it("refuses a report with neither text nor photo, and a too short text", async () => {
   await showLoaded();
 
   await submit();
-  expect(await screen.findByText("Ge en kort beskrivning")).toBeTruthy();
+  expect(await screen.findByText("Skriv en beskrivning eller lägg till en bild")).toBeTruthy();
   expect(mockCreate).not.toHaveBeenCalled();
 
   await fillDescription("Träd i vägen");

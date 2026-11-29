@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Linq.Expressions;
-using Core.Interfaces.Repositories.Trails.Models;
 using Infrastructure.Data.Entities;
 
 namespace Core.Interfaces.Repositories.Trails;

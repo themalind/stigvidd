@@ -2,15 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.TrailImport.Apply;
-using Core.TrailImport.Matching;
 using Core.TrailImport.Review;
 using Core.TrailImport.Source;
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.Extensions.Logging;
-using NetTopologySuite.Geometries;
 using System.Net;
 using System.Text.Json;
 using WebDataContracts.ResponseModels.TrailImport;

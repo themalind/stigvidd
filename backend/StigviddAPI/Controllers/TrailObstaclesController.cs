@@ -1,7 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Services;
 using Infrastructure.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -58,6 +57,7 @@ public class TrailObstaclesController : StigViddController
         return Ok(Enum.GetNames<TrailIssueType>());
     }
 
+    // keep-comment: kept for app builds from before obstacle images; current builds use it for text-only reports too
     [Authorize]
     [HttpPost]
     [Route("")]
@@ -80,6 +80,7 @@ public class TrailObstaclesController : StigViddController
             obstacleRequest.IncidentLongitude,
             obstacleRequest.IncidentLatitude,
             obstacleRequest.ClientRequestId,
+            null,
             ctoken);
 
         if (!result.Success && result.Message != null)
@@ -89,6 +90,46 @@ public class TrailObstaclesController : StigViddController
         }
 
         return Created();
+    }
+
+    [Authorize]
+    [HttpPost]
+    [Route("with-images")]
+    public async Task<ActionResult<TrailObstacleResponse>> CreateTrailObstacleWithImages(
+        [FromForm] CreateTrailObstacleRequest request,
+        [FromForm] IFormFileCollection? images,
+        CancellationToken ctoken)
+    {
+        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
+
+        if (user is null)
+        {
+            return Unauthorized("User not found");
+        }
+
+        var result = await _obstaclesService.AddTrailObstacle(
+            user.Identifier,
+            request.TrailIdentifier,
+            request.Description,
+            request.IssueType,
+            request.IncidentLongitude,
+            request.IncidentLatitude,
+            request.ClientRequestId,
+            images,
+            ctoken);
+
+        if (!result.Success && result.Message != null)
+        {
+            _logger.LogInformation("CreateTrailObstacleWithImages: Failed to save trail obstacle for user {user}", user.Identifier);
+            return ToActionResult(result.Message);
+        }
+
+        if (result.Value == null)
+        {
+            return BadRequest("Obstacle could not be created.");
+        }
+
+        return StatusCode(StatusCodes.Status201Created, result.Value);
     }
 
     [Authorize]

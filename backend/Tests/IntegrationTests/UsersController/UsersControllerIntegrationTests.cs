@@ -554,6 +554,11 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
+    private StigViddDbContext Db()
+    {
+        return _factory.Services.GetRequiredService<IDbContextFactory<StigViddDbContext>>().CreateDbContext();
+    }
+
     [Fact]
     public async Task DeleteUser_ShouldReturnUnauthorized_WhenUserDoesNotExist()
     {
@@ -616,6 +621,44 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
 
         // Assert — the row is gone, not hidden
         getResponse.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task DeleteUser_AfterDeletion_PhotoOnlyObstacleIsDeleted()
+    {
+        // Arrange — VandrarVennen owns a photo-only obstacle with a vote from NaturElskaren
+        const string photoOnlyIdentifier = "ob9f9e8d7-c6b5-4a49-8382-7f6e5d4c3b2a";
+        using (var db = Db())
+        {
+            var obstacle = new Infrastructure.Data.Entities.TrailObstacle
+            {
+                Identifier = photoOnlyIdentifier,
+                Description = string.Empty,
+                IssueType = Infrastructure.Enums.TrailIssueType.FallenTree,
+                TrailId = 2,
+                UserId = 2,
+                Images = [new Infrastructure.Data.Entities.TrailObstacleImage { ImageUrl = "obstacles/photo-only.jpg" }],
+            };
+            db.TrailObstacles.Add(obstacle);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            db.TrailObstacleSolvedVotes.Add(new Infrastructure.Data.Entities.TrailObstacleSolvedVote { TrailObstacleId = obstacle.Id, UserId = 1 });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", UserWithFavorites);
+
+        // Act
+        var deleteRequest = new HttpRequestMessage(HttpMethod.Delete, "/api/v1/users/delete");
+        var response = await client.SendAsync(deleteRequest, TestContext.Current.CancellationToken);
+
+        // Assert — the photo-only obstacle is gone; the one with text stays without it
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var after = Db();
+        after.TrailObstacles.IgnoreQueryFilters().Should().NotContain(o => o.Identifier == photoOnlyIdentifier);
+        after.TrailObstacles.IgnoreQueryFilters().Should().Contain(o => o.Identifier == Obstacle2Identifier);
     }
 
     [Fact]

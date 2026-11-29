@@ -1,14 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Repositories.Trails.Models;
-using Core.Interfaces.Services;
 using Core.Telemetry;
+using Core.Validators.Trails;
 using Infrastructure.Data.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using System.Runtime.CompilerServices;
 using WebDataContracts.RequestModels.Review;
 using WebDataContracts.ResponseModels.Review;
 
@@ -16,9 +13,6 @@ namespace Core.Services.Trails;
 
 public class ReviewService : IReviewService
 {
-    // keep-comment: must match MAX_REVIEW_IMAGES in the app
-    public const int MaxReviewImages = 3;
-
     private readonly IReviewRepository _reviewRepository;
     private readonly IWebDavService _webDavService;
     private readonly IMediaUploadService _mediaUploadService;
@@ -111,9 +105,7 @@ public class ReviewService : IReviewService
         var result = await AddReviewCoreAsync(
             userIdentifier, trailIdentifier, trailReview, rating, imageUrls, ctoken);
 
-        // Measured out here rather than at each of the seven exits below, so that every path —
-        // including the catch, and including an eighth exit somebody adds next year — is counted
-        // exactly once without anyone having to remember.
+        // keep-comment: measured here so every exit of the core method, the catch too, counts once
         _metrics.RecordReviewChange(MetricTags.Values.OperationAdd, MetricOutcome.From(result));
 
         if (result.Success)
@@ -139,8 +131,7 @@ public class ReviewService : IReviewService
             if (rating < 1M || rating > 5M)
                 return Result.Fail<ReviewResponse?>(new Message(400, "Rating must be between 1 and 5."));
 
-            // User and trail are resolved before anything is uploaded, so a rejected review
-            // leaves no files behind.
+            // keep-comment: resolved before the upload, so a rejected review leaves no files behind
             var userResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
             if (!userResult.IsSuccess)
@@ -151,7 +142,7 @@ public class ReviewService : IReviewService
             if (!trailResult.Success)
                 return Result.Fail<ReviewResponse?>(new Message(404, "Trail not found."));
 
-            // One review per user and trail, checked before the upload so nothing is left behind.
+            // keep-comment: one review per user and trail, checked before the upload so nothing is left behind
             var existingResult = await _reviewRepository.HasUserReviewedTrailAsync(trailResult.Value, userResult.Value, ctoken);
 
             if (!existingResult.IsSuccess)
@@ -160,12 +151,12 @@ public class ReviewService : IReviewService
             if (existingResult.Value)
                 return Result.Fail<ReviewResponse?>(AlreadyReviewed());
 
-            if ((imageUrls?.Count ?? 0) > MaxReviewImages)
+            if ((imageUrls?.Count ?? 0) > ReviewLimits.Images)
                 return Result.Fail<ReviewResponse?>(TooManyImages());
 
-            if (!await UploadImagesAsync(imageUrls, uploadedUrls))
+            if (!await MediaFiles.UploadAsync(_mediaUploadService, imageUrls, "reviews", uploadedUrls))
             {
-                await DeleteImageFilesAsync(uploadedUrls, $"Rollback of a failed review upload. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
+                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
                 return Result.Fail<ReviewResponse?>(new Message(500, "Something went wrong, could not create review. Try again later."));
             }
 
@@ -188,7 +179,7 @@ public class ReviewService : IReviewService
 
             if (!addResult.IsSuccess)
             {
-                await DeleteImageFilesAsync(uploadedUrls, $"Rollback of a review that could not be saved. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
+                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a review that could not be saved. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
                 return Result.Fail<ReviewResponse?>(addResult.Status == RepositoryResultStatus.Conflict ? AlreadyReviewed() : AddFailed());
             }
 
@@ -199,7 +190,7 @@ public class ReviewService : IReviewService
             _logger.LogError(ex, "Error adding review for User: {UserIdentifier}, Trail: {TrailIdentifier}", userIdentifier, trailIdentifier);
 
             if (uploadedUrls.Any())
-                await DeleteImageFilesAsync(uploadedUrls, $"Rollback of a failed review upload. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
+                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
 
             return Result.Fail<ReviewResponse?>(AddFailed());
         }
@@ -248,12 +239,12 @@ public class ReviewService : IReviewService
 
             var imageCountAfterEdit = currentImages.Count - removedIdentifiers.Count + (newImages?.Count ?? 0);
 
-            if (imageCountAfterEdit > MaxReviewImages)
+            if (imageCountAfterEdit > ReviewLimits.Images)
                 return Result.Fail<ReviewResponse>(TooManyImages());
 
-            if (!await UploadImagesAsync(newImages, uploadedUrls))
+            if (!await MediaFiles.UploadAsync(_mediaUploadService, newImages, "reviews", uploadedUrls))
             {
-                await DeleteImageFilesAsync(uploadedUrls, $"Rollback of a failed review upload. {logContext}");
+                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. {logContext}");
                 return Result.Fail<ReviewResponse>(new Message(500, "Something went wrong, could not update review. Try again later."));
             }
 
@@ -263,14 +254,14 @@ public class ReviewService : IReviewService
                 request.Rating,
                 removedIdentifiers,
                 uploadedUrls,
-                MaxReviewImages,
+                ReviewLimits.Images,
                 DateTime.UtcNow);
 
             var updateResult = await _reviewRepository.UpdateReviewAsync(update, ctoken);
 
             if (!updateResult.IsSuccess)
             {
-                await DeleteImageFilesAsync(uploadedUrls, $"Rollback of a review update that could not be saved. {logContext}");
+                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a review update that could not be saved. {logContext}");
 
                 return Result.Fail<ReviewResponse>(updateResult.Status switch
                 {
@@ -282,7 +273,7 @@ public class ReviewService : IReviewService
 
             saved = true;
 
-            await DeleteImageFilesAsync(updateResult.Value.RemovedImageUrls, logContext);
+            await MediaFiles.DeleteAsync(_webDavService, _logger, updateResult.Value.RemovedImageUrls, logContext);
 
             return Result.Ok(_reviewResponseFactory.Create(updateResult.Value.Review));
         }
@@ -292,7 +283,7 @@ public class ReviewService : IReviewService
 
             // keep-comment: once saved, the new rows point at these files
             if (!saved && uploadedUrls.Count != 0)
-                await DeleteImageFilesAsync(uploadedUrls, $"Rollback of a failed review upload. {logContext}");
+                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. {logContext}");
 
             return Result.Fail<ReviewResponse>(UpdateFailed());
         }
@@ -310,7 +301,7 @@ public class ReviewService : IReviewService
 
     private static Message TooManyImages()
     {
-        return new Message(400, $"A review can have at most {MaxReviewImages} images.");
+        return new Message(400, $"A review can have at most {ReviewLimits.Images} images.");
     }
 
     private static Message AlreadyReviewed()
@@ -336,55 +327,6 @@ public class ReviewService : IReviewService
     private static Message DeleteFailed()
     {
         return new Message(500, "An error occurred while deleting the review.");
-    }
-
-    // Uploaded via the media upload service, which strips EXIF/GPS. keep-comment: privacy guarantee not visible here
-    // Each stored path is added to uploadedUrls as it lands, so the caller can roll back a partial upload. keep-comment: out-parameter contract
-    private async Task<bool> UploadImagesAsync(IFormFileCollection? images, List<string> uploadedUrls)
-    {
-        if (images == null)
-            return true;
-
-        foreach (var image in images)
-        {
-            var result = await _mediaUploadService.ProcessAndUploadAsync(
-                image.OpenReadStream(), "reviews", ImageProcessingOptions.StripMetadataOnly);
-
-            if (result.IsFailure || result.Value == null)
-                return false;
-
-            uploadedUrls.Add(result.Value.Path);
-        }
-
-        return true;
-    }
-
-    // Best-effort file removal: a leftover file is recoverable, so a WebDAV failure is logged
-    // rather than surfaced. Used both to roll back a half-finished upload and to clean up
-    // after rows that are already gone.
-    //
-    // A leftover file is only findable again through the log line, so the caller passes the
-    // identifiers that make it traceable; the calling method's name comes along on its own.
-    private async Task DeleteImageFilesAsync(
-        IEnumerable<string> urls,
-        string context,
-        [CallerMemberName] string operation = "")
-    {
-        foreach (var url in urls)
-        {
-            try
-            {
-                var result = await _webDavService.DeleteFileAsync(url);
-
-                // WebDAV answered, but refused: no exception to catch, so it is reported here
-                if (result.IsFailure)
-                    _logger.LogError("{Operation}: WebDAV refused to delete image {Url}. {Context}", operation, url, context);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "{Operation}: Failed to delete image {Url}. {Context}", operation, url, context);
-            }
-        }
     }
 
     public async Task<Result> DeleteReviewAsync(string reviewIdentifier, string userIdentifier, CancellationToken ctoken)
@@ -413,7 +355,7 @@ public class ReviewService : IReviewService
         if (!result.IsSuccess)
             return Result.Fail(DeleteFailed());
 
-        await DeleteImageFilesAsync(reviewImages, $"ReviewIdentifier: {reviewIdentifier}, UserIdentifier: {userIdentifier}");
+        await MediaFiles.DeleteAsync(_webDavService, _logger, reviewImages, $"ReviewIdentifier: {reviewIdentifier}, UserIdentifier: {userIdentifier}");
 
         return Result.Ok();
     }

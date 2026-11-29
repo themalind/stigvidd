@@ -3,7 +3,6 @@
 
 using Core.Telemetry;
 using System.Text;
-using OpenTelemetry;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;

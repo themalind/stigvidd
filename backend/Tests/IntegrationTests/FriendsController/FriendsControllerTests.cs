@@ -21,7 +21,6 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     private const string OtherAuthenticatedUser = "firebase-uid-12345"; // User 1: NaturElskaren
     private const string NotAuthenticatedUser = "not-a-valid-uid";
 
-    private const string VandrarVennenIdentifier = "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e";
     private const string NaturElskarenIdentifier = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
     private const string VandrarVennenNickName = "VandrarVennen";
     private const string NaturElskarenNickName = "NaturElskaren";

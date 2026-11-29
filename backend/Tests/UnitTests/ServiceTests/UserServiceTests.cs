@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Telemetry;
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Services;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Configuration;

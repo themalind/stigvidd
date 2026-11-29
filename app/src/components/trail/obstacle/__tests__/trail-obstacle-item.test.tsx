@@ -145,6 +145,29 @@ it("says the description is gone rather than leaving the field blank", async () 
   expect(screen.getByText("Beskrivningen är borttagen")).toBeTruthy();
 });
 
+const PHOTO = { identifier: "img-1", imageUrl: "https://media.stigvidd.se/obstacles/tree.jpg" };
+
+it("shows the photos beside the description", async () => {
+  await show(obstacle({ images: [PHOTO] }));
+
+  expect(screen.getByText("Ett träd ligger över spången.")).toBeTruthy();
+  expect(screen.getAllByTestId("image-strip-thumb")).toHaveLength(1);
+});
+
+it("shows only the photo when the reporter wrote no text", async () => {
+  await show(obstacle({ description: "", images: [PHOTO] }));
+
+  expect(screen.getAllByTestId("image-strip-thumb")).toHaveLength(1);
+  expect(screen.queryByText("Beskrivning")).toBeNull();
+  expect(screen.queryByText("Beskrivningen är borttagen")).toBeNull();
+});
+
+it("shows no photo strip for an obstacle from an API without images", async () => {
+  await show(obstacle({ images: undefined }));
+
+  expect(screen.queryByTestId("image-strip")).toBeNull();
+});
+
 it("falls back to the catch-all category for a type the app does not know", async () => {
   await show(obstacle({ issueType: "Meteorstrike" }));
 

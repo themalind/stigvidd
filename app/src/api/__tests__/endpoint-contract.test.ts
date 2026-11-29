@@ -169,6 +169,7 @@ const obstacleRequest = {
   incidentLongitude: 12.94,
   incidentLatitude: 57.72,
   clientRequestId: "11111111-1111-4111-8111-111111111111",
+  imageUris: [],
 };
 
 const createHikeRequest = {
@@ -346,7 +347,14 @@ const endpoints: Endpoint[] = [
     method: "POST",
     path: "/trailobstacles",
     auth: "required",
-    body: obstacleRequest,
+    body: {
+      description: "Nedfallet träd",
+      issueType: "Hinder",
+      trailIdentifier: "t1",
+      incidentLongitude: 12.94,
+      incidentLatitude: 57.72,
+      clientRequestId: "11111111-1111-4111-8111-111111111111",
+    },
   },
   {
     name: "updateTrailObstacle",
@@ -1114,6 +1122,44 @@ describe("endpoints that are not plain JSON", () => {
     expect(images).toHaveLength(1);
     expect((images[0] as File).uri).toBe("file:///cache/ny.jpg");
     expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  });
+
+  it("createTrailObstacle posts multipart with the fields, the location and one part per image", async () => {
+    const fetchMock = mockFetch(true);
+    await createTrailObstacle({ ...obstacleRequest, imageUris: ["file:///cache/tree.jpg"] });
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/trailobstacles\/with-images$/);
+    const init = fetchMock.mock.calls[0][1];
+    const body = init.body as unknown as RecordingFormData;
+    expect(body.parts).toEqual(
+      expect.arrayContaining([
+        ["trailIdentifier", "t1"],
+        ["description", "Nedfallet träd"],
+        ["issueType", "Hinder"],
+        ["clientRequestId", "11111111-1111-4111-8111-111111111111"],
+        ["incidentLatitude", "57.72"],
+        ["incidentLongitude", "12.94"],
+      ]),
+    );
+    const images = body.parts.filter(([key]) => key === "images").map(([, part]) => part);
+    expect(images).toHaveLength(1);
+    expect((images[0] as File).uri).toBe("file:///cache/tree.jpg");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  });
+
+  it("createTrailObstacle leaves the location out when none was attached", async () => {
+    const fetchMock = mockFetch(true);
+    await createTrailObstacle({
+      ...obstacleRequest,
+      incidentLatitude: null,
+      incidentLongitude: null,
+      imageUris: ["file:///cache/tree.jpg"],
+    });
+
+    const body = fetchMock.mock.calls[0][1].body as unknown as RecordingFormData;
+    const keys = body.parts.map(([key]) => key);
+    expect(keys).not.toContain("incidentLatitude");
+    expect(keys).not.toContain("incidentLongitude");
   });
 
   it("setEventImage posts the cover as one multipart image part", async () => {

@@ -1,8 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
@@ -33,10 +31,10 @@ public static class Utilities
     {
         var trails = GetSeedingTrails();
         var users = GetSeedingUsers(trails);
-        var reviews = GetSeedingReviews(trails, users);
+        var reviews = GetSeedingReviews();
         var hikes = GetSeedingHikes(users);
-        var obstacles = GetSeedingTrailObstacles(trails, users);
-        var solvedVotes = GetSeedingTrailObstacleSolvedVotes(obstacles, users);
+        var obstacles = GetSeedingTrailObstacles();
+        var solvedVotes = GetSeedingTrailObstacleSolvedVotes();
         var facilities = GetSeedingFacilities();
         var hikeShares = GetSeedingHikeShares();
         var friendRequests = GetSeedingFriendRequests();
@@ -414,7 +412,7 @@ public static class Utilities
         };
     }
 
-    public static List<Review> GetSeedingReviews(List<Trail> trails, List<User> users)
+    public static List<Review> GetSeedingReviews()
     {
         return new List<Review>
         {
@@ -531,7 +529,7 @@ public static class Utilities
         ];
     }
 
-    public static List<TrailObstacle> GetSeedingTrailObstacles(List<Trail> trails, List<User> users)
+    public static List<TrailObstacle> GetSeedingTrailObstacles()
     {
         return
         [
@@ -583,7 +581,7 @@ public static class Utilities
         ];
     }
 
-    public static List<TrailObstacleSolvedVote> GetSeedingTrailObstacleSolvedVotes(List<TrailObstacle> obstacles, List<User> users)
+    public static List<TrailObstacleSolvedVote> GetSeedingTrailObstacleSolvedVotes()
     {
         return
         [
@@ -748,6 +746,13 @@ public static class Utilities
             var cfg = new Mock<IConfiguration>();
             cfg.Setup(c => c["PresentableBaseUrl"]).Returns(PresentableBaseUrl);
             return new HikeResponseFactory(cfg.Object);
+        }
+
+        public static TrailObstaclesResponseFactory TrailObstaclesResponseFactory()
+        {
+            var cfg = new Mock<IConfiguration>();
+            cfg.Setup(c => c["PresentableBaseUrl"]).Returns(PresentableBaseUrl);
+            return new TrailObstaclesResponseFactory(cfg.Object);
         }
 
         public static ContentReportResponseFactory ContentReportResponseFactory()

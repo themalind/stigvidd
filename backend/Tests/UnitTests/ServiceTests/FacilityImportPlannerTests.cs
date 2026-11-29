@@ -3,7 +3,6 @@
 
 using System.Globalization;
 using AwesomeAssertions;
-using Core.Spatial;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using WebDataContracts.Enums;

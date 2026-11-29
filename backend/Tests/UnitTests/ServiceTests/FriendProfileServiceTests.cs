@@ -3,8 +3,6 @@
 
 using System.Linq.Expressions;
 using AwesomeAssertions;
-using Core.Interfaces.Repositories;
-using Core.Services;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Configuration;
 using Moq;

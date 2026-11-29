@@ -15,6 +15,7 @@ public class TrailObstacleResponse
     public DateTime CreatedAt { get; set; }
     public List<TrailObstacleSolvedVoteResponse>? SolvedVotes { get; set; }
     public int SolvedVoteCount { get; set; }
+    public required List<TrailObstacleImageResponse> Images { get; set; }
 
     public static TrailObstacleResponse Create(
         string identifier,
@@ -25,7 +26,8 @@ public class TrailObstacleResponse
         decimal? incidentLatitude,
         DateTime createdAt,
         List<TrailObstacleSolvedVoteResponse> solvedVotes,
-        int solvedVoteCount)
+        int solvedVoteCount,
+        List<TrailObstacleImageResponse> images)
     {
         return new TrailObstacleResponse
         {
@@ -37,7 +39,8 @@ public class TrailObstacleResponse
             IncidentLatitude = incidentLatitude,
             CreatedAt = createdAt,
             SolvedVotes = solvedVotes?.ToList(),
-            SolvedVoteCount = solvedVoteCount
+            SolvedVoteCount = solvedVoteCount,
+            Images = images,
         };
     }
 }
