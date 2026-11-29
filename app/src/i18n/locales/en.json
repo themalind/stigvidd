@@ -429,7 +429,6 @@
     "locating": "Getting your location…",
     "reportSuccess": "Saved! Thank you for reporting",
     "reportError": "Something went wrong, please try again later",
-    "descriptionRequired": "Provide a short description",
     "descriptionTooShort": "Description too short, minimum 15 characters",
     "categoryRequired": "Choose a category",
     "editTitle": "Edit obstacle",

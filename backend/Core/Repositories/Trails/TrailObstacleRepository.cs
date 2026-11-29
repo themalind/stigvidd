@@ -28,9 +28,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
         _solvedVotesToHide = int.TryParse(configuration["ObstacleRetention:SolvedVotesToHide"], out var votes) ? votes : DefaultSolvedVotesToHide;
     }
 
-    // Reports young enough and with too few solved votes to be resolved. No longer the exact
-    // opposite of ExpiredObstacles: this one also drops what moderation has hidden, while
-    // ExpiredObstacles deliberately sees everything so retention still clears hidden rows.
+    // keep-comment: unlike ExpiredObstacles, this also drops what moderation hid; retention must still see hidden rows
     private IQueryable<TrailObstacle> ActiveObstacles(StigViddDbContext context)
     {
         return context.TrailObstacles.Where(to =>
@@ -183,6 +181,68 @@ public class TrailObstacleRepository : ITrailObstacleRepository
         }
     }
 
+    public async Task<RepositoryResult<UpdatedTrailObstacle>> UpdateTrailObstacleWithImagesAsync(TrailObstacleUpdate update, CancellationToken ctoken)
+    {
+        try
+        {
+            using var context = await _context.CreateDbContextAsync(ctoken);
+            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+
+            await LockObstacleAsync(context, update.ObstacleId, ctoken);
+
+            var obstacle = await context.TrailObstacles
+                .Include(o => o.User)
+                .Include(o => o.SolvedVotes).ThenInclude(vote => vote.User)
+                .Include(o => o.Images)
+                .FirstOrDefaultAsync(o => o.Id == update.ObstacleId, ctoken);
+
+            if (obstacle is null)
+                return RepositoryResult<UpdatedTrailObstacle>.NotFound();
+
+            var currentImages = obstacle.Images;
+            var removedImages = currentImages
+                .Where(image => update.RemovedImageIdentifiers.Contains(image.Identifier))
+                .ToList();
+            var imageCountAfterEdit = currentImages.Count - removedImages.Count + update.AddedImageUrls.Count;
+
+            if (imageCountAfterEdit > update.MaxImages || (imageCountAfterEdit == 0 && update.Description.Length == 0))
+                return RepositoryResult<UpdatedTrailObstacle>.Conflict();
+
+            context.TrailObstacleImages.RemoveRange(removedImages);
+
+            foreach (var url in update.AddedImageUrls)
+            {
+                context.TrailObstacleImages.Add(new TrailObstacleImage { ImageUrl = url, TrailObstacle = obstacle });
+            }
+
+            obstacle.Description = update.Description;
+            obstacle.IssueType = update.IssueType;
+            obstacle.LastUpdatedAt = update.UpdatedAt;
+
+            await context.SaveChangesAsync(ctoken);
+            await transaction.CommitAsync(ctoken);
+
+            return RepositoryResult<UpdatedTrailObstacle>.Success(
+                new UpdatedTrailObstacle(obstacle, removedImages.Select(image => image.ImageUrl).ToList()));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "TrailObstacleRepository: UpdateTrailObstacleWithImagesAsync -> Something went wrong when updating obstacle {ObstacleId}.", update.ObstacleId);
+            return RepositoryResult<UpdatedTrailObstacle>.Error();
+        }
+    }
+
+    // keep-comment: takes the row lock, so two edits of one obstacle count its images one after the other
+    private static async Task LockObstacleAsync(StigViddDbContext context, int obstacleId, CancellationToken ctoken)
+    {
+        if (!context.Database.IsRelational())
+            return;
+
+        await context.TrailObstacles
+            .Where(o => o.Id == obstacleId)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.IssueType, o => o.IssueType), ctoken);
+    }
+
     public async Task<RepositoryResult<TrailObstacle>> GetTrailObstacleByIdentifierAndUserIdAsync(string obstacleIdentifier, int userId, CancellationToken ctoken)
     {
         try
@@ -279,7 +339,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             if (expired.Count == 0)
                 return RepositoryResult<ExpiredObstacles>.Success(new ExpiredObstacles(0, []));
 
-            // The obstacle FK is NoAction, so votes go first.
+            // keep-comment: the obstacle FK is NoAction, so votes go first
             context.TrailObstacleSolvedVotes.RemoveRange(expired.SelectMany(to => to.SolvedVotes));
             context.TrailObstacleImages.RemoveRange(expired.SelectMany(to => to.Images));
             context.TrailObstacles.RemoveRange(expired);

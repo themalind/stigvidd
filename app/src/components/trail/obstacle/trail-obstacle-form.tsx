@@ -12,13 +12,9 @@ import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import CountedTextInput from "@/components/form/counted-text-input";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import SelectInput from "@/components/form/select-input";
-import AddImages, { FormImage } from "@/components/media/add-images";
-import {
-  BORDER_RADIUS,
-  MAX_OBSTACLE_DESCRIPTION_LENGTH,
-  MAX_OBSTACLE_IMAGES,
-  MIN_OBSTACLE_DESCRIPTION_LENGTH,
-} from "@/constants/constants";
+import { BORDER_RADIUS, MAX_OBSTACLE_DESCRIPTION_LENGTH } from "@/constants/constants";
+import AddObstacleImages from "./add-obstacle-images";
+import { DESCRIPTION_OR_IMAGE, hasDescriptionOrImage, obstacleFields } from "./obstacle-fields";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { useRetryKey } from "@/hooks/useRetryKey";
 import { CreateTrailObstacleRequest } from "@/data/types";
@@ -41,28 +37,15 @@ import { ActivityIndicator, Button, Modal, Portal, Surface, Text, useTheme } fro
 import { z } from "zod";
 import { logger } from "../../../services/logger";
 
-const obstacleFields = z
-  .object({
-    description: z
-      .string()
-      .trim()
-      .max(MAX_OBSTACLE_DESCRIPTION_LENGTH, "obstacle.descriptionMax")
-      .refine(
-        (text) => text.length === 0 || text.length >= MIN_OBSTACLE_DESCRIPTION_LENGTH,
-        "obstacle.descriptionTooShort",
-      ),
-    images: z.array(z.custom<FormImage>()),
-    issueType: z.string().nonempty("obstacle.categoryRequired"),
+const newObstacleFields = obstacleFields
+  .extend({
     useLocation: z.boolean().optional(),
     incidentLatitude: z.number().nullable().optional(),
     incidentLongitude: z.number().nullable().optional(),
   })
-  .refine((fields) => fields.description.length > 0 || fields.images.length > 0, {
-    error: "obstacle.descriptionOrImageRequired",
-    path: ["description"],
-  });
+  .refine(hasDescriptionOrImage, DESCRIPTION_OR_IMAGE);
 
-type FormFields = z.infer<typeof obstacleFields>;
+type FormFields = z.infer<typeof newObstacleFields>;
 
 interface Props {
   trailIdentifier: string;
@@ -115,7 +98,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
     trigger,
     formState: { errors, isSubmitted },
   } = useForm<FormFields>({
-    resolver: zodResolver(obstacleFields),
+    resolver: zodResolver(newObstacleFields),
     defaultValues: {
       description: "",
       images: [],
@@ -274,16 +257,13 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
                   control={control}
                   name="images"
                   render={({ field: { onChange, value } }) => (
-                    <AddImages
+                    <AddObstacleImages
                       images={value}
                       onChange={(images) => {
                         onChange(images);
                         // keep-comment: the either-or error sits on description, which an images change does not revalidate
                         if (isSubmitted) void trigger("description");
                       }}
-                      max={MAX_OBSTACLE_IMAGES}
-                      emptyHint={t("obstacle.addImagesHint", { max: MAX_OBSTACLE_IMAGES })}
-                      pickErrorText={t("obstacle.addImageError")}
                     />
                   )}
                 />

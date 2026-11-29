@@ -158,6 +158,34 @@ public class TrailObstaclesController : StigViddController
 
     [Authorize]
     [HttpPut]
+    [Route("{trailObstacleIdentifier}/with-images")]
+    public async Task<ActionResult<TrailObstacleResponse>> UpdateTrailObstacleWithImages(
+        [FromRoute] string trailObstacleIdentifier,
+        [FromForm] UpdateTrailObstacleRequest request,
+        [FromForm] IFormFileCollection? images,
+        CancellationToken ctoken)
+    {
+        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
+
+        if (user is null)
+        {
+            return Unauthorized("User not found");
+        }
+
+        var result = await _obstaclesService.UpdateTrailObstacleWithImagesAsync(user.Identifier, trailObstacleIdentifier, request, images, ctoken);
+
+        if (!result.Success && result.Message != null)
+        {
+            _logger.LogInformation("UpdateTrailObstacleWithImages: Failed to update trail obstacle for user: {userIdentifier}", user.Identifier);
+            return ToActionResult(result.Message);
+        }
+
+        return Ok(result.Value);
+    }
+
+    // keep-comment: kept for app builds from before obstacle image editing
+    [Authorize]
+    [HttpPut]
     [Route("{trailObstacleIdentifier}")]
     public async Task<ActionResult> UpdateTrailObstacle(
         [FromRoute] string trailObstacleIdentifier,

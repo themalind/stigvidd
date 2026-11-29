@@ -236,7 +236,7 @@ export default function TrailObstacleItem({
         trailIdentifier={trailIdentifier}
         initialDescription={obstacle.description}
         initialIssueType={obstacle.issueType}
-        allowEmptyDescription={!description && images.length > 0}
+        initialImages={images}
       />
       <AlertDialog
         visible={showDeleteDialog}

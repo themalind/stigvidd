@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import AddReviewForm from "@/components/review/add/add-review-form";
-import type { FormImage } from "@/components/media/add-images";
+import type { FormImage } from "@/utils/image/form-images";
 import { Review } from "@/data/types";
 import { getByType } from "@/test/composites";
 import { settle } from "@/test/flush";

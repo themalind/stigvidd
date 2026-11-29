@@ -26,7 +26,7 @@ public class TrailObstaclesResponseFactory
         return Create(trailObstacle, []);
     }
 
-    private TrailObstacleResponse Create(TrailObstacle trailObstacle, int[] hiddenUserIds)
+    public TrailObstacleResponse Create(TrailObstacle trailObstacle, int[] hiddenUserIds)
     {
         return TrailObstacleResponse.Create(
             trailObstacle.Identifier,

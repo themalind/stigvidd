@@ -698,14 +698,34 @@ public class ReviewServiceTests
     }
 
     [Fact]
-    public async Task UpdateReview_RemovingAnImageOfAnotherReview_ReturnsBadRequest()
+    public async Task UpdateReview_RemovingAnImageThatIsNotTheReviews_SkipsItAndSaves()
     {
-        // Arrange
+        // Arrange: a resent edit names images the first attempt already removed.
         var repo = ReviewRepositoryWithStoredReview(Utilities.Stubs.Review(withImages: true));
-        var request = new UpdateReviewRequest { Rating = 3M, RemovedImageIdentifiers = ["img-of-someone-else"] };
+        ReviewUpdate? saved = null;
+        repo.Setup(r => r.UpdateReviewAsync(It.IsAny<ReviewUpdate>(), It.IsAny<CancellationToken>()))
+            .Callback((ReviewUpdate update, CancellationToken _) => saved = update)
+            .ReturnsAsync(RepositoryResult<UpdatedReview>.Success(new UpdatedReview(Utilities.Stubs.Review(), [])));
+        var request = new UpdateReviewRequest { Rating = 3M, RemovedImageIdentifiers = ["already-gone"] };
 
         // Act
         var result = await Build(repo).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, request, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Success.Should().BeTrue();
+        saved.Should().NotBeNull();
+        saved.RemovedImageIdentifiers.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateReview_UnknownRemovalIds_DoNotMakeRoomForMoreImages()
+    {
+        // Arrange: ids that remove nothing must not count against the image limit.
+        var repo = ReviewRepositoryWithStoredReview(Utilities.Stubs.Review(withImages: true));
+        var request = new UpdateReviewRequest { Rating = 3M, RemovedImageIdentifiers = ["x", "y", "z"] };
+
+        // Act
+        var result = await Build(repo).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, request, Images(ReviewLimits.Images), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();

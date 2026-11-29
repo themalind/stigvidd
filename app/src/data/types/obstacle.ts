@@ -6,8 +6,10 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 export interface UpdateTrailObstacleRequest {
-  description?: string;
-  issueType?: string;
+  description: string;
+  issueType: string;
+  removedImageIdentifiers: string[];
+  newImageUris: string[];
 }
 
 export interface CreateTrailObstacleRequest {

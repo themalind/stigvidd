@@ -9,7 +9,7 @@ import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import CountedTextInput from "@/components/form/counted-text-input";
 import InfoHeading from "@/components/layout/info-heading";
-import { FormImage } from "@/components/media/add-images";
+import { imageEdit, newImageUris, storedFormImages } from "@/utils/image/form-images";
 import { asTranslationKey } from "@/i18n";
 import { BORDER_RADIUS, MAX_REVIEW_IMAGES, MAX_REVIEW_LENGTH } from "@/constants/constants";
 import { Review } from "@/data/types";
@@ -44,18 +44,10 @@ const newReviewForm = z.object({
 
 type FormFields = z.infer<typeof newReviewForm>;
 
-function storedImages(review: Review | undefined): FormImage[] {
-  return (review?.reviewImages ?? []).map((image) => ({
-    kind: "stored",
-    identifier: image.identifier,
-    uri: image.imageUrl,
-  }));
-}
-
 export default function AddReviewForm({ trailIdentifier, review, onSuccess }: ReviewFormProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const [images, setImages] = useState(() => storedImages(review));
+  const [images, setImages] = useState(() => storedFormImages(review?.reviewImages));
   const setError = useSetAtom(showErrorAtom);
   const createReviewMutation = useCreateReview(onSuccess);
   const updateReviewMutation = useUpdateReview(onSuccess);
@@ -83,19 +75,12 @@ export default function AddReviewForm({ trailIdentifier, review, onSuccess }: Re
       return;
     }
 
-    const newImageUris = images.flatMap((image) => (image.kind === "new" ? [image.uri] : []));
-
     if (review) {
-      const keptIdentifiers = new Set(images.flatMap((image) => (image.kind === "stored" ? [image.identifier] : [])));
-
       updateReviewMutation.mutate({
         reviewIdentifier: review.identifier,
         review: data.trailReview ?? "",
         rating: data.rating,
-        removedImageIdentifiers: (review.reviewImages ?? [])
-          .map((image) => image.identifier)
-          .filter((identifier) => !keptIdentifiers.has(identifier)),
-        newImageUris,
+        ...imageEdit(review.reviewImages, images),
       });
       return;
     }
@@ -104,7 +89,7 @@ export default function AddReviewForm({ trailIdentifier, review, onSuccess }: Re
       trailIdentifier: data.trailIdentifier,
       review: data.trailReview ?? "",
       rating: data.rating,
-      imageUris: newImageUris,
+      imageUris: newImageUris(images),
     });
   };
 

@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
-import type { FormImage } from "@/components/media/add-images";
+import type { FormImage } from "@/utils/image/form-images";
 import AddReviewImages from "@/components/review/add/add-review-images";
 import { getAllByType } from "@/test/composites";
 import { settle } from "@/test/flush";

@@ -358,7 +358,13 @@ const endpoints: Endpoint[] = [
   },
   {
     name: "updateTrailObstacle",
-    call: () => updateTrailObstacle("o1", { description: "Röjt", issueType: "Hinder" }),
+    call: () =>
+      updateTrailObstacle("o1", {
+        description: "Röjt",
+        issueType: "Hinder",
+        removedImageIdentifiers: [],
+        newImageUris: [],
+      }),
     method: "PUT",
     path: "/trailobstacles/o1",
     auth: "required",
@@ -1145,6 +1151,44 @@ describe("endpoints that are not plain JSON", () => {
     expect(images).toHaveLength(1);
     expect((images[0] as File).uri).toBe("file:///cache/tree.jpg");
     expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  });
+
+  it("updateTrailObstacle puts multipart to the photo route when the photos change", async () => {
+    const fetchMock = mockFetch(true, 200, {});
+    await updateTrailObstacle("o1", {
+      description: "Röjt",
+      issueType: "Hinder",
+      removedImageIdentifiers: ["img-1"],
+      newImageUris: ["file:///cache/ny.jpg"],
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/trailobstacles\/o1\/with-images$/);
+    const init = fetchMock.mock.calls[0][1];
+    expect(init.method).toBe("PUT");
+    const body = init.body as unknown as RecordingFormData;
+    expect(body.parts).toEqual(
+      expect.arrayContaining([
+        ["description", "Röjt"],
+        ["issueType", "Hinder"],
+        ["removedImageIdentifiers", "img-1"],
+      ]),
+    );
+    const images = body.parts.filter(([key]) => key === "images").map(([, part]) => part);
+    expect(images).toHaveLength(1);
+    expect((images[0] as File).uri).toBe("file:///cache/ny.jpg");
+  });
+
+  // keep-comment: the JSON route keeps the stored text when none is sent, so clearing it needs the photo route
+  it("updateTrailObstacle takes the photo route to clear the text", async () => {
+    const fetchMock = mockFetch(true, 200, {});
+    await updateTrailObstacle("o1", {
+      description: "",
+      issueType: "Hinder",
+      removedImageIdentifiers: [],
+      newImageUris: [],
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/trailobstacles\/o1\/with-images$/);
   });
 
   it("createTrailObstacle leaves the location out when none was attached", async () => {

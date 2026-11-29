@@ -232,10 +232,11 @@ public class ReviewService : IReviewService
                 return Result.Fail<ReviewResponse>(ReviewNotFound());
 
             var currentImages = reviewResult.Value.ReviewImages ?? [];
-            var removedIdentifiers = (request.RemovedImageIdentifiers ?? []).ToHashSet();
-
-            if (!removedIdentifiers.All(identifier => currentImages.Any(image => image.Identifier == identifier)))
-                return Result.Fail<ReviewResponse>(new Message(400, "An image to remove does not belong to this review."));
+            // keep-comment: an id that is not one of this review's images is skipped, so a resent edit whose removals already went through still saves
+            var removedIdentifiers = currentImages
+                .Select(image => image.Identifier)
+                .Intersect(request.RemovedImageIdentifiers ?? [])
+                .ToHashSet();
 
             var imageCountAfterEdit = currentImages.Count - removedIdentifiers.Count + (newImages?.Count ?? 0);
 

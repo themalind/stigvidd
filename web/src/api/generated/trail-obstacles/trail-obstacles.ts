@@ -28,6 +28,7 @@ import type {
   TrailObstacleResponse,
   TrailObstacleUpdateRequest,
   TrailObstaclesCreateTrailObstacleWithImagesBody,
+  TrailObstaclesUpdateTrailObstacleWithImagesBody,
 } from "../model";
 
 import { customFetch } from "../../mutator";
@@ -865,6 +866,135 @@ export const useTrailObstaclesDeleteSolvedVoteByUserIdentifier = <TError = unkno
   TContext
 > => {
   return useMutation(getTrailObstaclesDeleteSolvedVoteByUserIdentifierMutationOptions(options), queryClient);
+};
+export const getTrailObstaclesUpdateTrailObstacleWithImagesUrl = (trailObstacleIdentifier: string) => {
+  return `/api/v1/TrailObstacles/${trailObstacleIdentifier}/with-images`;
+};
+
+export const trailObstaclesUpdateTrailObstacleWithImages = async (
+  trailObstacleIdentifier: string,
+  trailObstaclesUpdateTrailObstacleWithImagesBody?: TrailObstaclesUpdateTrailObstacleWithImagesBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TrailObstacleResponse> => {
+  const formData =
+    trailObstaclesUpdateTrailObstacleWithImagesBody === undefined
+      ? undefined
+      : (() => {
+          const formData = new FormData();
+          if (
+            trailObstaclesUpdateTrailObstacleWithImagesBody?.Description !== undefined &&
+            trailObstaclesUpdateTrailObstacleWithImagesBody.Description !== null
+          ) {
+            formData.append(`Description`, trailObstaclesUpdateTrailObstacleWithImagesBody.Description);
+          }
+          if (
+            trailObstaclesUpdateTrailObstacleWithImagesBody?.IssueType !== undefined &&
+            trailObstaclesUpdateTrailObstacleWithImagesBody.IssueType !== null
+          ) {
+            formData.append(`IssueType`, trailObstaclesUpdateTrailObstacleWithImagesBody.IssueType);
+          }
+          if (
+            trailObstaclesUpdateTrailObstacleWithImagesBody?.RemovedImageIdentifiers !== undefined &&
+            trailObstaclesUpdateTrailObstacleWithImagesBody.RemovedImageIdentifiers !== null
+          ) {
+            trailObstaclesUpdateTrailObstacleWithImagesBody?.RemovedImageIdentifiers.forEach((value) =>
+              formData.append(`RemovedImageIdentifiers`, value),
+            );
+          }
+          if (
+            trailObstaclesUpdateTrailObstacleWithImagesBody?.images !== undefined &&
+            trailObstaclesUpdateTrailObstacleWithImagesBody.images !== null
+          ) {
+            trailObstaclesUpdateTrailObstacleWithImagesBody?.images.forEach((value) =>
+              formData.append(`images`, value),
+            );
+          }
+          return formData;
+        })();
+
+  const requestInit: { body?: unknown } & NonNullable<Parameters<typeof customFetch>[1]> = {
+    ...options,
+    method: "PUT",
+  };
+  if (formData === undefined) {
+    delete requestInit.body;
+  } else {
+    requestInit.body = formData;
+  }
+  return customFetch<TrailObstacleResponse>(
+    getTrailObstaclesUpdateTrailObstacleWithImagesUrl(trailObstacleIdentifier),
+    requestInit,
+  );
+};
+
+export const getTrailObstaclesUpdateTrailObstacleWithImagesMutationKey = () =>
+  ["trailObstaclesUpdateTrailObstacleWithImages"] as const;
+
+export const getTrailObstaclesUpdateTrailObstacleWithImagesMutationOptions = <
+  TError = unknown,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof trailObstaclesUpdateTrailObstacleWithImages>>,
+    TError,
+    TrailObstaclesUpdateTrailObstacleWithImagesMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof trailObstaclesUpdateTrailObstacleWithImages>>,
+  TError,
+  TrailObstaclesUpdateTrailObstacleWithImagesMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTrailObstaclesUpdateTrailObstacleWithImagesMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof trailObstaclesUpdateTrailObstacleWithImages>>,
+    TrailObstaclesUpdateTrailObstacleWithImagesMutationVariables
+  > = (props) => {
+    const { trailObstacleIdentifier, data } = props ?? {};
+
+    return trailObstaclesUpdateTrailObstacleWithImages(trailObstacleIdentifier, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type TrailObstaclesUpdateTrailObstacleWithImagesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof trailObstaclesUpdateTrailObstacleWithImages>>
+>;
+export type TrailObstaclesUpdateTrailObstacleWithImagesMutationBody =
+  TrailObstaclesUpdateTrailObstacleWithImagesBody | undefined;
+export type TrailObstaclesUpdateTrailObstacleWithImagesMutationError = unknown;
+export type TrailObstaclesUpdateTrailObstacleWithImagesMutationVariables = {
+  trailObstacleIdentifier: string;
+  data?: TrailObstaclesUpdateTrailObstacleWithImagesBody;
+};
+
+export const useTrailObstaclesUpdateTrailObstacleWithImages = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof trailObstaclesUpdateTrailObstacleWithImages>>,
+      TError,
+      TrailObstaclesUpdateTrailObstacleWithImagesMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof trailObstaclesUpdateTrailObstacleWithImages>>,
+  TError,
+  TrailObstaclesUpdateTrailObstacleWithImagesMutationVariables,
+  TContext
+> => {
+  return useMutation(getTrailObstaclesUpdateTrailObstacleWithImagesMutationOptions(options), queryClient);
 };
 export const getTrailObstaclesUpdateTrailObstacleUrl = (trailObstacleIdentifier: string) => {
   return `/api/v1/TrailObstacles/${trailObstacleIdentifier}`;

@@ -10,9 +10,12 @@ import { asTranslationKey } from "@/i18n";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import CountedTextInput from "@/components/form/counted-text-input";
 import SelectInput from "@/components/form/select-input";
-import { BORDER_RADIUS, MAX_OBSTACLE_DESCRIPTION_LENGTH, MIN_OBSTACLE_DESCRIPTION_LENGTH } from "@/constants/constants";
+import { imageEdit, storedFormImages } from "@/utils/image/form-images";
+import { BORDER_RADIUS, MAX_OBSTACLE_DESCRIPTION_LENGTH } from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
-import { TrailObstacle, UpdateTrailObstacleRequest } from "@/data/types";
+import { TrailObstacle, TrailObstacleImage, UpdateTrailObstacleRequest } from "@/data/types";
+import AddObstacleImages from "./add-obstacle-images";
+import { DESCRIPTION_OR_IMAGE, hasDescriptionOrImage, obstacleFields } from "./obstacle-fields";
 import issueTypeParser from "@/components/trail/issue-type-parser";
 import { MaterialIcons } from "@expo/vector-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,32 +30,16 @@ import { Button, Modal, Portal, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-// keep-comment: an obstacle reported with only a photo may stay without text; the API keeps the text when none is sent
-function updateObstacleFields(allowEmptyDescription: boolean) {
-  return z.object({
-    description: z
-      .string({ error: "obstacle.descriptionRequired" })
-      .trim()
-      .max(MAX_OBSTACLE_DESCRIPTION_LENGTH, "obstacle.descriptionMax")
-      .refine((text) => text.length > 0 || allowEmptyDescription, "obstacle.descriptionRequired")
-      .refine(
-        (text) => text.length === 0 || text.length >= MIN_OBSTACLE_DESCRIPTION_LENGTH,
-        "obstacle.descriptionTooShort",
-      ),
-    issueType: z.string().nonempty("obstacle.categoryRequired"),
-  });
-}
+const updateObstacleFields = obstacleFields.refine(hasDescriptionOrImage, DESCRIPTION_OR_IMAGE);
 
-type FormFields = z.infer<ReturnType<typeof updateObstacleFields>>;
+type FormFields = z.infer<typeof updateObstacleFields>;
 
 const { width } = Dimensions.get("screen");
 
+const NO_IMAGES: TrailObstacleImage[] = [];
+
 function withEdit(obstacle: TrailObstacle, edit: UpdateTrailObstacleRequest): TrailObstacle {
-  return {
-    ...obstacle,
-    description: edit.description ?? obstacle.description,
-    issueType: edit.issueType ?? obstacle.issueType,
-  };
+  return { ...obstacle, description: edit.description, issueType: edit.issueType };
 }
 
 interface Props {
@@ -60,7 +47,7 @@ interface Props {
   trailIdentifier: string;
   initialDescription: string;
   initialIssueType: string;
-  allowEmptyDescription?: boolean;
+  initialImages?: TrailObstacleImage[];
   visible: boolean;
   onDismiss: () => void;
 }
@@ -70,7 +57,7 @@ export default function TrailObstacleUpdateForm({
   trailIdentifier,
   initialDescription,
   initialIssueType,
-  allowEmptyDescription = false,
+  initialImages = NO_IMAGES,
   visible,
   onDismiss,
 }: Props) {
@@ -89,10 +76,10 @@ export default function TrailObstacleUpdateForm({
 
   const { mutate, isPending } = useMutation({
     mutationFn: (request: UpdateTrailObstacleRequest) => updateTrailObstacle(obstacleIdentifier, request),
-    onSuccess: (_, request) => {
-      // keep-comment: written before the refetch, so a form reopened before it lands starts from the saved text
+    onSuccess: (updated, request) => {
+      // keep-comment: written before the refetch, so a form reopened before it lands starts from the saved text and photos
       queryClient.setQueriesData<TrailObstacle[]>({ queryKey: ["obstacles", trailIdentifier] }, (obstacles) =>
-        obstacles?.map((o) => (o.identifier === obstacleIdentifier ? withEdit(o, request) : o)),
+        obstacles?.map((o) => (o.identifier === obstacleIdentifier ? (updated ?? withEdit(o, request)) : o)),
       );
       void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] });
       onDismiss();
@@ -107,11 +94,13 @@ export default function TrailObstacleUpdateForm({
     control,
     handleSubmit,
     reset,
-    formState: { errors },
+    trigger,
+    formState: { errors, isSubmitted },
   } = useForm<FormFields>({
-    resolver: zodResolver(updateObstacleFields(allowEmptyDescription)),
+    resolver: zodResolver(updateObstacleFields),
     defaultValues: {
       description: initialDescription,
+      images: storedFormImages(initialImages),
       issueType: initialIssueType,
     },
   });
@@ -120,13 +109,22 @@ export default function TrailObstacleUpdateForm({
   // keep-comment: only on opening, so a refetch while the form is open does not wipe what is being typed
   // keep-comment: a layout effect, so the first frame of the opened form already holds the current text
   const wasVisible = useRef(visible);
+  // keep-comment: removals are what left the form since opening, so a photo a refetch added meanwhile is not taken away
+  const openedWithImages = useRef(initialImages);
   useLayoutEffect(() => {
-    if (visible && !wasVisible.current) reset({ description: initialDescription, issueType: initialIssueType });
+    if (visible && !wasVisible.current) {
+      openedWithImages.current = initialImages;
+      reset({ description: initialDescription, images: storedFormImages(initialImages), issueType: initialIssueType });
+    }
     wasVisible.current = visible;
-  }, [visible, initialDescription, initialIssueType, reset]);
+  }, [visible, initialDescription, initialImages, initialIssueType, reset]);
 
   const onSubmit: SubmitHandler<FormFields> = (data) => {
-    mutate({ description: data.description || undefined, issueType: data.issueType });
+    mutate({
+      description: data.description,
+      issueType: data.issueType,
+      ...imageEdit(openedWithImages.current, data.images),
+    });
   };
 
   return (
@@ -203,6 +201,24 @@ export default function TrailObstacleUpdateForm({
                   {errors.description.message ? t(asTranslationKey(errors.description.message)) : ""}
                 </Text>
               )}
+            </View>
+
+            <View style={s.fieldGroup}>
+              <Text style={[s.fieldLabel, { color: theme.colors.onSurfaceVariant }]}>{t("obstacle.imagesLabel")}</Text>
+              <Controller
+                control={control}
+                name="images"
+                render={({ field: { onChange, value } }) => (
+                  <AddObstacleImages
+                    images={value}
+                    onChange={(images) => {
+                      onChange(images);
+                      // keep-comment: the either-or error sits on description, which an images change does not revalidate
+                      if (isSubmitted) void trigger("description");
+                    }}
+                  />
+                )}
+              />
             </View>
           </ScrollView>
 

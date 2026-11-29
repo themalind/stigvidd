@@ -588,4 +588,94 @@ public class TrailObstacleRepositoryTests : TestBase
         before.Value.Should().NotBeNull();
         untouched.Value.Description.Should().Be(before.Value.Description);
     }
+
+    private static IDbContextFactory<StigViddDbContext> CreateFactoryWithObstacle2Images(params string[] identifiers)
+    {
+        return CreateSeededFactory(db =>
+        {
+            foreach (var identifier in identifiers)
+            {
+                db.TrailObstacleImages.Add(new TrailObstacleImage { Identifier = identifier, ImageUrl = $"obstacles/{identifier}.jpg", TrailObstacleId = ObstacleId2 });
+            }
+        });
+    }
+
+    private static TrailObstacleUpdate EditOfObstacle2(string description, string[] removed, string[] added)
+    {
+        return new TrailObstacleUpdate(ObstacleId2, description, TrailIssueType.Flooding, removed, added, 3, new DateTime(2026, 11, 29, 10, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task UpdateWithImages_SavesFieldsAndSwapsImages()
+    {
+        // Arrange
+        var factory = CreateFactoryWithObstacle2Images("img-a", "img-b");
+
+        // Act
+        var result = await BuildRepo(factory).UpdateTrailObstacleWithImagesAsync(
+            EditOfObstacle2("Ny text om hindret", ["img-a"], ["obstacles/new.jpg"]), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.RemovedImageUrls.Should().Equal("obstacles/img-a.jpg");
+
+        await using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        var stored = await context.TrailObstacles.Include(o => o.Images).SingleAsync(o => o.Id == ObstacleId2, TestContext.Current.CancellationToken);
+        stored.Description.Should().Be("Ny text om hindret");
+        stored.IssueType.Should().Be(TrailIssueType.Flooding);
+        stored.LastUpdatedAt.Should().Be(new DateTime(2026, 11, 29, 10, 0, 0, DateTimeKind.Utc));
+        stored.Images.Select(i => i.ImageUrl).Should().BeEquivalentTo(["obstacles/img-b.jpg", "obstacles/new.jpg"]);
+    }
+
+    [Fact]
+    public async Task UpdateWithImages_PastTheImageLimit_ReturnsConflictAndSavesNothing()
+    {
+        // Arrange
+        var factory = CreateFactoryWithObstacle2Images("img-a", "img-b");
+
+        // Act
+        var result = await BuildRepo(factory).UpdateTrailObstacleWithImagesAsync(
+            EditOfObstacle2("Ny text om hindret", [], ["obstacles/x.jpg", "obstacles/y.jpg"]), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Status.Should().Be(RepositoryResultStatus.Conflict);
+
+        await using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        (await context.TrailObstacleImages.CountAsync(i => i.TrailObstacleId == ObstacleId2, TestContext.Current.CancellationToken)).Should().Be(2);
+        (await context.TrailObstacles.SingleAsync(o => o.Id == ObstacleId2, TestContext.Current.CancellationToken)).Description.Should().NotBe("Ny text om hindret");
+    }
+
+    [Fact]
+    public async Task UpdateWithImages_LeavingNeitherTextNorImage_ReturnsConflict()
+    {
+        // Arrange
+        var factory = CreateFactoryWithObstacle2Images("img-a");
+
+        // Act
+        var result = await BuildRepo(factory).UpdateTrailObstacleWithImagesAsync(
+            EditOfObstacle2("", ["img-a"], []), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Status.Should().Be(RepositoryResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task UpdateWithImages_WhenTheObstacleIsHidden_ReturnsNotFoundAndLeavesItUnchanged()
+    {
+        // Arrange
+        var factory = CreateSeededFactory(db =>
+            db.TrailObstacles.Local.Single(o => o.Id == ObstacleId2).ModerationState = ModerationState.HiddenPendingReview);
+
+        // Act
+        var result = await BuildRepo(factory).UpdateTrailObstacleWithImagesAsync(
+            EditOfObstacle2("Försöker kringgå", [], []), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Status.Should().Be(RepositoryResultStatus.NotFound);
+
+        await using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        var stored = await context.TrailObstacles.IgnoreQueryFilters().SingleAsync(o => o.Id == ObstacleId2, TestContext.Current.CancellationToken);
+        stored.Description.Should().NotBe("Försöker kringgå");
+    }
 }

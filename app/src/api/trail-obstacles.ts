@@ -78,18 +78,43 @@ export async function createTrailObstacle(request: CreateTrailObstacleRequest): 
   return { success: true };
 }
 
+// keep-comment: resolves to null on the JSON route, which answers without a body
 export async function updateTrailObstacle(
   obstacleIdentifier: string,
   request: UpdateTrailObstacleRequest,
-): Promise<{ success: boolean }> {
-  await send({
+): Promise<TrailObstacle | null> {
+  // keep-comment: an edit that keeps the photos and the text uses the original JSON route, which an API deployed before photo editing also has
+  if (request.removedImageIdentifiers.length === 0 && request.newImageUris.length === 0 && request.description) {
+    await send({
+      name: "updateTrailObstacle",
+      method: "PUT",
+      path: `/trailobstacles/${obstacleIdentifier}`,
+      endpoint: "/trailobstacles/{param}",
+      body: { description: request.description, issueType: request.issueType },
+    });
+    return null;
+  }
+
+  const form = new FormData();
+
+  request.newImageUris.forEach((uri) => {
+    form.append("images", imageFormPart(uri));
+  });
+
+  request.removedImageIdentifiers.forEach((identifier) => {
+    form.append("removedImageIdentifiers", identifier);
+  });
+
+  form.append("description", request.description);
+  form.append("issueType", request.issueType);
+
+  return sendForJson({
     name: "updateTrailObstacle",
     method: "PUT",
-    path: `/trailobstacles/${obstacleIdentifier}`,
-    endpoint: "/trailobstacles/{param}",
-    body: request,
+    path: `/trailobstacles/${obstacleIdentifier}/with-images`,
+    endpoint: "/trailobstacles/{param}/with-images",
+    form,
   });
-  return { success: true };
 }
 
 export function getObstacleIssueTypes(): Promise<string[]> {

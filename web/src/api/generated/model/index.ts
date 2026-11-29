@@ -211,6 +211,7 @@ export * from "./trailObstacleRequest";
 export * from "./trailObstacleResponse";
 export * from "./trailObstaclesCreateTrailObstacleWithImagesBody";
 export * from "./trailObstacleSolvedVoteResponse";
+export * from "./trailObstaclesUpdateTrailObstacleWithImagesBody";
 export * from "./trailObstacleUpdateRequest";
 export * from "./trailOverviewResponse";
 export * from "./trailResponse";

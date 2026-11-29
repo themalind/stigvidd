@@ -601,24 +601,22 @@ public class TrailObstaclesServiceTests
     }
 
     [Fact]
-    public async Task UpdateTrailObstacle_WithUnknownIssueType_DoesNotChangeIssueType()
+    public async Task UpdateTrailObstacle_WithUnknownIssueType_ReturnsBadRequestAndSavesNothing()
     {
         // Arrange
-        var obstacle = Utilities.Stubs.Obstacle(); // IssueType = FallenTree
-        TrailObstacle? captured = null;
+        var obstacle = Utilities.Stubs.Obstacle();
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.GetTrailObstacleByIdentifierAndUserIdAsync(Utilities.Identifiers.Obstacle1, UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(obstacle));
-        repo.Setup(r => r.UpdateTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
-            .Callback<TrailObstacle, CancellationToken>((obs, _) => captured = obs)
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(obstacle));
 
         // Act
-        await Build(repo).UpdateTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, "New desc", "TotallyUnknown", TestContext.Current.CancellationToken);
+        var result = await Build(repo).UpdateTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, "New desc", "TotallyUnknown", TestContext.Current.CancellationToken);
 
         // Assert
-        captured.Should().NotBeNull();
-        captured.IssueType.Should().Be(TrailIssueType.FallenTree);
+        result.Success.Should().BeFalse();
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(400);
+        repo.Verify(r => r.UpdateTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

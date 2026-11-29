@@ -10,10 +10,7 @@ import ImageStrip from "@/components/media/image-strip";
 import { pickImages } from "@/utils/image/pick-images";
 import { useSetAtom } from "jotai";
 import { useRef } from "react";
-
-// keep-comment: localId tells apart two picks of the same photo, which share a uri
-export type FormImage =
-  { kind: "stored"; identifier: string; uri: string } | { kind: "new"; localId: number; uri: string };
+import type { FormImage } from "@/utils/image/form-images";
 
 interface Props {
   images: FormImage[];
