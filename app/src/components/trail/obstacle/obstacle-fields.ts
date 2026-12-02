@@ -22,6 +22,8 @@ export const obstacleFields = z.object({
   issueType: z.string().nonempty("obstacle.categoryRequired"),
 });
 
+export type ObstacleFieldValues = z.infer<typeof obstacleFields>;
+
 export function hasDescriptionOrImage(fields: { description: string; images: FormImage[] }) {
   return fields.description.length > 0 || fields.images.length > 0;
 }

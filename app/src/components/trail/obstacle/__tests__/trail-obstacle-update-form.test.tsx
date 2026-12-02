@@ -55,7 +55,7 @@ async function show(
 }
 
 async function write(text: string) {
-  await fireEvent.changeText(screen.getByTestId("obstacle-update-description"), text);
+  await fireEvent.changeText(screen.getByTestId("obstacle-description"), text);
   await settle();
 }
 
@@ -66,17 +66,22 @@ async function save() {
 
 // Android renders pickable rows; iOS renders a native wheel no query can reach. See
 // docs/notes/app-component-testing-what-layout-can-be-asserted.md.
-async function pickCategory(label: string) {
+// keep-comment: set before the render, since the compiled picker keeps the branch it first rendered
+async function onAndroid(run: () => Promise<void>) {
   const original = Platform.OS;
   Platform.OS = "android";
   try {
-    await fireEvent.press(screen.getByText("Nedfallet träd"));
-    await settle();
-    await fireEvent.press(screen.getByText(label));
-    await settle();
+    await run();
   } finally {
     Platform.OS = original;
   }
+}
+
+async function pickCategory(label: string) {
+  await fireEvent.press(screen.getByText("Nedfallet träd"));
+  await settle();
+  await fireEvent.press(screen.getByText(label));
+  await settle();
 }
 
 beforeEach(() => {
@@ -107,7 +112,7 @@ it("opens on the saved text after an earlier edit, not on what it first mounted 
   await rerender(form({ visible: true, initialDescription: "Två granar ligger över spången" }));
   await settle();
 
-  expect(screen.getByTestId("obstacle-update-description").props.value).toBe("Två granar ligger över spången");
+  expect(screen.getByTestId("obstacle-description").props.value).toBe("Två granar ligger över spången");
 });
 
 it("keeps what is being typed when the report is refetched while the form is open", async () => {
@@ -117,7 +122,7 @@ it("keeps what is being typed when the report is refetched while the form is ope
   await rerender(form({ visible: true, initialDescription: "Någon annans nya text om spången" }));
   await settle();
 
-  expect(screen.getByTestId("obstacle-update-description").props.value).toBe("Mitt eget tillägg om spången");
+  expect(screen.getByTestId("obstacle-description").props.value).toBe("Mitt eget tillägg om spången");
 });
 
 // keep-comment: the form never showed a photo added by a refetch, so saving must not send it as removed
@@ -143,7 +148,7 @@ it("opens on what the report says today, rather than an empty form", async () =>
   await show();
 
   expect(screen.getByText("Redigera hinder")).toBeTruthy();
-  expect(screen.getByTestId("obstacle-update-description").props.value).toBe(DESCRIPTION);
+  expect(screen.getByTestId("obstacle-description").props.value).toBe(DESCRIPTION);
   expect(screen.getByText("Nedfallet träd")).toBeTruthy();
 });
 
@@ -197,10 +202,12 @@ it("writes the saved edit into the trail's cached obstacles before the refetch l
 });
 
 it("saves the category the reporter picked instead of the one it opened with", async () => {
-  await show();
+  await onAndroid(async () => {
+    await show();
 
-  await pickCategory("Lerigt");
-  await save();
+    await pickCategory("Lerigt");
+    await save();
+  });
 
   expect(mockUpdate).toHaveBeenCalledWith(OBSTACLE_ID, {
     description: DESCRIPTION,
@@ -318,7 +325,7 @@ it("still refuses a too short text on a photo-only obstacle", async () => {
 it("stops the description at the length the backend accepts", async () => {
   await show();
 
-  expect(screen.getByTestId("obstacle-update-description").props.maxLength).toBe(500);
+  expect(screen.getByTestId("obstacle-description").props.maxLength).toBe(500);
 });
 
 it("closes and says so once the change is saved", async () => {

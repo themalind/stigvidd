@@ -40,7 +40,7 @@ jest.mock("expo-linking", () => ({
 const mockPickImages = jest.fn();
 jest.mock("@/utils/image/pick-images", () => ({ pickImages: (...args: unknown[]) => mockPickImages(...args) }));
 
-// ON_TRAIL is a few metres off the trail and OFF_TRAIL far away, either side of isNearTrail's 500 m.
+// keep-comment: ON_TRAIL is a few metres off the trail and OFF_TRAIL far away, either side of isNearTrail's 500 m.
 const TRAIL = [
   { latitude: 57.72, longitude: 12.94 },
   { latitude: 57.73, longitude: 12.95 },
@@ -59,7 +59,7 @@ async function settle() {
   await act(async () => {});
 }
 
-// The location switch needs the trail geometry, which is a second query resolving after the first flush.
+// keep-comment: the location switch needs the trail geometry, which is a second query resolving after the first flush.
 async function showLoaded() {
   const rendered = await show();
   await waitFor(() => expect(mockCoordinates).toHaveBeenCalled());
@@ -72,8 +72,8 @@ function position(coords: { latitude: number; longitude: number }) {
   return { coords: { ...coords, accuracy: 5 } };
 }
 
-// Every interaction is flushed before the next: a queried element carries the closure of its own
-// render, so a switch pressed before the re-render commits still sees the geometry as unloaded.
+// keep-comment: every interaction is flushed before the next: a queried element carries the closure of its own
+// keep-comment: render, so a switch pressed before the re-render commits still sees the geometry as unloaded.
 async function fillDescription(text = DESCRIPTION) {
   await fireEvent.changeText(screen.getByTestId("obstacle-description"), text);
   await settle();
@@ -190,8 +190,8 @@ it("sends the same key when a failed report is sent again, and a new one when th
   expect(edited.clientRequestId).not.toBe(first.clientRequestId);
 });
 
-// The input is multiline, so a reporter who presses return before sending would otherwise
-// store the blank lines and leave a gap in the card that shows the report.
+// keep-comment: the input is multiline, so a reporter who presses return before sending would otherwise
+// keep-comment: store the blank lines and leave a gap in the card that shows the report.
 it("sends the description without the blank lines around it", async () => {
   await showLoaded();
 
@@ -201,7 +201,7 @@ it("sends the description without the blank lines around it", async () => {
   expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ description: DESCRIPTION }));
 });
 
-// A one-word report helps nobody, and the limit is the backend validator's.
+// keep-comment: a one-word report helps nobody, and the limit is the backend validator's.
 it("refuses a report with neither text nor photo, and a too short text", async () => {
   await showLoaded();
 
@@ -229,7 +229,7 @@ it("attaches the position when the reporter is standing on the trail", async () 
   );
 });
 
-// A position taken somewhere else would put the marker on a stretch of trail nobody reported.
+// keep-comment: a position taken somewhere else would put the marker on a stretch of trail nobody reported.
 it("refuses a position that is not on this trail, and still sends the report", async () => {
   mockLastKnown.mockResolvedValue(position(OFF_TRAIL));
   await showLoaded();
@@ -242,6 +242,18 @@ it("refuses a position that is not on this trail, and still sends the report", a
 
   await submit();
   expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ incidentLatitude: null, incidentLongitude: null }));
+});
+
+it("opens the next report without the previous report's location error", async () => {
+  mockLastKnown.mockResolvedValue(position(OFF_TRAIL));
+  await showLoaded();
+
+  await fillDescription();
+  await toggleLocationOn();
+  await submit();
+  await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+
+  expect(screen.queryByText("Du verkar inte befinna dig på leden. Platsen kan inte bifogas.")).toBeNull();
 });
 
 it("sends the reporter to the system settings when the permission is missing", async () => {
@@ -279,7 +291,7 @@ it("drops the attached position when the switch goes back off", async () => {
   expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ incidentLatitude: null, incidentLongitude: null }));
 });
 
-// The component is mounted on every trail detail screen, so nothing is fetched until the sheet opens.
+// keep-comment: the component is mounted on every trail detail screen, so nothing is fetched until the sheet opens.
 it("fetches nothing until it is opened", async () => {
   await renderWithProviders(<TrailObstacleForm trailIdentifier="trail-1" visible={false} onDismiss={onDismiss} />);
   await settle();

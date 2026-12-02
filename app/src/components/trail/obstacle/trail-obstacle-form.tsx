@@ -5,35 +5,26 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { createTrailObstacle, getObstacleIssueTypes } from "@/api/trail-obstacles";
-import { asTranslationKey } from "@/i18n";
+import { createTrailObstacle } from "@/api/trail-obstacles";
 import { useTrailCoordinates } from "@/hooks/trail/useTrailCoordinates";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
-import CountedTextInput from "@/components/form/counted-text-input";
-import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
-import SelectInput from "@/components/form/select-input";
-import { BORDER_RADIUS, MAX_OBSTACLE_DESCRIPTION_LENGTH } from "@/constants/constants";
-import AddObstacleImages from "./add-obstacle-images";
 import { DESCRIPTION_OR_IMAGE, hasDescriptionOrImage, obstacleFields } from "./obstacle-fields";
-import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
+import ObstacleFormFields from "./obstacle-form-fields";
+import FormModal from "@/components/dialog/form-modal";
 import { useRetryKey } from "@/hooks/useRetryKey";
 import { CreateTrailObstacleRequest } from "@/data/types";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { isNearTrail } from "@/utils/geo/haversine";
-import issueTypeParser from "@/components/trail/issue-type-parser";
-import { MaterialIcons } from "@expo/vector-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ISSUE_TYPES_STALE_TIME } from "@/constants/cache";
-import ModalScrim from "@/components/dialog/modal-scrim";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ExpoLinking from "expo-linking";
 import * as Location from "expo-location";
 import { useSetAtom } from "jotai";
 import { useState } from "react";
-import { Controller, SubmitHandler, useForm, useWatch } from "react-hook-form";
+import { Controller, FormProvider, SubmitHandler, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
-import { ActivityIndicator, Button, Modal, Portal, Surface, Text, useTheme } from "react-native-paper";
+import { StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, Surface, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 import { logger } from "../../../services/logger";
 
@@ -62,16 +53,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
   const setErrorMsg = useSetAtom(showErrorAtom);
   const setSuccessMsg = useSetAtom(showSuccessAtom);
   const queryClient = useQueryClient();
-  const { modalStyle, maxHeight } = useModalKeyboardLift(0.8);
   const { keyFor, forget } = useRetryKey();
-
-  // keep-comment: always mounted inside UserBar, so the visible gate stops these firing on every trail-detail load
-  const { data: issueTypes } = useQuery({
-    queryKey: ["issueTypes", "obstacle"],
-    queryFn: () => getObstacleIssueTypes(),
-    enabled: visible,
-    staleTime: ISSUE_TYPES_STALE_TIME,
-  });
 
   const { data: trailCords } = useTrailCoordinates(trailIdentifier, { enabled: visible });
 
@@ -80,7 +62,8 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
     onSuccess: () => {
       forget();
       void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] });
-      reset();
+      form.reset();
+      setLocationError(null);
       onDismiss();
       setSuccessMsg(t("obstacle.reportSuccess"));
     },
@@ -90,14 +73,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
   });
 
   const parsed = trailCords ? CoordinateParser({ data: trailCords.coordinates, identifier: trailIdentifier }) : [];
-  const {
-    control,
-    handleSubmit,
-    reset,
-    setValue,
-    trigger,
-    formState: { errors, isSubmitted },
-  } = useForm<FormFields>({
+  const form = useForm<FormFields>({
     resolver: zodResolver(newObstacleFields),
     defaultValues: {
       description: "",
@@ -108,6 +84,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
       incidentLongitude: null,
     },
   });
+  const { control, handleSubmit, setValue } = form;
   const locationChosen = useWatch({ control, name: "useLocation" });
 
   const onSubmit: SubmitHandler<FormFields> = (data) => {
@@ -165,201 +142,60 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
   };
 
   return (
-    <Portal>
-      {visible && <ModalScrim />}
-      <Modal
-        style={modalStyle}
-        contentContainerStyle={[s.modalContainerStyle, { backgroundColor: theme.colors.surface, height: maxHeight }]}
-        visible={visible}
-        onDismiss={onDismiss}
-      >
-        <View style={s.keyboardAvoidingView}>
-          <View style={s.modalContentContainer}>
-            <View style={s.header}>
-              <View style={s.headerLeft}>
-                <MaterialIcons name="warning-amber" size={18} color={theme.colors.error} />
-                <Text style={s.title}>{t("obstacle.reportTitle")}</Text>
-              </View>
-              <Pressable hitSlop={12} onPress={onDismiss}>
-                <MaterialIcons name="close" size={24} color={theme.colors.onSurface} />
-              </Pressable>
-            </View>
-
-            <Surface style={s.surface}>
-              <Text style={[s.infoLabel, { color: theme.colors.onSurfaceVariant }]}>{t("obstacle.formInfo1")}</Text>
-              <Text style={[s.infoBody, { color: theme.colors.onSurfaceVariant }]}>{t("obstacle.formInfo2")}</Text>
-            </Surface>
-
-            <ModalFormScrollView style={s.scrollView} contentContainerStyle={s.scrollContent}>
-              <View style={s.fieldGroup}>
-                <Text style={[s.fieldLabel, { color: theme.colors.onSurfaceVariant }]}>
-                  {t("obstacle.selectCategory")}
-                </Text>
-                {issueTypes?.length && (
-                  <Controller
-                    control={control}
-                    name="issueType"
-                    render={({ field: { onChange, value } }) => (
-                      <SelectInput
-                        selectedValue={value}
-                        onValueChange={onChange}
-                        options={issueTypes.map((type) => ({ label: issueTypeParser(type), value: type }))}
-                      />
-                    )}
-                  />
-                )}
-                {errors.issueType?.message && (
-                  <Text style={[s.bold, { color: theme.colors.error }]}>
-                    {t(asTranslationKey(errors.issueType.message))}
-                  </Text>
-                )}
-              </View>
-              <View style={s.fieldGroup}>
-                <Text style={[s.fieldLabel, { color: theme.colors.onSurfaceVariant }]}>
-                  {t("obstacle.descriptionLabelWithImage")}
-                </Text>
-                <Controller
-                  control={control}
-                  name="description"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <CountedTextInput
-                      testID="obstacle-description"
-                      mode="outlined"
-                      error={!!errors.description}
-                      style={[s.textInput, { backgroundColor: theme.colors.surfaceVariant }]}
-                      onBlur={onBlur}
-                      onChangeText={onChange}
-                      value={value}
-                      maxLength={MAX_OBSTACLE_DESCRIPTION_LENGTH}
-                      label={t("obstacle.description")}
-                      autoCapitalize="sentences"
-                      multiline
-                      scrollEnabled={false}
-                      textAlignVertical="top"
-                      theme={{ colors: { primary: theme.colors.onSurface } }}
-                    />
-                  )}
-                />
-                <Text style={[s.privacyInfo, { color: theme.colors.onSurfaceVariant }]}>
-                  {t("obstacle.descriptionPrivacyInfo")}
-                </Text>
-                {errors.description?.message && (
-                  <Text style={[s.bold, { color: theme.colors.error }]}>
-                    {t(asTranslationKey(errors.description.message))}
-                  </Text>
-                )}
-              </View>
-              <View style={s.fieldGroup}>
-                <Text style={[s.fieldLabel, { color: theme.colors.onSurfaceVariant }]}>
-                  {t("obstacle.imagesLabel")}
-                </Text>
-                <Controller
-                  control={control}
-                  name="images"
-                  render={({ field: { onChange, value } }) => (
-                    <AddObstacleImages
-                      images={value}
-                      onChange={(images) => {
-                        onChange(images);
-                        // keep-comment: the either-or error sits on description, which an images change does not revalidate
-                        if (isSubmitted) void trigger("description");
-                      }}
-                    />
-                  )}
-                />
-              </View>
-              <View style={s.locationRow}>
-                <Text style={[s.locationLabel, { color: theme.colors.onSurfaceVariant }]}>
-                  {t("obstacle.shareLocation")}
-                </Text>
-                <Controller
-                  control={control}
-                  name="useLocation"
-                  render={({ field: { value, onChange } }) => (
-                    <Switch
-                      testID="obstacle-location-switch"
-                      trackColor={{ false: theme.colors.outlineVariant, true: theme.colors.tertiary }}
-                      thumbColor={value ? theme.colors.outlineVariant : theme.colors.tertiary}
-                      style={s.switch}
-                      value={value || isLocating}
-                      disabled={isLocating}
-                      onValueChange={(enabled) => handleLocationToggle(enabled, onChange)}
-                    />
-                  )}
-                />
-              </View>
-              {isLocating && (
-                <View style={s.locatingRow}>
-                  <ActivityIndicator size="small" color={theme.colors.tertiary} />
-                  <Text style={{ color: theme.colors.onSurfaceVariant }}>{t("obstacle.locating")}</Text>
-                </View>
-              )}
-              {!isLocating && locationChosen && <Text>{t("obstacle.locationAttached")}</Text>}
-              {locationError && <Text style={[s.bold, { color: theme.colors.error }]}>{locationError}</Text>}
-            </ModalFormScrollView>
-
-            <Button
-              testID="obstacle-submit"
-              onPress={() => handleSubmit(onSubmit)()}
-              mode="contained"
-              style={s.button}
-              disabled={isPending}
-            >
-              {isPending ? t("common.sending") : t("common.send")}
-            </Button>
-          </View>
+    <FormModal
+      visible={visible}
+      onDismiss={onDismiss}
+      title={t("obstacle.reportTitle")}
+      icon="warning-amber"
+      iconColor={theme.colors.error}
+      intro={
+        <Surface style={s.surface}>
+          <Text style={[s.infoLabel, { color: theme.colors.onSurfaceVariant }]}>{t("obstacle.formInfo1")}</Text>
+          <Text style={[s.infoBody, { color: theme.colors.onSurfaceVariant }]}>{t("obstacle.formInfo2")}</Text>
+        </Surface>
+      }
+      submitLabel={isPending ? t("common.sending") : t("common.send")}
+      submitTestID="obstacle-submit"
+      isPending={isPending}
+      onSubmit={() => handleSubmit(onSubmit)()}
+    >
+      <FormProvider {...form}>
+        <ObstacleFormFields />
+      </FormProvider>
+      <View style={s.locationRow}>
+        <Text style={[s.locationLabel, { color: theme.colors.onSurfaceVariant }]}>{t("obstacle.shareLocation")}</Text>
+        <Controller
+          control={control}
+          name="useLocation"
+          render={({ field: { value, onChange } }) => (
+            <Switch
+              testID="obstacle-location-switch"
+              trackColor={{ false: theme.colors.outlineVariant, true: theme.colors.tertiary }}
+              thumbColor={value ? theme.colors.outlineVariant : theme.colors.tertiary}
+              style={s.switch}
+              value={value || isLocating}
+              disabled={isLocating}
+              onValueChange={(enabled) => handleLocationToggle(enabled, onChange)}
+            />
+          )}
+        />
+      </View>
+      {isLocating && (
+        <View style={s.locatingRow}>
+          <ActivityIndicator size="small" color={theme.colors.tertiary} />
+          <Text style={{ color: theme.colors.onSurfaceVariant }}>{t("obstacle.locating")}</Text>
         </View>
-      </Modal>
-    </Portal>
+      )}
+      {!isLocating && locationChosen && <Text>{t("obstacle.locationAttached")}</Text>}
+      {locationError && <Text style={[s.bold, { color: theme.colors.error }]}>{locationError}</Text>}
+    </FormModal>
   );
 }
 
 const s = StyleSheet.create({
-  modalContainerStyle: {
-    justifyContent: "flex-start",
-    borderRadius: BORDER_RADIUS,
-    padding: 15,
-    gap: 5,
-  },
-  keyboardAvoidingView: {
-    flex: 1,
-  },
-  modalContentContainer: {
-    flex: 1,
-    gap: 20,
-    justifyContent: "flex-start",
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    gap: 25,
-  },
   surface: {
     padding: 10,
     gap: 5,
-    justifyContent: "flex-start",
-  },
-  textInput: {
-    width: "100%",
-    minHeight: 80,
-  },
-  header: {
-    flexDirection: "row",
-    gap: 5,
-    alignItems: "center",
-    paddingTop: 10,
-    justifyContent: "space-between",
-  },
-  headerLeft: {
-    flexDirection: "row",
-    gap: 5,
-    alignItems: "center",
-  },
-  title: {
-    fontWeight: "700",
-    fontSize: 18,
-    letterSpacing: 0.4,
   },
   bold: {
     fontWeight: "700",
@@ -373,19 +209,6 @@ const s = StyleSheet.create({
   infoBody: {
     fontSize: 13,
     lineHeight: 20,
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  fieldGroup: {
-    gap: 5,
-  },
-  privacyInfo: {
-    fontSize: 12,
-    lineHeight: 18,
   },
   locationRow: {
     flexDirection: "row",
@@ -407,8 +230,5 @@ const s = StyleSheet.create({
   },
   switch: {
     transform: [{ scaleX: 1.1 }, { scaleY: 1.1 }],
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

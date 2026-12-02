@@ -624,21 +624,13 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
     }
 
     [Fact]
-    public async Task DeleteUser_AfterDeletion_PhotoOnlyObstacleIsDeleted()
+    public async Task DeleteUser_AfterDeletion_PhotoOnlyOtherObstacleIsDeleted()
     {
-        // Arrange — VandrarVennen owns a photo-only obstacle with a vote from NaturElskaren
+        // Arrange — VandrarVennen owns a photo-only Other obstacle with a vote from NaturElskaren
         const string photoOnlyIdentifier = "ob9f9e8d7-c6b5-4a49-8382-7f6e5d4c3b2a";
         using (var db = Db())
         {
-            var obstacle = new Infrastructure.Data.Entities.TrailObstacle
-            {
-                Identifier = photoOnlyIdentifier,
-                Description = string.Empty,
-                IssueType = Infrastructure.Enums.TrailIssueType.FallenTree,
-                TrailId = 2,
-                UserId = 2,
-                Images = [new Infrastructure.Data.Entities.TrailObstacleImage { ImageUrl = "obstacles/photo-only.jpg" }],
-            };
+            var obstacle = PhotoOnlyObstacle(photoOnlyIdentifier, Infrastructure.Enums.TrailIssueType.Other);
             db.TrailObstacles.Add(obstacle);
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
@@ -659,6 +651,47 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
         using var after = Db();
         after.TrailObstacles.IgnoreQueryFilters().Should().NotContain(o => o.Identifier == photoOnlyIdentifier);
         after.TrailObstacles.IgnoreQueryFilters().Should().Contain(o => o.Identifier == Obstacle2Identifier);
+    }
+
+    [Fact]
+    public async Task DeleteUser_AfterDeletion_PhotoOnlyObstacleWithCategoryKeepsCategoryWithoutPhotos()
+    {
+        // Arrange — VandrarVennen owns a photo-only FallenTree obstacle
+        const string photoOnlyIdentifier = "obaf9e8d7-c6b5-4a49-8382-7f6e5d4c3b2b";
+        using (var db = Db())
+        {
+            db.TrailObstacles.Add(PhotoOnlyObstacle(photoOnlyIdentifier, Infrastructure.Enums.TrailIssueType.FallenTree));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", UserWithFavorites);
+
+        // Act
+        var deleteRequest = new HttpRequestMessage(HttpMethod.Delete, "/api/v1/users/delete");
+        var response = await client.SendAsync(deleteRequest, TestContext.Current.CancellationToken);
+
+        // Assert — the obstacle stays on the map with its category, without the photo
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var after = Db();
+        var kept = after.TrailObstacles.IgnoreQueryFilters().Include(o => o.Images).SingleOrDefault(o => o.Identifier == photoOnlyIdentifier);
+        kept.Should().NotBeNull();
+        kept.IssueType.Should().Be(Infrastructure.Enums.TrailIssueType.FallenTree);
+        kept.Images.Should().BeEmpty();
+    }
+
+    private static Infrastructure.Data.Entities.TrailObstacle PhotoOnlyObstacle(string identifier, Infrastructure.Enums.TrailIssueType issueType)
+    {
+        return new Infrastructure.Data.Entities.TrailObstacle
+        {
+            Identifier = identifier,
+            Description = string.Empty,
+            IssueType = issueType,
+            TrailId = 2,
+            UserId = 2,
+            Images = [new Infrastructure.Data.Entities.TrailObstacleImage { ImageUrl = "obstacles/photo-only.jpg" }],
+        };
     }
 
     [Fact]

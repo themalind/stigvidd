@@ -191,7 +191,7 @@ public class AccountDeletionRepository : IAccountDeletionRepository
         await context.SaveChangesAsync(ctoken);
     }
 
-    // keep-comment: Other keeps its text since the category says nothing on its own; a photo-only obstacle has nothing left, so it goes.
+    // keep-comment: Other keeps its text since the category says nothing on its own; a photo-only Other has nothing left, so it goes.
     private async Task AnonymizeObstaclesAsync(StigViddDbContext context, int userId, CancellationToken ctoken)
     {
         context.TrailObstacleImages.RemoveRange(await UserObstacleImages(context, userId).ToListAsync(ctoken));
@@ -204,14 +204,14 @@ public class AccountDeletionRepository : IAccountDeletionRepository
 
         foreach (var obstacle in obstacles)
         {
-            if (string.IsNullOrWhiteSpace(obstacle.Description))
+            if (obstacle.IssueType != TrailIssueType.Other)
+            {
+                obstacle.Description = string.Empty;
+            }
+            else if (string.IsNullOrWhiteSpace(obstacle.Description))
             {
                 context.TrailObstacleSolvedVotes.RemoveRange(obstacle.SolvedVotes);
                 context.TrailObstacles.Remove(obstacle);
-            }
-            else if (obstacle.IssueType != TrailIssueType.Other)
-            {
-                obstacle.Description = string.Empty;
             }
         }
 
