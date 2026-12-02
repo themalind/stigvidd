@@ -157,18 +157,17 @@ describe("UserRating", () => {
   it("keeps the edited review in the form while it closes", async () => {
     mockHasReviewed = true;
     mockGetOwnReview.mockResolvedValue({ identifier: "r1" });
-    const { rerender } = await renderWithProviders(<UserRating trail={trail()} />);
+    await renderWithProviders(<UserRating trail={trail()} />);
     await fireEvent.press(screen.getByText("Betygsatt"));
     await settle();
+    mockModalProps.mockClear();
 
     await fireEvent.press(screen.getByTestId("add-review"));
     await settle();
-    mockModalProps.mockClear();
-    await rerender(<UserRating trail={trail()} />);
 
-    expect(mockModalProps).toHaveBeenLastCalledWith(
-      expect.objectContaining({ visible: false, review: { identifier: "r1" } }),
-    );
+    const closing = mockModalProps.mock.calls.filter(([props]: [{ visible: boolean }]) => !props.visible);
+    expect(closing.length).toBeGreaterThan(0);
+    for (const [props] of closing) expect(props).toEqual({ visible: false, review: { identifier: "r1" } });
   });
 
   it("opens a new review, not the old one, once a deleted review is no longer counted", async () => {

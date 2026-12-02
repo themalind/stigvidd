@@ -54,8 +54,22 @@ let mockPathname: string;
 // The app-state handler the query cache follows the foreground with.
 let appStateChanged: ((status: AppStateStatus) => void) | undefined;
 
+// keep-comment: the hooks below subscribe to it, so rerender() reaches their callers as a context change would
+const mockChangeListeners = new Set<() => void>();
+let mockChangeCount = 0;
+function mockSubscribe(listener: () => void) {
+  mockChangeListeners.add(listener);
+  return () => mockChangeListeners.delete(listener);
+}
+function mockChanges() {
+  return mockChangeCount;
+}
+
 jest.mock("@/components/auth/auth-provider", () => ({
-  useAuth: () => mockAuth,
+  useAuth: function useAuth() {
+    jest.requireActual("react").useSyncExternalStore(mockSubscribe, mockChanges);
+    return mockAuth;
+  },
   useInitAuth: () => mockInitAuth(),
 }));
 
@@ -66,7 +80,10 @@ jest.mock("@expo-google-fonts/inter", () => ({
 
 jest.mock("expo-notifications", () => ({
   setNotificationHandler: jest.fn(),
-  useLastNotificationResponse: () => mockLastResponse,
+  useLastNotificationResponse: function useLastNotificationResponse() {
+    jest.requireActual("react").useSyncExternalStore(mockSubscribe, mockChanges);
+    return mockLastResponse;
+  },
   clearLastNotificationResponse: () => mockClearLastResponse(),
   addNotificationReceivedListener: (callback: (notification: unknown) => void) => {
     mockReceived = callback;
@@ -177,6 +194,8 @@ async function show() {
 async function rerender(theme: ThemeChoice = "bivack") {
   await act(async () => {
     store.set(userThemeAtom, theme);
+    mockChangeCount += 1;
+    for (const listener of mockChangeListeners) listener();
   });
 }
 

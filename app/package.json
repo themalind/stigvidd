@@ -19,6 +19,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "transform": {
+      "\\.[jt]sx?$": "<rootDir>/jest.transformer.js"
+    },
     "setupFiles": [
       "<rootDir>/jest.setup.js"
     ],

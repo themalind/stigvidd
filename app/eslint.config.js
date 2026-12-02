@@ -129,6 +129,16 @@ module.exports = defineConfig([
         "error",
         { name: "fetch", message: "Call the API through src/api/core/request.ts (send/sendForJson)." },
       ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          // keep-comment: the form object keeps one identity, so the compiled child never re-renders on a new error
+          selector:
+            "VariableDeclarator[init.callee.name='useFormContext'] > ObjectPattern > Property[key.name='formState'], MemberExpression[object.callee.name='useFormContext'][property.name='formState']",
+          message:
+            "Read form state with useFormState({ control }); formState from useFormContext goes stale under the React Compiler.",
+        },
+      ],
       "no-restricted-imports": [
         "error",
         {
@@ -168,6 +178,11 @@ module.exports = defineConfig([
     languageOptions: {
       globals: { jest: "readonly", beforeEach: "readonly", afterEach: "readonly", afterAll: "readonly" },
     },
+  },
+  {
+    // Jest loads its transformer in Node, as a CommonJS module.
+    files: ["jest.transformer.js"],
+    languageOptions: { globals: { __dirname: "readonly" } },
   },
   {
     // Test files: jest.mock() calls are intentionally placed above imports (babel-jest
