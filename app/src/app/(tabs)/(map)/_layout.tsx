@@ -9,6 +9,9 @@ import { Stack } from "expo-router";
 
 export { default as ErrorBoundary } from "@/components/status/route-error-boundary";
 
+// A walked trail opens with the map beneath it. keep-comment: why the anchor exists (docs/notes/router-push-into-unmounted-tab-has-no-back.md)
+export const unstable_settings = { anchor: "index" };
+
 export default function MapLayout() {
   return <Stack screenOptions={{ headerShown: false }} />;
 }

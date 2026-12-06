@@ -11,6 +11,7 @@ import { cancellation } from "@/utils/cancellation";
 import { router, useNavigationContainerRef, usePathname } from "expo-router";
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
+import { useOpenWalkedTrail } from "./useOpenWalkedTrail";
 
 export const RECORDER_ROUTE = "/(tabs)/(profile-stack)/user/create-hike";
 export const RECORDER_PATH = "/user/create-hike";
@@ -30,6 +31,7 @@ export function useOpenActiveRecording(signedIn: boolean) {
   const pathname = usePathname();
   const currentPath = useRef(pathname);
   const navigation = useNavigationContainerRef();
+  const openWalkedTrail = useOpenWalkedTrail();
 
   useEffect(() => {
     currentPath.current = pathname;
@@ -41,11 +43,13 @@ export function useOpenActiveRecording(signedIn: boolean) {
 
     const openIfRecording = async () => {
       try {
-        const { isTracking } = await readHikeState();
+        const { isTracking, hike } = await readHikeState();
         if (!isTracking || isCancelled()) return;
         for (let frame = 0; frame < MAX_FRAMES_TO_READY && !navigation.isReady(); frame++) await nextFrame();
-        if (isCancelled() || !navigation.isReady() || currentPath.current === RECORDER_PATH) return;
-        router.navigate(RECORDER_ROUTE, { withAnchor: true });
+        if (isCancelled() || !navigation.isReady()) return;
+        // keep-comment: a trail walk is recorded in that trail's follow screen, not the recorder
+        if (hike.trail) await openWalkedTrail(hike.trail);
+        else if (currentPath.current !== RECORDER_PATH) router.navigate(RECORDER_ROUTE, { withAnchor: true });
       } catch (error) {
         logger.error("Opening the active recording failed", { errorMessage: String(error) });
       }
@@ -69,5 +73,5 @@ export function useOpenActiveRecording(signedIn: boolean) {
       cancel();
       subscription.remove();
     };
-  }, [signedIn, navigation]);
+  }, [signedIn, navigation, openWalkedTrail]);
 }

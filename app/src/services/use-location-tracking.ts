@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
-import { ActiveHike, LocationData, Segment } from "@/data/types";
+import { ActiveHike, LocationData, Segment, WalkedTrail } from "@/data/types";
 import * as Location from "expo-location";
 import { useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,6 +25,7 @@ import {
   logSegmentEnded,
   maybeFinalizeStaleHike,
   mutateHikeState,
+  onHikeStateChange,
   readHikeState,
   survivedRestart,
 } from "./location-task";
@@ -187,9 +188,12 @@ export function useLocationTracking() {
         void logIfRecording(nextState);
       }
     });
+    // keep-comment: the recorder and a trail's follow screen can both be mounted; each hears the other start, pause and reset
+    const unsubscribe = onHikeStateChange(() => void syncSafely());
 
     return () => {
       appStateSub.remove();
+      unsubscribe();
     };
   }, [syncSafely, recoverInterruptedHike]);
 
@@ -262,16 +266,17 @@ export function useLocationTracking() {
     };
   }, [isTracking, setLive]);
 
-  const startTracking = async () => {
+  // keep-comment: trail is the trail walked with "Gå leden"; a plain recording has none
+  const startTracking = async (trail?: WalkedTrail) => {
     try {
-      await beginTracking();
+      await beginTracking(trail);
     } catch (error) {
       logger.error("Starting the hike recording failed", { errorMessage: String(error) });
       setError(t("createHike.trackingError"));
     }
   };
 
-  const beginTracking = async () => {
+  const beginTracking = async (trail: WalkedTrail | undefined) => {
     const { status: fgPermission } = await Location.requestForegroundPermissionsAsync();
     if (fgPermission !== "granted") {
       setError(t("createHike.fgPermissionDenied"));
@@ -307,11 +312,21 @@ export function useLocationTracking() {
     };
 
     // keep-comment: atomic and before the task starts, so a late batch cannot clobber it and the task finds valid state
-    const newState = await mutateHikeState((existing) => ({
-      isTracking: true,
-      hike: existing.hike,
-      currentSegment: newSegment,
-    }));
+    // keep-comment: the trail is set when a hike starts; a resume keeps the one the hike started with
+    const newState = await mutateHikeState((existing) =>
+      // keep-comment: null leaves it as stored: another screen started first, and replacing its open segment drops its points
+      existing.isTracking && existing.currentSegment
+        ? null
+        : {
+            isTracking: true,
+            hike: existing.hike.segments.length === 0 ? { ...existing.hike, trail } : existing.hike,
+            currentSegment: newSegment,
+          },
+    );
+    if (newState.currentSegment !== newSegment) {
+      applyState(newState);
+      return;
+    }
 
     // keep-comment: engine and background permission explain most "holes in my track" reports
     track("hike.recording_started", {

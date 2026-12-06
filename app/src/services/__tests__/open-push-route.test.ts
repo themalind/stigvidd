@@ -18,7 +18,16 @@ const handler: NotificationHandler = {
   routeBeneath: () => "/(tabs)/events/event/e1",
 };
 
-const mounted = { index: 0, routes: [{}] };
+// keep-comment: the root state with the events tab's event screen mounted and focused
+const mounted = {
+  index: 0,
+  routes: [
+    {
+      name: "(tabs)",
+      state: { index: 0, routes: [{ name: "events", state: { index: 0, routes: [{ name: "event/[identifier]" }] } }] },
+    },
+  ],
+};
 
 beforeEach(() => {
   jest.clearAllMocks();

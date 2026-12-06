@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public License,
+// v. 2.0. If a copy of the MPL was not distributed with this file, You can
+// obtain one at https://mozilla.org/MPL/2.0/.
+
+import RecordingControls from "@/components/hike/recorder/recording-controls";
+import RouteFollowView, { FollowObstacles } from "@/components/map/route-follow-view";
+import { SCREEN_PADDING } from "@/constants/constants";
+import { LatLng, WalkedTrail } from "@/data/types";
+import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
+import { useLocationTracking } from "@/services/use-location-tracking";
+import FormattedTime from "@/utils/format/format-time-from-ms";
+import { recordedWalk } from "@/utils/geo/recorded-walk";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { StyleSheet, View } from "react-native";
+import OffTrailBanner from "./off-trail-banner";
+import TrailWalkHeader from "./trail-walk-header";
+
+interface Props {
+  trail: WalkedTrail;
+  path: GeoJSON.Position[];
+  isLoading: boolean;
+  errorMessage?: string;
+  obstacles?: FollowObstacles;
+  // keep-comment: the walk was saved or cancelled
+  onFinished: () => void;
+}
+
+function position(point: LatLng): GeoJSON.Position {
+  return [point.longitude, point.latitude];
+}
+
+// keep-comment: the follow view while a trail is walked: the walked parts over the faded trail, the walk's state and its controls
+export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, obstacles, onFinished }: Props) {
+  const { t } = useTranslation();
+  const { startTracking, stopTracking, resetTracking, isTracking, hike, currentSegment, getActiveTime } =
+    useLocationTracking();
+
+  // The clock only ticks while recording; the time shown is worked out from it on each render. keep-comment: now is an input, so the compiler cannot freeze the reading
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!isTracking) return;
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [isTracking]);
+
+  // keep-comment: the foreground fixes are a different stream from the stored ones, so the measure waits for the stored (about 2 s)
+  const walk = useMemo(() => recordedWalk(hike, currentSegment), [hike, currentSegment]);
+  const coverage = useTrailWalkCoverage(trail.identifier, walk);
+
+  const covered = useMemo(() => (coverage?.covered ?? []).map((line) => line.map(position)), [coverage]);
+  const offTrail = isTracking ? coverage?.offTrail : null;
+  const offRouteLine = useMemo(
+    () => (offTrail ? [position(offTrail.position), position(offTrail.nearest)] : undefined),
+    [offTrail],
+  );
+
+  const hasData = hike.segments.length > 0 || (currentSegment?.coordinates.length ?? 0) > 0;
+  const started = isTracking || hasData;
+  // keep-comment: before the stored recording is read, another one can look like this walk; its controls are never shown here
+  const foreign = (hike.segments.length > 0 || currentSegment !== null) && hike.trail?.identifier !== trail.identifier;
+
+  const reset = async () => {
+    await resetTracking();
+    onFinished();
+  };
+
+  return (
+    <RouteFollowView
+      idPrefix="walk"
+      path={path}
+      title={trail.name}
+      isLoading={isLoading}
+      errorMessage={errorMessage}
+      obstacles={obstacles}
+      covered={covered}
+      offRouteLine={offRouteLine}
+      header={
+        started && !foreign ? (
+          <View style={s.header}>
+            <TrailWalkHeader
+              recording={isTracking}
+              percent={coverage?.percent ?? null}
+              walkedMetres={hike.totalDistance}
+              leftMetres={coverage ? Math.max(0, coverage.trailMetres - coverage.metres) : null}
+              time={FormattedTime(getActiveTime(now))}
+            />
+            {offTrail && <OffTrailBanner metres={offTrail.metres} />}
+          </View>
+        ) : undefined
+      }
+      footer={
+        !foreign && (
+          <View style={s.footer}>
+            <RecordingControls
+              hike={hike}
+              isTracking={isTracking}
+              hasData={hasData}
+              startLabel={t("walkTrail.start")}
+              onStart={() => void startTracking(trail)}
+              onPause={() => void stopTracking()}
+              onResume={() => void startTracking()}
+              onReset={reset}
+            />
+          </View>
+        )
+      }
+    />
+  );
+}
+
+const s = StyleSheet.create({
+  header: {
+    gap: 8,
+  },
+  footer: {
+    padding: SCREEN_PADDING,
+  },
+});

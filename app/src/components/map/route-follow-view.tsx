@@ -15,7 +15,7 @@ import ObstacleMarkers from "@/components/map/obstacle-markers";
 import StartMarker from "@/components/map/start-marker";
 import UserLocationMarker from "@/components/map/user-location-marker";
 import ObstacleMapCarousel from "@/components/trail/obstacle/obstacle-map-carousel";
-import { SCREEN_PADDING } from "@/constants/constants";
+import { MAP_CONTROL_HEIGHT, SCREEN_PADDING } from "@/constants/constants";
 import { TrailObstacle } from "@/data/types";
 import { useLiveUserLocation } from "@/hooks/location/useLiveUserLocation";
 import { lineStringFromPositions } from "@/utils/geo/geojson";
@@ -23,7 +23,7 @@ import getBoundsFromTrail from "@/utils/geo/get-bounds-from-trail";
 import { SINGLE_POINT_ZOOM, initialViewFor } from "@/utils/map/initial-view";
 import { MeetingPoint, openDirectionsToStart } from "@/utils/map/open-directions";
 import { Camera, type CameraRef, GeoJSONSource, Layer } from "@maplibre/maplibre-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -53,6 +53,14 @@ interface Props {
   errorMessage?: string;
   meetingPoint?: MeetingPoint;
   obstacles?: FollowObstacles;
+  // keep-comment: the walked parts of the route, drawn in full over a faded route
+  covered?: GeoJSON.Position[][];
+  // keep-comment: dashed, from the user to the nearest point of the route
+  offRouteLine?: GeoJSON.Position[];
+  // keep-comment: shown under the back chip, over the map
+  header?: ReactNode;
+  // keep-comment: shown below the map, which shrinks to make room
+  footer?: ReactNode;
 }
 
 export default function RouteFollowView({
@@ -63,6 +71,10 @@ export default function RouteFollowView({
   errorMessage,
   meetingPoint,
   obstacles,
+  covered,
+  offRouteLine,
+  header,
+  footer,
 }: Props) {
   const { t } = useTranslation();
 
@@ -105,11 +117,25 @@ export default function RouteFollowView({
   const bounds = useMemo(() => getBoundsFromTrail(shown), [shown]);
 
   const lineLayerId = `${idPrefix}-route-line`;
+  const coveredLayerId = `${idPrefix}-covered-line`;
+  const offRouteLayerId = `${idPrefix}-off-route-line`;
+  // keep-comment: with covered given (a walk), both layers stay drawn, empty when unused, so the anchors above them hold still
+  const walking = covered !== undefined && path.length > 1;
+  const coveredShape = useMemo<GeoJSON.MultiLineString>(
+    () => ({ type: "MultiLineString", coordinates: covered ?? [] }),
+    [covered],
+  );
+  const offRouteShape = useMemo<GeoJSON.MultiLineString>(
+    () => ({ type: "MultiLineString", coordinates: offRouteLine && offRouteLine.length > 1 ? [offRouteLine] : [] }),
+    [offRouteLine],
+  );
+  // keep-comment: a walk fades the route, so the walked parts drawn over it stand out
+  const routeOpacity = walking ? 0.35 : 1;
   // Named only once the route exists: the GPS fix usually arrives first, and the puck would wait on a missing layer. keep-comment: race
   // The start label, not the line, so the puck is not buried under the trailhead you stand on. keep-comment: layer order
   const puckAnchor = path.length > 0 ? `${idPrefix}-start-label` : undefined;
-  // keep-comment: directly above the line, so the start marker and the puck, added later, stay on top of the pins
-  const obstacleAnchor = path.length > 1 ? lineLayerId : undefined;
+  // keep-comment: directly above the lines, so the start marker and the puck, added later, stay on top of the pins
+  const obstacleAnchor = path.length <= 1 ? undefined : walking ? offRouteLayerId : lineLayerId;
 
   const start = path[0];
   const openDirections = useCallback(() => {
@@ -136,88 +162,121 @@ export default function RouteFollowView({
 
   return (
     <View style={s.container}>
-      <Map
-        style={StyleSheet.absoluteFill}
-        showsUserLocation={false}
-        contentReady={!isLoading}
-        onDidFinishLoadingMap={handleMapReady}
-        onPress={clearObstacle}
-        // keep-comment: the licence requires the attribution and MapTiler logo visible, so they move above an open card
-        attributionPosition={{
-          bottom: selection?.coveredHeight ?? SCREEN_PADDING,
-          left: SCREEN_PADDING,
-        }}
-      >
-        <Camera ref={cameraRef} initialViewState={initialViewFor(bounds, FIT_PADDING)} />
-        {path.length > 1 && (
-          <GeoJSONSource id={`${idPrefix}-route`} data={lineShape}>
-            <Layer
-              type="line"
-              id={`${lineLayerId}-casing`}
-              layout={{ "line-join": "round", "line-cap": "round" }}
-              paint={routeCasingPaint(5)}
+      <View style={s.container}>
+        <Map
+          style={StyleSheet.absoluteFill}
+          showsUserLocation={false}
+          contentReady={!isLoading}
+          onDidFinishLoadingMap={handleMapReady}
+          onPress={clearObstacle}
+          // keep-comment: the licence requires the attribution and MapTiler logo visible, so they move above an open card
+          attributionPosition={{
+            bottom: selection?.coveredHeight ?? SCREEN_PADDING,
+            left: SCREEN_PADDING,
+          }}
+        >
+          <Camera ref={cameraRef} initialViewState={initialViewFor(bounds, FIT_PADDING)} />
+          {path.length > 1 && (
+            <GeoJSONSource id={`${idPrefix}-route`} data={lineShape}>
+              <Layer
+                type="line"
+                id={`${lineLayerId}-casing`}
+                layout={{ "line-join": "round", "line-cap": "round" }}
+                paint={{ ...routeCasingPaint(5), "line-opacity": routeOpacity }}
+              />
+              <Layer
+                type="line"
+                id={lineLayerId}
+                layout={{ "line-join": "round", "line-cap": "round" }}
+                paint={{ "line-color": ROUTE_LINE_COLOR, "line-width": 5, "line-opacity": routeOpacity }}
+              />
+            </GeoJSONSource>
+          )}
+          {walking && (
+            <GeoJSONSource id={`${idPrefix}-covered`} data={coveredShape}>
+              <Layer
+                type="line"
+                id={`${coveredLayerId}-casing`}
+                afterId={lineLayerId}
+                layout={{ "line-join": "round", "line-cap": "round" }}
+                paint={routeCasingPaint(5)}
+              />
+              <Layer
+                type="line"
+                id={coveredLayerId}
+                afterId={`${coveredLayerId}-casing`}
+                layout={{ "line-join": "round", "line-cap": "round" }}
+                paint={{ "line-color": ROUTE_LINE_COLOR, "line-width": 5 }}
+              />
+            </GeoJSONSource>
+          )}
+          {walking && (
+            <GeoJSONSource id={`${idPrefix}-off-route`} data={offRouteShape}>
+              <Layer
+                type="line"
+                id={offRouteLayerId}
+                afterId={coveredLayerId}
+                paint={{ "line-color": ROUTE_LINE_COLOR, "line-width": 3, "line-dasharray": [2, 2] }}
+              />
+            </GeoJSONSource>
+          )}
+          {obstacles && (
+            <ObstacleMarkers
+              // keep-comment: remount, not mutate, when the anchor appears (see ObstacleMarkers)
+              key={obstacleAnchor ?? "no-anchor"}
+              aboveLayerId={obstacleAnchor}
+              id={`${idPrefix}-obstacles`}
+              obstacles={obstacles.items}
+              selectedIdentifier={activeObstacleId}
+              onSelect={selectObstacles}
             />
-            <Layer
-              type="line"
-              id={lineLayerId}
-              layout={{ "line-join": "round", "line-cap": "round" }}
-              paint={{ "line-color": ROUTE_LINE_COLOR, "line-width": 5 }}
+          )}
+          {start && (
+            <StartMarker id={`${idPrefix}-start`} position={start} label={t("map.start")} onPress={openDirections} />
+          )}
+          {meetingPoint && (
+            <StartMarker
+              id={`${idPrefix}-meeting`}
+              position={meetingPoint.position}
+              label={meetingPoint.label}
+              onPress={() => openDirectionsToStart(meetingPoint.position, t, meetingPoint.directionsMessage)}
             />
-          </GeoJSONSource>
-        )}
-        {obstacles && (
-          <ObstacleMarkers
-            // keep-comment: remount, not mutate, when the anchor appears (see ObstacleMarkers)
-            key={obstacleAnchor ?? "no-anchor"}
-            aboveLayerId={obstacleAnchor}
-            id={`${idPrefix}-obstacles`}
-            obstacles={obstacles.items}
-            selectedIdentifier={activeObstacleId}
-            onSelect={selectObstacles}
-          />
-        )}
-        {start && (
-          <StartMarker id={`${idPrefix}-start`} position={start} label={t("map.start")} onPress={openDirections} />
-        )}
-        {meetingPoint && (
-          <StartMarker
-            id={`${idPrefix}-meeting`}
-            position={meetingPoint.position}
-            label={meetingPoint.label}
-            onPress={() => openDirectionsToStart(meetingPoint.position, t, meetingPoint.directionsMessage)}
-          />
-        )}
-        {userLocation && (
-          <UserLocationMarker
-            // keep-comment: remount, not mutate, when the anchor appears (see UserLocationMarker)
-            key={puckAnchor ?? "no-anchor"}
-            id={`${idPrefix}-user`}
-            position={userLocation.position}
-            heading={userLocation.heading}
-            aboveLayerId={puckAnchor}
-          />
-        )}
-      </Map>
+          )}
+          {userLocation && (
+            <UserLocationMarker
+              // keep-comment: remount, not mutate, when the anchor appears (see UserLocationMarker)
+              key={puckAnchor ?? "no-anchor"}
+              id={`${idPrefix}-user`}
+              position={userLocation.position}
+              heading={userLocation.heading}
+              aboveLayerId={puckAnchor}
+            />
+          )}
+        </Map>
 
-      <MapBackChip title={title} />
+        <MapBackChip title={title} />
 
-      <MapStatusOverlay errorMessage={isLoading ? undefined : errorMessage} />
+        {header && <View style={s.header}>{header}</View>}
 
-      {obstacles && shownObstacles.length > 0 ? (
-        <ObstacleMapCarousel
-          obstacles={shownObstacles}
-          opening={selection?.tapped}
-          trailIdentifier={obstacles.trailIdentifier}
-          onClose={clearObstacle}
-          onActiveChange={showObstacle}
-          onMeasure={measureCarousel}
-        />
-      ) : (
-        <>
-          <CenterOnUserButton cameraRef={cameraRef} position={userLocation?.position ?? null} />
-          <BasemapToggle />
-        </>
-      )}
+        <MapStatusOverlay errorMessage={isLoading ? undefined : errorMessage} />
+
+        {obstacles && shownObstacles.length > 0 ? (
+          <ObstacleMapCarousel
+            obstacles={shownObstacles}
+            opening={selection?.tapped}
+            trailIdentifier={obstacles.trailIdentifier}
+            onClose={clearObstacle}
+            onActiveChange={showObstacle}
+            onMeasure={measureCarousel}
+          />
+        ) : (
+          <>
+            <CenterOnUserButton cameraRef={cameraRef} position={userLocation?.position ?? null} />
+            <BasemapToggle />
+          </>
+        )}
+      </View>
+      {footer}
     </View>
   );
 }
@@ -225,5 +284,12 @@ export default function RouteFollowView({
 const s = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  // keep-comment: below the back chip
+  header: {
+    position: "absolute",
+    top: SCREEN_PADDING + MAP_CONTROL_HEIGHT + 8,
+    left: SCREEN_PADDING,
+    right: SCREEN_PADDING,
   },
 });

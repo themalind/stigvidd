@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: MPL-2.0
 //
 // This Source Code Form is subject to the terms of the Mozilla Public License,
@@ -6,4 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import TrailFollowScreen from "@/components/map/trail-follow-screen";
-export default TrailFollowScreen;
+
+export default function FollowScreen() {
+  return <TrailFollowScreen stack="events" />;
+}

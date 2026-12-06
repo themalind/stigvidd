@@ -7,6 +7,7 @@
 
 import RecordingBar from "@/components/hike/recording-bar";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
+import { WalkedTrail } from "@/data/types";
 import { RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { flushUntil, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
@@ -16,11 +17,25 @@ const mockNavigate = jest.fn();
 const mockPathname = jest.fn();
 const mockReadHikeState = jest.fn();
 
+const mockSegments = jest.fn();
+
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
   usePathname: () => mockPathname(),
+  useSegments: () => mockSegments(),
   useNavigationContainerRef: () => ({ isReady: () => true }),
 }));
+
+// keep-comment: the trail bar has its own suite; here it only shows which walk it was given
+jest.mock("@/components/hike/trail-walk-bar", () => {
+  const { Text } = jest.requireActual("react-native");
+  const ReactActual = jest.requireActual("react");
+  return {
+    __esModule: true,
+    default: ({ trail, recording, walk }: { trail: { name: string }; recording: boolean; walk: unknown[] }) =>
+      ReactActual.createElement(Text, { testID: "trail-walk-bar" }, `${trail.name}|${recording}|${walk.length}`),
+  };
+});
 
 const mockHikeStateListeners = new Set<() => void>();
 
@@ -34,11 +49,16 @@ jest.mock("@/services/location-task", () => ({
 
 const SEGMENT = { coordinates: [], distance: 1200, startTime: 0, endTime: 1000 };
 
-function stored({ isTracking = false, segments = 0, totalDistance = 0 } = {}) {
+function stored({
+  isTracking = false,
+  segments = 0,
+  totalDistance = 0,
+  trail,
+}: { isTracking?: boolean; segments?: number; totalDistance?: number; trail?: WalkedTrail } = {}) {
   mockReadHikeState.mockResolvedValue({
     isTracking,
     currentSegment: isTracking ? { coordinates: [], distance: 0, startTime: 0 } : null,
-    hike: { segments: Array.from({ length: segments }, () => SEGMENT), totalDistance, totalTime: 0 },
+    hike: { segments: Array.from({ length: segments }, () => SEGMENT), totalDistance, totalTime: 0, trail },
   });
 }
 
@@ -51,6 +71,52 @@ async function show({ signedIn = true, theme = AppDefaultTheme } = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPathname.mockReturnValue("/");
+  mockSegments.mockReturnValue(["(tabs)", "(home)"]);
+});
+
+describe("a trail walk", () => {
+  const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
+
+  it("shows the trail's bar instead of the recording's", async () => {
+    stored({ isTracking: true, totalDistance: 900, trail: RYA });
+
+    await renderWithProviders(<RecordingBar signedIn />);
+    await flushUntil(() => screen.queryByTestId("trail-walk-bar"), 5);
+
+    expect(screen.getByTestId("trail-walk-bar").props.children).toBe("Rya åsar|true|1");
+    expect(screen.queryByTestId("recording-bar")).toBeNull();
+  });
+
+  it("hands the bar the walk so far, one line per segment", async () => {
+    stored({ isTracking: true, segments: 2, totalDistance: 900, trail: RYA });
+
+    await renderWithProviders(<RecordingBar signedIn />);
+    await flushUntil(() => screen.queryByTestId("trail-walk-bar"), 5);
+
+    expect(screen.getByTestId("trail-walk-bar").props.children).toBe("Rya åsar|true|3");
+  });
+
+  it("is not there on the walked trail's own follow screen", async () => {
+    stored({ isTracking: true, totalDistance: 900, trail: RYA });
+    mockPathname.mockReturnValue("/follow/rya");
+    mockSegments.mockReturnValue(["(tabs)", "(map)", "follow", "[identifier]"]);
+
+    await renderWithProviders(<RecordingBar signedIn />);
+    await settle();
+
+    expect(screen.queryByTestId("trail-walk-bar")).toBeNull();
+  });
+
+  it("is there on the same trail's follow screen in another tab", async () => {
+    stored({ isTracking: true, totalDistance: 900, trail: RYA });
+    mockPathname.mockReturnValue("/follow/rya");
+    mockSegments.mockReturnValue(["(tabs)", "(home)", "follow", "[identifier]"]);
+
+    await renderWithProviders(<RecordingBar signedIn />);
+    await flushUntil(() => screen.queryByTestId("trail-walk-bar"), 5);
+
+    expect(screen.getByTestId("trail-walk-bar")).toBeTruthy();
+  });
 });
 
 it("shows the distance while a hike is recording", async () => {

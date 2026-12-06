@@ -51,7 +51,7 @@ const PATH: GeoJSON.Position[] = [
   [12.95, 57.73],
 ];
 
-// Every marker mounts its own layers, so a layer is found by the id the view gave it.
+// Every marker mounts its own layers, so a layer is found by the id the view gave it. keep-comment: why by id
 function layer(id: string) {
   return screen.queryAllByTestId("maplibre-Layer").find((node) => node.props.id === id);
 }
@@ -67,7 +67,65 @@ it("edges the route line in white, underneath it", async () => {
   const ids = screen.queryAllByTestId("maplibre-Layer").map((node) => node.props.id);
   expect(ids.indexOf("hike-route-line-casing")).toBeGreaterThan(-1);
   expect(ids.indexOf("hike-route-line-casing")).toBeLessThan(ids.indexOf("hike-route-line"));
-  expect(layer("hike-route-line-casing")?.props.paint).toEqual({ "line-color": "rgb(255, 255, 255)", "line-width": 8 });
+  expect(layer("hike-route-line-casing")?.props.paint).toEqual({
+    "line-color": "rgb(255, 255, 255)",
+    "line-width": 8,
+    "line-opacity": 1,
+  });
+});
+
+describe("a walk of the route", () => {
+  const COVERED: GeoJSON.Position[][] = [[PATH[0] ?? [0, 0], [12.945, 57.725]]];
+
+  it("fades the route and draws the walked parts over it in full", async () => {
+    await renderWithProviders(<RouteFollowView idPrefix="walk" path={PATH} covered={COVERED} />);
+
+    expect(layer("walk-route-line")?.props.paint["line-opacity"]).toBe(0.35);
+    expect(layer("walk-covered-line")?.props.afterId).toBe("walk-covered-line-casing");
+    expect(layer("walk-covered-line-casing")?.props.afterId).toBe("walk-route-line");
+    expect(layer("walk-covered-line")?.props.paint["line-opacity"]).toBeUndefined();
+  });
+
+  it("keeps the route in full without a walk", async () => {
+    await renderWithProviders(<RouteFollowView idPrefix="walk" path={PATH} />);
+
+    expect(layer("walk-route-line")?.props.paint["line-opacity"]).toBe(1);
+    expect(layer("walk-covered-line")).toBeFalsy();
+  });
+
+  it("draws the line to the route only while there is one, without moving the obstacles", async () => {
+    const pins: FollowObstacles = { trailIdentifier: "t", items: [] };
+    const { rerender } = await renderWithProviders(
+      <RouteFollowView idPrefix="walk" path={PATH} covered={COVERED} obstacles={pins} />,
+    );
+    const offRoute = () =>
+      screen.queryAllByTestId("maplibre-GeoJSONSource").find((n) => n.props.id === "walk-off-route")?.props.data;
+    expect(offRoute().coordinates).toEqual([]);
+    expect(layer("walk-obstacles-hit")?.props.afterId).toBe("walk-off-route-line");
+
+    await rerender(
+      <RouteFollowView
+        idPrefix="walk"
+        path={PATH}
+        covered={COVERED}
+        obstacles={pins}
+        offRouteLine={[PATH[0] ?? [0, 0], [12.9, 57.7]]}
+      />,
+    );
+
+    expect(offRoute().coordinates).toHaveLength(1);
+    expect(layer("walk-obstacles-hit")?.props.afterId).toBe("walk-off-route-line");
+  });
+
+  it("shows the header over the map and the footer below it", async () => {
+    const { Text } = jest.requireActual("react-native");
+    await renderWithProviders(
+      <RouteFollowView idPrefix="walk" path={PATH} header={<Text>header</Text>} footer={<Text>footer</Text>} />,
+    );
+
+    expect(screen.getByText("header")).toBeTruthy();
+    expect(screen.getByText("footer")).toBeTruthy();
+  });
 });
 
 it("draws the route as a line and marks its start", async () => {
@@ -75,11 +133,11 @@ it("draws the route as a line and marks its start", async () => {
 
   expect(layer("hike-route-line")).toBeTruthy();
   expect(layer("hike-start-point")).toBeTruthy();
-  // The trailhead label is a symbol layer the map renders itself, not RN text.
+  // The trailhead label is a symbol layer the map renders itself, not RN text. keep-comment: why not getByText
   expect(layer("hike-start-label")?.props.layout["text-field"]).toBe("Start");
 });
 
-// A route still loading has no coordinates, and an empty line would put an empty source on the map.
+// A route still loading has no coordinates, and an empty line would put an empty source on the map. keep-comment: why it matters
 it("draws no line and no start marker for an empty route", async () => {
   await renderWithProviders(<RouteFollowView idPrefix="hike" path={[]} isLoading />);
 
@@ -106,7 +164,7 @@ it("keeps the map covered while the route loads, so its jump to the route is not
   }
 });
 
-// One point is a real route — a recording with a single fix — and it has a trailhead but no line.
+// One point is a real route — a recording with a single fix — and it has a trailhead but no line. keep-comment: why one point is valid
 it("marks the start of a one-point route without drawing a line", async () => {
   await renderWithProviders(<RouteFollowView idPrefix="hike" path={PATH.slice(0, 1)} />);
 
@@ -131,7 +189,6 @@ it("goes back when the chip is pressed", async () => {
   expect(mockBack).toHaveBeenCalledTimes(1);
 });
 
-// The chip grows with its title over the map's top-left corner, so a long name truncates.
 it("lays the titled chip over the top-left corner and caps its width", async () => {
   await renderWithProviders(<RouteFollowView idPrefix="trail" path={PATH} title="En ovanligt lång ledtitel" />);
 
@@ -146,7 +203,6 @@ it("lays the titled chip over the top-left corner and caps its width", async () 
   expect(screen.getByText("En ovanligt lång ledtitel").props.numberOfLines).toBe(1);
 });
 
-// Without a title the chip collapses to a square button in the same corner.
 it("collapses to a square button in the same corner when there is no title", async () => {
   await renderWithProviders(<RouteFollowView idPrefix="trail" path={PATH} />);
 
@@ -175,7 +231,6 @@ it("shows the error on a surface once loading is over", async () => {
   expect(screen.getByText("Kunde inte hämta rutten")).toBeTruthy();
 });
 
-// The puck sits above the trailhead circle, and names an anchor layer only once it exists.
 it("anchors the puck above the start label, and names no anchor before the route arrives", async () => {
   mockUseLiveUserLocation.mockReturnValue({ position: [12.94, 57.72], accuracy: 8, heading: null });
 

@@ -7,7 +7,7 @@
 
 import HikeRecorder from "@/components/hike/recorder/hike-recorder";
 import { START_COORDINATE_BORAS } from "@/constants/constants";
-import { LocationData, Segment } from "@/data/types";
+import { LocationData, Segment, WalkedTrail } from "@/data/types";
 import { defined } from "@/test/defined";
 import { flushUntil, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
@@ -44,6 +44,24 @@ jest.mock("expo-location", () => ({
 
 jest.mock("@/api/hikes", () => ({ createHike: jest.fn() }));
 
+const mockOpenWalkedTrail = jest.fn();
+const mockBack = jest.fn();
+
+jest.mock("@/hooks/hike/useOpenWalkedTrail", () => ({
+  useOpenWalkedTrail: () => (trail: unknown) => {
+    mockOpenWalkedTrail(trail);
+    return Promise.resolve();
+  },
+}));
+
+let mockFocused = true;
+let mockCanGoBack = true;
+
+jest.mock("expo-router", () => ({
+  router: { canGoBack: () => mockCanGoBack, back: () => mockBack() },
+  useIsFocused: () => mockFocused,
+}));
+
 jest.mock("@/atoms/user-atoms", () => {
   const { atom } = jest.requireActual("jotai");
   return { stigviddUserAtom: atom({ data: { identifier: "me" } }) };
@@ -63,13 +81,14 @@ function trackingState({
   currentSegment = undefined as Segment | undefined,
   liveCoordinates = [] as LocationData[],
   totalDistance = 0,
+  trail = undefined as WalkedTrail | undefined,
 } = {}) {
   return {
     startTracking: mockStart,
     stopTracking: mockStop,
     resetTracking: mockReset,
     isTracking,
-    hike: { segments, totalDistance, totalTime: 0 },
+    hike: { segments, totalDistance, totalTime: 0, trail },
     currentSegment,
     liveCoordinates,
     getActiveTime: mockGetActiveTime,
@@ -106,8 +125,70 @@ beforeEach(() => {
   mockCurrentPosition.mockResolvedValue({ coords: { latitude: 57.73, longitude: 12.95 } });
 });
 
-// One button per state: nothing recorded, recording, and paused with something to keep. "Save"
-// mid-recording or "start" over a paused walk is how a recording gets lost.
+describe("while a trail is walked", () => {
+  const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "trails" };
+
+  beforeEach(() => {
+    mockFocused = true;
+    mockCanGoBack = true;
+    mockTracking = trackingState({ isTracking: true, currentSegment: segment([point(0, 1_000)]), trail: RYA });
+  });
+
+  it("does not lock over another tab, where the recorder stays mounted out of view", async () => {
+    mockFocused = false;
+
+    await show();
+
+    expect(screen.queryByText("Du går en led just nu")).toBeNull();
+  });
+
+  it("leads to the walk on OK when there is nothing to go back to", async () => {
+    mockCanGoBack = false;
+    await show();
+
+    await fireEvent.press(screen.getByText("Ok"));
+
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockOpenWalkedTrail).toHaveBeenCalledWith(RYA);
+  });
+
+  it("offers no recording controls, only the way to the trail", async () => {
+    await show();
+
+    expect(screen.getByText("Du går en led just nu")).toBeTruthy();
+    expect(screen.queryByText("Pausa")).toBeNull();
+    expect(screen.queryByText("Starta vandring")).toBeNull();
+  });
+
+  it("opens the walked trail from the lock", async () => {
+    await show();
+
+    await fireEvent.press(screen.getByText("Till leden"));
+
+    expect(mockOpenWalkedTrail).toHaveBeenCalledWith(RYA);
+  });
+
+  it("does not lock over a walk paused before it kept anything", async () => {
+    mockTracking = trackingState({ trail: RYA });
+
+    await show();
+
+    expect(screen.queryByText("Du går en led just nu")).toBeNull();
+    expect(screen.getByText("Starta vandring")).toBeTruthy();
+  });
+
+  it("goes back where it came from on OK", async () => {
+    await show();
+
+    await fireEvent.press(screen.getByText("Ok"));
+
+    expect(mockBack).toHaveBeenCalled();
+    expect(mockOpenWalkedTrail).not.toHaveBeenCalled();
+  });
+});
+
+// One button per state: nothing recorded, recording, and paused with something to keep. "Save" keep-comment: why one button
+// mid-recording or "start" over a paused walk is how a recording gets lost. keep-comment: why one button
 it("offers only what the current state allows", async () => {
   const { rerender } = await show();
   expect(screen.getByText("Starta vandring")).toBeTruthy();

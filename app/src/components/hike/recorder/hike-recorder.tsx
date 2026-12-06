@@ -5,20 +5,20 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import AlertDialog from "@/components/dialog/alert-dialog";
+import RecordingLockDialog from "@/components/dialog/recording-lock-dialog";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import Map from "@/components/map/map";
 import BasemapToggle from "@/components/map/basemap-toggle";
 import CenterOnUserButton from "@/components/map/center-on-user-button";
 import { ROUTE_LINE_COLOR, routeCasingPaint } from "@/components/map/marker-styles";
 import { BORDER_RADIUS, START_COORDINATE_BORAS } from "@/constants/constants";
-import { LocationData } from "@/data/types";
-import { dismissRecordingInfo, shouldShowRecordingInfo } from "@/services/location-task";
+import { LocationData, WalkedTrail } from "@/data/types";
+import { useOpenWalkedTrail } from "@/hooks/hike/useOpenWalkedTrail";
+import { logger } from "@/services/logger";
 import { useLocationTracking } from "@/services/use-location-tracking";
 import { lineStringFromPositions } from "@/utils/geo/geojson";
 import { cancellation } from "@/utils/cancellation";
 import FormattedTime from "@/utils/format/format-time-from-ms";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import {
   Camera,
   type CameraRef,
@@ -27,12 +27,12 @@ import {
   type ViewStateChangeEvent,
 } from "@maplibre/maplibre-react-native";
 import * as Location from "expo-location";
+import { router, useIsFocused } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { NativeSyntheticEvent, Pressable, StyleSheet, View } from "react-native";
+import { NativeSyntheticEvent, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
-import RecordingInfoDialog from "./recording-info-dialog";
-import SaveHikeModal from "./save-hike-modal";
+import RecordingControls from "./recording-controls";
 
 const FALLBACK_CENTER: [number, number] = [START_COORDINATE_BORAS.longitude, START_COORDINATE_BORAS.latitude];
 
@@ -53,9 +53,6 @@ export default function HikeRecorder() {
   const [now, setNow] = useState(Date.now);
   const displayTime = getActiveTime(now);
 
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [showSaveModal, setShowSaveModal] = useState(false);
-  const [showStartInfo, setShowStartInfo] = useState(false);
   const [initialCenter, setInitialCenter] = useState<[number, number] | undefined>(undefined);
   const [isLocating, setIsLocating] = useState(false);
   const theme = useTheme();
@@ -151,18 +148,22 @@ export default function HikeRecorder() {
     return cancel;
   }, [moveCamera]);
 
-  const handleStartPress = async () => {
-    if (await shouldShowRecordingInfo()) {
-      setShowStartInfo(true);
-      return;
-    }
-    void startTracking();
-  };
+  const hasData = hike.segments.length > 0 || (currentSegment?.coordinates.length ?? 0) > 0;
 
-  const handleConfirmStart = async (dontShowAgain: boolean) => {
-    setShowStartInfo(false);
-    if (dontShowAgain) await dismissRecordingInfo();
-    void startTracking();
+  // keep-comment: a trail walk is controlled from its follow screen; here it blocks a plain recording while it has a walk to keep
+  const walkedTrail = isTracking || hasData ? hike.trail : undefined;
+  // keep-comment: the recorder stays mounted in its tab and hears a walk start elsewhere; the lock is only for this screen in view
+  const focused = useIsFocused();
+  const openWalkedTrail = useOpenWalkedTrail();
+  const openTrail = (trail: WalkedTrail) => {
+    openWalkedTrail(trail).catch((error: unknown) =>
+      logger.error("Opening the walked trail failed", { errorMessage: String(error) }),
+    );
+  };
+  // keep-comment: either way the recorder is left, so nothing stays on it without controls
+  const leaveLocked = (trail: WalkedTrail) => {
+    if (router.canGoBack()) router.back();
+    else openTrail(trail);
   };
 
   useEffect(() => {
@@ -171,8 +172,6 @@ export default function HikeRecorder() {
     if (!last) return;
     moveCamera(last);
   }, [routePositions, moveCamera]);
-
-  const hasData = hike.segments.length > 0 || (currentSegment && currentSegment.coordinates.length > 0);
 
   if (!initialCenter) return <LoadingIndicator />;
 
@@ -235,72 +234,24 @@ export default function HikeRecorder() {
         </View>
       </View>
 
-      <View style={s.actions}>
-        {isTracking ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.surface }]} onPress={() => stopTracking()}>
-            <Ionicons name="pause" size={28} color={theme.colors.onSurface} />
-            <Text style={s.buttonText}>{t("createHike.pause")}</Text>
-          </Pressable>
-        ) : !hasData ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.primary }]} onPress={handleStartPress}>
-            <MaterialIcons name="hiking" size={28} color={theme.colors.onPrimary} />
-            <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("createHike.start")}</Text>
-          </Pressable>
-        ) : (
-          <>
-            <Pressable
-              style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
-              onPress={() => setShowDeleteDialog(true)}
-            >
-              <MaterialIcons name="close" size={28} color={theme.colors.error} />
-              <Text style={s.buttonText}>{t("createHike.reset")}</Text>
-            </Pressable>
-            <Pressable
-              style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => setShowSaveModal(true)}
-            >
-              <MaterialIcons name="save" size={28} color={theme.colors.onPrimary} />
-              <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("common.save")}</Text>
-            </Pressable>
-            <Pressable
-              style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
-              onPress={() => startTracking()}
-            >
-              <MaterialIcons name="play-arrow" size={28} color={theme.colors.onSurface} />
-              <Text style={[s.buttonText, { color: theme.colors.onSurface }]}>{t("createHike.resume")}</Text>
-            </Pressable>
-          </>
-        )}
-      </View>
-
-      <AlertDialog
-        visible={showDeleteDialog}
-        onDismiss={() => setShowDeleteDialog(false)}
-        onConfirm={() => {
-          void resetTracking();
-          setShowDeleteDialog(false);
-        }}
-        title={t("createHike.cancelTitle")}
-        infoText={[t("createHike.cancelConfirm")]}
-        icon="stop-circle-outline"
-        tone="danger"
-        irreversible
-        cancelText={t("createHike.no")}
-        confirmText={t("createHike.yes")}
-      />
-
-      <SaveHikeModal
-        visible={showSaveModal}
-        onDismiss={() => setShowSaveModal(false)}
-        onSaveSuccess={resetTracking}
-        hike={hike}
-      />
-
-      <RecordingInfoDialog
-        visible={showStartInfo}
-        onDismiss={() => setShowStartInfo(false)}
-        onStart={handleConfirmStart}
-      />
+      {walkedTrail ? (
+        <RecordingLockDialog
+          lock={focused ? { kind: "walkingTrail", trailName: walkedTrail.name, action: "record" } : null}
+          onDismiss={() => leaveLocked(walkedTrail)}
+          onOpen={() => openTrail(walkedTrail)}
+        />
+      ) : (
+        <RecordingControls
+          hike={hike}
+          isTracking={isTracking}
+          hasData={hasData}
+          startLabel={t("createHike.start")}
+          onStart={() => void startTracking()}
+          onPause={() => void stopTracking()}
+          onResume={() => void startTracking()}
+          onReset={resetTracking}
+        />
+      )}
     </View>
   );
 }
@@ -349,23 +300,5 @@ const s = StyleSheet.create({
   statDivider: {
     width: 1,
     marginVertical: 4,
-  },
-  actions: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  actionButton: {
-    flex: 1,
-    flexBasis: 0,
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    borderRadius: BORDER_RADIUS,
-    gap: 8,
-    height: 60,
-  },
-  buttonText: {
-    fontSize: 15,
-    fontWeight: "600",
   },
 });

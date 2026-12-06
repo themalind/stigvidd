@@ -33,13 +33,14 @@ jest.mock("expo-router", () => ({
   router: { back: jest.fn() },
 }));
 
-// The screen composes parts that each have their own suite or queries, so they are stood in for here.
+// The screen composes parts that each have their own suite or queries, so they are stood in for here. keep-comment: why the stubs
 jest.mock("@/components/trail/image-gallery", () => "ImageGallery");
 jest.mock("@/components/trail/trail-contribution-bar", () => "TrailContributionBar");
 jest.mock("@/components/trail/trail-info", () => "TrailInfo");
 jest.mock("@/components/trail/trail-description", () => "TrailDescription");
 jest.mock("@/components/trail/trail-misc-section/trail-misc-accordion", () => "TrailMiscInfo");
 jest.mock("@/components/trail/user-action-bar/user-bar", () => "UserBar");
+jest.mock("@/components/trail/walk/trail-walk-card", () => "TrailWalkCard");
 
 jest.mock("@/components/trail/trail-map", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
@@ -84,9 +85,7 @@ const COORDINATES = JSON.stringify([
 ]);
 
 async function show() {
-  const rendered = await renderWithProviders(
-    <TrailDetailsScreen followRoute="/(tabs)/(map)/follow/[identifier]" guideRoute="/(tabs)/(map)/guide" />,
-  );
+  const rendered = await renderWithProviders(<TrailDetailsScreen stack="map" />);
   await flushUntil(() => screen.queryByText("Kvarnstigen"));
   return rendered;
 }
@@ -108,9 +107,7 @@ afterEach(() => {
 
 it("waits for the trail before drawing anything else", async () => {
   mockGetTrail.mockReturnValue(new Promise(() => {}));
-  await renderWithProviders(
-    <TrailDetailsScreen followRoute="/(tabs)/(map)/follow/[identifier]" guideRoute="/(tabs)/(map)/guide" />,
-  );
+  await renderWithProviders(<TrailDetailsScreen stack="map" />);
 
   expect(screen.queryByText("Kvarnstigen")).toBeNull();
   expect(screen.queryByText("Tillbaka till toppen")).toBeNull();
@@ -118,9 +115,7 @@ it("waits for the trail before drawing anything else", async () => {
 
 it("offers a retry instead of a half-empty page when the trail cannot be fetched", async () => {
   mockGetTrail.mockRejectedValue(new Error("500"));
-  await renderWithProviders(
-    <TrailDetailsScreen followRoute="/(tabs)/(map)/follow/[identifier]" guideRoute="/(tabs)/(map)/guide" />,
-  );
+  await renderWithProviders(<TrailDetailsScreen stack="map" />);
   await flushUntil(() => screen.queryByText("Försök igen"));
 
   expect(screen.queryByText("Kvarnstigen")).toBeNull();
@@ -174,8 +169,8 @@ it("leaves the byline out for a curated trail", async () => {
   expect(screen.container.queryAll((node) => node.type === "TrailContributionBar")).toHaveLength(0);
 });
 
-// The map waits for the geometry and the end of the screen transition; a MapView built during
-// the push animation stutters it.
+// The map waits for the geometry and the end of the screen transition; a MapView built during keep-comment: why the wait
+// the push animation stutters it. keep-comment: why the wait
 it("holds a skeleton where the map goes until the route is in", async () => {
   mockGetCoordinates.mockResolvedValue({ coordinates: "[]" });
   await show();
@@ -206,7 +201,6 @@ it("opens the nature guide in this stack", async () => {
   expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(map)/guide");
 });
 
-// The warning is the only sign a trail is blocked, and it stays away when nothing is reported.
 it("warns about obstacles only when there are some, and opens them", async () => {
   const { unmount } = await show();
   expect(screen.queryByText(/hinder/i)).toBeNull();
@@ -263,7 +257,6 @@ it("closes the obstacle list once its last obstacle is gone, and keeps it closed
   expect(screen.queryByText("Rapporterade hinder")).toBeNull();
 });
 
-// The rating row follows what the reviews container reports, so it waits for something to count.
 it("shows the rating row only once reviews have been counted", async () => {
   await show();
   expect(screen.queryByText("Läs recensioner")).toBeNull();
@@ -271,7 +264,7 @@ it("shows the rating row only once reviews have been counted", async () => {
   await fireEvent.press(screen.getByText("reviews-loaded"));
 
   expect(screen.getByText("Läs recensioner")).toBeTruthy();
-  // The count is a sibling string inside the same Text as the label.
+  // The count is a sibling string inside the same Text as the label. keep-comment: why a regex
   expect(screen.getByText(/(3)/)).toBeTruthy();
 });
 

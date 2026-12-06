@@ -36,6 +36,7 @@ stack    docker compose up -d, then /healthz and /readyz (checks the DB)
 - RNTL 14's `render`/`renderHook` are async: without `await`, effects never run in any test after the file's first.
 - App jest runs the React Compiler on `src/` (not tests or mocks) via `app/jest.transformer.js`; only Metro turns it on otherwise. Compiled
   children skip re-renders with equal props: a mocked hook must be reactive, and a FormProvider child reads `useFormState`, not `formState`.
+  It also caches a method call on a memoized object by identity: a cache mutated in render must return its reading as a value ([note](docs/notes/react-compiler-caches-method-calls-by-object-identity.md)).
 - `npm test` type-checks nothing; `npm run build` / `npx tsc --noEmit` do. Pass `--silent` to app jest, whose
   console noise is 279 KB against a 7 KB summary.
 - Node >=22.18 and not 26 (CI uses `node:24`); on 26 the web suite stops at global setup. Linux geometry tests

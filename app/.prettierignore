@@ -12,3 +12,6 @@ dist
 
 # Expo-generated route types, git-ignored but rewritten on every dev start.
 .expo/
+
+# A copy of backend/Tests/UnitTests/TestData/trail-coverage-shared.json; both suites measure it, so it stays byte-identical.
+src/utils/geo/__tests__/fixtures/trail-coverage-shared.json

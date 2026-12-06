@@ -84,6 +84,27 @@ it("saves the walk under the name it was given", async () => {
   );
 });
 
+it("sends no trail with a plain recording, and opens my hikes once saved", async () => {
+  await show();
+
+  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await save();
+
+  expect(mockCreateHike.mock.calls[0]?.[0]).toHaveProperty("trailIdentifier", undefined);
+  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
+});
+
+it("sends the walked trail, and stays on its follow screen once saved", async () => {
+  await show({ ...hike(), trail: { identifier: "rya", name: "Rya åsar", stack: "trails" } });
+
+  await fireEvent.changeText(nameField(), "Rya åsar");
+  await save();
+
+  expect(mockCreateHike).toHaveBeenCalledWith(expect.objectContaining({ trailIdentifier: "rya" }));
+  expect(onSaveSuccess).toHaveBeenCalled();
+  expect(mockReplace).not.toHaveBeenCalled();
+});
+
 // keep-comment: a save can land although its answer is lost, so saving again must be seen as a retry
 it("sends the same key when the form is reopened after a failed save", async () => {
   mockCreateHike.mockRejectedValue(new Error("offline"));

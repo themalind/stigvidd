@@ -8,10 +8,5 @@
 import TrailDetailsScreen from "@/components/trail/trail-details-screen";
 
 export default function TrailScreen() {
-  return (
-    <TrailDetailsScreen
-      followRoute="/(tabs)/(profile-stack)/follow/[identifier]"
-      guideRoute="/(tabs)/(profile-stack)/guide"
-    />
-  );
+  return <TrailDetailsScreen stack="profile" />;
 }

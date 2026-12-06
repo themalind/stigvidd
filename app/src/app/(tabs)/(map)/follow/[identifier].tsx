@@ -6,4 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import TrailFollowScreen from "@/components/map/trail-follow-screen";
-export default TrailFollowScreen;
+
+export default function FollowScreen() {
+  return <TrailFollowScreen stack="map" />;
+}

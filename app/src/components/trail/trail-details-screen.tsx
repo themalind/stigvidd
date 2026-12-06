@@ -17,7 +17,7 @@ import TrailInfo from "@/components/trail/trail-info";
 import TrailMap from "@/components/trail/trail-map";
 import UserBar from "@/components/trail/user-action-bar/user-bar";
 import { TRAIL_DETAIL_STALE_TIME } from "@/constants/cache";
-import { Review } from "@/data/types";
+import { Review, TrailStack } from "@/data/types";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { guardedNavigate } from "@/utils/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -33,28 +33,16 @@ import MapSkeleton from "../skeletons/map-skeleton";
 import TrailObstacleWarning from "./obstacle/trail-obstacle-warning";
 import TrailObstacleModal from "./obstacle/trail-obstacles-modal";
 import TrailMiscInfo from "./trail-misc-section/trail-misc-accordion";
+import { TRAIL_STACK_ROUTES } from "@/utils/trail/trail-routes";
+import TrailWalkCard from "./walk/trail-walk-card";
 
-// keep-comment: rendered in four tab stacks; each passes its own follow and guide routes so back returns here, not to the first tab
-export type FollowRoute =
-  | "/(tabs)/(map)/follow/[identifier]"
-  | "/(tabs)/trails/follow/[identifier]"
-  | "/(tabs)/(profile-stack)/follow/[identifier]"
-  | "/(tabs)/(home)/follow/[identifier]"
-  | "/(tabs)/events/follow/[identifier]";
-
-export type GuideRoute =
-  | "/(tabs)/(map)/guide"
-  | "/(tabs)/trails/guide"
-  | "/(tabs)/(profile-stack)/guide"
-  | "/(tabs)/(home)/guide"
-  | "/(tabs)/events/guide";
-
+// keep-comment: rendered in five tab stacks; each passes its own, so follow, guide and back stay in that tab
 interface Props {
-  followRoute: FollowRoute;
-  guideRoute: GuideRoute;
+  stack: TrailStack;
 }
 
-export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
+export default function TrailDetailsScreen({ stack }: Props) {
+  const routes = TRAIL_STACK_ROUTES[stack];
   const theme = useTheme();
   const { t } = useTranslation();
   const router = useRouter();
@@ -113,7 +101,7 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
   }
 
   const handleOpenFollowMap = () => {
-    guardedNavigate(() => router.navigate({ pathname: followRoute, params: { identifier: normalizedIdentifier } }));
+    guardedNavigate(() => router.navigate({ pathname: routes.follow, params: { identifier: normalizedIdentifier } }));
   };
 
   const onPressScrollToRatings = () => {
@@ -156,6 +144,7 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
           {trail && <TrailInfo trail={trail} />}
           {obstacles && obstacles.length > 0 && <TrailObstacleWarning onPress={() => setShowObstacleModal(true)} />}
           {trail && <UserBar trail={trail} />}
+          {trail && <TrailWalkCard trail={trail} stack={stack} />}
           {trail?.description && <TrailDescription trail={trail} />}
           {coords?.coordinates && coordinates.length > 0 && transitionComplete ? (
             <TrailMap trail={coordinates} onPress={handleOpenFollowMap} />
@@ -163,7 +152,7 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
             <MapSkeleton text={t("trail.loadingMap")} />
           )}
           {trail && (
-            <TrailMiscInfo trail={trail} onOpenGuide={() => guardedNavigate(() => router.navigate(guideRoute))} />
+            <TrailMiscInfo trail={trail} onOpenGuide={() => guardedNavigate(() => router.navigate(routes.guide))} />
           )}
 
           {trail && (
@@ -223,7 +212,3 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
 });
-
-// TODO https://reactnative.dev/docs/the-new-architecture/layout-measurements
-// TODO https://stackoverflow.com/questions/67250477/how-to-scroll-to-a-particular-view-inside-react-native-scrollview-hierarchy
-// TODO https://stackoverflow.com/questions/31883211/scroll-to-top-of-scrollview

@@ -8,10 +8,12 @@
 import { useHikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_PATH, RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router, usePathname } from "expo-router";
+import { isWalkedTrailFollow } from "@/utils/trail/trail-routes";
+import { router, usePathname, useSegments } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
+import TrailWalkBar from "./trail-walk-bar";
 
 type Props = {
   signedIn: boolean;
@@ -21,12 +23,19 @@ export default function RecordingBar({ signedIn }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const pathname = usePathname();
+  const segments = useSegments();
   const inProgress = useHikeInProgress(signedIn);
 
   if (!inProgress || pathname === RECORDER_PATH) return null;
 
   const color = theme.colors.onPrimary;
   const recording = inProgress.status === "recording";
+
+  const { trail } = inProgress;
+  if (trail) {
+    if (isWalkedTrailFollow(trail, pathname, segments)) return null;
+    return <TrailWalkBar trail={trail} recording={recording} distance={inProgress.distance} walk={inProgress.walk} />;
+  }
 
   return (
     <Pressable

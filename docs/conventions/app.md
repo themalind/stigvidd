@@ -55,6 +55,8 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.
 - A screen shown in more than one tab takes its routes as a prop, one set per stack
   (`components/event/event-routes.ts`, `components/area/area-routes.ts`), so a tap stays in that tab's history.
+  A trail screen takes its `stack` and looks up `TRAIL_STACK_ROUTES` in `utils/trail/trail-routes.ts`: hooks open a
+  walked trail too, and hooks may not import `components`. A stack opened from outside the tab has an `anchor`.
   A new stack also needs a route file per screen and a `Stack.Screen` in its `_layout.tsx`.
 - Modals use `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
 - One border radius: `BORDER_RADIUS` (5) from the constants.

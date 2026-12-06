@@ -57,3 +57,9 @@ SPDX-License-Identifier = "LicenseRef-MapTiler-Logo"
 path = "backend/Tests/UnitTests/TestData/toarp-dalsjon-runt.geojson"
 SPDX-FileCopyrightText = "Borås Stad"
 SPDX-License-Identifier = "CC0-1.0"
+
+# The same trail with synthetic walks along it, one copy per area: backend and app must agree on its numbers.
+[[annotations]]
+path = ["backend/Tests/UnitTests/TestData/trail-coverage-shared.json", "app/src/utils/geo/__tests__/fixtures/trail-coverage-shared.json"]
+SPDX-FileCopyrightText = ["Borås Stad", "2026 The Stigvidd Authors"]
+SPDX-License-Identifier = "CC0-1.0"

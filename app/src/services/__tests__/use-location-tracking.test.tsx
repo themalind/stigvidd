@@ -11,7 +11,7 @@
 // task, and the native engine.
 
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
-import { LocationData, Segment } from "@/data/types";
+import { LocationData, Segment, WalkedTrail } from "@/data/types";
 import {
   LOCATION_TASK_NAME,
   MIN_SEGMENT_DISTANCE,
@@ -315,6 +315,79 @@ describe("startTracking", () => {
       expect(harness.hook().hike.segments).toHaveLength(1);
     });
 
+    it("is heard by another screen's tracking, which has no poll running while idle", async () => {
+      const hooks: Tracking[] = [];
+      function Probe({ index }: { index: number }) {
+        hooks[index] = useLocationTracking();
+        return null;
+      }
+      await renderWithProviders(
+        <>
+          <Probe index={0} />
+          <Probe index={1} />
+        </>,
+      );
+      await settle();
+
+      await act(async () => defined(hooks[0], "the first screen").startTracking());
+      await settle();
+
+      expect(defined(hooks[1], "the second screen").isTracking).toBe(true);
+    });
+
+    it("keeps the open segment and its points when another screen already started", async () => {
+      const open = segment({ coordinates: [fix(NOW - 5_000)], distance: 12 });
+      const harness = await mount(state({ isTracking: true, currentSegment: open }));
+
+      await act(async () => harness.hook().startTracking({ identifier: "rya", name: "Rya åsar", stack: "map" }));
+
+      const stored = await readHikeState();
+      expect(stored.currentSegment).toEqual(open);
+      expect(stored.hike.trail).toBeUndefined();
+      expect(harness.hook().isTracking).toBe(true);
+    });
+
+    describe("a trail walk", () => {
+      const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "trails" };
+
+      it("stores the walked trail with a new hike", async () => {
+        const harness = await mount();
+
+        await act(async () => harness.hook().startTracking(RYA));
+
+        expect((await readHikeState()).hike.trail).toEqual(RYA);
+        expect(harness.hook().hike.trail).toEqual(RYA);
+      });
+
+      it("keeps the trail through the next stored write, a pause", async () => {
+        const harness = await mount();
+        await act(async () => harness.hook().startTracking(RYA));
+
+        await act(async () => harness.hook().stopTracking());
+
+        expect((await readHikeState()).hike.trail).toEqual(RYA);
+      });
+
+      it("keeps the trail a hike started with when it is resumed", async () => {
+        const paused = state({
+          hike: { segments: [segment({ endTime: NOW - 30_000 })], totalDistance: 120, totalTime: 30_000, trail: RYA },
+        });
+        const harness = await mount(paused);
+
+        await act(async () => harness.hook().startTracking());
+
+        expect((await readHikeState()).hike.trail).toEqual(RYA);
+      });
+
+      it("records a plain hike without a trail", async () => {
+        const harness = await mount();
+
+        await act(async () => harness.hook().startTracking());
+
+        expect((await readHikeState()).hike.trail).toBeUndefined();
+      });
+    });
+
     it("starts the live tail empty so the new segment carries no old points", async () => {
       const harness = await mount(state({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }));
       const onFix = mockWatchPosition.mock.calls[0][1] as (location: unknown) => void;
@@ -322,6 +395,7 @@ describe("startTracking", () => {
         onFix({ coords: { latitude: 57.72, longitude: 12.94, accuracy: 5, speed: 1.2 }, timestamp: NOW }),
       );
       expect(harness.hook().liveCoordinates).toHaveLength(1);
+      await act(async () => harness.hook().stopTracking());
 
       await act(async () => harness.hook().startTracking());
 
@@ -474,14 +548,13 @@ describe("stopTracking", () => {
     // The last buffered fixes belong to the segment being closed.
     it("drains the engine before stopping it", async () => {
       const harness = await recording(segment());
+      mockDrainLive.mockClear();
 
       await act(async () => harness.hook().stopTracking());
 
-      expect(mockDrainLive).toHaveBeenCalled();
-      expect(mockStopLive).toHaveBeenCalled();
-      expect(mockDrainLive.mock.invocationCallOrder.at(-1)).toBeLessThan(
-        defined(mockStopLive.mock.invocationCallOrder.at(-1), "a stop call"),
-      );
+      // keep-comment: the pause is announced, and the sync that follows drains the stopped engine once more
+      const stopped = defined(mockStopLive.mock.invocationCallOrder[0], "a stop call");
+      expect(mockDrainLive.mock.invocationCallOrder.some((order) => order < stopped)).toBe(true);
     });
 
     it("leaves the expo task alone", async () => {

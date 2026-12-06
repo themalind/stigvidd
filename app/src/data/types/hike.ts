@@ -39,6 +39,8 @@ export interface CreateHikeRequest {
   coordinates: RecordedCoordinate[];
   utcOffsetMinutes?: number;
   clientRequestId: string;
+  // keep-comment: the trail walked with "Gå leden"; the server adds the hike to the user's progress on it
+  trailIdentifier?: string;
 }
 
 export interface DeleteHikeRequest {

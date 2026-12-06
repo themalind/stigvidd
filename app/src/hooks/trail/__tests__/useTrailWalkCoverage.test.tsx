@@ -1,0 +1,137 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public License,
+// v. 2.0. If a copy of the MPL was not distributed with this file, You can
+// obtain one at https://mozilla.org/MPL/2.0/.
+
+import { LatLng, TrailProgress } from "@/data/types";
+import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
+import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
+import { flushUntil, settle } from "@/test/flush";
+import { renderWithProviders } from "@/test/render";
+import { screen } from "@testing-library/react-native";
+import { Text } from "react-native";
+
+const mockGetCoordinates = jest.fn();
+const mockGetProgress = jest.fn();
+const mockGetSettings = jest.fn();
+let mockSignedIn = true;
+
+jest.mock("@/api/trails", () => ({
+  getCoordinatesByTrailIdentifier: (...args: unknown[]) => mockGetCoordinates(...args),
+}));
+
+jest.mock("@/api/achievements", () => ({
+  getTrailProgress: (...args: unknown[]) => mockGetProgress(...args),
+  getAchievementSettings: () => mockGetSettings(),
+}));
+
+jest.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ isAuthenticated: mockSignedIn }),
+}));
+
+// keep-comment: a straight trail northwards, a point every 0.0001° (about 11 m), so no step reads as a GPS jump
+function north(from: number, to: number): LatLng[] {
+  return Array.from({ length: Math.round((to - from) * 10_000) + 1 }, (_, i) => ({
+    latitude: 57.7 + from + i / 10_000,
+    longitude: 12.9,
+  }));
+}
+
+const TRAIL = north(0, 0.01);
+const FIRST_HALF = north(0, 0.005);
+const SECOND_HALF = north(0.005, 0.01);
+
+function progress(coveredParts: LatLng[][] = []): TrailProgress {
+  return { coveragePercent: 0, timesCompleted: 0, coveredParts };
+}
+
+function Probe({ walk }: { walk: LatLng[][] }) {
+  const coverage = useTrailWalkCoverage("rya", walk);
+  const { enabled, progressQuery } = useTrailProgress("rya");
+  return (
+    <>
+      <Text testID="coverage">{coverage ? `${coverage.percent}|${coverage.offTrail === null}` : "none"}</Text>
+      <Text testID="progress">{`${enabled}|${progressQuery.fetchStatus}`}</Text>
+    </>
+  );
+}
+
+function shown(testID: string) {
+  return screen.getByTestId(testID).props.children as string;
+}
+
+function percent() {
+  return Number(shown("coverage").split("|")[0]);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockSignedIn = true;
+  mockGetCoordinates.mockResolvedValue({ coordinates: JSON.stringify(TRAIL) });
+  mockGetSettings.mockResolvedValue({ enabled: true });
+  mockGetProgress.mockResolvedValue(progress());
+});
+
+describe("useTrailProgress", () => {
+  it("asks for no progress with achievements off", async () => {
+    mockGetSettings.mockResolvedValue({ enabled: false });
+
+    await renderWithProviders(<Probe walk={[]} />);
+    await settle();
+
+    expect(shown("progress")).toBe("false|idle");
+    expect(mockGetProgress).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing for a signed-out user", async () => {
+    mockSignedIn = false;
+
+    await renderWithProviders(<Probe walk={[]} />);
+    await settle();
+
+    expect(mockGetSettings).not.toHaveBeenCalled();
+    expect(mockGetProgress).not.toHaveBeenCalled();
+  });
+});
+
+describe("useTrailWalkCoverage", () => {
+  it("is nothing until the progress has loaded", async () => {
+    mockGetProgress.mockReturnValue(new Promise(() => {}));
+
+    await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
+    await settle();
+
+    expect(shown("coverage")).toBe("none");
+  });
+
+  it("measures the walk against the trail", async () => {
+    await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
+    await flushUntil(() => shown("coverage") !== "none");
+
+    expect(percent()).toBeGreaterThan(45);
+    expect(percent()).toBeLessThan(55);
+    expect(shown("coverage").endsWith("|true")).toBe(true);
+  });
+
+  it("adds the walk to what this lap has already covered", async () => {
+    mockGetProgress.mockResolvedValue(progress([SECOND_HALF]));
+
+    await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
+    await flushUntil(() => shown("coverage") !== "none");
+
+    expect(percent()).toBeGreaterThan(99);
+  });
+
+  it("follows the walk as it grows", async () => {
+    const { rerender } = await renderWithProviders(<Probe walk={[]} />);
+    await flushUntil(() => shown("coverage") !== "none");
+    expect(percent()).toBe(0);
+
+    await rerender(<Probe walk={[FIRST_HALF]} />);
+    await flushUntil(() => percent() > 0);
+
+    expect(percent()).toBeGreaterThan(45);
+  });
+});

@@ -6,6 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import TrailFollowScreen from "@/components/map/trail-follow-screen";
+import { WalkedTrail } from "@/data/types";
+import { HikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { act, screen } from "@testing-library/react-native";
@@ -25,9 +27,35 @@ jest.mock("@/hooks/trail/useTrailCard", () => ({
   useTrailCard: () => ({ card: { name: "Kvarnstigen" }, isLoading: false }),
 }));
 
+let mockParams: { identifier: string; walk?: string } = { identifier: "trail-1" };
+let mockInProgress: HikeInProgress = null;
+
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({ identifier: "trail-1" }),
+  useLocalSearchParams: () => mockParams,
+  router: { setParams: jest.fn() },
 }));
+
+jest.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ isAuthenticated: true }),
+}));
+
+jest.mock("@/hooks/hike/useHikeInProgress", () => ({
+  useHikeInProgress: () => mockInProgress,
+}));
+
+jest.mock("@/components/trail/walk/trail-walk-follow", () => {
+  const { Text } = jest.requireActual("react-native");
+  const ReactActual = jest.requireActual("react");
+  return {
+    __esModule: true,
+    default: ({ trail }: { trail: WalkedTrail }) =>
+      ReactActual.createElement(
+        Text,
+        { testID: "trail-walk-follow" },
+        `${trail.identifier}|${trail.name}|${trail.stack}`,
+      ),
+  };
+});
 
 jest.mock("@/components/map/route-follow-view", () => {
   const { Text } = jest.requireActual("react-native");
@@ -69,12 +97,74 @@ function view() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetObstacles.mockResolvedValue([]);
+  mockParams = { identifier: "trail-1" };
+  mockInProgress = null;
+});
+
+const ROUTE = JSON.stringify([
+  { latitude: 57.7, longitude: 12.9 },
+  { latitude: 57.71, longitude: 12.91 },
+]);
+
+function walking(trail: WalkedTrail): HikeInProgress {
+  return { status: "recording", distance: 1200, trail, walk: [] };
+}
+
+describe("Gå leden", () => {
+  beforeEach(() => {
+    mockGetCoordinates.mockResolvedValue({ coordinates: ROUTE });
+  });
+
+  it("is the screen of a walk of this trail started in this tab", async () => {
+    mockInProgress = walking({ identifier: "trail-1", name: "Kvarnstigen", stack: "map" });
+
+    await renderWithProviders(<TrailFollowScreen stack="map" />);
+
+    expect(screen.getByTestId("trail-walk-follow").props.children).toBe("trail-1|Kvarnstigen|map");
+  });
+
+  it("leaves a walk started in another tab to that tab, and shows the plain map here", async () => {
+    mockInProgress = walking({ identifier: "trail-1", name: "Kvarnstigen", stack: "home" });
+
+    await renderWithProviders(<TrailFollowScreen stack="map" />);
+    await flushUntil(() => view() === "2|idle|");
+
+    expect(screen.queryByTestId("trail-walk-follow")).toBeNull();
+  });
+
+  it("leaves a walk of another trail alone", async () => {
+    mockInProgress = walking({ identifier: "trail-2", name: "Rya åsar", stack: "map" });
+    mockParams = { identifier: "trail-1", walk: "1" };
+
+    await renderWithProviders(<TrailFollowScreen stack="map" />);
+    await flushUntil(() => view() === "2|idle|");
+
+    expect(screen.queryByTestId("trail-walk-follow")).toBeNull();
+  });
+
+  it("is ready to start a walk when opened for one with nothing recording", async () => {
+    mockParams = { identifier: "trail-1", walk: "1" };
+
+    await renderWithProviders(<TrailFollowScreen stack="trails" />);
+
+    expect(screen.getByTestId("trail-walk-follow").props.children).toBe("trail-1|Kvarnstigen|trails");
+  });
+
+  it("does not start a walk over a plain recording", async () => {
+    mockInProgress = { status: "paused", distance: 300, walk: [] };
+    mockParams = { identifier: "trail-1", walk: "1" };
+
+    await renderWithProviders(<TrailFollowScreen stack="map" />);
+    await flushUntil(() => view() === "2|idle|");
+
+    expect(screen.queryByTestId("trail-walk-follow")).toBeNull();
+  });
 });
 
 it("says the map data could not be loaded when the route request fails", async () => {
   mockGetCoordinates.mockRejectedValue(new Error("nätverket"));
 
-  await renderWithProviders(<TrailFollowScreen />);
+  await renderWithProviders(<TrailFollowScreen stack="map" />);
   await flushUntil(() => view().startsWith("0|idle"));
 
   expect(view()).toBe("0|idle|Kunde inte ladda kartdata");
@@ -83,7 +173,7 @@ it("says the map data could not be loaded when the route request fails", async (
 it("says the map data could not be loaded when the route has nothing to draw", async () => {
   mockGetCoordinates.mockResolvedValue({ coordinates: "[]" });
 
-  await renderWithProviders(<TrailFollowScreen />);
+  await renderWithProviders(<TrailFollowScreen stack="map" />);
   await flushUntil(() => view().startsWith("0|idle"));
 
   expect(view()).toBe("0|idle|Kunde inte ladda kartdata");
@@ -97,7 +187,7 @@ it("draws the route without a message when it loads", async () => {
     ]),
   });
 
-  await renderWithProviders(<TrailFollowScreen />);
+  await renderWithProviders(<TrailFollowScreen stack="map" />);
   await flushUntil(() => view().includes("idle"));
 
   expect(view()).toBe("2|idle|");
@@ -110,7 +200,7 @@ it("keeps the route without a message when a later refetch fails", async () => {
       { latitude: 57.71, longitude: 12.91 },
     ]),
   });
-  const { queryClient } = await renderWithProviders(<TrailFollowScreen />);
+  const { queryClient } = await renderWithProviders(<TrailFollowScreen stack="map" />);
   await flushUntil(() => view() === "2|idle|");
   mockGetCoordinates.mockRejectedValue(new TypeError("Network request failed"));
   await act(async () => {
@@ -130,7 +220,7 @@ it("hands this trail's obstacles to the map", async () => {
   mockGetCoordinates.mockResolvedValue({ coordinates: "[]" });
   mockGetObstacles.mockResolvedValue([{ identifier: "o1" }, { identifier: "o2" }]);
 
-  await renderWithProviders(<TrailFollowScreen />);
+  await renderWithProviders(<TrailFollowScreen stack="map" />);
   await flushUntil(() => shownObstacles().endsWith("o1,o2"));
 
   expect(mockGetObstacles).toHaveBeenCalledWith("trail-1");
@@ -146,7 +236,7 @@ it("draws the route while the obstacles are still loading", async () => {
   });
   mockGetObstacles.mockReturnValue(new Promise(() => {}));
 
-  await renderWithProviders(<TrailFollowScreen />);
+  await renderWithProviders(<TrailFollowScreen stack="map" />);
   await flushUntil(() => view() === "2|idle|");
 
   expect(shownObstacles()).toBe("trail-1:");

@@ -5,27 +5,38 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { LatLng, WalkedTrail } from "@/data/types";
+import { recordedWalk } from "@/utils/geo/recorded-walk";
 import { onHikeStateChange, readHikeState } from "@/services/location-task";
 import { logger } from "@/services/logger";
 import { usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
-export type HikeInProgress = { status: "recording" | "paused"; distance: number } | null;
+// keep-comment: walk is the recorded lines of a trail being walked, to show how much of it is covered; empty otherwise
+export type HikeInProgress = {
+  status: "recording" | "paused";
+  distance: number;
+  trail?: WalkedTrail;
+  walk: LatLng[][];
+} | null;
 
 export const HIKE_IN_PROGRESS_POLL_MS = 5000;
 
 async function readInProgress(): Promise<HikeInProgress> {
   const { isTracking, currentSegment, hike } = await readHikeState();
-  if (isTracking) return { status: "recording", distance: hike.totalDistance };
-  if (currentSegment || hike.segments.length > 0) return { status: "paused", distance: hike.totalDistance };
+  const walk = hike.trail ? recordedWalk(hike, currentSegment) : [];
+  const inProgress = { distance: hike.totalDistance, trail: hike.trail, walk };
+  if (isTracking) return { status: "recording", ...inProgress };
+  if (currentSegment || hike.segments.length > 0) return { status: "paused", ...inProgress };
   return null;
 }
 
 // Re-read on every navigation, since a recording starts and stops on the recorder screen. keep-comment: why the pathname is a dependency
-export function useHikeInProgress(enabled: boolean): HikeInProgress {
+// keep-comment: undefined until the stored recording has been read, so "none" is never guessed before it is known
+export function useHikeInProgress(enabled: boolean): HikeInProgress | undefined {
   const pathname = usePathname();
-  const [inProgress, setInProgress] = useState<HikeInProgress>(null);
+  const [inProgress, setInProgress] = useState<HikeInProgress | undefined>(undefined);
 
   useEffect(() => {
     if (!enabled) return;

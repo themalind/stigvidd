@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { AWAY_BEFORE_RECORDER_MS, RECORDER_ROUTE, useOpenActiveRecording } from "@/hooks/hike/useOpenActiveRecording";
+import { WalkedTrail } from "@/data/types";
 import { flushUntil } from "@/test/flush";
 import { renderHook } from "@testing-library/react-native";
 import { AppState, AppStateStatus } from "react-native";
@@ -26,12 +27,21 @@ jest.mock("@/services/location-task", () => ({
   readHikeState: () => mockReadHikeState(),
 }));
 
+const mockOpenRouteBeneath = jest.fn();
+
+jest.mock("@/services/open-route-beneath", () => ({
+  openRouteBeneath: (...args: unknown[]) => {
+    mockOpenRouteBeneath(...args);
+    return Promise.resolve();
+  },
+}));
+
 const NOW = 1_757_000_000_000;
 let clock = NOW;
 let onAppState: ((state: AppStateStatus) => void) | null = null;
 
-function recording(isTracking: boolean) {
-  mockReadHikeState.mockResolvedValue({ isTracking });
+function recording(isTracking: boolean, trail?: WalkedTrail) {
+  mockReadHikeState.mockResolvedValue({ isTracking, hike: { segments: [], totalDistance: 0, totalTime: 0, trail } });
 }
 
 // The navigate waits on frames, so a negative case runs every tick before it is believed. keep-comment: why not settle()
@@ -74,6 +84,21 @@ it("opens the recorder on start while a hike is recording", async () => {
   await mount();
 
   expect(mockNavigate).toHaveBeenCalledWith(RECORDER_ROUTE, { withAnchor: true });
+});
+
+it("opens a walked trail's follow screen, in the tab it was started in, with the trail page beneath", async () => {
+  recording(true, { identifier: "rya åsar", name: "Rya åsar", stack: "home" });
+
+  await renderHook(() => useOpenActiveRecording(true));
+  await flushUntil(() => mockOpenRouteBeneath.mock.calls.length > 0, 10);
+
+  expect(mockOpenRouteBeneath).toHaveBeenCalledWith(
+    "/(tabs)/(home)/follow/rya%20%C3%A5sar",
+    "/(tabs)/(home)/trail/rya%20%C3%A5sar",
+    expect.anything(),
+    "Walked trail route",
+  );
+  expect(mockNavigate).not.toHaveBeenCalled();
 });
 
 it("stays put when nothing is recording", async () => {
