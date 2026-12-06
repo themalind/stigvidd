@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Linq.Expressions;
+using Core.DomainEvents;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -12,15 +13,17 @@ namespace Core.Repositories.Hikes;
 public class HikeRepository : IHikeRepository
 {
     private readonly IDbContextFactory<StigViddDbContext> _context;
+    private readonly IDomainEventSignal _signal;
     private readonly ILogger<HikeRepository> _logger;
 
-    public HikeRepository(IDbContextFactory<StigViddDbContext> context, ILogger<HikeRepository> logger)
+    public HikeRepository(IDbContextFactory<StigViddDbContext> context, IDomainEventSignal signal, ILogger<HikeRepository> logger)
     {
         _context = context;
+        _signal = signal;
         _logger = logger;
     }
 
-    public async Task<RepositoryResult<Hike>> CreateHikeAsync(Hike hike, CancellationToken ctoken)
+    public async Task<RepositoryResult<Hike>> CreateHikeAsync(Hike hike, string? trailIdentifier, CancellationToken ctoken)
     {
         try
         {
@@ -30,6 +33,10 @@ public class HikeRepository : IHikeRepository
             using var context = await _context.CreateDbContextAsync(ctoken);
 
             context.Hikes.Add(hike);
+            if (hike.UserId is int userId)
+            {
+                context.AddDomainEvent(new HikeSaved(hike.Identifier, userId, trailIdentifier), entityKey: $"user:{userId}");
+            }
 
             try
             {
@@ -44,12 +51,77 @@ public class HikeRepository : IHikeRepository
                 throw;
             }
 
+            _signal.Poke();
+
             return RepositoryResult<Hike>.Success(hike);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "HikeRepository: CreateHikeAsync -> Something went wrong when creating hike.");
             return RepositoryResult<Hike>.Error();
+        }
+    }
+
+    public async Task<RepositoryResult<HikeCountingContext>> GetCountingContextAsync(int userId, DateOnly localDate, string pathFingerprint, CancellationToken ctoken)
+    {
+        try
+        {
+            using var context = await _context.CreateDbContextAsync(ctoken);
+            var own = context.HikeMetrics.Where(m => m.Hike != null && m.Hike.UserId == userId);
+
+            var samePathSaved = await own.AnyAsync(m => m.PathFingerprint == pathFingerprint, ctoken);
+            var sameDay = await own
+                .Where(m => m.LocalDate == localDate)
+                .Select(m => new CountedHike(m.StartedAt, m.EndedAt, m.CountedKm))
+                .ToListAsync(ctoken);
+
+            return RepositoryResult<HikeCountingContext>.Success(new HikeCountingContext(samePathSaved, sameDay));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "HikeRepository: GetCountingContextAsync -> Something went wrong when reading earlier hikes for user {userId}.", userId);
+            return RepositoryResult<HikeCountingContext>.Error();
+        }
+    }
+
+    public async Task<RepositoryResult<IReadOnlyList<UncountedHike>>> GetUncountedHikesAsync(int userId, CancellationToken ctoken)
+    {
+        try
+        {
+            using var context = await _context.CreateDbContextAsync(ctoken);
+
+            var hikes = await context.Hikes
+                .Where(h => h.UserId == userId && h.Metrics == null)
+                .OrderBy(h => h.CreatedAt)
+                .Select(h => new UncountedHike(h.Id, h.GeoPath, h.TrackTimes, h.HikeLength, h.CreatedAt))
+                .ToListAsync(ctoken);
+
+            return RepositoryResult<IReadOnlyList<UncountedHike>>.Success(hikes);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "HikeRepository: GetUncountedHikesAsync -> Something went wrong when reading uncounted hikes for user {userId}.", userId);
+            return RepositoryResult<IReadOnlyList<UncountedHike>>.Error();
+        }
+    }
+
+    public async Task<RepositoryResult<IReadOnlyList<SavedHikeMetrics>>> GetSavedMetricsAsync(int userId, CancellationToken ctoken)
+    {
+        try
+        {
+            using var context = await _context.CreateDbContextAsync(ctoken);
+
+            var metrics = await context.HikeMetrics
+                .Where(m => m.Hike != null && m.Hike.UserId == userId)
+                .Select(m => new SavedHikeMetrics(m.LocalDate, m.PathFingerprint, m.StartedAt, m.EndedAt, m.CountedKm))
+                .ToListAsync(ctoken);
+
+            return RepositoryResult<IReadOnlyList<SavedHikeMetrics>>.Success(metrics);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "HikeRepository: GetSavedMetricsAsync -> Something went wrong when reading hike metrics for user {userId}.", userId);
+            return RepositoryResult<IReadOnlyList<SavedHikeMetrics>>.Error();
         }
     }
 
@@ -142,6 +214,11 @@ public class HikeRepository : IHikeRepository
             {
                 hike.UserId = null;
                 context.Update(hike);
+                // keep-comment: recipients keep the route, but when and how far the owner walked it is the owner's
+                context.HikeTrackTimes.RemoveRange(
+                    await context.HikeTrackTimes.Where(t => t.HikeId == hike.Id).ToListAsync(ctoken));
+                context.HikeMetrics.RemoveRange(
+                    await context.HikeMetrics.Where(m => m.HikeId == hike.Id).ToListAsync(ctoken));
             }
             else
             {
@@ -159,9 +236,7 @@ public class HikeRepository : IHikeRepository
         }
     }
 
-    // A hike with no owner and no shares is stored for nobody: the owner let it go (or deleted
-    // their account) and the last recipient has now let it go too. Nothing keeps it alive, so
-    // the row and its files must both go.
+    // keep-comment: no owner and no shares means it is kept for nobody, so the row and its files must both go
     private static IQueryable<Hike> OrphanedHikes(StigViddDbContext context)
     {
         return context.Hikes
@@ -204,9 +279,7 @@ public class HikeRepository : IHikeRepository
         }
     }
 
-    // Whether anyone holds a share of this hike. That single fact decides both branches of
-    // DeleteHikeAsync and whether the caller may delete the image files, so it is asked here
-    // rather than reimplemented by every caller.
+    // keep-comment: decides both branches of DeleteHikeAsync and whether the caller may delete the image files
     public async Task<RepositoryResult<bool>> HikeHasSharesAsync(int hikeId, CancellationToken ctoken)
     {
         try
@@ -227,7 +300,7 @@ public class HikeRepository : IHikeRepository
         return context.HikeShares.AnyAsync(hs => hs.HikeId == hikeId, ctoken);
     }
 
-    // Read before DeleteOrphanedHikesAsync: afterwards the rows are gone and the URLs with them.
+    // keep-comment: read before DeleteOrphanedHikesAsync, which takes the URLs with the rows
     public async Task<RepositoryResult<IEnumerable<string>>> GetOrphanedHikeImageUrlsAsync(CancellationToken ctoken)
     {
         try
@@ -250,8 +323,7 @@ public class HikeRepository : IHikeRepository
         }
     }
 
-    // A sweep rather than a targeted delete: every path that drops a HikeShare calls this, and
-    // sweeping costs one indexed query while also clearing rows earlier leaks left behind.
+    // keep-comment: a sweep, so it also clears rows that earlier leaks left behind; every path that drops a share calls it
     public async Task<RepositoryResult> DeleteOrphanedHikesAsync(CancellationToken ctoken)
     {
         try

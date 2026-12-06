@@ -50,8 +50,8 @@ public class AdminMunicipalitiesControllerIntegrationTests : IClassFixture<StigV
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var created = await response.Content.ReadFromJsonAsync<MunicipalityResponse>(TestContext.Current.CancellationToken);
         created.Should().NotBeNull();
-        created?.Name.Should().Be("Upplands Väsby");
-        created?.Slug.Should().Be("upplands-vasby");
+        created.Name.Should().Be("Upplands Väsby");
+        created.Slug.Should().Be("upplands-vasby");
     }
 
     [Fact]

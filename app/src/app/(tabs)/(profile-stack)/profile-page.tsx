@@ -8,6 +8,7 @@
 import { incomingRequestsAtom, incomingSharedHikesAtom } from "@/atoms/friends-atoms";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
+import AchievementsCard from "@/components/achievements/achievements-card";
 import { useAuth } from "@/components/auth/auth-provider";
 import DeleteAccountModal from "@/components/auth/delete-account-modal";
 import ErrorView from "@/components/status/error-view";
@@ -86,6 +87,7 @@ export default function ProfilePageScreen() {
         </View>
       </View>
       {user?.bannedAt && <AccountBannedNotice bannedAt={user.bannedAt} />}
+      <AchievementsCard />
       <View style={s.pressableChoicesContainer}>
         <ProfileMenuItem
           text={t("profile.friends")}

@@ -4,7 +4,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { AuthorStatisticResponse, ReporterStatisticResponse } from "@/api/generated/model";
+import type {
+  AdminUserAchievementsResponse,
+  AdminUserMatchResponse,
+  AuthorStatisticResponse,
+  ReporterStatisticResponse,
+} from "@/api/generated/model";
 import { defined } from "@/testing/defined";
 import { authorStatistic, reporterStatistic } from "@/testing/fixtures/users";
 import { renderWithProviders } from "@/testing/render";
@@ -311,5 +316,109 @@ describe("lifting a ban", () => {
 
     await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith("the server said no"));
     expect(screen.getByTestId("unban-author")).toBeEnabled();
+  });
+});
+
+describe("the achievements tab", () => {
+  const LOOKUP = "/api/v1/admin/users/lookup";
+  const ACHIEVEMENTS = "/api/v1/admin/users/user-1/achievements";
+  const RECALCULATE = "/api/v1/admin/users/user-1/achievements/recalculate";
+
+  const unlocked = (key: string, backdated = false) => ({
+    key,
+    unlockedAt: "2026-06-20T08:00:00Z",
+    kmTotalAtUnlock: 5.25,
+    seenAt: null,
+    backdated,
+  });
+
+  let matches: AdminUserMatchResponse[] = [];
+  let achievements: AdminUserAchievementsResponse = { enabled: true, achievements: [] };
+
+  beforeEach(() => {
+    matches = [{ identifier: "user-1", nickName: "NaturElskaren" }];
+    achievements = { enabled: true, achievements: [unlocked("distance.total.5")] };
+    api.mock.on("POST", LOOKUP, () => matches);
+    api.mock.on("GET", ACHIEVEMENTS, () => achievements);
+    api.mock.on("POST", RECALCULATE, () => ({
+      enabled: true,
+      achievements: [...achievements.achievements, unlocked("hikes.count.1", true)],
+    }));
+  });
+
+  async function lookUp(query: string) {
+    const user = userEvent.setup();
+    renderWithProviders(<UsersPage />);
+    await user.click(screen.getByRole("tab", { name: "Achievements" }));
+    await user.type(screen.getByTestId("user-lookup"), query);
+    await user.click(screen.getByTestId("user-lookup-submit"));
+    return user;
+  }
+
+  // The query may be an e-mail address; in a URL it would land in the access logs.
+  it("sends the lookup in a POST body, never in the address", async () => {
+    await lookUp("  natur@example.local ");
+
+    await screen.findByTestId("achievement-row");
+    const lookup = defined(calls("POST", LOOKUP)[0], "the lookup call");
+    expect(lookup.body).toEqual({ query: "natur@example.local" });
+    expect(lookup.url).not.toContain("natur");
+  });
+
+  it("opens the only match and lists its achievements", async () => {
+    await lookUp("NaturElskaren");
+
+    const row = await screen.findByTestId("achievement-row");
+    expect(row).toHaveTextContent("distance.total.5");
+    expect(row).toHaveTextContent("5.3");
+    expect(screen.getByTestId("selected-user")).toHaveTextContent("NaturElskaren");
+    expect(screen.getByTestId("achievements-state")).toHaveTextContent("Achievements on");
+  });
+
+  it("says so when no account matches", async () => {
+    matches = [];
+    await lookUp("nobody@example.local");
+
+    expect(await screen.findByTestId("empty-tab")).toHaveTextContent("No account has that nickname or e-mail");
+    expect(calls("GET", ACHIEVEMENTS)).toHaveLength(0);
+  });
+
+  it("lets you pick between several matches before loading any achievements", async () => {
+    matches = [
+      { identifier: "user-1", nickName: "NaturElskaren" },
+      { identifier: "user-2", nickName: "naturelskaren" },
+    ];
+    const user = await lookUp("naturelskaren");
+
+    const choices = await screen.findAllByTestId("user-match");
+    expect(choices).toHaveLength(2);
+    expect(calls("GET", ACHIEVEMENTS)).toHaveLength(0);
+
+    await user.click(defined(choices[0], "the first match"));
+
+    expect(await screen.findByTestId("achievement-row")).toHaveTextContent("distance.total.5");
+  });
+
+  it("recalculates and shows what was added as backdated", async () => {
+    const user = await lookUp("NaturElskaren");
+    await screen.findByTestId("achievement-row");
+
+    await user.click(screen.getByTestId("recalculate-achievements"));
+
+    await waitFor(() => expect(screen.getAllByTestId("achievement-row")).toHaveLength(2));
+    const added = defined(screen.getAllByTestId("achievement-row")[1], "the added row");
+    expect(within(added).getByText("Backdated")).toBeInTheDocument();
+    expect(calls("POST", RECALCULATE)).toHaveLength(1);
+    expect(toasts.toast.success).toHaveBeenCalledWith(expect.stringContaining("recalculated"));
+  });
+
+  // Evaluation skips a user with achievements off, so the button would do nothing.
+  it("disables recalculation while the user has achievements off", async () => {
+    achievements = { enabled: false, achievements: [] };
+    await lookUp("NaturElskaren");
+
+    expect(await screen.findByTestId("achievements-state")).toHaveTextContent("Achievements off");
+    expect(screen.getByTestId("recalculate-achievements")).toBeDisabled();
+    expect(screen.getByTestId("empty-tab")).toHaveTextContent("No achievements unlocked");
   });
 });

@@ -50,7 +50,7 @@ the validator (`FacilityRules`, `HikeSubmissionLimits`, `EventRequestRules`, `Ma
 
 Every layer uses the same domain names:
 
-`Account`, `CityAreas`, `DataTransfer`, `DomainEvents`, `Events`, `Facilities`, `Friends`,
+`Account`, `Achievements`, `CityAreas`, `DataTransfer`, `DomainEvents`, `Events`, `Facilities`, `Friends`,
 `Hikes`, `HikeShares`, `Mail`, `Media`, `Municipalities`, `Push`, `Reporting`, `TrailImport`, `Trails`.
 
 To add a domain, add its name to `Domains` in
@@ -122,7 +122,9 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
 - An error with a `Message.Code` becomes ProblemDetails with a `code`. Without one, it becomes a
   plain string, which shipped apps read.
 - Tests use xunit.v3, AwesomeAssertions (never FluentAssertions) and Moq, and pass
-  `TestContext.Current.CancellationToken`.
+  `TestContext.Current.CancellationToken`. An assertion is never behind `?.`: `a?.B.Should()` skips
+  the check when `a` is null. Write `a.Should().NotBeNull();` and then `a.B`, or `(a?.B).Should()`
+  (`AssertionStyleTests`).
 - Comments are short and say what the code does.
 
 ## Adding a feature: the checklist

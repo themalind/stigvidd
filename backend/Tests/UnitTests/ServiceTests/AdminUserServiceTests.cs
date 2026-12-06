@@ -1,9 +1,12 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Linq.Expressions;
 using AwesomeAssertions;
+using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Logging;
 using Moq;
+using WebDataContracts.RequestModels.User;
 
 namespace UnitTests.ServiceTests;
 
@@ -34,7 +37,47 @@ public class AdminUserServiceTests
 
     private static AdminUserService Build(Mock<IUserRepository> userRepo, ILogger<AdminUserService>? logger = null, IPushQueue? pushQueue = null)
     {
-        return new(userRepo.Object, pushQueue ?? new Mock<IPushQueue>().Object, logger ?? new Mock<ILogger<AdminUserService>>().Object);
+        return new(
+            userRepo.Object,
+            pushQueue ?? new Mock<IPushQueue>().Object,
+            new AdminUserMatchResponseFactory(),
+            logger ?? new Mock<ILogger<AdminUserService>>().Object);
+    }
+
+    [Fact]
+    public async Task FindAsync_MapsTheMatches()
+    {
+        // Arrange
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.FindUsersByNickNameOrEmailAsync("natur@example.local", It.IsAny<Expression<Func<User, AdminUserMatch>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<IReadOnlyList<AdminUserMatch>>.Success([new AdminUserMatch("id-1", "NaturElskaren")]));
+
+        // Act
+        var result = await Build(userRepo).FindAsync(new FindUserRequest { Query = "natur@example.local" }, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().NotBeNull();
+        var match = result.Value.Should().ContainSingle().Which;
+        match.Identifier.Should().Be("id-1");
+        match.NickName.Should().Be("NaturElskaren");
+    }
+
+    [Fact]
+    public async Task FindAsync_WhenTheLookupFails_Is500_WithoutTheQueryInTheMessage()
+    {
+        // Arrange
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.FindUsersByNickNameOrEmailAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, AdminUserMatch>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<IReadOnlyList<AdminUserMatch>>.Error());
+
+        // Act
+        var result = await Build(userRepo).FindAsync(new FindUserRequest { Query = "natur@example.local" }, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Success.Should().BeFalse();
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(500);
+        result.Message.ResultMessage.Should().NotContain("natur");
     }
 
     [Fact]

@@ -30,4 +30,8 @@ tangled with anything else.
 Anything that compares file content in this repo should still be newline-agnostic —
 `.claude/hooks/lib.mjs` `lines()` exists for that.
 
+To check a file's line endings, use `git ls-files --eol <path>` (add `-o --exclude-standard` for an untracked
+file). In Git Bash, `grep -c $'\r'` counts lines in an LF file, so it reports CR that is not there.
+`.cs` files here have no BOM (committed ones included), so a missing BOM is not a fault.
+
 Related: [[openapi-contract-snapshot]], [[agent-harness-hooks]].

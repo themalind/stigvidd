@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using WebDataContracts.RequestModels.User;
+using WebDataContracts.ResponseModels.Admin;
 
 namespace StigviddAPI.Controllers.Admin;
 
@@ -22,6 +23,20 @@ public class AdminUsersController : StigViddController
     public AdminUsersController(IAdminUserService adminUserService)
     {
         _adminUserService = adminUserService;
+    }
+
+    // keep-comment: a POST so the query, which may be an e-mail address, never lands in a URL or an access log
+    [HttpPost("lookup")]
+    public async Task<ActionResult<List<AdminUserMatchResponse>>> FindUsers([FromBody] FindUserRequest request, CancellationToken ctoken)
+    {
+        var result = await _adminUserService.FindAsync(request, ctoken);
+
+        if (result.IsFailure && result.Message is not null)
+        {
+            return ToActionResult(result.Message);
+        }
+
+        return Ok(result.Value);
     }
 
     [HttpPost("{identifier}/ban")]

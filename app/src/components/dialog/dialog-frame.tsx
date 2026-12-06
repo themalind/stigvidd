@@ -17,7 +17,7 @@ export type DialogTone = "default" | "danger";
 export interface DialogAction {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "danger" | "text";
+  variant?: "primary" | "danger" | "text" | "dangerText";
   testID?: string;
   disabled?: boolean;
   loading?: boolean;
@@ -104,16 +104,23 @@ export default function DialogFrame({
 function DialogButton({ action }: { action: DialogAction }) {
   const theme = useTheme();
   const variant = action.variant ?? "primary";
+  const textOnly = variant === "text" || variant === "dangerText";
+  const textColors = {
+    danger: theme.colors.onError,
+    dangerText: theme.colors.error,
+    primary: undefined,
+    text: undefined,
+  };
 
   return (
     <Button
       testID={action.testID}
-      mode={variant === "text" ? "text" : "contained"}
+      mode={textOnly ? "text" : "contained"}
       onPress={action.onPress}
       disabled={action.disabled}
       loading={action.loading}
       buttonColor={variant === "danger" ? theme.colors.error : undefined}
-      textColor={variant === "danger" ? theme.colors.onError : undefined}
+      textColor={textColors[variant]}
       style={s.button}
     >
       {action.label}

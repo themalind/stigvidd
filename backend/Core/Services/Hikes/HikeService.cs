@@ -6,6 +6,7 @@ using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System.Runtime.CompilerServices;
 using WebDataContracts.RequestModels.Hike;
 using WebDataContracts.ResponseModels.Hike;
@@ -14,9 +15,7 @@ namespace Core.Services.Hikes;
 
 public class HikeService : IHikeService
 {
-    // Upper bound on recorded points per hike. The app caps a recording at 12 h and
-    // samples every ~3 s (~14,400 points); this leaves generous headroom while
-    // rejecting oversized payloads. Mirror the raw-string cap in CreateHikeRequestValidator.
+    // keep-comment: a 12 h recording at ~3 s is ~14,400 points; mirrors the raw-string cap in CreateHikeRequestValidator
     private const int MaxCoordinates = 20_000;
     public const int MaxHikeImages = 10;
 
@@ -27,6 +26,8 @@ public class HikeService : IHikeService
     private readonly IWebDavService _webDavService;
     private readonly IMediaUploadService _mediaUploadService;
     private readonly StigviddMetrics _metrics;
+    private readonly HikeMetricsLimits _metricsLimits;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<HikeService> _logger;
 
     public HikeService(IHikeRepository hikeRepository,
@@ -36,8 +37,12 @@ public class HikeService : IHikeService
         IWebDavService webDavService,
         IMediaUploadService mediaUploadService,
         StigviddMetrics metrics,
+        IOptions<HikeMetricsLimits> metricsLimits,
+        TimeProvider timeProvider,
         ILogger<HikeService> logger)
     {
+        _metricsLimits = metricsLimits.Value;
+        _timeProvider = timeProvider;
         _hikeRepository = hikeRepository;
         _hikeResponseFactory = hikeResponseFactory;
         _userRepository = userRepository;
@@ -60,16 +65,11 @@ public class HikeService : IHikeService
             return Result.Fail<HikeResponse>(new Message(404, "User not found"));
         }
 
-        // Name/HikeLength/Duration/Coordinates are validated by CreateHikeRequestValidator,
-        // which SharpGrip auto-validation runs before this service is reached.
-
-        // Parse the JSON coordinate blob into a NetTopologySuite Coordinate array.
-        // A malformed blob is expected client input, so map the parse failure to a
-        // 400 rather than letting it bubble up as an unhandled 500.
-        WebDataContracts.Coordinate[]? parsedCoordinates;
+        // keep-comment: a malformed blob is client input, so it is a 400 rather than an unhandled 500
+        WebDataContracts.RecordedCoordinate[]? parsedCoordinates;
         try
         {
-            parsedCoordinates = Newtonsoft.Json.JsonConvert.DeserializeObject<WebDataContracts.Coordinate[]>(request.Coordinates);
+            parsedCoordinates = Newtonsoft.Json.JsonConvert.DeserializeObject<WebDataContracts.RecordedCoordinate[]>(request.Coordinates);
         }
         catch (Newtonsoft.Json.JsonException)
         {
@@ -81,9 +81,7 @@ public class HikeService : IHikeService
             return Result.Fail<HikeResponse>(new Message(400, "Hike coordinates are invalid."));
         }
 
-        // Neither the geometry column nor NetTopologySuite enforces geographic ranges,
-        // so guard here: any point outside WGS84 bounds (lat ±90, lng ±180) or non-finite
-        // is a bad payload that would otherwise persist and corrupt the rendered route.
+        // keep-comment: neither the column nor NetTopologySuite checks WGS84 ranges
         if (parsedCoordinates.Any(c =>
                 !double.IsFinite(c.Latitude) || !double.IsFinite(c.Longitude) ||
                 c.Latitude < -90 || c.Latitude > 90 ||
@@ -95,27 +93,46 @@ public class HikeService : IHikeService
         var coords = GeoPointFactory.FromLonLatPath(
             parsedCoordinates.Select(c => new NetTopologySuite.Geometries.Coordinate(c.Longitude, c.Latitude)));
 
+        var trackTimes = HikeTrackTimesParser.Parse(parsedCoordinates, request.UtcOffsetMinutes);
+        var hikeLengthKm = request.HikeLength / 1000;
+
         var hike = new Hike
         {
             Name = request.Name,
-            HikeLength = request.HikeLength / 1000,
+            HikeLength = hikeLengthKm,
             Duration = request.Duration,
             GeoPath = coords,
             CreatedBy = userIdentifier,
             UserId = userResult.Value.Id,
-            ParkingInfo = request?.ParkingInfo,
-            GettingThere = request?.GettingThere,
-            Description = request?.Description,
+            ParkingInfo = request.ParkingInfo,
+            GettingThere = request.GettingThere,
+            Description = request.Description,
             CreatedByNickName = userResult.Value.NickName,
-            ClientRequestId = request?.ClientRequestId,
+            ClientRequestId = request.ClientRequestId,
+            TrackTimes = trackTimes,
+            Metrics = await CalculateMetricsAsync(coords, trackTimes, hikeLengthKm, userResult.Value.Id, ctoken),
         };
 
-        var result = await _hikeRepository.CreateHikeAsync(hike, ctoken);
+        var result = await _hikeRepository.CreateHikeAsync(hike, request.TrailIdentifier, ctoken);
 
         if (!result.IsSuccess)
             return Result.Fail<HikeResponse>(new Message(500, "An error occurred while adding the hike."));
 
         return Result.Ok(_hikeResponseFactory.Create(result.Value));
+    }
+
+    // keep-comment: never fails the save; if the earlier hikes cannot be read the repository logs it and the hike counts as calculated
+    private async Task<HikeMetrics> CalculateMetricsAsync(NetTopologySuite.Geometries.LineString path, HikeTrackTimes? trackTimes, decimal hikeLengthKm, int userId, CancellationToken ctoken)
+    {
+        var metrics = HikeMetricsCalculator.Calculate(path, trackTimes, hikeLengthKm, _timeProvider.GetUtcNow().UtcDateTime, _metricsLimits);
+
+        var earlier = await _hikeRepository.GetCountingContextAsync(userId, metrics.LocalDate, metrics.PathFingerprint, ctoken);
+        if (earlier.IsSuccess && earlier.Value is { } context)
+        {
+            metrics.CountedKm = HikeCountingRules.CountedKm(metrics, context, _metricsLimits);
+        }
+
+        return metrics;
     }
 
     public async Task<Result<HikeResponse>> GetHikeByIdentifierAsync(string identifier, string userIdentifier, CancellationToken ctoken)
@@ -128,8 +145,7 @@ public class HikeService : IHikeService
         if (!result.IsSuccess)
             return Result.Fail<HikeResponse>(new Message(404, "Hike not found"));
 
-        // Hikes are private: readable by the creator, or by a user the hike has been
-        // shared with (pending or accepted). Everyone else is forbidden.
+        // keep-comment: readable by the creator and by anyone it is shared with, pending or accepted
         if (result.Value.CreatedBy != userIdentifier)
         {
             var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
@@ -137,13 +153,13 @@ public class HikeService : IHikeService
             if (userIdResult.Status == RepositoryResultStatus.Error)
                 return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
 
-            // No user row: authenticated, but unknown here, so no share can point at them.
+            // keep-comment: authenticated but without a user row, so no share can point at them
             if (!userIdResult.IsSuccess)
                 return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
 
             var shareResult = await _hikeShareRecipientRepository.HasHikeSharedWithUserAsync(userIdResult.Value, result.Value.Id, ctoken);
 
-            // Success or Error only — this one never reports NotFound.
+            // keep-comment: this one never reports NotFound
             if (!shareResult.IsSuccess)
                 return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
 
@@ -167,8 +183,7 @@ public class HikeService : IHikeService
         int userId = userIdResult.Value;
         var baseUrl = _hikeResponseFactory.PresentableBaseUrl;
 
-        // GeoPathSerializer runs in the top-level projection, which EF Core evaluates
-        // client-side after materializing the geometry column.
+        // keep-comment: EF evaluates the top-level projection client-side, after the geometry is materialized
         var result = await _hikeRepository.GetHikesAsync(
             userId,
             h => HikeOverviewResponse.Create(
@@ -213,7 +228,7 @@ public class HikeService : IHikeService
         if (hikeResult.Status == RepositoryResultStatus.Error)
             return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
 
-        // Any other unsuccessful status ends here too: falling through would dereference Value.
+        // keep-comment: every other unsuccessful status ends here too, before Value is read
         if (!hikeResult.IsSuccess || hikeResult.Value is null)
             return Result.Fail<HikeResponse>(new Message(404, "Hike not found"));
 
@@ -221,7 +236,7 @@ public class HikeService : IHikeService
             return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
 
 
-        // A missing name keeps the current one; the optional fields are replaced, so null clears them.
+        // keep-comment: a missing name keeps the current one; null clears an optional field
         if (!string.IsNullOrEmpty(name))
         {
             hikeResult.Value.Name = name;
@@ -262,8 +277,7 @@ public class HikeService : IHikeService
         if (!isSharedResult.IsSuccess)
             return Result.Fail(new Message(500, "An error occurred while deleting the hike."));
 
-        // A shared hike is not removed, only detached from its owner: it stays with the
-        // recipients, images and all, so there is nothing to collect and nothing to delete.
+        // keep-comment: a shared hike is only detached from its owner and keeps its images for the recipients
         IEnumerable<string> imageUrls = [];
 
         if (!isSharedResult.Value)
@@ -315,7 +329,7 @@ public class HikeService : IHikeService
         if (visibleCount >= MaxHikeImages)
             return Result.Fail<HikeImageResponse>(new Message(409, $"A hike can have at most {MaxHikeImages} images."));
 
-        // Uploaded via the media upload service, which strips EXIF/GPS.
+        // keep-comment: the media upload service strips EXIF and GPS
         await using var stream = image.OpenReadStream();
         var uploadResult = await _mediaUploadService.ProcessAndUploadAsync(stream, "hikes", ImageProcessingOptions.StripMetadataOnly);
 
@@ -379,12 +393,8 @@ public class HikeService : IHikeService
         return Result.Ok(hikeResult.Value);
     }
 
-    // Call after any path that removes HikeShare rows. A hike that has lost both its owner and
-    // its last recipient is kept for nobody, so it is removed here together with its image files.
-    //
-    // Housekeeping, not part of what the caller asked for: the share is already gone and their
-    // request succeeded, so a failed sweep is logged and leaves a row behind for the next sweep
-    // to catch rather than reporting an error for something the caller neither did nor can fix.
+    // keep-comment: call after any path that removes shares; removes hikes kept for nobody, with their files
+    // keep-comment: housekeeping, so a failure is logged and left for the next sweep, never reported to the caller
     public async Task CleanUpOrphanedHikesAsync(CancellationToken ctoken)
     {
         var imageUrlsResult = await _hikeRepository.GetOrphanedHikeImageUrlsAsync(ctoken);
@@ -406,10 +416,7 @@ public class HikeService : IHikeService
         await DeleteImageFilesAsync(imageUrlsResult.Value, "Orphaned hike cleanup: no owner and no shares left.");
     }
 
-    // Best-effort file removal: a leftover file is recoverable, so a WebDAV failure is logged
-    // rather than surfaced. A leftover file is only findable again through the log line, so the
-    // caller passes the identifiers that make it traceable; the calling method's name comes along
-    // on its own.
+    // keep-comment: best effort; a leftover file is found again only through the log line, so the caller passes identifiers
     private async Task DeleteImageFilesAsync(
         IEnumerable<string> urls,
         string context,
@@ -421,7 +428,7 @@ public class HikeService : IHikeService
             {
                 var result = await _webDavService.DeleteFileAsync(url);
 
-                // WebDAV answered, but refused: no exception to catch, so it is reported here
+                // keep-comment: WebDAV answered but refused, so there is no exception to catch
                 if (result.IsFailure)
                     _logger.LogError("{Operation}: WebDAV refused to delete hike image {Url}. {Context}", operation, url, context);
             }

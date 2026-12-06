@@ -49,7 +49,8 @@ public class DomainEventRegistryTests
         var registry = DomainEventRegistry.FromTypes([typeof(string), typeof(TestPing)]);
 
         registry.TryGet("test.ping", out var descriptor).Should().BeTrue();
-        descriptor?.ClrType.Should().Be(typeof(TestPing));
+        descriptor.Should().NotBeNull();
+        descriptor.ClrType.Should().Be(typeof(TestPing));
     }
 
     [Fact]

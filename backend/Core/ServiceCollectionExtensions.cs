@@ -10,6 +10,7 @@ using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using System.Net.Http.Headers;
 using System.Text;
@@ -34,12 +35,8 @@ public static class ServiceCollectionExtensions
             });
         });
 
-        // Bra att börja med transient. Märker man att en annan livstid behövs är det lättare att ändra till längre livstid än kortare.
-        // Transient: En ny instans skapas varje gång tjänsten begärs. Garbage collected när den inte längre används.
-
-        // Repositories
-        // NOTE: IKeycloakUserClient (used by KeycloakAdminRepository) is registered in KeycloakAdminClientExtensions
-        // via AddKeycloakAdminHttpClient before AddStigVidd is called.
+        // keep-comment: transient by default, since a lifetime is easier to widen later than to narrow
+        // keep-comment: IKeycloakUserClient is registered by AddKeycloakAdminHttpClient, before AddStigVidd runs
         services.AddTransient<IKeycloakAdminRepository, KeycloakAdminRepository>();
         services.AddTransient<ITrailRepository, TrailRepository>();
         services.AddTransient<IUserRepository, UserRepository>();
@@ -80,8 +77,11 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IEventImageRepository, Core.Repositories.Events.EventImageRepository>();
         services.AddTransient<IAccountDeletionStep, Core.Repositories.Events.EventAccountDeletionStep>();
         services.AddTransient<IDomainEventRepository, DomainEventRepository>();
+        services.AddTransient<IAchievementSettingsRepository, AchievementSettingsRepository>();
+        services.AddTransient<IUserAchievementRepository, UserAchievementRepository>();
+        services.AddTransient<ITrailProgressRepository, TrailProgressRepository>();
+        services.AddTransient<IAccountDeletionStep, AchievementAccountDeletionStep>();
 
-        // Services
         services.AddTransient<ITrailService, TrailService>();
         services.AddTransient<IUserService, UserService>();
         services.AddTransient<IReviewService, ReviewService>();
@@ -101,7 +101,15 @@ public static class ServiceCollectionExtensions
         services.AddTransient<MediaReprocessItemProcessor>();
         services.AddTransient<IDataTransferService, DataTransferService>();
         services.AddSingleton<IMaintenanceGate, MaintenanceGate>();
+        services.TryAddSingleton(TimeProvider.System);
+        HikeMetricsLimits.Register(services);
+        TrailProgressLimits.Register(services);
         services.AddTransient<IHikeService, HikeService>();
+        services.AddTransient<IAchievementSettingsService, AchievementSettingsService>();
+        services.AddTransient<IAchievementService, AchievementService>();
+        services.AddTransient<IAchievementAdminService, AchievementAdminService>();
+        services.AddTransient<IAchievementBadgeService, AchievementBadgeService>();
+        services.AddTransient<ITrailProgressService, TrailProgressService>();
         services.AddTransient<IHikeSubmissionService, HikeSubmissionService>();
         services.AddTransient<ITrailObstaclesService, TrailObstaclesService>();
         services.AddTransient<IFacilityService, FacilityService>();
@@ -125,7 +133,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IContentReportService, ContentReportService>();
         services.AddTransient<IAdminDashboardService, AdminDashboardService>();
 
-        // Singleton: the queue is the handover point between the upload request and the worker.
+        // keep-comment: singleton, the handover point between the upload request and the worker
         services.AddSingleton<ITrailImportAnalysisQueue, TrailImportAnalysisQueue>();
 
         services.AddTransient<IMailTemplateRenderer, MailTemplateRenderer>();
@@ -135,18 +143,13 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IAccountRegistrationService, AccountRegistrationService>();
         services.AddTransient<IWelcomeMailService, WelcomeMailService>();
 
-        // The admin editor. The catalogue is the declared set of placeholders per
-        // template key; MailTemplateCatalogTests keeps it honest against the call sites.
+        // keep-comment: MailTemplateCatalogTests checks the declared placeholders against the call sites
         services.AddTransient<IMailTemplateCatalog, MailTemplateCatalog>();
         services.AddTransient<IMailTemplateAdminService, MailTemplateAdminService>();
 
-        // Reading and managing the queue itself. Separate from IMailOutboxService, which is the
-        // send path every caller depends on.
         services.AddTransient<IMailOutboxAdminService, MailOutboxAdminService>();
 
-        // Singleton for the same reason: the handover point between a caller queueing mail and
-        // the dispatcher draining it. Unlike the import queue this one is only a hint — the
-        // OutboxEmails table is what survives a restart.
+        // keep-comment: singleton, the handover to the dispatcher; only a hint, since the OutboxEmails table survives a restart
         services.AddSingleton<IMailOutboxQueue, MailOutboxQueue>();
 
         services.AddTransient<IDomainEventPublisher, DomainEventPublisher>();
@@ -165,16 +168,11 @@ public static class ServiceCollectionExtensions
         // Scanned here, not lazily: ValidateOnBuild never runs a constructor, so only an eager scan fails the host on a duplicate event name. keep-comment: why this is not a factory registration
         services.AddSingleton(DomainEventRegistry.Scan(coreAssembly));
 
-        // Instruments only, and registered unconditionally on purpose: creating a Meter starts no
-        // thread and registers nothing with OpenTelemetry, so this costs a laptop, CI and every
-        // WebApplicationFactory host nothing. EXPORT stays opt-in in TelemetryExtensions, which
-        // registers no providers at all without Otlp:Endpoint. Singleton because a Meter owns its
-        // instruments — one per request would leak.
+        // keep-comment: always registered, since a Meter costs nothing until TelemetryExtensions exports (Otlp:Endpoint)
+        // keep-comment: singleton because a Meter owns its instruments; one per request would leak
         services.AddSingleton<StigviddMetrics>();
 
-        // No Smtp:Host means mail is not configured here: local development, the test suite,
-        // or a partial stack that runs no mail server. Log it rather than send it. The API
-        // must never fail to start over mail, so this is a fallback and not a throw.
+        // keep-comment: no Smtp:Host means no mail server here, so mail is logged; the API must never fail to start over mail
         services.AddTransient<IMailSender>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
@@ -193,9 +191,7 @@ public static class ServiceCollectionExtensions
             var userName = config["WebDav:Username"] ?? throw new InvalidOperationException("WebDav:Username configuration is missing");
             var password = config["WebDav:Password"] ?? throw new InvalidOperationException("WebDav:Password configuration is missing");
 
-            // Preemptive Basic auth: send the Authorization header on the first request instead of
-            // waiting for a 401 challenge. The challenge flow resends the request body after the 401,
-            // which intermittently gets the connection reset mid-upload on large PUTs.
+            // keep-comment: preemptive Basic auth; the 401 challenge resends the body, and large PUTs got reset mid-upload
             var basicAuth = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{userName}:{password}"));
 
             return () =>
@@ -207,8 +203,12 @@ public static class ServiceCollectionExtensions
             };
         });
 
-        // Factories
         services.AddTransient<TrailResponseFactory>();
+        services.AddTransient<AchievementSettingsResponseFactory>();
+        services.AddTransient<AdminUserAchievementsResponseFactory>();
+        services.AddTransient<AchievementsResponseFactory>();
+        services.AddTransient<TrailProgressResponseFactory>();
+        services.AddTransient<AdminUserMatchResponseFactory>();
         services.AddSingleton<TrailContributionRanking>();
         services.AddMemoryCache();
         services.AddTransient<UserResponseFactory>();

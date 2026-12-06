@@ -44,24 +44,10 @@ public class GlobalUsingsTests
 
     private static HashSet<string> GlobalUsings(string relativePath)
     {
-        return File.ReadLines(Path.Combine(BackendDirectory(), relativePath))
+        return File.ReadLines(Path.Combine(BackendSource.Directory(), relativePath))
             .Select(line => line.Trim())
             .Where(line => line.StartsWith("global using ", StringComparison.Ordinal) && line.EndsWith(';'))
             .Select(line => line["global using ".Length..^1].Trim())
             .ToHashSet(StringComparer.Ordinal);
-    }
-
-    // keep-comment: the tests run from bin/, so walk up to the folder that holds backend.sln
-    private static string BackendDirectory()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "backend.sln")))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new InvalidOperationException("backend.sln was not found above " + AppContext.BaseDirectory);
     }
 }

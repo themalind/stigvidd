@@ -239,7 +239,7 @@ public class EventMembershipTests
     {
         var refusal = membership.RegistrationRefusal();
 
-        refusal?.Code.Should().Be(code, because);
+        (refusal?.Code).Should().Be(code, because);
         (refusal is null).Should().Be(code is null, because);
     }
 
@@ -296,8 +296,8 @@ public class EventMembershipTests
     {
         var refusal = membership.InviteRefusal();
 
-        refusal?.StatusCode.Should().Be(status, because);
-        refusal?.Code.Should().Be(code, because);
+        (refusal?.StatusCode).Should().Be(status, because);
+        (refusal?.Code).Should().Be(code, because);
         (refusal is null).Should().Be(status is null, because);
         membership.CanInvite().Should().Be(status is null, because);
     }
@@ -320,8 +320,8 @@ public class EventMembershipTests
     {
         var refusal = membership.AcceptRefusal();
 
-        refusal?.StatusCode.Should().Be(status, because);
-        refusal?.Code.Should().Be(code, because);
+        (refusal?.StatusCode).Should().Be(status, because);
+        (refusal?.Code).Should().Be(code, because);
         (refusal is null).Should().Be(status is null, because);
     }
 
@@ -368,8 +368,8 @@ public class EventMembershipTests
     {
         var refusal = membership.PostRefusal();
 
-        refusal?.StatusCode.Should().Be(status, because);
-        refusal?.Code.Should().Be(code, because);
+        (refusal?.StatusCode).Should().Be(status, because);
+        (refusal?.Code).Should().Be(code, because);
         (refusal is null).Should().Be(status is null, because);
         membership.CanPost().Should().Be(status is null, because);
     }

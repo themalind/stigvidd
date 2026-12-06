@@ -41,7 +41,7 @@ public class AdminHikeSubmissionsControllerIntegrationTests : IClassFixture<Stig
         var response = await client.PostAsync($"/api/v1/admin/hike-submissions/{identifier}/approve", null, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/json");
         var approved = await response.Content.ReadFromJsonAsync<ApproveHikeSubmissionResponse>(TestContext.Current.CancellationToken);
         approved.Should().NotBeNull();
 

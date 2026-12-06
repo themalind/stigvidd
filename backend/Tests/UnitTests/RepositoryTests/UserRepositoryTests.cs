@@ -256,13 +256,39 @@ public class UserRepositoryTests : TestBase
     }
 
     [Fact]
+    public async Task GetUserByIdentifier_WhenNotFound_ForAnIdSelector_ReturnsNotFound()
+    {
+        // Arrange
+        var repo = BuildRepo();
+
+        // Act
+        var result = await repo.GetUserByIdentifierAsync("no-such-user", u => u.Id, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Status.Should().Be(RepositoryResultStatus.NotFound);
+    }
+
+    [Fact]
+    public async Task GetUserBySubject_WhenNotFound_ForAnIdSelector_ReturnsNotFound()
+    {
+        // Arrange
+        var repo = BuildRepo();
+
+        // Act
+        var result = await repo.GetUserBySubjectAsync("no-such-uid", u => u.Id, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Status.Should().Be(RepositoryResultStatus.NotFound);
+    }
+
+    [Fact]
     public async Task GetFavoritesByUserIdentifier_WhenHasFavorites_ReturnsList()
     {
         // Arrange
         var repo = BuildRepo();
 
         // Act
-        // VandrarVennen has 2 favorites (Tiveden + Storsjöleden)
+        // keep-comment: seed, VandrarVennen has 2 favorites (Tiveden + Storsjöleden)
         var result = await repo.GetFavoritesByUserIdentifierAsync(VandrarVennenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -277,7 +303,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // NaturElskaren has no favorites set
+        // keep-comment: seed, NaturElskaren has no favorites set
         var result = await repo.GetFavoritesByUserIdentifierAsync(NaturElskarenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -292,7 +318,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // NaturElskaren has 2 wishlist items (Vildmarksleden + Nässehult)
+        // keep-comment: seed, NaturElskaren has 2 wishlist items (Vildmarksleden + Nässehult)
         var result = await repo.GetWishListByUserIdentifierAsync(NaturElskarenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -307,7 +333,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // VandrarVennen has no wishlist
+        // keep-comment: seed, VandrarVennen has no wishlist
         var result = await repo.GetWishListByUserIdentifierAsync(VandrarVennenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -350,7 +376,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // NaturElskaren has no favorites yet; add Nässehult
+        // keep-comment: seed, NaturElskaren has no favorites yet
         var result = await repo.AddTrailToUserFavoritesListAsync(NaturElskarenIdentifier, NassehultIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -394,7 +420,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // VandrarVennen already has Tiveden in favorites
+        // keep-comment: seed, VandrarVennen already has Tiveden in favorites
         var result = await repo.AddTrailToUserFavoritesListAsync(VandrarVennenIdentifier, TivedenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -409,7 +435,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // VandrarVennen has no wishlist; add Tiveden
+        // keep-comment: seed, VandrarVennen has no wishlist yet
         var result = await repo.AddTrailToUserWishListAsync(VandrarVennenIdentifier, TivedenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -439,7 +465,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // NaturElskaren already has Nässehult in wishlist
+        // keep-comment: seed, NaturElskaren already has Nässehult in the wishlist
         var result = await repo.AddTrailToUserWishListAsync(NaturElskarenIdentifier, NassehultIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
@@ -481,7 +507,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        // NaturElskaren has no favorites
+        // keep-comment: seed, NaturElskaren has no favorites
         var result = await repo.RemoveTrailFromUserFavoritesListAsync(NaturElskarenIdentifier, TivedenIdentifier, TestContext.Current.CancellationToken);
 
         // Assert

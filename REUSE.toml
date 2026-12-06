@@ -49,3 +49,11 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 path = "app/src/assets/map/maptiler-logo.svg"
 SPDX-FileCopyrightText = "MapTiler AG"
 SPDX-License-Identifier = "LicenseRef-MapTiler-Logo"
+
+# --- Third-party open data -----------------------------------------------------
+# A real trail from Borås Stad's open data (Spår och leder, CC0), used as test data.
+# Must stay below "**", or the AGPL default would win.
+[[annotations]]
+path = "backend/Tests/UnitTests/TestData/toarp-dalsjon-runt.geojson"
+SPDX-FileCopyrightText = "Borås Stad"
+SPDX-License-Identifier = "CC0-1.0"

@@ -24,6 +24,13 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
     public DbSet<FacilityImage> FacilityImages { get; set; }
     public DbSet<HikeShare> HikeShares { get; set; }
     public DbSet<HikeImage> HikeImages { get; set; }
+    public DbSet<HikeTrackTimes> HikeTrackTimes { get; set; }
+    public DbSet<HikeMetrics> HikeMetrics { get; set; }
+    public DbSet<UserAchievementSettings> UserAchievementSettings { get; set; }
+    public DbSet<UserAchievement> UserAchievements { get; set; }
+    public DbSet<TrailProgress> TrailProgress { get; set; }
+    public DbSet<CompletedTrail> CompletedTrails { get; set; }
+    public DbSet<TrailProgressHike> TrailProgressHikes { get; set; }
     public DbSet<HikeSubmission> HikeSubmissions { get; set; }
     public DbSet<HikeSubmissionImage> HikeSubmissionImages { get; set; }
     public DbSet<TrailContribution> TrailContributions { get; set; }
@@ -71,14 +78,8 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
 
     private void ConfigureGeometry(ModelBuilder modelBuilder)
     {
-        // Geometry columns. Every one of them is SRID 4326 (WGS84) — the Points and the
-        // LineStrings alike — and each needs the same two bits of provider-specific help:
-        //  - Npgsql gets the real typmod, so the column itself constrains type and SRID.
-        //  - EF's SQLite provider registers geometry columns via AddGeometryColumn at SRID 0
-        //    by default, and SpatiaLite enforces that on insert in BOTH directions: a 4326
-        //    value into an SRID-0 column is rejected exactly as hard as the reverse. So the
-        //    SRID the writers produce (always 4326, via GeoPointFactory) has to be pinned for
-        //    the SQLite test schema too, or every geometry seed fails to insert.
+        // keep-comment: every geometry column is SRID 4326; Npgsql gets the typmod so the column enforces type and SRID,
+        // keep-comment: and SQLite gets the SRID pinned below, since SpatiaLite rejects a 4326 value in its default SRID-0 column
         if (Database.IsNpgsql())
         {
             modelBuilder.Entity<Facility>()
@@ -89,10 +90,7 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
                 .Property(to => to.IncidentLocation)
                 .HasColumnType("geometry(Point, 4326)");
 
-            // The paths. Pinned to the LineString subtype as well as the SRID: the CLR
-            // properties are LineString, so a stray Point row would throw an
-            // InvalidCastException on read anyway — better the database refuses it once, at
-            // migration time, than on a random request.
+            // keep-comment: pinned to LineString too, so a stray Point is refused on insert instead of throwing on read
             modelBuilder.Entity<Trail>()
                 .Property(t => t.GeoPath)
                 .HasColumnType("geometry(LineString, 4326)");
@@ -113,9 +111,11 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
                 .Property(s => s.OriginalGeoPath)
                 .HasColumnType("geometry(LineString, 4326)");
 
-            // Proximity queries are the reason these are geometry columns at all; without a
-            // GIST index they are sequential scans. Npgsql-only: "gist" is not an index
-            // method SQLite understands, and the test schema comes from EnsureCreated().
+            modelBuilder.Entity<TrailProgress>()
+                .Property(p => p.Covered)
+                .HasColumnType("geometry(MultiLineString, 4326)");
+
+            // keep-comment: GIST indexes for proximity queries; Npgsql only, SQLite has no "gist" method
             modelBuilder.Entity<Facility>()
                 .HasIndex(f => f.Coordinates)
                 .HasMethod("gist");
@@ -153,10 +153,7 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
                 .HasColumnType("geometry(LineString, 4326)");
         }
 
-        // Set as a raw annotation rather than the provider's .HasSrid(4326), and left
-        // unguarded rather than wrapped in Database.IsSqlite(): this project references no
-        // SQLite provider, so neither API exists here. The annotation is inert under Npgsql
-        // (it only travels into the model snapshot), so applying it unconditionally is safe.
+        // keep-comment: a raw annotation, since this project references no SQLite provider; Npgsql ignores it
         modelBuilder.Entity<Facility>()
             .Property(f => f.Coordinates)
             .HasAnnotation("Sqlite:Srid", 4326);
@@ -199,6 +196,10 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
 
         modelBuilder.Entity<CityArea>()
             .Property(a => a.Boundary)
+            .HasAnnotation("Sqlite:Srid", 4326);
+
+        modelBuilder.Entity<TrailProgress>()
+            .Property(p => p.Covered)
             .HasAnnotation("Sqlite:Srid", 4326);
     }
 }

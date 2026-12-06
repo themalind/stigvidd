@@ -9,6 +9,7 @@ global using Core.Interfaces.Repositories.Media;
 global using Core.Interfaces.Repositories.Trails;
 global using Core.Interfaces.Services.Account;
 global using Core.Interfaces.Services.Account.Models;
+global using Core.Interfaces.Services.Achievements;
 global using Core.Interfaces.Services.CityAreas;
 global using Core.Interfaces.Services.DataTransfer;
 global using Core.Interfaces.Services.Events;

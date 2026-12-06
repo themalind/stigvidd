@@ -1,4 +1,5 @@
 export * from "./account/account";
+export * from "./achievements/achievements";
 export * from "./admin/admin";
 export * from "./admin-city-areas/admin-city-areas";
 export * from "./admin-content-reports/admin-content-reports";
@@ -11,6 +12,7 @@ export * from "./admin-mail-outbox/admin-mail-outbox";
 export * from "./admin-media/admin-media";
 export * from "./admin-municipalities/admin-municipalities";
 export * from "./admin-trails/admin-trails";
+export * from "./admin-user-achievements/admin-user-achievements";
 export * from "./admin-user-mappings/admin-user-mappings";
 export * from "./admin-users/admin-users";
 export * from "./city-areas/city-areas";

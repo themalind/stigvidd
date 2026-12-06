@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using Core.DomainEvents;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
@@ -219,9 +220,9 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     public async Task Hike_WhoseFirstAttemptIsStillInFlight_AnswersWithTheWinner()
     {
         var key = Guid.NewGuid();
-        var repo = new HikeRepository(Racing(NewHike(key)), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(Racing(NewHike(key)), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
-        var result = await repo.CreateHikeAsync(NewHike(key), Token);
+        var result = await repo.CreateHikeAsync(NewHike(key), null, Token);
 
         result.IsSuccess.Should().BeTrue();
         (await CountAsync(db => db.Hikes.Where(h => h.ClientRequestId == key))).Should().Be(1);
@@ -232,9 +233,9 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     {
         var hike = NewHike(Guid.NewGuid());
         hike.UserId = 999_999;
-        var repo = new HikeRepository(Db, NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(Db, new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
-        var result = await repo.CreateHikeAsync(hike, Token);
+        var result = await repo.CreateHikeAsync(hike, null, Token);
 
         result.Status.Should().Be(RepositoryResultStatus.Error);
     }

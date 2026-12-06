@@ -137,6 +137,18 @@ it("paints a danger button in the error colour", async () => {
   expect(screen.getByTestId("confirm-container")).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.error });
 });
 
+it("writes a dangerText button in the error colour, without a fill", async () => {
+  await show({
+    actions: [
+      { label: "Radera allt", onPress: onConfirm, variant: "dangerText", testID: "confirm" },
+      { label: "Avbryt", onPress: onDismiss, variant: "text", testID: "cancel" },
+    ],
+  });
+
+  expect(screen.getByTestId("confirm-text")).toHaveStyle({ color: AppDefaultTheme.colors.error });
+  expect(screen.getByTestId("confirm-container")).not.toHaveStyle({ backgroundColor: AppDefaultTheme.colors.error });
+});
+
 it("closes on a tap outside", async () => {
   await show();
 

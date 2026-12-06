@@ -19,7 +19,7 @@ const mockDeleteAccount = jest.fn();
 const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
 
-// The screen only reads the query result; the real atoms would fetch.
+// keep-comment: the screen only reads the query result; the real atoms would fetch
 let mockUserQuery: {
   data?: unknown;
   isLoading: boolean;
@@ -47,7 +47,7 @@ jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ logout: mockLogout, deleteAccount: mockDeleteAccount, isAuthenticated: true }),
 }));
 
-// The real module talks to Keycloak; the delete modal below it only needs the error class.
+// keep-comment: the real module talks to Keycloak; the delete modal below it only needs the error class
 jest.mock("@/services/keycloak-auth", () => {
   class InvalidCredentialsError extends Error {}
   return { InvalidCredentialsError };
@@ -64,6 +64,12 @@ jest.mock("expo-router", () => {
     },
   };
 });
+
+jest.mock("@/api/achievements", () => ({
+  getAchievementSettings: () => Promise.resolve({ enabled: false, showSecret: false }),
+  setAchievementsEnabled: jest.fn(),
+  deleteAllAchievements: jest.fn(),
+}));
 
 const USER = { identifier: "me", nickName: "stigfinnaren", email: "stig@example.com" };
 
@@ -89,8 +95,7 @@ beforeEach(() => {
   mockIncomingRequests = [];
   mockIncomingSharedHikes = [];
   mockLogout.mockResolvedValue(undefined);
-  // guardedNavigate's 500 ms debounce lives in module state that outlives each test, so the
-  // clock climbs across the whole file.
+  // keep-comment: guardedNavigate debounces on module state that outlives each test, so the clock only climbs
   jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
 });
 
@@ -132,6 +137,13 @@ it("names the signed-in user", async () => {
   expect(screen.getByText("stig@example.com")).toBeTruthy();
 });
 
+it("offers to collect achievements above the menu", async () => {
+  await show();
+  await flushUntil(() => screen.queryByTestId("achievements-card"));
+
+  expect(screen.getByText("Samla achievements")).toBeTruthy();
+});
+
 it("says nothing about a ban on an ordinary account", async () => {
   await show();
 
@@ -157,7 +169,6 @@ it("lists every part of the profile", async () => {
   }
 });
 
-// The badge is the only thing on this screen that says someone is waiting for an answer.
 it("counts the friend requests waiting", async () => {
   mockIncomingRequests = [{ id: "a" }, { id: "b" }, { id: "c" }];
   await show();
@@ -194,7 +205,7 @@ it("sends the about row to the about screen", async () => {
   expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/about");
 });
 
-// The profile-stack guard swaps in the login screen when the user atom flips; the screen navigates nowhere.
+// keep-comment: the profile-stack guard swaps in the login screen when the user atom flips; the screen navigates nowhere
 it("logs out without navigating", async () => {
   await show();
 
@@ -217,7 +228,6 @@ it("says so when the logout fails", async () => {
   expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error", message: "Kunde inte logga ut." });
 });
 
-// Deleting the account is irreversible, so the row only opens the modal that asks.
 it("asks for the password before deleting the account", async () => {
   await show();
 
@@ -240,14 +250,13 @@ it("closes the delete modal again without deleting anything", async () => {
   expect(mockDeleteAccount).not.toHaveBeenCalled();
 });
 
-// The picker lives in the settings drawer now.
 it("has no theme toggle of its own", async () => {
   await show();
 
   expect(screen.queryByTestId("profile-theme-toggle")).toBeNull();
 });
 
-// The avatar is drawn for a light background; on the dark theme it is a different file.
+// keep-comment: the avatar is drawn for a light background; on the dark theme it is a different file
 it("uses the wizard that matches the theme on screen", async () => {
   await show();
   const light = screen.getByTestId("profile-avatar").props.source;
@@ -289,7 +298,6 @@ it("draws the avatar as a bordered circle", async () => {
   });
 });
 
-// Logging out and deleting the account sit below the menu, not among it.
 it("keeps the account actions apart, and underlined", async () => {
   await show();
 

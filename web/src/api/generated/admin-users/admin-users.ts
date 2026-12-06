@@ -8,7 +8,7 @@
 import { useMutation } from "@tanstack/react-query";
 import type { MutationFunction, QueryClient, UseMutationOptions, UseMutationResult } from "@tanstack/react-query";
 
-import type { BanUserRequest } from "../model";
+import type { AdminUserMatchResponse, BanUserRequest, FindUserRequest } from "../model";
 
 import { customFetch } from "../../mutator";
 
@@ -40,6 +40,81 @@ const getHeaders = (
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit["headers"], Record<string, unknown>>;
 };
 
+export const getAdminUsersFindUsersUrl = () => {
+  return `/api/v1/admin/users/lookup`;
+};
+
+export const adminUsersFindUsers = async (
+  findUserRequest: FindUserRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AdminUserMatchResponse[]> => {
+  return customFetch<AdminUserMatchResponse[]>(getAdminUsersFindUsersUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(findUserRequest),
+  });
+};
+
+export const getAdminUsersFindUsersMutationKey = () => ["adminUsersFindUsers"] as const;
+
+export const getAdminUsersFindUsersMutationOptions = <TError = unknown, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof adminUsersFindUsers>>,
+    TError,
+    AdminUsersFindUsersMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof adminUsersFindUsers>>,
+  TError,
+  AdminUsersFindUsersMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAdminUsersFindUsersMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof adminUsersFindUsers>>,
+    AdminUsersFindUsersMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return adminUsersFindUsers(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AdminUsersFindUsersMutationResult = NonNullable<Awaited<ReturnType<typeof adminUsersFindUsers>>>;
+export type AdminUsersFindUsersMutationBody = FindUserRequest;
+export type AdminUsersFindUsersMutationError = unknown;
+export type AdminUsersFindUsersMutationVariables = { data: FindUserRequest };
+
+export const useAdminUsersFindUsers = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof adminUsersFindUsers>>,
+      TError,
+      AdminUsersFindUsersMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof adminUsersFindUsers>>,
+  TError,
+  AdminUsersFindUsersMutationVariables,
+  TContext
+> => {
+  return useMutation(getAdminUsersFindUsersMutationOptions(options), queryClient);
+};
 export const getAdminUsersBanUserUrl = (identifier: string) => {
   return `/api/v1/admin/users/${identifier}/ban`;
 };

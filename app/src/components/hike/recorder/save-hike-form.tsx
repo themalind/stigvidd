@@ -96,6 +96,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
       hikeLength: trimmed.distance,
       duration: trimmed.duration,
       coordinates: trimmed.coordinates,
+      utcOffsetMinutes: trimmed.utcOffsetMinutes,
       clientRequestId: recordingRequestKey(hike),
     };
     mutate(newHike);

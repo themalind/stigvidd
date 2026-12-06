@@ -1,0 +1,29 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using System.Globalization;
+
+namespace Core.Services.Achievements;
+
+// keep-comment: hikes in at least TargetWeeks different ISO weeks of local time, in total; a pause is never held against you
+public sealed class DistinctWeeksCondition : IAchievementCondition
+{
+    public int TargetWeeks { get; }
+
+    public DistinctWeeksCondition(int targetWeeks)
+    {
+        TargetWeeks = targetWeeks;
+    }
+
+    public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
+    {
+        var weeks = hikes
+            .Select(HikeLocalTime.StartOf)
+            .OfType<DateTime>()
+            .Select(start => (ISOWeek.GetYear(start), ISOWeek.GetWeekOfYear(start)))
+            .Distinct()
+            .Count();
+
+        return new AchievementProgress(weeks, TargetWeeks);
+    }
+}

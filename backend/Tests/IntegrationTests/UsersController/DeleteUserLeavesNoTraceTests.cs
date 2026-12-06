@@ -115,6 +115,34 @@ public class DeleteUserLeavesNoTraceTests : IClassFixture<StigViddWebApplication
         (await after.EventPosts.IgnoreQueryFilters(["Moderation"]).AnyAsync(p => p.Id == postId, ctoken)).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task DeleteUser_KeepsTheirSharedHikeButRemovesWhenTheyWalkedIt()
+    {
+        // Arrange
+        var ctoken = TestContext.Current.CancellationToken;
+        int hikeId;
+        using (var db = Db())
+        {
+            var hike = await db.Hikes.FirstAsync(h => h.UserId == VandrarVennenId && db.HikeShares.Any(s => s.HikeId == h.Id), ctoken);
+            hikeId = hike.Id;
+            db.HikeTrackTimes.Add(new HikeTrackTimes { HikeId = hikeId, StartedAt = DateTime.UtcNow, PointOffsetsSeconds = [0, 3], SegmentStarts = [0] });
+            db.HikeMetrics.Add(new HikeMetrics { HikeId = hikeId, StartedAt = DateTime.UtcNow, CountedKm = 3m });
+            await db.SaveChangesAsync(ctoken);
+        }
+
+        // Act
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Subject);
+        var response = await client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/v1/users/delete"), ctoken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var after = Db();
+        (await after.Hikes.AnyAsync(h => h.Id == hikeId, ctoken)).Should().BeTrue();
+        (await after.HikeTrackTimes.AnyAsync(t => t.HikeId == hikeId, ctoken)).Should().BeFalse();
+        (await after.HikeMetrics.AnyAsync(m => m.HikeId == hikeId, ctoken)).Should().BeFalse();
+    }
+
     private async Task SeedEverythingAsync()
     {
         using var db = Db();

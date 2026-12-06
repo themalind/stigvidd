@@ -48,7 +48,7 @@ public class TrailPageTests
         var (response, html) = await GetAsync(factory, "/trail/trail-1");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("text/html");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("text/html");
         html.Should().Contain("<h1>Sjöleden</h1>");
         html.Should().Contain("4,2 km · Borås");
         html.Should().Contain("En lugn runda längs sjön.");
@@ -234,7 +234,7 @@ public class TrailPageTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         html.Should().Contain("Leden finns inte");
-        response.Headers.CacheControl?.NoStore.Should().BeTrue();
+        (response.Headers.CacheControl?.NoStore).Should().BeTrue();
     }
 
     [Fact]

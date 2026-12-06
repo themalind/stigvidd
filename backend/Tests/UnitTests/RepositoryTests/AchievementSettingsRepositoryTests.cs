@@ -1,0 +1,93 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+using AwesomeAssertions;
+using Infrastructure.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using UnitTests.DomainEvents;
+
+namespace UnitTests.RepositoryTests;
+
+public class AchievementSettingsRepositoryTests : TestBase
+{
+    private const int UserId = 1;
+
+    [Fact]
+    public async Task TurningOn_SavesAnAchievementsEnabledEventWithTheSetting_ThenPokesTheDispatcher()
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var signal = new RecordingSignal();
+        var repo = new AchievementSettingsRepository(factory, signal, NullLogger<AchievementSettingsRepository>.Instance);
+
+        // Act
+        var result = await repo.UpdateAsync(UserId, true, null, [], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        signal.Pokes.Should().Be(1);
+        using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        (await db.UserAchievementSettings.SingleAsync(TestContext.Current.CancellationToken)).Enabled.Should().BeTrue();
+        var stored = db.DomainEvents.Should().ContainSingle().Which;
+        stored.EventType.Should().Be("achievements.enabled");
+        stored.EntityKey.Should().Be("user:1");
+    }
+
+    [Fact]
+    public async Task TurningOff_RaisesNoEvent()
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var signal = new RecordingSignal();
+        var repo = new AchievementSettingsRepository(factory, signal, NullLogger<AchievementSettingsRepository>.Instance);
+
+        // Act
+        await repo.UpdateAsync(UserId, false, null, [], TestContext.Current.CancellationToken);
+
+        // Assert
+        signal.Pokes.Should().Be(0);
+        using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        db.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SavingWhileAlreadyOn_RaisesNoSecondEvent_AndStoresNoBackfill()
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var signal = new RecordingSignal();
+        var repo = new AchievementSettingsRepository(factory, signal, NullLogger<AchievementSettingsRepository>.Instance);
+        var ctoken = TestContext.Current.CancellationToken;
+        await repo.UpdateAsync(UserId, true, null, [], ctoken);
+
+        // Act
+        await repo.UpdateAsync(UserId, true, true, [new HikeMetrics { HikeId = 1, PathFingerprint = "x", CountedKm = 1m }], ctoken);
+
+        // Assert
+        signal.Pokes.Should().Be(1);
+        using var db = await factory.CreateDbContextAsync(ctoken);
+        db.DomainEvents.Should().ContainSingle();
+        db.HikeMetrics.Should().NotContain(m => m.PathFingerprint == "x");
+        (await db.UserAchievementSettings.SingleAsync(ctoken)).ShowSecret.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ANullShowSecret_KeepsTheStoredChoice()
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var repo = new AchievementSettingsRepository(factory, new RecordingSignal(), NullLogger<AchievementSettingsRepository>.Instance);
+        var ctoken = TestContext.Current.CancellationToken;
+        await repo.UpdateAsync(UserId, true, true, [], ctoken);
+
+        // Act
+        await repo.UpdateAsync(UserId, false, null, [], ctoken);
+
+        // Assert
+        using var db = await factory.CreateDbContextAsync(ctoken);
+        var settings = await db.UserAchievementSettings.SingleAsync(ctoken);
+        settings.Enabled.Should().BeFalse();
+        settings.ShowSecret.Should().BeTrue();
+    }
+}

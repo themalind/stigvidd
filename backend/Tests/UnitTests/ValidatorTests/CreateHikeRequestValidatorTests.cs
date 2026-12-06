@@ -307,4 +307,29 @@ public class CreateHikeRequestValidatorTests
 
         result.IsValid.Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("11a1b2c3-d4e5-4f6a-7b8c-9d0e1f2a3b4c", true)]
+    [InlineData("", false)]
+    public void Validate_TrailIdentifier_IsOptionalButNeverEmpty(string? trailIdentifier, bool valid)
+    {
+        var request = ValidRequest();
+        request.TrailIdentifier = trailIdentifier;
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.Should().Be(valid);
+    }
+
+    [Fact]
+    public void Validate_WithTrailIdentifierExceedingMaxLength_ShouldFail()
+    {
+        var request = ValidRequest();
+        request.TrailIdentifier = new string('a', 101);
+
+        var result = _validator.Validate(request);
+
+        result.IsValid.Should().BeFalse();
+    }
 }

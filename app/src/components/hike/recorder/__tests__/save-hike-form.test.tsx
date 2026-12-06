@@ -37,7 +37,7 @@ const mockHandleUnauthorized = handleUnauthorized as jest.MockedFunction<typeof 
 const onDismiss = jest.fn();
 const onSaveSuccess = jest.fn();
 
-// A walk northwards, one point per minute, each about 111 m from the last.
+// keep-comment: a walk northwards, one point per minute, each about 111 m from the last
 function segment(pointCount: number, startTime = 1_700_000_000_000): Segment {
   const coordinates = Array.from({ length: pointCount }, (_, i) => ({
     data: { latitude: 57.72 + i * 0.001, longitude: 12.94 },
@@ -58,7 +58,7 @@ function nameField() {
   return screen.getByTestId("save-hike-name");
 }
 
-// The trim control has no testID, so it is reached by type; the library's loose defaultProps need the cast.
+// keep-comment: the trim control has no testID, so it is reached by type; its loose defaultProps need the cast
 function trimSlider() {
   return getByType(Slider);
 }
@@ -84,7 +84,7 @@ it("saves the walk under the name it was given", async () => {
   );
 });
 
-// The save can land although its answer is lost, so going back and saving again must be seen as a retry.
+// keep-comment: a save can land although its answer is lost, so saving again must be seen as a retry
 it("sends the same key when the form is reopened after a failed save", async () => {
   mockCreateHike.mockRejectedValue(new Error("offline"));
   const active = hike();
@@ -102,7 +102,7 @@ it("sends the same key when the form is reopened after a failed save", async () 
   expect(secondSave.clientRequestId).toBe(firstSave.clientRequestId);
 });
 
-// The field defaults to "" rather than undefined, so an untouched form is "too short", never "missing".
+// keep-comment: the field defaults to "", so an untouched form is "too short", never "missing"
 it("refuses a name shorter than three characters, empty included", async () => {
   await show();
 
@@ -170,7 +170,6 @@ it("keeps the recording and asks for a new login when the 401 cannot be refreshe
   expect(onSaveSuccess).not.toHaveBeenCalled();
 });
 
-// The figures shown are the trimmed ones, and they are what is saved.
 it("recomputes the figures from the kept window and saves those", async () => {
   await show(hike([segment(6)]));
 
@@ -179,7 +178,7 @@ it("recomputes the figures from the kept window and saves those", async () => {
   await act(() => trimSlider().props.onValueChange([0, 2]));
   const trimmed = screen.getByText(/km|m$/).props.children;
   expect(trimmed).not.toEqual(full);
-  // Two minutes of the six-minute recording are left.
+  // keep-comment: two minutes of the six-minute recording are left
   expect(screen.getByText("00:02:00")).toBeTruthy();
 
   await fireEvent.changeText(nameField(), "Kvällspromenad");
@@ -187,6 +186,21 @@ it("recomputes the figures from the kept window and saves those", async () => {
 
   expect(mockCreateHike).toHaveBeenCalledWith(expect.objectContaining({ duration: 120_000 }));
   expect(mockCreateHike.mock.calls[0][0].coordinates).toHaveLength(3);
+});
+
+it("saves each kept point's time and segment, and the phone's UTC offset", async () => {
+  await show(hike([segment(3)]));
+
+  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await save();
+
+  const request = mockCreateHike.mock.calls[0][0];
+  expect(request.coordinates.map((p: { time: number; segment: number }) => [p.time, p.segment])).toEqual([
+    [1_700_000_000_000, 0],
+    [1_700_000_060_000, 0],
+    [1_700_000_120_000, 0],
+  ]);
+  expect(request.utcOffsetMinutes).toBe(-new Date(1_700_000_000_000).getTimezoneOffset());
 });
 
 it("takes the ends in either order, so a dragged-past thumb still trims", async () => {
@@ -197,7 +211,7 @@ it("takes the ends in either order, so a dragged-past thumb still trims", async 
   expect(screen.getByText("00:03:00")).toBeTruthy();
 });
 
-// The backend rejects a hike with no distance or duration, so it is caught here with a clear instruction.
+// keep-comment: the backend rejects a hike with no distance or duration, so the form says so first
 it("blocks the save while the trim leaves nothing to save", async () => {
   await show(hike([segment(6)]));
 
@@ -209,7 +223,6 @@ it("blocks the save while the trim leaves nothing to save", async () => {
   expect(mockCreateHike).not.toHaveBeenCalled();
 });
 
-// Two points cannot be trimmed to anything that is still a walk.
 it("offers no trim control for a route too short to trim", async () => {
   await show(hike([segment(2)]));
 
@@ -217,7 +230,6 @@ it("offers no trim control for a route too short to trim", async () => {
   expect(queryByType(Slider)).toBeNull();
 });
 
-// The trimmed-away part stays on the map, faded, so you can see what you are cutting.
 it("draws the kept route on top of the full one", async () => {
   await show(hike([segment(6)]));
 
@@ -229,6 +241,5 @@ it("draws the kept route on top of the full one", async () => {
 
   const afterTrim = screen.queryAllByTestId("maplibre-Layer").map((node) => node.props.id);
   expect(afterTrim).toContain("save-hike-route-full-line");
-  // A single kept point is not a line.
   expect(afterTrim).not.toContain("save-hike-route-kept-line");
 });

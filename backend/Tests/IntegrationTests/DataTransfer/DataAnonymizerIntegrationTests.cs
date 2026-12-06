@@ -56,6 +56,22 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
             Images = [new ContentReportImage { ImageUrl = "reviews/reported.jpg" }],
         });
         db.UserBans.Add(new UserBan { UserId = user.Id, BannedBy = ModeratorName, Reason = "Hotade Greta", LiftedBy = ModeratorName, LiftedAt = DateTime.UtcNow });
+        db.HikeTrackTimes.Add(new HikeTrackTimes
+        {
+            HikeId = db.Hikes.First(h => h.UserId == user.Id).Id,
+            StartedAt = DateTime.UtcNow,
+            PointOffsetsSeconds = [0, 3],
+            SegmentStarts = [0],
+        });
+        db.HikeMetrics.Add(new HikeMetrics
+        {
+            HikeId = db.Hikes.First(h => h.UserId == user.Id).Id,
+            StartedAt = DateTime.UtcNow,
+            EndedAt = DateTime.UtcNow.AddHours(1),
+            UtcOffsetMinutes = 60,
+            CountedKm = 4.2m,
+        });
+        db.UserAchievementSettings.Add(new UserAchievementSettings { UserId = user.Id, Enabled = true });
         db.UserKeycloakMappings.Add(new UserKeycloakMapping
         {
             PackageUserId = user.Id, KeycloakSubjectId = "staging-sub", KeycloakUsername = "staging.person@example.local",
@@ -147,6 +163,16 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
         (await db.UserKeycloakMappings.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.DomainEvents.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.ContentReportImages.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await db.HikeTrackTimes.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+
+        var metrics = await db.HikeMetrics.SingleAsync(TestContext.Current.CancellationToken);
+        metrics.StartedAt.Should().BeNull();
+        metrics.EndedAt.Should().BeNull();
+        metrics.UtcOffsetMinutes.Should().BeNull();
+        metrics.CountedKm.Should().Be(4.2m);
+
+        var settings = await db.UserAchievementSettings.SingleAsync(TestContext.Current.CancellationToken);
+        settings.Enabled.Should().BeTrue();
     }
 
     [Fact]

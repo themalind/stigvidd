@@ -5,9 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-// Every function in src/api is the same shape — token, fetch, !ok -> throw, log, rethrow —
-// so the wire contract of all of them is asserted from one table here. Behaviour that is
-// specific to an endpoint (pagination, multipart bodies) stays in the per-module suites.
+// keep-comment: every api function has one shape, so one table asserts the wire contract of all of them
+// keep-comment: endpoint-specific behaviour (pagination, multipart bodies) stays in the per-module suites
 
 jest.mock("@/api/core/api-config", () => ({
   ...jest.requireActual("@/api/core/api-config"),
@@ -18,14 +17,22 @@ jest.mock("@/services/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
 
-// The single source of every bearer token: mocking it here rather than mocking @/api/users
-// keeps users.ts itself under test.
+// keep-comment: the single source of every bearer token; mocking it rather than @/api/users keeps users.ts under test
 jest.mock("@/services/keycloak-auth", () => ({ getValidAccessToken: jest.fn() }));
 
 import { getValidAccessToken } from "@/services/keycloak-auth";
 import { defined } from "@/test/defined";
 import { File } from "expo-file-system";
 import { ApiError, problemStrings } from "../core/api-error";
+import {
+  deleteAllAchievements,
+  getAchievements,
+  getAchievementSettings,
+  getTrailProgress,
+  getUnseenAchievements,
+  markAchievementsSeen,
+  setAchievementsEnabled,
+} from "../achievements";
 import { getAreaByIdentifier, getAreas } from "../areas";
 import {
   acceptFriendRequest,
@@ -146,11 +153,11 @@ function mockFetch(ok: boolean, status = ok ? 200 : 500, body: unknown = {}) {
   return fn;
 }
 
-// How an endpoint treats a missing token:
-//  - "required"  refuses to call the network at all
-//  - "none"      is public and sends no Authorization header
-//  - "optional"  is public, but sends the token when there is one, so the server can leave
-//                out content from people this reader has blocked
+// keep-comment: how an endpoint treats a missing token:
+// keep-comment:  - "required"  refuses to call the network at all
+// keep-comment:  - "none"      is public and sends no Authorization header
+// keep-comment:  - "optional"  is public, but sends the token when there is one, so the server can
+// keep-comment:                leave out content from people this reader has blocked
 type Auth = "required" | "none" | "optional";
 
 interface Endpoint {
@@ -176,7 +183,8 @@ const createHikeRequest = {
   name: "Testpromenad",
   hikeLength: 5,
   duration: 3600,
-  coordinates: [{ latitude: 57.72, longitude: 12.94 }],
+  coordinates: [{ latitude: 57.72, longitude: 12.94, time: 1_796_464_800_000, segment: 0 }],
+  utcOffsetMinutes: 60,
   clientRequestId: "22222222-2222-4222-8222-222222222222",
 };
 
@@ -225,7 +233,6 @@ const createSubmissionRequest = {
 };
 
 const endpoints: Endpoint[] = [
-  // areas
   { name: "getAreas", call: () => getAreas(), method: "GET", path: "/cityareas", auth: "none" },
   {
     name: "getAreaByIdentifier",
@@ -235,7 +242,6 @@ const endpoints: Endpoint[] = [
     auth: "none",
   },
 
-  // map markers
   {
     name: "getTrailMarkers",
     call: () => getTrailMarkers(),
@@ -251,7 +257,58 @@ const endpoints: Endpoint[] = [
     auth: "none",
   },
 
-  // notifications
+  {
+    name: "getAchievementSettings",
+    call: () => getAchievementSettings(),
+    method: "GET",
+    path: "/achievements/settings",
+    auth: "required",
+  },
+  {
+    name: "setAchievementsEnabled",
+    call: () => setAchievementsEnabled(true),
+    method: "PUT",
+    path: "/achievements/settings",
+    auth: "required",
+    body: { enabled: true },
+  },
+  {
+    name: "deleteAllAchievements",
+    call: () => deleteAllAchievements(),
+    method: "DELETE",
+    path: "/achievements",
+    auth: "required",
+  },
+  {
+    name: "getAchievements",
+    call: () => getAchievements(),
+    method: "GET",
+    path: "/achievements",
+    auth: "required",
+  },
+  {
+    name: "getTrailProgress",
+    call: () => getTrailProgress("t1"),
+    method: "GET",
+    path: "/achievements/trails/t1/progress",
+    auth: "required",
+  },
+  {
+    name: "getUnseenAchievements",
+    call: () => getUnseenAchievements(),
+    method: "GET",
+    path: "/achievements/unseen",
+    auth: "required",
+  },
+  {
+    name: "markAchievementsSeen",
+    call: () => markAchievementsSeen(["distance.total.1"]),
+    method: "POST",
+    path: "/achievements/seen",
+    auth: "required",
+    body: { keys: ["distance.total.1"] },
+  },
+
   {
     name: "registerPushToken",
     call: () => registerPushToken("ExponentPushToken[abc]", "ios"),
@@ -268,7 +325,6 @@ const endpoints: Endpoint[] = [
     auth: "required",
   },
 
-  // reviews
   {
     name: "getReviewsByTrailIdentifier",
     call: () => getReviewsByTrailIdentifier("t1", 2, 5),
@@ -319,7 +375,6 @@ const endpoints: Endpoint[] = [
     auth: "required",
   },
 
-  // trail obstacles
   {
     name: "getTrailObstaclesByTrailIdentifier",
     call: () => getTrailObstaclesByTrailIdentifier("t1"),
@@ -385,7 +440,6 @@ const endpoints: Endpoint[] = [
     auth: "required",
   },
 
-  // users
   {
     name: "getStigViddUser",
     call: () => getStigViddUser(),
@@ -445,7 +499,6 @@ const endpoints: Endpoint[] = [
     auth: "required",
   },
 
-  // trails
   {
     name: "getPopularTrails",
     call: () => getPopularTrails(),
@@ -540,14 +593,13 @@ const endpoints: Endpoint[] = [
     auth: "none",
   },
 
-  // hikes
   {
     name: "createHike",
     call: () => createHike(createHikeRequest),
     method: "POST",
     path: "/hikes",
     auth: "required",
-    // The coordinate array travels as a JSON string, not as nested JSON.
+    // keep-comment: the coordinate array travels as a JSON string, not as nested JSON
     body: { ...createHikeRequest, coordinates: JSON.stringify(createHikeRequest.coordinates) },
   },
   {
@@ -602,7 +654,6 @@ const endpoints: Endpoint[] = [
     auth: "required",
   },
 
-  // shared hikes
   {
     name: "getSharedHikes",
     call: () => getSharedHikes(),
@@ -661,7 +712,6 @@ const endpoints: Endpoint[] = [
     auth: "required",
   },
 
-  // friends
   {
     name: "sendFriendRequest",
     call: () => sendFriendRequest("stigvandraren"),
@@ -942,9 +992,8 @@ const endpoints: Endpoint[] = [
   },
 ];
 
-// The runtime's FormData keeps an appended part object as-is; the standard FormData this
-// environment provides stringifies it to "[object Object]", which would hide the multipart
-// contract entirely. This records parts the way the runtime does.
+// keep-comment: RN's FormData keeps an appended part object; jest's stringifies it to "[object Object]",
+// keep-comment: which would hide the multipart contract, so this records parts the way the runtime does
 class RecordingFormData {
   readonly parts: [string, unknown][] = [];
   append(key: string, value: unknown) {
@@ -969,7 +1018,7 @@ beforeEach(() => {
 
 describe("api endpoint contract", () => {
   it("covers every exported endpoint in the table", () => {
-    expect(endpoints).toHaveLength(94);
+    expect(endpoints).toHaveLength(101);
     expect(new Set(endpoints.map((e) => e.name)).size).toBe(endpoints.length);
   });
 
@@ -980,7 +1029,7 @@ describe("api endpoint contract", () => {
 
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe(`${BASE}${endpoint.path}`);
-      // A request sent with no init at all is a GET; anything else must say so explicitly.
+      // keep-comment: a request sent with no init at all is a GET; anything else must say so explicitly
       expect(init?.method ?? "GET").toBe(endpoint.method);
     });
 
@@ -1040,8 +1089,8 @@ describe("api endpoint contract", () => {
       await expect(endpoint.call()).rejects.toThrow();
     });
 
-    // The 409 branches in the wishlist/favourite buttons read error.status, so a plain
-    // Error here would silently degrade "already in list" into a generic failure.
+    // keep-comment: the wishlist/favourite buttons read error.status for 409, so a plain Error
+    // keep-comment: would silently turn "already in list" into a generic failure
     it("throws an ApiError carrying the status", async () => {
       mockFetch(false, 409);
       await expect(endpoint.call()).rejects.toMatchObject({ status: 409 });
@@ -1061,7 +1110,6 @@ describe("api endpoint contract", () => {
   });
 });
 
-// Behaviour the table cannot express, kept next to it because it is the same contract.
 describe("endpoints that are not plain JSON", () => {
   it("createReview posts multipart with the review fields", async () => {
     const fetchMock = mockFetch(true);
@@ -1094,7 +1142,7 @@ describe("endpoints that are not plain JSON", () => {
     expect(images.map((part) => (part as File).uri)).toEqual(["file:///cache/a.jpg", "file:///cache/b.jpg"]);
   });
 
-  // Setting Content-Type by hand drops the multipart boundary and the upload fails server-side.
+  // keep-comment: setting Content-Type by hand drops the multipart boundary and the upload fails server-side
   it("createReview leaves Content-Type to the runtime", async () => {
     const fetchMock = mockFetch(true);
     await createReview({ trailIdentifier: "t1", review: "Fin led", rating: 4, imageUris: [] });
@@ -1274,7 +1322,7 @@ describe("endpoints that are not plain JSON", () => {
     expect(page).toEqual({ reviews: [{ identifier: "r1" }], total: 1, hasMore: false });
   });
 
-  // An expired session must fail before the request, not as a 401 on "Bearer null".
+  // keep-comment: an expired session must fail before the request, not as a 401 on "Bearer null"
   it.each([
     ["addSolvedVote", () => addSolvedVote("o1")],
     ["deleteSolvedVote", () => deleteSolvedVote("o1")],

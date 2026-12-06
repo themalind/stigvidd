@@ -5,14 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { LatLng, Segment } from "@/data/types";
+import { LatLng, RecordedCoordinate, Segment } from "@/data/types";
 import { adjacentPairs } from "@/utils/adjacent-pairs";
 import { getDistance } from "geolib";
 
 export type TrimmedHike = {
-  coordinates: LatLng[];
+  coordinates: RecordedCoordinate[];
   distance: number; // meters
   duration: number; // milliseconds
+  // keep-comment: the phone's offset from UTC at the first kept point, as the backend wants it
+  utcOffsetMinutes?: number;
 };
 
 type FlatPoint = { data: LatLng; timeStamp: number; segment: number };
@@ -56,6 +58,18 @@ export function recomputeTrimmedHike(segments: Segment[], startIndex: number, en
   let duration = 0;
   for (const span of spans.values()) duration += span.max - span.min;
 
-  // keep-comment: iOS timestamps carry fractional ms and the API's int Duration answers 400
-  return { coordinates: kept.map((p) => p.data), distance, duration: Math.round(duration) };
+  const first = kept[0];
+
+  // keep-comment: iOS timestamps carry fractional ms; the API's int Duration answers 400 and drops fractional point times
+  return {
+    coordinates: kept.map((p) => ({ ...p.data, time: Math.round(p.timeStamp), segment: p.segment })),
+    distance,
+    duration: Math.round(duration),
+    utcOffsetMinutes: first ? utcOffsetMinutesAt(first.timeStamp) : undefined,
+  };
+}
+
+// keep-comment: getTimezoneOffset counts minutes west of UTC; the backend counts east, as ISO 8601 does
+function utcOffsetMinutesAt(epochMs: number): number {
+  return -new Date(epochMs).getTimezoneOffset();
 }

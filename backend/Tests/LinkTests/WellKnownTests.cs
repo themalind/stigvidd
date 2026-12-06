@@ -21,7 +21,7 @@ public class WellKnownTests
         var json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/json");
         var detail = JsonDocument.Parse(json).RootElement.GetProperty("applinks").GetProperty("details")[0];
         detail.GetProperty("appIDs")[0].GetString().Should().Be("ABCDE12345.com.stigvidd.app");
         var paths = detail.GetProperty("components").EnumerateArray().Select(c => c.GetProperty("/").GetString()).ToList();

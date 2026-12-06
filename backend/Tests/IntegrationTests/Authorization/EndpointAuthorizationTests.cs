@@ -182,6 +182,9 @@ public class EndpointAuthorizationTests : IClassFixture<StigViddWebApplicationFa
 
         // Banning an account. A caller who reached these without the role could silence anyone
         // in the app, or lift a ban a moderator set.
+        "POST /api/v1/admin/users/lookup",
+        "GET /api/v1/admin/users/{identifier}/achievements",
+        "POST /api/v1/admin/users/{identifier}/achievements/recalculate",
         "DELETE /api/v1/admin/users/{identifier}/ban",
         "POST /api/v1/admin/users/{identifier}/ban",
 

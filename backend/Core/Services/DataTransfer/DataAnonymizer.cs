@@ -17,7 +17,7 @@ public static class DataAnonymizer
     public static readonly IReadOnlySet<string> EmptiedTables = new HashSet<string>
     {
         "UserPushTokens", "EmailVerificationTokens", "PasswordResetTokens", "OutboxEmails", "UserKeycloakMappings",
-        "FriendNotes", "UserActionLogs", "DomainEvents", "ContentReportImages",
+        "FriendNotes", "UserActionLogs", "DomainEvents", "ContentReportImages", "HikeTrackTimes",
     };
 
     // Every column of every other table. ClassificationTests fails on any column missing here, so a new personal column cannot reach an anonymized export unreviewed. keep-comment: the guard this list exists for
@@ -49,6 +49,12 @@ public static class DataAnonymizer
                 replaced: "DecidedBy"),
             ["Reviews"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt ModerationState Rating TrailId TrailReview UserId"),
             ["ReviewImages"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt ImageUrl ReviewId"),
+            ["HikeMetrics"] = Table(kept: "HikeId LocalDate PathFingerprint CountedKm", cleared: "StartedAt EndedAt UtcOffsetMinutes"),
+            ["UserAchievementSettings"] = Table(kept: "UserId Enabled ShowSecret"),
+            ["UserAchievements"] = Table(kept: "UserId Key UnlockedAt KmTotalAtUnlock SeenAt Backdated"),
+            ["TrailProgress"] = Table(kept: "UserId TrailId Covered CoveragePercent TrailFingerprint UpdatedAt Version"),
+            ["CompletedTrails"] = Table(kept: "Id UserId TrailId HikeId Coverage CompletedAt SingleHike TrailLengthKm Classification"),
+            ["TrailProgressHikes"] = Table(kept: "TrailId HikeId UserId"),
             ["HikeImages"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt HikeId ImageUrl ModerationState"),
             ["HikeSubmissions"] = Table(
                 kept: "Id Identifier CreatedAt LastUpdatedAt UserId SourceHikeId Name Description GeoPath OriginalGeoPath TrailLength LongestGapMetres Classification Parking GettingThere PublicTransport AccessibilityInfo City ShowSubmitterName TransferAcceptedAt ConsentTextId Status RejectionReason DecidedAt PublishedTrailId",
@@ -140,6 +146,12 @@ public static class DataAnonymizer
             .SetProperty(r => r.DecisionNote, (string?)null)
             .SetProperty(r => r.DecidedBy, r => r.DecidedBy == null ? null : Moderator), ctoken);
         await db.ContentReportImages.ExecuteDeleteAsync(ctoken);
+        // keep-comment: route plus times tells when a person was where; the route and its length are kept
+        await db.HikeTrackTimes.ExecuteDeleteAsync(ctoken);
+        await db.HikeMetrics.ExecuteUpdateAsync(s => s
+            .SetProperty(m => m.StartedAt, (DateTime?)null)
+            .SetProperty(m => m.EndedAt, (DateTime?)null)
+            .SetProperty(m => m.UtcOffsetMinutes, (int?)null), ctoken);
 
         await db.UserBans.ExecuteUpdateAsync(s => s
             .SetProperty(b => b.Reason, (string?)null)

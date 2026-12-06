@@ -24,14 +24,20 @@ public class HikeServiceTests
         Mock<IMediaUploadService>? mediaUpload = null,
         StigviddMetrics? metrics = null)
     {
+        var hikes = hikeRepo ?? new Mock<IHikeRepository>();
+        hikes.Setup(r => r.GetCountingContextAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<HikeCountingContext>.Success(new(false, [])));
+
         return new(
-            (hikeRepo ?? new Mock<IHikeRepository>()).Object,
+            hikes.Object,
             Utilities.Stubs.HikeResponseFactory(),
             (userRepo ?? new Mock<IUserRepository>()).Object,
             (shareRepo ?? new Mock<IHikeShareRecipientRepository>()).Object,
             (webDav ?? Utilities.MockFactory.WebDavService()).Object,
             (mediaUpload ?? Utilities.MockFactory.MediaUploadService()).Object,
             metrics ?? new StigviddMetrics(),
+            Microsoft.Extensions.Options.Options.Create(new HikeMetricsLimits()),
+            TimeProvider.System,
             NullLogger<HikeService>.Instance);
     }
 
@@ -55,8 +61,8 @@ public class HikeServiceTests
         // Arrange
         Hike? saved = null;
         var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
-            .Callback<Hike, CancellationToken>((h, _) => saved = h)
+        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback<Hike, string?, CancellationToken>((h, _, _) => saved = h)
             .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
 
         // Act
@@ -66,13 +72,57 @@ public class HikeServiceTests
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
 
-        // The creator's nickname is copied onto the hike at creation so the recipient view
-        // can still name the author after the owner's user row is gone.
+        // keep-comment: the nickname is copied so recipients still see the author after the owner's user row is gone
         saved.Should().NotBeNull();
         saved.CreatedBy.Should().Be(Utilities.Identifiers.User);
         saved.CreatedByNickName.Should().Be("TestUser");
-        // The path is persisted, so it has to carry the schema's SRID, not the NTS default of 0.
+        // keep-comment: the stored path needs the schema's SRID, not the NTS default of 0
         saved.GeoPath.SRID.Should().Be(GeoPointFactory.Wgs84Srid);
+    }
+
+    [Fact]
+    public async Task CreateHike_WhenEarlierHikesCannotBeRead_SavesItWithItsOwnKm()
+    {
+        // Arrange
+        Hike? saved = null;
+        var hikeRepo = new Mock<IHikeRepository>();
+        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback<Hike, string?, CancellationToken>((h, _, _) => saved = h)
+            .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
+        var service = Build(hikeRepo, UserExistsRepo());
+        hikeRepo.Setup(r => r.GetCountingContextAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<HikeCountingContext>.Error());
+
+        // Act
+        var result = await service.CreateHikeAsync(ValidRequest(), Utilities.Identifiers.User, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Success.Should().BeTrue();
+        saved.Should().NotBeNull();
+        saved.Metrics.Should().NotBeNull();
+        saved.Metrics.CountedKm.Should().Be(Math.Round((decimal)PathMetrics.LengthMetres(saved.GeoPath) / 1000m, 3));
+    }
+
+    [Fact]
+    public async Task CreateHike_ForAPathAlreadySaved_CountsNothing()
+    {
+        // Arrange
+        Hike? saved = null;
+        var hikeRepo = new Mock<IHikeRepository>();
+        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback<Hike, string?, CancellationToken>((h, _, _) => saved = h)
+            .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
+        var service = Build(hikeRepo, UserExistsRepo());
+        hikeRepo.Setup(r => r.GetCountingContextAsync(1, It.IsAny<DateOnly>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<HikeCountingContext>.Success(new(true, [])));
+
+        // Act
+        await service.CreateHikeAsync(ValidRequest(), Utilities.Identifiers.User, TestContext.Current.CancellationToken);
+
+        // Assert
+        saved.Should().NotBeNull();
+        saved.Metrics.Should().NotBeNull();
+        saved.Metrics.CountedKm.Should().Be(0m);
     }
 
     [Fact]
@@ -87,7 +137,7 @@ public class HikeServiceTests
             .ReturnsAsync(RepositoryResult<UserProjection>.NotFound());
 
         var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
+        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
 
         var service = Build(userRepo: userRepo, hikeRepo: hikeRepo);
@@ -101,9 +151,7 @@ public class HikeServiceTests
         result.Message.StatusCode.Should().Be(404);
     }
 
-    // Name/HikeLength/Duration validation lives in CreateHikeRequestValidator (see
-    // CreateHikeRequestValidatorTests) and is enforced by auto-validation before the
-    // service runs. The service is only responsible for parsing/bounding coordinates.
+    // keep-comment: Name, HikeLength and Duration are checked by CreateHikeRequestValidator before the service runs
 
     private static Mock<IUserRepository> UserExistsRepo()
     {
@@ -175,8 +223,8 @@ public class HikeServiceTests
     [InlineData("[{\"latitude\":57.6,\"longitude\":-181},{\"latitude\":57.6,\"longitude\":12.8}]")] // lng < -180
     public async Task CreateHike_WithOutOfRangeCoordinates_ReturnsBadRequest(string coordinates)
     {
-        // Arrange — neither the geometry column nor NetTopologySuite rejects points
-        // outside WGS84 bounds, so the service must guard against them.
+        // Arrange
+        // keep-comment: neither the geometry column nor NetTopologySuite rejects points outside WGS84 bounds
         var request = new CreateHikeRequest { Name = "Hike", HikeLength = 5000, Duration = 1800000, Coordinates = coordinates };
 
         // Act
@@ -193,7 +241,7 @@ public class HikeServiceTests
     {
         // Arrange
         var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
+        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Error());
 
         // Act
@@ -416,8 +464,8 @@ public class HikeServiceTests
     [Fact]
     public async Task GetHikes_AlwaysScopesTheQueryToTheCreator()
     {
-        // Arrange — the repository reads every hike in the database when userId is null,
-        // so the resolved id must reach it. Hikes are private; there is no "list them all".
+        // Arrange
+        // keep-comment: a null userId makes the repository read every hike, and hikes are private
         int? passedUserId = null;
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikesAsync(It.IsAny<int?>(), It.IsAny<Expression<Func<Hike, HikeOverviewResponse>>>(), It.IsAny<CancellationToken>()))

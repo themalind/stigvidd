@@ -11,6 +11,9 @@ namespace Core.Repositories.Account;
 
 public class UserRepository : IUserRepository
 {
+    // keep-comment: an exact nickname or e-mail matches one account; this only bounds the odd case-only twin
+    private const int MaxAdminMatches = 10;
+
     private readonly IDbContextFactory<StigViddDbContext> _context;
     private readonly ILogger<UserRepository> _logger;
 
@@ -26,15 +29,7 @@ public class UserRepository : IUserRepository
         {
             using var context = await _context.CreateDbContextAsync(ctoken);
 
-            var result = await context.Users
-                .AsNoTracking()
-                .Where(u => u.SubjectId == subjectId)
-                .Select(selector)
-                .FirstOrDefaultAsync(ctoken);
-
-            return result is null
-                ? RepositoryResult<T>.NotFound()
-                : RepositoryResult<T>.Success(result);
+            return await SingleUserAsync(context.Users.AsNoTracking().Where(u => u.SubjectId == subjectId).Select(selector), ctoken);
         }
         catch (Exception ex)
         {
@@ -72,15 +67,7 @@ public class UserRepository : IUserRepository
         {
             using var context = await _context.CreateDbContextAsync(ctoken);
 
-            var result = await context.Users
-                .AsNoTracking()
-                .Where(u => u.Identifier == identifier)
-                .Select(selector)
-                .FirstOrDefaultAsync(ctoken);
-
-            return result is null
-                ? RepositoryResult<T>.NotFound()
-                : RepositoryResult<T>.Success(result);
+            return await SingleUserAsync(context.Users.AsNoTracking().Where(u => u.Identifier == identifier).Select(selector), ctoken);
         }
         catch (Exception ex)
         {
@@ -95,20 +82,36 @@ public class UserRepository : IUserRepository
         {
             using var context = await _context.CreateDbContextAsync(ctoken);
 
-            var results = await context.Users
-                .AsNoTracking()
-                .Where(u => u.NickName == nickName)
-                .Select(selector)
-                .FirstOrDefaultAsync(ctoken);
-
-            return results is null || results is 0
-                ? RepositoryResult<T>.NotFound()
-                : RepositoryResult<T>.Success(results);
+            return await SingleUserAsync(context.Users.AsNoTracking().Where(u => u.NickName == nickName).Select(selector), ctoken);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "UserRepository: GetUserByNickNameAsync -> Something went wrong when fetching a user by nickname.");
             return RepositoryResult<T>.Error();
+        }
+    }
+
+    public async Task<RepositoryResult<IReadOnlyList<T>>> FindUsersByNickNameOrEmailAsync<T>(string query, Expression<Func<User, T>> selector, CancellationToken ctoken)
+    {
+        try
+        {
+            using var context = await _context.CreateDbContextAsync(ctoken);
+
+            var lowered = query.Trim().ToLowerInvariant();
+            var matches = await context.Users
+                .AsNoTracking()
+                .Where(u => u.NickName.ToLower() == lowered || u.Email.ToLower() == lowered)
+                .OrderBy(u => u.NickName)
+                .Take(MaxAdminMatches)
+                .Select(selector)
+                .ToListAsync(ctoken);
+
+            return RepositoryResult<IReadOnlyList<T>>.Success(matches);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "UserRepository: FindUsersByNickNameOrEmailAsync -> Something went wrong when looking up a user.");
+            return RepositoryResult<IReadOnlyList<T>>.Error();
         }
     }
 
@@ -488,5 +491,15 @@ public class UserRepository : IUserRepository
             _logger.LogError(ex, "UserRepository: UnbanUserAsync -> Something went wrong when lifting the ban for user with identifier {identifier}.", identifier);
             return RepositoryResult.Error();
         }
+    }
+
+    // keep-comment: found is decided by the row count, since FirstOrDefault gives 0 rather than null for a selector such as u => u.Id
+    private static async Task<RepositoryResult<T>> SingleUserAsync<T>(IQueryable<T> user, CancellationToken ctoken)
+    {
+        var found = await user.Take(1).ToListAsync(ctoken);
+
+        return found is [var first]
+            ? RepositoryResult<T>.Success(first)
+            : RepositoryResult<T>.NotFound();
     }
 }

@@ -26,11 +26,18 @@ export interface Hike {
   images: HikeImage[];
 }
 
+// keep-comment: one saved point; time is whole epoch ms, segment the recording segment it belongs to
+export interface RecordedCoordinate extends LatLng {
+  time: number;
+  segment: number;
+}
+
 export interface CreateHikeRequest {
   name: string;
   hikeLength: number;
   duration: number;
-  coordinates: LatLng[];
+  coordinates: RecordedCoordinate[];
+  utcOffsetMinutes?: number;
   clientRequestId: string;
 }
 

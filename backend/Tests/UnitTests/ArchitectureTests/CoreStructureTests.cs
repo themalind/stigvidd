@@ -14,7 +14,7 @@ public class CoreStructureTests
     // keep-comment: a new domain is added here on purpose, so it is a decision rather than a typo
     private static readonly HashSet<string> Domains =
     [
-        "Account", "CityAreas", "DataTransfer", "DomainEvents", "Events", "Facilities", "Friends",
+        "Account", "Achievements", "CityAreas", "DataTransfer", "DomainEvents", "Events", "Facilities", "Friends",
         "Hikes", "HikeShares", "Mail", "Media", "Municipalities", "Push", "Reporting", "TrailImport",
         "Trails",
     ];

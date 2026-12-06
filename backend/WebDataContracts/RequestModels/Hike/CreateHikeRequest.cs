@@ -13,4 +13,10 @@ public class CreateHikeRequest
     public string? GettingThere { get; set; }
     public string? Description { get; set; }
     public Guid? ClientRequestId { get; set; }
+
+    // keep-comment: the phone's offset from UTC when the hike started, so time-of-day rules can use local time
+    public int? UtcOffsetMinutes { get; set; }
+
+    // keep-comment: the trail the user chose to walk ("Gå leden"), so the hike adds to their progress on it
+    public string? TrailIdentifier { get; set; }
 }

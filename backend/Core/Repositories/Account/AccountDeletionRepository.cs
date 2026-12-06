@@ -145,12 +145,20 @@ public class AccountDeletionRepository : IAccountDeletionRepository
     // keep-comment: what is left is shared; it outlives its creator, but their identifiers must not.
     private async Task AnonymizeSharedHikesAsync(StigViddDbContext context, int userId, CancellationToken ctoken)
     {
-        foreach (var hike in await context.Hikes.Where(h => h.UserId == userId).ToListAsync(ctoken))
+        var hikes = await context.Hikes.Where(h => h.UserId == userId).ToListAsync(ctoken);
+        foreach (var hike in hikes)
         {
             hike.CreatedBy = null;
             hike.CreatedByNickName = null;
             hike.UserId = null;
         }
+
+        // keep-comment: recipients keep the route, but when and how far the creator walked it is the creator's
+        var hikeIds = hikes.Select(h => h.Id).ToList();
+        context.HikeTrackTimes.RemoveRange(
+            await context.HikeTrackTimes.Where(t => hikeIds.Contains(t.HikeId)).ToListAsync(ctoken));
+        context.HikeMetrics.RemoveRange(
+            await context.HikeMetrics.Where(m => hikeIds.Contains(m.HikeId)).ToListAsync(ctoken));
 
         await context.SaveChangesAsync(ctoken);
     }

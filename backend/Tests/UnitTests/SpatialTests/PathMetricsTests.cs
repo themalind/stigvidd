@@ -24,6 +24,18 @@ public class PathMetricsTests
         PathMetrics.LengthKm(path).Should().BeInRange(0.99m, 1.01m);
     }
 
+    [Fact]
+    public void StepMetres_HasOneStepPerPairOfPoints_ThatSumToTheLength()
+    {
+        var path = Utilities.GeoPath((12.9400, 57.7200), (12.9400, 57.7245), (12.9400, 57.7290));
+
+        var steps = PathMetrics.StepMetres(path);
+
+        steps.Should().HaveCount(2);
+        steps[0].Should().BeInRange(495, 505);
+        steps.Sum().Should().BeApproximately(PathMetrics.LengthMetres(path), 0.001);
+    }
+
     private static MultiPolygon Square(double west, double south, double east, double north)
     {
         IReadOnlyList<Coordinate> ring =

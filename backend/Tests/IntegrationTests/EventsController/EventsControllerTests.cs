@@ -347,7 +347,7 @@ public class EventsControllerTests : IClassFixture<StigViddWebApplicationFactory
     {
         var response = await Client(VandrarVennen).GetAsync($"{BASE_URL}/no-such-event", TestContext.Current.CancellationToken);
 
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        (response.Content.Headers.ContentType?.MediaType).Should().Be("application/problem+json");
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         body.GetProperty("status").GetInt32().Should().Be(404);
         body.GetProperty("detail").GetString().Should().NotBeNullOrEmpty();

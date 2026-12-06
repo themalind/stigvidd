@@ -262,7 +262,6 @@ public class FriendRepositoryTests : TestBase
         // Assert
         result.IsSuccess.Should().BeTrue();
 
-        // Verify that the friendship/request is removed
         var verify = await repo.FriendshipExistsAsync(UserIdWithFriend, FriendUserId, TestContext.Current.CancellationToken);
         verify.IsSuccess.Should().BeTrue();
         verify.Value.Should().BeFalse();
@@ -308,7 +307,6 @@ public class FriendRepositoryTests : TestBase
         // Assert
         result.IsSuccess.Should().BeTrue();
 
-        // Verify that the friendship is now accepted
         var verify = await repo.FriendshipExistsAsync(UserIdWithFriend, RequesterUserId, TestContext.Current.CancellationToken);
         verify.IsSuccess.Should().BeTrue();
         verify.Value.Should().BeTrue();
@@ -340,7 +338,6 @@ public class FriendRepositoryTests : TestBase
         // Assert
         result.IsSuccess.Should().BeTrue();
 
-        // Verify that the friendship is now rejected (not accepted)
         var verify = await repo.FriendshipExistsAsync(UserIdWithFriend, RequesterUserId, TestContext.Current.CancellationToken);
         verify.IsSuccess.Should().BeTrue();
         verify.Value.Should().BeFalse();
@@ -413,7 +410,6 @@ public class FriendRepositoryTests : TestBase
         // Assert
         result.IsSuccess.Should().BeTrue();
 
-        // Verify the pending request is gone
         var outgoing = await repo.GetOutgoingRequestsAsync(UserIdWithFriend, [], u => FriendResponse.Create(u.Receiver!.Identifier, u.Receiver.NickName), TestContext.Current.CancellationToken);
         outgoing.IsSuccess.Should().BeTrue();
         outgoing.Value.Should().HaveCount(0);
@@ -478,7 +474,7 @@ public class FriendRepositoryTests : TestBase
         var result = await repo.GetFriendsSinceByIdentifierAsync(RequesterUserId, ct);
 
         result.Value.Should().NotBeNull();
-        result.Value?.Values.Should().HaveCount(2)
+        result.Value.Values.Should().HaveCount(2)
             .And.ContainSingle(since => since > DateTime.UtcNow.AddMinutes(-5));
     }
 
@@ -490,6 +486,6 @@ public class FriendRepositoryTests : TestBase
         var result = await repo.GetFriendsSinceByIdentifierAsync(UserIdWithFriend, TestContext.Current.CancellationToken);
 
         result.Value.Should().NotBeNull();
-        result.Value?.Keys.Should().Equal("b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e");
+        result.Value.Keys.Should().Equal("b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e");
     }
 }

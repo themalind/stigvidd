@@ -19,4 +19,8 @@ export interface CreateHikeRequest {
   description?: string | null;
   /** @nullable */
   clientRequestId?: string | null;
+  /** @nullable */
+  utcOffsetMinutes?: number | null;
+  /** @nullable */
+  trailIdentifier?: string | null;
 }

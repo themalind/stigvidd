@@ -11,7 +11,7 @@ using UnitTests.Telemetry;
 
 namespace UnitTests.ServiceTests;
 
-// Who may share, and what a share records. What happens per recipient is in HikeShareDistributorTests.
+// keep-comment: who may share and what a share records; what happens per recipient is in HikeShareDistributorTests
 public class HikeShareServiceTests
 {
     private const string OwnerIdentifier = "user-identifier";
@@ -126,7 +126,7 @@ public class HikeShareServiceTests
         var result = await service.GetOutgoingSharesAsync(OwnerIdentifier, TestContext.Current.CancellationToken);
 
         result.Success.Should().BeFalse();
-        result.Message?.StatusCode.Should().Be(404);
+        (result.Message?.StatusCode).Should().Be(404);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class HikeShareServiceTests
         var result = await service.GetOutgoingSharesAsync(OwnerIdentifier, TestContext.Current.CancellationToken);
 
         result.Success.Should().BeFalse();
-        result.Message?.StatusCode.Should().Be(500);
+        (result.Message?.StatusCode).Should().Be(500);
     }
 
     private static Mock<IHikeRepository> HikeCreatedBy(string creatorIdentifier)
@@ -151,8 +151,6 @@ public class HikeShareServiceTests
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
         return hikeRepoMock;
     }
-
-    // GetHikeShareCountAsync
 
     [Fact]
     public async Task GetHikeShareCountAsync_WhenRepositoryError_ReturnsServerError()
@@ -191,8 +189,6 @@ public class HikeShareServiceTests
         result.Message.Should().BeNull();
         result.Value.Should().Be(3);
     }
-
-    // ShareHikeAsync
 
     [Fact]
     public async Task ShareHikeAsync_WhenCurrentUserNotFound_ReturnsNotFound()

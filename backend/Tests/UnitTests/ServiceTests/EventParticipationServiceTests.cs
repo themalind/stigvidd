@@ -405,7 +405,7 @@ public class EventParticipationServiceTests : TestBase
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(409);
         result.Message.Code.Should().Be(EventErrorCodes.EventPast);
-        (await RowOf(factory, 3))?.Role.Should().Be(EventParticipantRole.Participant);
+        ((await RowOf(factory, 3))?.Role).Should().Be(EventParticipantRole.Participant);
         _pushQueue.Verify(q => q.Enqueue(It.IsAny<PushMessage>()), Times.Never);
     }
 
@@ -417,7 +417,7 @@ public class EventParticipationServiceTests : TestBase
         var result = await Service(factory).SetRoleAsync(User1, "event-1", User3, new EventRoleRequest { Role = "Participant" }, TestContext.Current.CancellationToken);
 
         result.Success.Should().BeTrue();
-        (await RowOf(factory, 3))?.Role.Should().Be(EventParticipantRole.Participant);
+        ((await RowOf(factory, 3))?.Role).Should().Be(EventParticipantRole.Participant);
         _pushQueue.Verify(q => q.Enqueue(It.IsAny<PushMessage>()), Times.Never);
     }
 
@@ -465,7 +465,7 @@ public class EventParticipationServiceTests : TestBase
         var result = await repository.RemoveAsync(1, targetUserId, removable, TestContext.Current.CancellationToken);
 
         result.Status.Should().Be(RepositoryResultStatus.Conflict);
-        (await RowOf(factory, targetUserId))?.Status.Should().Be(EventParticipantStatus.Joined);
+        ((await RowOf(factory, targetUserId))?.Status).Should().Be(EventParticipantStatus.Joined);
     }
 
     [Fact]
@@ -477,7 +477,7 @@ public class EventParticipationServiceTests : TestBase
         var result = await repository.SetRoleAsync(1, 2, EventParticipantRole.Participant, TestContext.Current.CancellationToken);
 
         result.Status.Should().Be(RepositoryResultStatus.Conflict);
-        (await RowOf(factory, 2))?.Role.Should().Be(EventParticipantRole.Organizer);
+        ((await RowOf(factory, 2))?.Role).Should().Be(EventParticipantRole.Organizer);
     }
 
     // The role changed between the service's check and the write, e.g. a hand-over promoted the target. keep-comment: the race the repository's Conflict reports
@@ -524,7 +524,7 @@ public class EventParticipationServiceTests : TestBase
         var result = await Service(factory).SetMutedAsync(User1, "event-1", new EventMuteRequest { Muted = true }, TestContext.Current.CancellationToken);
 
         result.Success.Should().BeTrue();
-        (await RowOf(factory, 1))?.MutePosts.Should().BeTrue();
+        ((await RowOf(factory, 1))?.MutePosts).Should().BeTrue();
     }
 
     [Fact]

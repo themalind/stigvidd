@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using Core.DomainEvents;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,7 +25,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikeByIdentifier_WhenFound_ReturnsSuccess()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikeByIdentifierAsync(HikeIdentifier, TestContext.Current.CancellationToken);
@@ -40,7 +41,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikeByIdentifier_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikeByIdentifierAsync("no-such-hike", TestContext.Current.CancellationToken);
@@ -54,7 +55,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikes_WithoutFilter_ReturnsAll()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikesAsync(null, h => h.CreatedBy, TestContext.Current.CancellationToken);
@@ -68,7 +69,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikes_FilteredByCreator_ReturnsOnlyThatUsersHikes()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikesAsync(UserIdWithHikes, h => h.CreatedBy, TestContext.Current.CancellationToken);
@@ -83,10 +84,10 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikes_WhenUserHasNoHikes_ReturnsEmpty()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
-        // User 4 (Eremiten) owns no hikes in seed data
+        // keep-comment: user 4 (Eremiten) owns no hikes in the seed data
         var result = await repo.GetHikesAsync(UserIdNoHikes, h => h.CreatedBy, TestContext.Current.CancellationToken);
 
         // Assert
@@ -99,7 +100,7 @@ public class HikeRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new HikeRepository(factory, NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(factory, new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
         var hike = new Hike
         {
             Identifier = Guid.NewGuid().ToString(),
@@ -112,7 +113,7 @@ public class HikeRepositoryTests : TestBase
         };
 
         // Act
-        var result = await repo.CreateHikeAsync(hike, TestContext.Current.CancellationToken);
+        var result = await repo.CreateHikeAsync(hike, null, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -123,11 +124,82 @@ public class HikeRepositoryTests : TestBase
         verify.IsSuccess.Should().BeTrue();
     }
 
+    private static Hike NewHike(int? userId, Guid? clientRequestId = null)
+    {
+        return new Hike
+        {
+            Name = "NewHike",
+            HikeLength = 7,
+            Duration = 3600000,
+            GeoPath = Utilities.GeoPath(),
+            CreatedBy = UserIdentifier,
+            UserId = userId,
+            ClientRequestId = clientRequestId,
+        };
+    }
+
+    [Fact]
+    public async Task CreateHike_SavesAHikeSavedEventWithIt_ThenPokesTheDispatcher()
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var signal = new UnitTests.DomainEvents.RecordingSignal();
+        var repo = new HikeRepository(factory, signal, NullLogger<HikeRepository>.Instance);
+        var hike = NewHike(userId: 1);
+
+        // Act
+        var result = await repo.CreateHikeAsync(hike, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        signal.Pokes.Should().Be(1);
+        using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        var stored = db.DomainEvents.Should().ContainSingle().Which;
+        stored.EventType.Should().Be("hike.saved");
+        stored.EntityKey.Should().Be("user:1");
+        stored.Payload.Should().Contain(hike.Identifier);
+    }
+
+    [Fact]
+    public async Task CreateHike_RetriedWithTheSameKey_RaisesNoSecondEvent()
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var signal = new UnitTests.DomainEvents.RecordingSignal();
+        var repo = new HikeRepository(factory, signal, NullLogger<HikeRepository>.Instance);
+        var key = Guid.NewGuid();
+        await repo.CreateHikeAsync(NewHike(userId: 1, key), null, TestContext.Current.CancellationToken);
+
+        // Act
+        var retried = await repo.CreateHikeAsync(NewHike(userId: 1, key), null, TestContext.Current.CancellationToken);
+
+        // Assert
+        retried.IsSuccess.Should().BeTrue();
+        signal.Pokes.Should().Be(1);
+        using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        db.DomainEvents.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task CreateHike_WithoutAnOwner_RaisesNoEvent()
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var repo = new HikeRepository(factory, new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
+
+        // Act
+        await repo.CreateHikeAsync(NewHike(userId: null), null, TestContext.Current.CancellationToken);
+
+        // Assert
+        using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        db.DomainEvents.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task GetHikeIdByIdentifier_WhenFound_ReturnsId()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikeIdByIdentifierAsync(HikeIdentifier, TestContext.Current.CancellationToken);
@@ -141,7 +213,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikeIdByIdentifier_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikeIdByIdentifierAsync("no-such-hike", TestContext.Current.CancellationToken);
@@ -155,7 +227,7 @@ public class HikeRepositoryTests : TestBase
     public async Task DeleteHike_WhenHasShares_SetsUserIdNull()
     {
         // Arrange — seed already contains HikeShare { HikeId=1, SharedWithId=2 } for Hike 1
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
         var found = await repo.GetHikeByIdentifierAsync(HikeIdentifier, TestContext.Current.CancellationToken);
         found.IsSuccess.Should().BeTrue();
 
@@ -174,8 +246,7 @@ public class HikeRepositoryTests : TestBase
     [Fact]
     public async Task DeleteAccount_SkipsImagesOnSharedHikes()
     {
-        // Arrange — user 1 owns hikes 1 and 2, both of which have HikeShares in the seed,
-        // so their images must survive the account deletion.
+        // keep-comment: user 1 owns hikes 1 and 2, both shared in the seed, so their images must survive
         var factory = CreateSeededFactory(SeedHikeImages);
 
         // Act
@@ -205,7 +276,7 @@ public class HikeRepositoryTests : TestBase
     {
         // Arrange — user 1 owns hike 1 (shared) and hike 2 (shared); user 5 owns hike 6 (not shared)
         var factory = CreateSeededFactory();
-        var repo = new HikeRepository(factory, NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(factory, new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         await DeleteAccountAsync(factory, UserIdentifierNoShares);
@@ -221,7 +292,7 @@ public class HikeRepositoryTests : TestBase
     public async Task HikeHasShares_WhenHikeIsShared_ReturnsTrue()
     {
         // Arrange — hike 1 has a HikeShare in the seed
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.HikeHasSharesAsync(1, TestContext.Current.CancellationToken);
@@ -235,7 +306,7 @@ public class HikeRepositoryTests : TestBase
     public async Task HikeHasShares_WhenHikeIsNotShared_ReturnsFalse()
     {
         // Arrange — hike 6 has no HikeShares
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.HikeHasSharesAsync(6, TestContext.Current.CancellationToken);
@@ -249,7 +320,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikeImageUrlsByHikeId_ReturnsTheHikesImages()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(SeedHikeImages), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(SeedHikeImages), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikeImageUrlsByHikeIdAsync(6, TestContext.Current.CancellationToken);
@@ -262,9 +333,8 @@ public class HikeRepositoryTests : TestBase
     [Fact]
     public async Task DeleteOrphanedHikes_RemovesOnlyHikesWithNeitherOwnerNorShares()
     {
-        // Arrange — hike 2 loses its owner but keeps a share, hike 6 loses its owner and has
-        // none, hike 3 keeps its owner. Only hike 6 is stored for nobody.
-        var repo = new HikeRepository(CreateSeededFactory(OrphanHikes), NullLogger<HikeRepository>.Instance);
+        // keep-comment: hike 2 loses its owner but keeps a share, hike 6 has neither, hike 3 keeps its owner
+        var repo = new HikeRepository(CreateSeededFactory(OrphanHikes), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.DeleteOrphanedHikesAsync(TestContext.Current.CancellationToken);
@@ -283,7 +353,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetOrphanedHikeImageUrls_ReturnsOnlyTheOrphansImages()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(db => { OrphanHikes(db); SeedHikeImages(db); }), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(db => { OrphanHikes(db); SeedHikeImages(db); }), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetOrphanedHikeImageUrlsAsync(TestContext.Current.CancellationToken);
@@ -293,7 +363,7 @@ public class HikeRepositoryTests : TestBase
         result.Value.Should().BeEquivalentTo(["hikes/hike6-a.jpeg", "hikes/hike6-b.jpeg"]);
     }
 
-    // Strips the owner from hike 2 (shared) and hike 6 (not shared), leaving only hike 6 orphaned
+    // keep-comment: strips the owner from hike 2 (shared) and hike 6 (not shared), so only hike 6 is orphaned
     private static void OrphanHikes(StigViddDbContext db)
     {
         foreach (var hike in db.Hikes.Where(h => h.Id == 2 || h.Id == 6))
@@ -313,7 +383,7 @@ public class HikeRepositoryTests : TestBase
     public async Task DeleteHike_ShouldRemoveFromDatabase()
     {
         // Arrange — Hike 6 has no HikeShares
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
         var found = await repo.GetHikeByIdentifierAsync(HikeIdentifierNoShares, TestContext.Current.CancellationToken);
         found.IsSuccess.Should().BeTrue();
 
@@ -331,7 +401,7 @@ public class HikeRepositoryTests : TestBase
     public async Task GetHikeByIdentifier_IncludesItsImages()
     {
         // Arrange — hike 1 has one seeded image
-        var repo = new HikeRepository(CreateSeededFactory(SeedHikeImages), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(SeedHikeImages), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.GetHikeByIdentifierAsync(HikeIdentifier, TestContext.Current.CancellationToken);
@@ -347,7 +417,7 @@ public class HikeRepositoryTests : TestBase
     public async Task AddHikeImage_PersistsTheRow()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
 
         // Act
         var result = await repo.AddHikeImageAsync(new HikeImage { HikeId = 1, ImageUrl = "hikes/new.jpeg" }, TestContext.Current.CancellationToken);
@@ -362,7 +432,7 @@ public class HikeRepositoryTests : TestBase
     public async Task DeleteHikeImage_RemovesOnlyThatRow()
     {
         // Arrange
-        var repo = new HikeRepository(CreateSeededFactory(SeedHikeImages), NullLogger<HikeRepository>.Instance);
+        var repo = new HikeRepository(CreateSeededFactory(SeedHikeImages), new DomainEventSignal(), NullLogger<HikeRepository>.Instance);
         var hike = await repo.GetHikeByIdentifierAsync(HikeIdentifierNoShares, TestContext.Current.CancellationToken);
         hike.Value.Should().NotBeNull();
         hike.Value.Images.Should().NotBeNull();

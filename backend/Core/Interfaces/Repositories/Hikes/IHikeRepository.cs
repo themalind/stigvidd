@@ -8,7 +8,11 @@ namespace Core.Interfaces.Repositories.Hikes;
 
 public interface IHikeRepository
 {
-    Task<RepositoryResult<Hike>> CreateHikeAsync(Hike hike, CancellationToken ctoken);
+    // keep-comment: trailIdentifier is not stored on the hike, only carried in its HikeSaved event
+    Task<RepositoryResult<Hike>> CreateHikeAsync(Hike hike, string? trailIdentifier, CancellationToken ctoken);
+    Task<RepositoryResult<HikeCountingContext>> GetCountingContextAsync(int userId, DateOnly localDate, string pathFingerprint, CancellationToken ctoken);
+    Task<RepositoryResult<IReadOnlyList<UncountedHike>>> GetUncountedHikesAsync(int userId, CancellationToken ctoken);
+    Task<RepositoryResult<IReadOnlyList<SavedHikeMetrics>>> GetSavedMetricsAsync(int userId, CancellationToken ctoken);
     Task<RepositoryResult<Hike>> GetHikeByIdentifierAsync(string identifier, CancellationToken ctoken);
     Task<RepositoryResult<int>> GetHikeIdByIdentifierAsync(string identifier, CancellationToken ctoken);
     Task<RepositoryResult<IReadOnlyCollection<T>>> GetHikesAsync<T>(int? userId, Expression<Func<Hike, T>> selector, CancellationToken ctoken);

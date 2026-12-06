@@ -306,7 +306,7 @@ public class FacilityImportPlannerTests
         // Assert
         var row = plan.Rows.Should().ContainSingle().Subject;
         row.Facility.Should().NotBeNull();
-        row.Facility?.Identifier.Should().Be(chosen.Identifier);
+        row.Facility.Identifier.Should().Be(chosen.Identifier);
         row.Changes.Should().Contain(c => c.Field == FacilityImportField.Description && c.Current == "Vår text");
         row.Changes.Should().NotContain(c => c.Field == FacilityImportField.Name);
         chosen.Name.Should().Be("Öresjö strand");
@@ -364,7 +364,9 @@ public class FacilityImportPlannerTests
         var plan = Plan([Site()], [nearby]);
 
         // Assert
-        plan.Rows.Should().ContainSingle().Which.SuggestedFacility?.Identifier.Should().Be(nearby.Identifier);
+        var suggested = plan.Rows.Should().ContainSingle().Which.SuggestedFacility;
+        suggested.Should().NotBeNull();
+        suggested.Identifier.Should().Be(nearby.Identifier);
     }
 
     [Fact]

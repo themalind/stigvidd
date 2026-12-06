@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Microsoft.Extensions.Logging;
+using WebDataContracts.RequestModels.User;
+using WebDataContracts.ResponseModels.Admin;
 
 namespace Core.Services.Account;
 
@@ -9,13 +11,30 @@ public class AdminUserService : IAdminUserService
 {
     private readonly IUserRepository _userRepository;
     private readonly IPushQueue _pushQueue;
+    private readonly AdminUserMatchResponseFactory _matchFactory;
     private readonly ILogger<AdminUserService> _logger;
 
-    public AdminUserService(IUserRepository userRepository, IPushQueue pushQueue, ILogger<AdminUserService> logger)
+    public AdminUserService(
+        IUserRepository userRepository,
+        IPushQueue pushQueue,
+        AdminUserMatchResponseFactory matchFactory,
+        ILogger<AdminUserService> logger)
     {
         _userRepository = userRepository;
         _pushQueue = pushQueue;
+        _matchFactory = matchFactory;
         _logger = logger;
+    }
+
+    public async Task<Result<List<AdminUserMatchResponse>>> FindAsync(FindUserRequest request, CancellationToken ctoken)
+    {
+        var found = await _userRepository.FindUsersByNickNameOrEmailAsync(request.Query, u => new AdminUserMatch(u.Identifier, u.NickName), ctoken);
+        if (!found.IsSuccess || found.Value is not { } matches)
+        {
+            return Result.Fail<List<AdminUserMatchResponse>>(new Message(500, "An error occurred while looking up the user."));
+        }
+
+        return Result.Ok(matches.Select(_matchFactory.Create).ToList());
     }
 
     public async Task<Result> BanAsync(string identifier, string bannedBy, string? reason, CancellationToken ctoken)

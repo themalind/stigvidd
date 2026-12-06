@@ -16,3 +16,4 @@ export * from "./obstacle";
 export * from "./facility";
 export * from "./content-report";
 export * from "./event";
+export * from "./achievement";

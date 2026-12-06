@@ -5,9 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-// The wire contract of every function here — path, method, token, error shape — is asserted
-// from the table in endpoint-contract.test.ts. What is left is what that table cannot say:
-// what each call hands back.
+// keep-comment: the wire contract is in endpoint-contract.test.ts; these test only what each call hands back
 
 jest.mock("@/api/core/api-config", () => ({
   ...jest.requireActual("@/api/core/api-config"),
@@ -58,9 +56,10 @@ const createRequest: CreateHikeRequest = {
   hikeLength: 5,
   duration: 3600,
   coordinates: [
-    { latitude: 59.3, longitude: 18.0 },
-    { latitude: 59.4, longitude: 18.1 },
+    { latitude: 59.3, longitude: 18.0, time: 1_796_464_800_000, segment: 0 },
+    { latitude: 59.4, longitude: 18.1, time: 1_796_464_803_000, segment: 0 },
   ],
+  utcOffsetMinutes: 60,
   clientRequestId: "55555555-5555-4555-8555-555555555555",
 };
 

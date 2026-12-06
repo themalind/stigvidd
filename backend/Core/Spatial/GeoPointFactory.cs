@@ -56,6 +56,14 @@ public static class GeoPointFactory
         return Wgs84Factory.CreateLineString([.. lonLatCoordinates]);
     }
 
+    // keep-comment: lines with fewer than two points are left out; no lines gives an empty MultiLineString
+    public static MultiLineString FromLonLatLines(IEnumerable<IReadOnlyList<Coordinate>> lines)
+    {
+        return Wgs84Factory.CreateMultiLineString([.. lines
+            .Where(line => line.Count >= 2)
+            .Select(line => Wgs84Factory.CreateLineString([.. line]))]);
+    }
+
     // keep-comment: GeoJSON MultiPolygon order: per polygon the outer ring first, then its holes; each ring closed
     public static MultiPolygon FromLonLatPolygons(IEnumerable<IReadOnlyList<IReadOnlyList<Coordinate>>> polygons)
     {

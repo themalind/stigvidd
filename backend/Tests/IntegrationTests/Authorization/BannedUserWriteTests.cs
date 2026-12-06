@@ -23,6 +23,9 @@ public class BannedUserWriteTests : IClassFixture<StigViddWebApplicationFactory<
         // Their own account, their own lists, their own hike log. None of it reaches anyone
         // else, and a banned user is still entitled to leave and to take their data with them.
         "DELETE /api/v1/Users/delete",
+        "PUT /api/v1/Achievements/settings",
+        "POST /api/v1/Achievements/seen",
+        "DELETE /api/v1/Achievements",
         "DELETE /api/v1/Users/favorites/{trailIdentifier}",
         "DELETE /api/v1/Users/wishlist/{trailIdentifier}",
         "POST /api/v1/Users/create",
