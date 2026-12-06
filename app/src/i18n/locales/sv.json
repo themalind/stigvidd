@@ -106,14 +106,24 @@
     "cardTitle": "Samla achievements",
     "cardText": "Få märken för kilometer, avklarade leder och hela områden. Dina sparade promenader räknas direkt.",
     "turnOn": "Slå på",
-    "onText": "Achievements är på. Dina sparade promenader räknas.",
     "turnOff": "Stäng av",
     "offDialogTitle": "Stäng av achievements?",
     "offDialogText": "Stäng av behåller dina märken och ditt framsteg, så allt finns kvar om du slår på igen.",
     "offDialogDeleteText": "Stäng av och radera allt tar bort märken, framsteg och inställningar. Dina promenader finns kvar.",
     "turnOffAndDelete": "Stäng av och radera allt",
     "saveError": "Det gick inte att spara. Försök igen.",
-    "deleteError": "Det gick inte att radera. Försök igen."
+    "deleteError": "Det gick inte att radera. Försök igen.",
+    "pageTitle": "Achievements",
+    "open": "Öppna achievements",
+    "kmWalked": "km gått",
+    "leftToMilestone": "{{distance}} till {{next}}",
+    "leftToNext": "{{distance}} till nästa",
+    "allMilestones": "Alla milstolpar passerade"
+  },
+  "ownTrail": {
+    "label": "Din led: {{km}} km gått, nästa milstolpe vid {{next}} km",
+    "labelDone": "Din led: {{km}} km gått, alla milstolpar passerade",
+    "you": "Du · {{km}}"
   },
   "profile": {
     "title": "Mitt Stigvidd",

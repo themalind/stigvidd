@@ -85,6 +85,11 @@ public class AchievementBadgesIntegrationTests : IClassFixture<StigViddWebApplic
         locked.Progress.Should().NotBeNull();
         locked.Progress.Current.Should().BeInRange(6m, 6.1m);
         locked.Progress.Target.Should().Be(10m);
+
+        body.TotalKm.Should().BeInRange(6m, 6.1m);
+        unlocked.TargetKm.Should().Be(5m);
+        Badge(body, "distance.journey").TargetKm.Should().Be(2863m);
+        Badge(body, "hikes.count.1").TargetKm.Should().BeNull();
     }
 
     [Fact]

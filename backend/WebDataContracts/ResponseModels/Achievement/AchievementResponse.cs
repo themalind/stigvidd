@@ -19,4 +19,7 @@ public class AchievementResponse
 
     // keep-comment: null once unlocked, and for a secret badge the user has not chosen to see
     public required AchievementProgressResponse? Progress { get; set; }
+
+    // keep-comment: the total km a distance milestone is reached at; null for every other badge, and for a hidden secret
+    public required decimal? TargetKm { get; set; }
 }

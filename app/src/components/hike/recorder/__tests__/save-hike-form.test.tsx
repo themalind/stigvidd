@@ -27,6 +27,11 @@ jest.mock("expo-router", () => ({
   router: { replace: (...args: unknown[]) => mockReplace(...args) },
 }));
 
+const mockRefetchAchievements = jest.fn();
+jest.mock("@/hooks/achievements/useAchievements", () => ({
+  refetchAchievementsAfterSave: (...args: unknown[]) => mockRefetchAchievements(...args),
+}));
+
 jest.mock("@/services/keycloak-auth", () => ({
   ...jest.requireActual("@/services/keycloak-auth"),
   handleUnauthorized: jest.fn(),
@@ -71,6 +76,24 @@ async function save() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockCreateHike.mockResolvedValue(undefined);
+  mockRefetchAchievements.mockResolvedValue(undefined);
+});
+
+it("has the badges fetched again once any walk is saved, so its km show", async () => {
+  await show();
+  await fireEvent.changeText(nameField(), "Kvällstur");
+  await save();
+
+  expect(mockRefetchAchievements).toHaveBeenCalledTimes(1);
+});
+
+it("has nothing fetched again when the save fails", async () => {
+  mockCreateHike.mockRejectedValue(new Error("nere"));
+  await show();
+  await fireEvent.changeText(nameField(), "Kvällstur");
+  await save();
+
+  expect(mockRefetchAchievements).not.toHaveBeenCalled();
 });
 
 it("saves the walk under the name it was given", async () => {

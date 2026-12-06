@@ -7,13 +7,9 @@
 
 import { getTrailProgress } from "@/api/achievements";
 import { useAuth } from "@/components/auth/auth-provider";
-import { logger } from "@/services/logger";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+import { refetchUntilChanged } from "./refetch-until-changed";
 import { achievementSettingsQueryOptions } from "./useAchievementSettings";
-
-// keep-comment: about five seconds; past that a walk that added nothing new is no longer waited for
-export const TRAIL_PROGRESS_REFETCH_ATTEMPTS = 5;
-export const TRAIL_PROGRESS_REFETCH_DELAY_MS = 1000;
 
 export function trailProgressQueryOptions(trailIdentifier: string) {
   return queryOptions({
@@ -36,25 +32,12 @@ export function useTrailProgress(trailIdentifier: string) {
   return { enabled, progressQuery };
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-// keep-comment: the server adds a saved walk in a domain event just after the save, so one fetch can come too early
-export async function refetchTrailProgressAfterSave(queryClient: QueryClient, trailIdentifier: string): Promise<void> {
-  const options = trailProgressQueryOptions(trailIdentifier);
-  const before = queryClient.getQueryData(options.queryKey);
-  try {
-    for (let attempt = 0; attempt < TRAIL_PROGRESS_REFETCH_ATTEMPTS; attempt++) {
-      if (attempt > 0) await delay(TRAIL_PROGRESS_REFETCH_DELAY_MS);
-      const after = await queryClient.query({ ...options, staleTime: 0 });
-      const changed =
-        before === undefined ||
-        after.coveragePercent !== before.coveragePercent ||
-        after.timesCompleted !== before.timesCompleted;
-      if (changed) return;
-    }
-  } catch (error) {
-    logger.warn("Refetching trail progress after a save failed", { errorMessage: String(error) });
-  }
+export function refetchTrailProgressAfterSave(queryClient: QueryClient, trailIdentifier: string): Promise<void> {
+  return refetchUntilChanged(
+    queryClient,
+    trailProgressQueryOptions(trailIdentifier),
+    (before, after) =>
+      after.coveragePercent !== before.coveragePercent || after.timesCompleted !== before.timesCompleted,
+    "trail progress",
+  );
 }

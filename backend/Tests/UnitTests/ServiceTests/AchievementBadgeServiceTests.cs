@@ -157,6 +157,31 @@ public class AchievementBadgeServiceTests
 
         // Act + Assert
         ShouldFailWith(await Build().GetAsync("me", TestContext.Current.CancellationToken), 500);
+        ShouldFailWith(await Build().GetUnseenAsync("me", TestContext.Current.CancellationToken), 500);
+    }
+
+    [Fact]
+    public async Task GetAndUnseen_CarryTheCountedKmOfEveryHike()
+    {
+        // Arrange
+        _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<IReadOnlyList<AchievementHikeFact>>.Success([Hike(1, 100.5m), Hike(2, 26.9m)]));
+        var ctoken = TestContext.Current.CancellationToken;
+
+        // Act
+        var all = await Build().GetAsync("me", ctoken);
+        var unseen = await Build().GetUnseenAsync("me", ctoken);
+
+        // Assert
+        all.Value.Should().NotBeNull();
+        all.Value.TotalKm.Should().Be(127.4m);
+        unseen.Value.Should().NotBeNull();
+        unseen.Value.TotalKm.Should().Be(127.4m);
+    }
+
+    private static AchievementHikeFact Hike(int id, decimal km)
+    {
+        return new AchievementHikeFact(id, km, null, null, DateOnly.FromDateTime(Now), Now);
     }
 
     [Fact]

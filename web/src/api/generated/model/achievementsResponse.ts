@@ -9,4 +9,5 @@ import type { AchievementResponse } from "./achievementResponse";
 
 export interface AchievementsResponse {
   achievements: AchievementResponse[];
+  totalKm: number;
 }

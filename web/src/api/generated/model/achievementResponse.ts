@@ -17,4 +17,6 @@ export interface AchievementResponse {
   kmTotalAtUnlock: number | null;
   backdated: boolean;
   progress: AchievementProgressResponse | null;
+  /** @nullable */
+  targetKm: number | null;
 }

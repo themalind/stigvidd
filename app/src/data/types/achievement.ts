@@ -27,10 +27,14 @@ export interface Achievement {
   backdated: boolean;
   // keep-comment: null once unlocked, and for a secret badge the user has not chosen to see
   progress: AchievementProgress | null;
+  // keep-comment: the total km a distance milestone is reached at; null for every other badge
+  targetKm: number | null;
 }
 
 export interface Achievements {
   achievements: Achievement[];
+  // keep-comment: the counted km of every saved hike; 0 while achievements are off
+  totalKm: number;
 }
 
 // keep-comment: the current lap of one trail; coveredParts are stretches of the trail itself, each at least two points

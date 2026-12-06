@@ -223,3 +223,8 @@ export const BADGE_ICONS = {
 } as const satisfies Record<string, BadgeIconEntry>;
 
 export type BadgeIconKey = keyof typeof BADGE_ICONS;
+
+// keep-comment: the server can send a badge newer than the app, which the app hides
+export function isBadgeIconKey(key: string): key is BadgeIconKey {
+  return Object.hasOwn(BADGE_ICONS, key);
+}

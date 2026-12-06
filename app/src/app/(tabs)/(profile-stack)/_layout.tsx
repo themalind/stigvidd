@@ -27,6 +27,7 @@ export default function ProfileStackLayout() {
       <Stack.Protected guard={isAuthenticated}>
         <Stack.Screen name="profile-page" />
         <Stack.Screen name="about" />
+        <Stack.Screen name="achievements" />
         <Stack.Screen name="trail/[identifier]" />
         <Stack.Screen name="follow/[identifier]" />
         <Stack.Screen name="guide" />

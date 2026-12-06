@@ -106,14 +106,24 @@
     "cardTitle": "Collect achievements",
     "cardText": "Earn badges for kilometres, finished trails and whole areas. Your saved walks count straight away.",
     "turnOn": "Turn on",
-    "onText": "Achievements are on. Your saved walks count.",
     "turnOff": "Turn off",
     "offDialogTitle": "Turn off achievements?",
     "offDialogText": "Turn off keeps your badges and progress, so everything is still there if you turn it on again.",
     "offDialogDeleteText": "Turn off and delete everything removes badges, progress and settings. Your walks stay.",
     "turnOffAndDelete": "Turn off and delete everything",
     "saveError": "Could not save. Please try again.",
-    "deleteError": "Could not delete. Please try again."
+    "deleteError": "Could not delete. Please try again.",
+    "pageTitle": "Achievements",
+    "open": "Open achievements",
+    "kmWalked": "km walked",
+    "leftToMilestone": "{{distance}} to {{next}}",
+    "leftToNext": "{{distance}} to the next",
+    "allMilestones": "Every milestone passed"
+  },
+  "ownTrail": {
+    "label": "Your trail: {{km}} km walked, next milestone at {{next}} km",
+    "labelDone": "Your trail: {{km}} km walked, every milestone passed",
+    "you": "You · {{km}}"
   },
   "profile": {
     "title": "My Stigvidd",

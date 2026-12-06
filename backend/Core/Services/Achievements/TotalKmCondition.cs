@@ -15,6 +15,11 @@ public sealed class TotalKmCondition : IAchievementCondition
 
     public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
-        return new AchievementProgress(hikes.Sum(h => h.CountedKm), TargetKm);
+        return new AchievementProgress(CountedKm(hikes), TargetKm);
+    }
+
+    public static decimal CountedKm(IEnumerable<AchievementHikeFact> hikes)
+    {
+        return hikes.Sum(h => h.CountedKm);
     }
 }

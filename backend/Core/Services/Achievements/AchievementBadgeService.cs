@@ -45,7 +45,7 @@ public class AchievementBadgeService : IAchievementBadgeService
 
         if (!settings.IsSuccess || !settings.Value.Enabled)
         {
-            return Result.Ok(_factory.Create([], showSecret: false));
+            return Result.Ok(_factory.Create([], showSecret: false, totalKm: 0m));
         }
 
         var hikes = await _achievementRepository.GetHikeFactsAsync(user.Value, ctoken);
@@ -61,7 +61,7 @@ public class AchievementBadgeService : IAchievementBadgeService
             unlockedByKey.GetValueOrDefault(definition.Key),
             unlockedByKey.ContainsKey(definition.Key) ? null : definition.Condition.Progress(facts)));
 
-        return Result.Ok(_factory.Create(statuses, settings.Value.ShowSecret));
+        return Result.Ok(_factory.Create(statuses, settings.Value.ShowSecret, TotalKmCondition.CountedKm(facts)));
     }
 
     public async Task<Result<AchievementsResponse>> GetUnseenAsync(string userIdentifier, CancellationToken ctoken)
@@ -80,16 +80,17 @@ public class AchievementBadgeService : IAchievementBadgeService
 
         if (!settings.IsSuccess || !settings.Value.Enabled)
         {
-            return Result.Ok(_factory.Create([], showSecret: false));
+            return Result.Ok(_factory.Create([], showSecret: false, totalKm: 0m));
         }
 
+        var hikes = await _achievementRepository.GetHikeFactsAsync(user.Value, ctoken);
         var unlocked = await _achievementRepository.GetUnlockedAsync(user.Value, ctoken);
-        if (!unlocked.IsSuccess || unlocked.Value is not { } already)
+        if (!hikes.IsSuccess || hikes.Value is not { } facts || !unlocked.IsSuccess || unlocked.Value is not { } already)
         {
             return Result.Fail<AchievementsResponse>(ReadFailure());
         }
 
-        return Result.Ok(_factory.Create(Unseen(already), settings.Value.ShowSecret));
+        return Result.Ok(_factory.Create(Unseen(already), settings.Value.ShowSecret, TotalKmCondition.CountedKm(facts)));
     }
 
     public async Task<Result> MarkSeenAsync(string userIdentifier, MarkAchievementsSeenRequest request, CancellationToken ctoken)

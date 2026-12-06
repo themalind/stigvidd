@@ -6,12 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { TrailProgress } from "@/data/types";
-import {
-  refetchTrailProgressAfterSave,
-  TRAIL_PROGRESS_REFETCH_ATTEMPTS,
-  TRAIL_PROGRESS_REFETCH_DELAY_MS,
-  trailProgressQueryOptions,
-} from "@/hooks/achievements/useTrailProgress";
+import { REFETCH_ATTEMPTS, REFETCH_DELAY_MS } from "@/hooks/achievements/refetch-until-changed";
+import { refetchTrailProgressAfterSave, trailProgressQueryOptions } from "@/hooks/achievements/useTrailProgress";
 import { logger } from "@/services/logger";
 import { QueryClient } from "@tanstack/react-query";
 
@@ -33,7 +29,7 @@ function seed(data: TrailProgress) {
 
 async function refetchToEnd() {
   const done = refetchTrailProgressAfterSave(queryClient, "rya");
-  await jest.advanceTimersByTimeAsync(TRAIL_PROGRESS_REFETCH_ATTEMPTS * TRAIL_PROGRESS_REFETCH_DELAY_MS);
+  await jest.advanceTimersByTimeAsync(REFETCH_ATTEMPTS * REFETCH_DELAY_MS);
   await done;
 }
 
@@ -77,7 +73,7 @@ it("gives up after a few seconds when the walk added nothing new", async () => {
 
   await refetchToEnd();
 
-  expect(mockGetProgress).toHaveBeenCalledTimes(TRAIL_PROGRESS_REFETCH_ATTEMPTS);
+  expect(mockGetProgress).toHaveBeenCalledTimes(REFETCH_ATTEMPTS);
 });
 
 it("fetches once when nothing was shown before", async () => {

@@ -12,6 +12,7 @@ public class AchievementsResponseFactoryTests
     private static readonly DateTime Unlocked = new(2026, 12, 6, 9, 0, 0, DateTimeKind.Utc);
     private static readonly AchievementDefinition Plain = new("distance.total.10", "distance-total", new TotalKmCondition(10m));
     private static readonly AchievementDefinition Secret = new("time.morning.1", "time-morning", new TotalKmCondition(1m), Secret: true);
+    private static readonly AchievementDefinition Count = new("hikes.count.5", "hikes-count", new HikeCountCondition(5, 0.5m));
     private static readonly AchievementProgress HalfWay = new(5m, 10m);
 
     private static UserAchievement UnlockedBadge(string key)
@@ -21,7 +22,33 @@ public class AchievementsResponseFactoryTests
 
     private static AchievementResponse Single(AchievementStatus status, bool showSecret)
     {
-        return new AchievementsResponseFactory().Create([status], showSecret).Achievements.Should().ContainSingle().Which;
+        return new AchievementsResponseFactory().Create([status], showSecret, totalKm: 0m).Achievements.Should().ContainSingle().Which;
+    }
+
+    [Fact]
+    public void TheResponse_CarriesTheTotalKm()
+    {
+        new AchievementsResponseFactory().Create([], showSecret: false, totalKm: 127.4m).TotalKm.Should().Be(127.4m);
+    }
+
+    [Fact]
+    public void ADistanceMilestone_HasItsTargetKm_LockedOrUnlocked()
+    {
+        Single(new AchievementStatus(Plain, null, HalfWay), showSecret: false).TargetKm.Should().Be(10m);
+        Single(new AchievementStatus(Plain, UnlockedBadge(Plain.Key), null), showSecret: false).TargetKm.Should().Be(10m);
+    }
+
+    [Fact]
+    public void ABadgeThatIsNoDistanceMilestone_HasNoTargetKm()
+    {
+        Single(new AchievementStatus(Count, null, new AchievementProgress(2m, 5m)), showSecret: false).TargetKm.Should().BeNull();
+    }
+
+    [Fact]
+    public void AHiddenSecretBadge_HidesItsTargetKm()
+    {
+        Single(new AchievementStatus(Secret, null, null), showSecret: false).TargetKm.Should().BeNull();
+        Single(new AchievementStatus(Secret, null, null), showSecret: true).TargetKm.Should().Be(1m);
     }
 
     [Fact]

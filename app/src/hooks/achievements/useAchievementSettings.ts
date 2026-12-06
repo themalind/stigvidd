@@ -28,6 +28,11 @@ export function useAchievementSettings() {
 
   const store = (settings: AchievementSettings) => {
     queryClient.setQueryData(achievementSettingsQueryKey, settings);
+    // keep-comment: badges and trail progress all depend on the setting
+    void queryClient.invalidateQueries({
+      queryKey: ["achievements"],
+      predicate: (query) => query.queryKey[1] !== achievementSettingsQueryKey[1],
+    });
   };
 
   const setEnabled = useMutation({

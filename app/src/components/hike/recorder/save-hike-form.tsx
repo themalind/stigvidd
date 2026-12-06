@@ -14,6 +14,7 @@ import { routeCasingPaint } from "@/components/map/marker-styles";
 import { toRange } from "@/components/map/route-trimmer";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ActiveHike, CreateHikeRequest } from "@/data/types";
+import { refetchAchievementsAfterSave } from "@/hooks/achievements/useAchievements";
 import { refetchTrailProgressAfterSave } from "@/hooks/achievements/useTrailProgress";
 import { asTranslationKey } from "@/i18n";
 import FormattedTime from "@/utils/format/format-time-from-ms";
@@ -61,8 +62,9 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
       void queryClient.invalidateQueries({ queryKey: ["hikes"] });
       onSaveSuccess();
       onDismiss();
+      // keep-comment: void is safe, the refetches log their own failure
+      void refetchAchievementsAfterSave(queryClient);
       // keep-comment: a trail walk is saved from that trail's follow screen, which stays open showing the trail
-      // keep-comment: void is safe, the refetch logs its own failure
       if (hike.trail) void refetchTrailProgressAfterSave(queryClient, hike.trail.identifier);
       else router.replace("/(tabs)/(profile-stack)/user/my-hikes");
     },

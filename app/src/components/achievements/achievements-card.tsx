@@ -5,37 +5,28 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import AchievementsOffDialog from "@/components/achievements/achievements-off-dialog";
+import OwnTrailCard from "@/components/achievements/own-trail-card";
 import { BADGE_CATEGORY_COLORS } from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
-// keep-comment: the profile's achievements entry; issues 13 and 15 replace the "on" state with the dashboard
+// keep-comment: the profile's achievements entry: an invitation while off, the mini trail while on
 export default function AchievementsCard() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { settingsQuery, setEnabled, deleteAll } = useAchievementSettings();
-  const [offDialogVisible, setOffDialogVisible] = useState(false);
-  const busy = setEnabled.isPending || deleteAll.isPending;
+  const { settingsQuery, setEnabled } = useAchievementSettings();
 
   // keep-comment: without settings the card has nothing true to say, so it stays out of the way
   if (!settingsQuery.data) {
     return null;
   }
 
-  function turnOff() {
-    setOffDialogVisible(false);
-    setEnabled.mutate(false);
-  }
-
-  function turnOffAndDelete() {
-    setOffDialogVisible(false);
-    deleteAll.mutate();
+  if (settingsQuery.data.enabled) {
+    return <OwnTrailCard />;
   }
 
   return (
@@ -44,41 +35,17 @@ export default function AchievementsCard() {
         <MaterialCommunityIcons name="medal-outline" size={30} color={BADGE_CATEGORY_COLORS.distance} />
         <Text style={s.title}>{t("achievements.cardTitle")}</Text>
       </View>
-      {settingsQuery.data.enabled ? (
-        <>
-          <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.onText")}</Text>
-          <Pressable
-            testID="achievements-turn-off"
-            hitSlop={12}
-            disabled={busy}
-            onPress={() => setOffDialogVisible(true)}
-            accessibilityRole="button"
-            style={s.turnOff}
-          >
-            <Text style={{ color: theme.colors.error }}>{t("achievements.turnOff")}</Text>
-          </Pressable>
-        </>
-      ) : (
-        <>
-          <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.cardText")}</Text>
-          <Button
-            testID="achievements-turn-on"
-            mode="contained"
-            loading={setEnabled.isPending}
-            disabled={busy}
-            onPress={() => setEnabled.mutate(true)}
-            style={s.turnOn}
-          >
-            {t("achievements.turnOn")}
-          </Button>
-        </>
-      )}
-      <AchievementsOffDialog
-        visible={offDialogVisible}
-        onDismiss={() => setOffDialogVisible(false)}
-        onTurnOff={turnOff}
-        onTurnOffAndDelete={turnOffAndDelete}
-      />
+      <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.cardText")}</Text>
+      <Button
+        testID="achievements-turn-on"
+        mode="contained"
+        loading={setEnabled.isPending}
+        disabled={setEnabled.isPending}
+        onPress={() => setEnabled.mutate(true)}
+        style={s.turnOn}
+      >
+        {t("achievements.turnOn")}
+      </Button>
     </View>
   );
 }
@@ -105,8 +72,5 @@ const s = StyleSheet.create({
   turnOn: {
     alignSelf: "flex-start",
     borderRadius: BORDER_RADIUS,
-  },
-  turnOff: {
-    alignSelf: "flex-start",
   },
 });
