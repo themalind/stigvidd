@@ -23,7 +23,9 @@ import { guardedNavigate } from "@/utils/navigation";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAtomValue } from "jotai";
-import { useState } from "react";
+import { type ComponentRef, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
@@ -65,6 +67,12 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
   const participants = useEventParticipants(event.identifier);
   const manage = useEventManageMutations(event.identifier);
   const [inviting, setInviting] = useState(false);
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
 
   const excluded = [
     ...(participants.data?.participants ?? []).map((p) => p.nickName),
@@ -72,8 +80,11 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
   ];
 
   return (
-    <>
+    <View style={s.scrollArea}>
       <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={s.content}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} />}
       >
@@ -112,6 +123,7 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
           </View>
         ) : null}
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <EventInviteModal
         visible={inviting}
         onDismiss={() => setInviting(false)}
@@ -120,7 +132,7 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
         excludeNickNames={excluded}
         dropNickNames={manage.unknownNickNames}
       />
-    </>
+    </View>
   );
 }
 
@@ -307,6 +319,9 @@ function EventFooter({ event }: { event: HikingEvent }) {
 
 const s = StyleSheet.create({
   screen: {
+    flex: 1,
+  },
+  scrollArea: {
     flex: 1,
   },
   content: {

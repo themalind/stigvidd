@@ -17,6 +17,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
+import type { ComponentRef } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { Icon, Text, useTheme } from "react-native-paper";
 import ScreenHeader from "@/components/layout/screen-header";
 import ErrorView from "@/components/status/error-view";
@@ -49,6 +52,12 @@ interface Props {
 
 export default function AreaDetailScreen({ routes }: Props) {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ identifier: string }>();
 
@@ -87,7 +96,13 @@ export default function AreaDetailScreen({ routes }: Props) {
 
   return (
     <View testID="area-screen" style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={s.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.container}
+        showsVerticalScrollIndicator={false}
+      >
         <View testID="area-hero" style={s.hero}>
           <AreaImage area={area} style={s.heroImage} />
           <LinearGradient
@@ -180,6 +195,7 @@ export default function AreaDetailScreen({ routes }: Props) {
           </View>
         )}
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
     </View>
   );
 }

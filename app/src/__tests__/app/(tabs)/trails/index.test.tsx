@@ -10,6 +10,7 @@ import { trailListSourceAtom } from "@/atoms/trail-list-atoms";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { TrailShortInfoResponse } from "@/data/types";
 import { UserLocation } from "@/hooks/location/useUserLocation";
+import { BACK_TO_TOP_OFFSET } from "@/hooks/useBackToTop";
 import { getAllByType, getByType } from "@/test/composites";
 import { defined } from "@/test/defined";
 import { flushUntil, flushUntilGone } from "@/test/flush";
@@ -352,34 +353,34 @@ it("spins the pull-to-refresh control only while a fetch is in flight", async ()
   expect(refreshControl().props.refreshing).toBe(false);
 });
 
-it("keeps the back-to-top link away until the list has been scrolled well down", async () => {
+it("keeps the back-to-top button away until the list has been scrolled well down", async () => {
   await show();
 
-  expect(screen.queryByTestId("trails-back-to-top")).toBeNull();
+  expect(screen.queryByTestId("back-to-top")).toBeNull();
 
-  await act(() => scrollTo(300));
-  expect(screen.queryByTestId("trails-back-to-top")).toBeNull();
+  await act(() => scrollTo(BACK_TO_TOP_OFFSET));
+  expect(screen.queryByTestId("back-to-top")).toBeNull();
 
-  await act(() => scrollTo(301));
-  expect(screen.getByTestId("trails-back-to-top")).toBeTruthy();
+  await act(() => scrollTo(BACK_TO_TOP_OFFSET + 1));
+  expect(screen.getByTestId("back-to-top")).toBeTruthy();
 });
 
-it("takes the link away again on the way back up", async () => {
+it("takes the button away again on the way back up", async () => {
   await show();
   await act(() => scrollTo(800));
-  expect(screen.getByTestId("trails-back-to-top")).toBeTruthy();
+  expect(screen.getByTestId("back-to-top")).toBeTruthy();
 
   await act(() => scrollTo(0));
 
-  expect(screen.queryByTestId("trails-back-to-top")).toBeNull();
+  expect(screen.queryByTestId("back-to-top")).toBeNull();
 });
 
-it("scrolls the list back to the top when the link is pressed", async () => {
+it("scrolls the list back to the top when the button is pressed", async () => {
   const scrollToOffset = jest.spyOn(FlatList.prototype, "scrollToOffset").mockImplementation(() => {});
   await show();
   await act(() => scrollTo(800));
 
-  await fireEvent.press(screen.getByTestId("trails-back-to-top"));
+  await fireEvent.press(screen.getByTestId("back-to-top"));
 
   expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: true });
 });
@@ -536,17 +537,17 @@ describe("destinations", () => {
     expect(screen.getByTestId("area-search")).toBeTruthy();
   });
 
-  // keep-comment: the trail list remounts at the top, so a back-to-top link from before the switch would point nowhere
-  it("drops the back-to-top link after a visit to the destinations", async () => {
+  // keep-comment: the trail list remounts at the top, so a back-to-top button from before the switch would point nowhere
+  it("drops the back-to-top button after a visit to the destinations", async () => {
     await show();
-    await act(() => scrollTo(400));
-    expect(screen.getByTestId("trails-back-to-top")).toBeTruthy();
+    await act(() => scrollTo(800));
+    expect(screen.getByTestId("back-to-top")).toBeTruthy();
 
     await showAreas();
     await fireEvent.press(screen.getByTestId("trails-source-trails"));
 
     expect(screen.getByTestId("trail-list")).toBeTruthy();
-    expect(screen.queryByTestId("trails-back-to-top")).toBeNull();
+    expect(screen.queryByTestId("back-to-top")).toBeNull();
   });
 
   it("opens a destination in the trails tab's own stack", async () => {

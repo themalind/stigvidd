@@ -12,7 +12,9 @@ import { asTranslationKey } from "@/i18n";
 import { classificationParser } from "@/utils/classification-parser";
 import { getDifficultyIcon } from "@/components/display/difficulty-icon";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { useState } from "react";
+import { type ComponentRef, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { LayoutAnimation, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Divider, Text, useTheme } from "react-native-paper";
@@ -70,6 +72,12 @@ function AccordionSection({ icon, title, summary, children, defaultOpen = false 
 
 export default function GuideScreen() {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const cardText = theme.colors.onSurface;
 
@@ -77,7 +85,13 @@ export default function GuideScreen() {
 
   return (
     <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={s.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.container}
+        showsVerticalScrollIndicator={false}
+      >
         <ScreenHeader title={t("guide.title")} />
         <View style={s.content}>
           <AccordionSection
@@ -187,6 +201,7 @@ export default function GuideScreen() {
           </Text>
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
     </View>
   );
 }

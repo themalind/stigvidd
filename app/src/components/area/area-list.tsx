@@ -5,7 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import BackToTopButton from "@/components/layout/back-to-top-button";
 import ErrorView from "@/components/status/error-view";
+import { useBackToTop } from "@/hooks/useBackToTop";
+import type { CityArea } from "@/data/types";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import { useAreas } from "@/hooks/area/useAreas";
 import { useOnFirstLoad } from "@/hooks/useOnFirstLoad";
@@ -31,6 +34,7 @@ export default function AreaList({ routes }: Props) {
   const { t } = useTranslation();
   const { data: areas, isPending, isError, error, refetch, hasPosition } = useAreas();
   const [filters, setFilters] = useState(DEFAULT_AREA_FILTERS);
+  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop } = useBackToTop<SectionList<CityArea>>();
 
   // keep-comment: for the first list shown; the position's list and refetches replace it later
   useOnFirstLoad(areas, (loaded) => {
@@ -62,42 +66,51 @@ export default function AreaList({ routes }: Props) {
     guardedNavigate(() => router.navigate({ pathname: routes.detail, params: { identifier } }));
 
   return (
-    <SectionList
-      testID="area-list"
-      contentContainerStyle={s.content}
-      sections={sections}
-      keyExtractor={(area) => area.identifier}
-      stickySectionHeadersEnabled={false}
-      keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={
-        <View style={s.header}>
-          <AreaFilterBar
-            filters={filters}
-            municipalities={municipalities}
-            hasPosition={hasPosition}
-            onChange={setFilters}
-          />
-        </View>
-      }
-      renderSectionHeader={({ section }) =>
-        section.title ? (
-          <Text style={[s.group, { color: theme.colors.onSurfaceVariant }]}>
-            {section.title} · {section.data.length}
+    <View style={s.screen}>
+      <SectionList
+        testID="area-list"
+        ref={listRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.content}
+        sections={sections}
+        keyExtractor={(area) => area.identifier}
+        stickySectionHeadersEnabled={false}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View style={s.header}>
+            <AreaFilterBar
+              filters={filters}
+              municipalities={municipalities}
+              hasPosition={hasPosition}
+              onChange={setFilters}
+            />
+          </View>
+        }
+        renderSectionHeader={({ section }) =>
+          section.title ? (
+            <Text style={[s.group, { color: theme.colors.onSurfaceVariant }]}>
+              {section.title} · {section.data.length}
+            </Text>
+          ) : null
+        }
+        renderItem={({ item }) => <AreaRow area={item} onPress={openArea} />}
+        ItemSeparatorComponent={() => <View style={s.separator} />}
+        ListEmptyComponent={
+          <Text testID="area-list-empty" style={[s.empty, { color: theme.colors.onSurfaceVariant }]}>
+            {t("area.noMatches")}
           </Text>
-        ) : null
-      }
-      renderItem={({ item }) => <AreaRow area={item} onPress={openArea} />}
-      ItemSeparatorComponent={() => <View style={s.separator} />}
-      ListEmptyComponent={
-        <Text testID="area-list-empty" style={[s.empty, { color: theme.colors.onSurfaceVariant }]}>
-          {t("area.noMatches")}
-        </Text>
-      }
-    />
+        }
+      />
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
+    </View>
   );
 }
 
 const s = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   content: {
     paddingBottom: 24,
     paddingHorizontal: 10,

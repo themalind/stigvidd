@@ -56,6 +56,9 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - A screen shown in more than one tab takes its routes as a prop, one set per stack
   (`components/event/event-routes.ts`, `components/area/area-routes.ts`), so a tap stays in that tab's history.
   A new stack also needs a route file per screen and a `Stack.Screen` in its `_layout.tsx`.
+- A full-page vertical scroll screen gets the back-to-top button: `useBackToTop<…>()` (`hooks/useBackToTop.ts`) on the
+  ScrollView/FlatList/SectionList and `<BackToTopButton>` as a sibling inside a `flex: 1` parent. Destructure the hook's
+  result: passing `backToTop.ref` from the object fails `react-hooks/refs`. Not on inverted lists (the event board) or forms.
 - Modals use `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
 - One border radius: `BORDER_RADIUS` (5) from the constants.
 - An icon name is typed `keyof typeof MaterialCommunityIcons.glyphMap`, never `string`, or `tsc` lets a

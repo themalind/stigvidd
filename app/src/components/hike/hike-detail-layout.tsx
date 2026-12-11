@@ -13,7 +13,9 @@ import ShimmerBlock from "@/components/skeletons/shimmer-block";
 import { SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import FormattedTime from "@/utils/format/format-time-from-ms";
-import { ReactNode, startTransition, useEffect, useMemo, useState } from "react";
+import { type ComponentRef, ReactNode, startTransition, useEffect, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { Dimensions, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -54,6 +56,12 @@ export default function HikeDetailLayout({
   children,
 }: Props) {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const [mapReady, setMapReady] = useState(false);
 
@@ -70,7 +78,12 @@ export default function HikeDetailLayout({
   return (
     <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
       <ScreenHeader testID="hike-detail-header" title={title} titleLines={1} actions={headerAction} />
-      <ScrollView contentContainerStyle={s.scrollContent}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.scrollContent}
+      >
         {mapReady ? (
           <RoutePreviewMap idPrefix={idPrefix} path={path} onOpen={onOpenMap} style={s.map} />
         ) : (
@@ -92,6 +105,7 @@ export default function HikeDetailLayout({
           </View>
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       {children}
     </View>
   );

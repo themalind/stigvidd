@@ -22,6 +22,8 @@ import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { guardedNavigate } from "@/utils/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useBackToTop } from "@/hooks/useBackToTop";
+import BackToTopButton from "@/components/layout/back-to-top-button";
 import { type ComponentRef, startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -60,7 +62,12 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
   const router = useRouter();
   const { identifier } = useLocalSearchParams<{ identifier: string }>();
   const normalizedIdentifier: string = Array.isArray(identifier) ? identifier[0] : identifier;
-  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const surfaceToScrollToRef = useRef<ComponentRef<typeof View>>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewCount, setReviewCount] = useState(0);
@@ -122,13 +129,15 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
     });
   };
 
-  const onPressScrollToTop = () => {
-    scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-  };
-
   return (
     <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView ref={scrollViewRef} contentContainerStyle={s.container}>
+      <ScrollView
+        testID="trail-details-scroll"
+        ref={scrollViewRef}
+        contentContainerStyle={s.container}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+      >
         <ScreenHeader
           testID="trail-details-header"
           title={trail?.name}
@@ -173,9 +182,6 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
               onReviewsLoaded={handleReviewsLoaded}
             />
           )}
-          <Pressable style={s.backToTop} onPress={onPressScrollToTop}>
-            <Text style={[s.text, { color: theme.colors.secondary }]}>{t("trail.backToTop")}</Text>
-          </Pressable>
           <TrailObstacleModal
             visible={showObstacleModal}
             onDismiss={() => setShowObstacleModal(false)}
@@ -184,6 +190,7 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
           />
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
     </View>
   );
 }
@@ -200,11 +207,6 @@ const s = StyleSheet.create({
   content: {
     paddingHorizontal: 12,
     gap: 15,
-  },
-  backToTop: {
-    alignSelf: "center",
-    justifyContent: "center",
-    flexDirection: "row",
   },
   text: {
     textDecorationLine: "underline",

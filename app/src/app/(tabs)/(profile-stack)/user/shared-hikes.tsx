@@ -23,7 +23,9 @@ import { Fontisto, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SHARED_HIKES_STALE_TIME } from "@/constants/cache";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { ComponentProps, useMemo, useState } from "react";
+import { ComponentProps, type ComponentRef, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Divider, Icon, IconButton, Surface, Text, useTheme } from "react-native-paper";
@@ -49,6 +51,12 @@ const SORT_FIELDS: SortField[] = [
 
 export default function SharedHikesScreen() {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const { acceptMutation, rejectMutation } = useSharedHikeMutations();
   const [incomingExpanded, setIncomingExpanded] = useState(false);
@@ -125,7 +133,13 @@ export default function SharedHikesScreen() {
           icon={<Icon source="hiking" size={24} color={theme.colors.onSurfaceVariant} />}
         />
       </View>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.scrollContent}
+      >
         <View style={s.content}>
           {hikes && totalCount > 0 && <SharedHikeStatsBanner hikes={hikes} />}
 
@@ -244,6 +258,7 @@ export default function SharedHikesScreen() {
           )}
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <IncomingSharedHikeModal
         visible={incomingDetailVisible}
         sharedHike={incomingHikeDetail ?? null}

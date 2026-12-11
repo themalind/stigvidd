@@ -13,6 +13,9 @@ import ThemePreview from "@/components/settings/theme-preview";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import type { ComponentRef } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -20,6 +23,12 @@ type OptionColors = { background: string; text: string; subtext: string; stripes
 
 export default function ThemeScreen() {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { choice, chooseTheme } = useThemeChoice();
@@ -84,7 +93,13 @@ export default function ThemeScreen() {
         </View>
       </View>
 
-      <ScrollView testID="theme-screen" contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}>
+      <ScrollView
+        testID="theme-screen"
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}
+      >
         <View accessibilityRole="radiogroup" style={s.list}>
           {renderOption("auto", t("themes.system"), systemColors, t("themes.systemDescription"))}
 
@@ -99,6 +114,7 @@ export default function ThemeScreen() {
           {darkThemes.map((item) => renderOption(item.id, t(`themes.${item.id}`), themeColors(item.theme)))}
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
     </View>
   );
 }

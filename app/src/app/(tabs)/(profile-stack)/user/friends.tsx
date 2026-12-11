@@ -30,7 +30,9 @@ import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { TFunction } from "i18next";
 import { useAtom } from "jotai";
-import { useState } from "react";
+import { type ComponentRef, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, IconButton, Searchbar, useTheme } from "react-native-paper";
@@ -58,6 +60,12 @@ export default function FriendsScreen() {
   const { acceptMutation, rejectMutation, sendRequestMutation, withdrawRequestMutation } = useFriendMutations();
   const { blockMutation, unblockMutation } = useBlockMutations();
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t, i18n } = useTranslation();
   const [userToBlock, setUserToBlock] = useState<UserRef | null>(null);
   const [requestToCancel, setRequestToCancel] = useState<UserRef | null>(null);
@@ -89,7 +97,13 @@ export default function FriendsScreen() {
 
   return (
     <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView style={{ backgroundColor: theme.colors.background }} contentContainerStyle={s.scrollContent}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        style={{ backgroundColor: theme.colors.background }}
+        contentContainerStyle={s.scrollContent}
+      >
         <ScreenHeader
           title={t("friends.title")}
           icon={<MaterialCommunityIcons name="account-group" size={24} color={theme.colors.onSurfaceVariant} />}
@@ -271,6 +285,7 @@ export default function FriendsScreen() {
           )}
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <BlockUserDialog
         user={userToBlock}
         onDismiss={() => setUserToBlock(null)}
