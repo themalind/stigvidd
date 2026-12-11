@@ -7,14 +7,16 @@ retry/cleanup logic, on both the client and the server.
 
 ## Key files
 
-| Concern                                         | File                                                         |
-| ----------------------------------------------- | ------------------------------------------------------------ |
-| Client register/unregister + payload→route maps | `app/src/services/notifications.ts`                          |
-| Client token API calls                          | `app/src/api/notifications.ts`                               |
-| Foreground receive + tap navigation             | `app/src/app/_layout.tsx`                                    |
-| Backend send/register/unregister via Expo       | `backend/Core/Services/Push/ExpoPushService.cs`              |
-| Token persistence                               | `backend/Core/Repositories/Push/UserPushTokenRepository.cs`  |
-| HTTP endpoints                                  | `backend/StigviddAPI/Controllers/NotificationsController.cs` |
+| Concern                                         | File                                                                |
+| ----------------------------------------------- | ------------------------------------------------------------------- |
+| Client register/unregister + payload→route maps | `app/src/services/notifications.ts`                                 |
+| Client token API calls                          | `app/src/api/notifications.ts`                                      |
+| Foreground receive + tap navigation             | `app/src/app/_layout.tsx`                                           |
+| Backend send/register/unregister via Expo       | `backend/Core/Services/Push/ExpoPushService.cs`                     |
+| Token persistence                               | `backend/Core/Repositories/Push/UserPushTokenRepository.cs`         |
+| Tickets awaiting a receipt                      | `backend/Core/Repositories/Push/PendingPushReceiptRepository.cs`    |
+| Receipt check every 5 minutes                   | `backend/StigviddAPI/BackgroundServices/PushReceiptCheckService.cs` |
+| HTTP endpoints                                  | `backend/StigviddAPI/Controllers/NotificationsController.cs`        |
 
 ## The pipeline at a glance
 
@@ -27,6 +29,10 @@ retry/cleanup logic, on both the client and the server.
                                 get tokens for user
                                 batch (≤100) ── POST push/send ──► fan-out ──► notification
                                 read tickets ◄── DeviceNotRegistered → delete token
+                                ok tickets → PendingPushReceipts
+                              ...15+ minutes later, PushReceiptCheckService...
+                                ≤1000 ids ── POST push/getReceipts ──►
+                                read receipts ◄── DeviceNotRegistered → delete token
 ```
 
 The app uses **Expo Push** (`exp.host`), not raw APNs/FCM. Expo holds the APNs/FCM
@@ -95,7 +101,10 @@ Steps:
    single event fans out to all of the recipient's devices (usually one).
 3. Build one `ExpoPushMessage` per token and **chunk into batches of 100** (Expo's
    recommended batch size).
-4. `POST` each batch to Expo's push endpoint.
+4. `POST` each batch to Expo's push endpoint. A network error, timeout, 429 or 5xx is
+   retried up to four attempts in all, waiting 2, 4 and 8 seconds, or what Expo's
+   `Retry-After` asks for (at most 30 seconds). Any other status, such as a 400 for a
+   malformed payload, is final: Expo's docs say those do not resolve themselves.
 5. **Correlate tickets back to messages by index.** Expo preserves order, so
    `batch.Zip(tickets)` pairs each sent message with its ticket — `ticket.Id` is
    Expo's receipt id, _not_ the token, so the zip is the only way to know which token
@@ -105,23 +114,44 @@ Steps:
      the token** so future sends skip it.
    - Any other error (`InvalidCredentials`, `MessageTooBig`, …) → log a warning; no
      cleanup needed, but it needs attention without failing the caller.
+   - `ok` → save the ticket id in `PendingPushReceipts`. An `ok` ticket only means Expo
+     accepted the message, not that Apple or Google did.
 
 The whole send is best-effort: a failed batch is logged and skipped (`continue`), and
 the method returns `Result.Ok` unless an unexpected exception occurs — a
 notification-send failure should not fail the originating action (making a friend
 request still succeeds even if the push doesn't).
 
+### Receipts (`ExpoPushService.CheckReceiptsAsync`)
+
+Expo's docs require reading push receipts: Apple and Google report some failures,
+`DeviceNotRegistered` among them, only there, and an unread one leaves a dead token in
+the table for good. `PushReceiptCheckService` calls `CheckReceiptsAsync` every 5 minutes:
+
+1. Delete tickets older than 24 hours, with a warning. Expo clears receipts after a day,
+   so they can no longer be read.
+2. Read tickets older than 15 minutes (Expo's advice) in pages of at most 1000 ids,
+   the `getReceipts` limit, with the same retries as sending.
+3. `DeviceNotRegistered` deletes the token; any other error is logged as a warning.
+   A read row is deleted. A ticket with no receipt yet stays for the next run.
+
+A row in `PendingPushReceipts` hangs off its `UserPushTokens` row with `ON DELETE CASCADE`,
+so unregistering a device, deleting an account or deleting a dead token clears its tickets.
+
 ### Expo access token
 
 If `ExpoPush:AccessToken` is configured, it's attached once as a Bearer header on the
-shared `HttpClient`. Without it requests still work but Expo rate-limits more
-aggressively.
+shared `HttpClient`. It is optional until push security is turned on in the Expo
+dashboard; from then on Expo refuses a request without it (`UNAUTHORIZED`). It protects
+against someone who has our users' push tokens sending as us. It does not change rate
+limits, which are 600 notifications per second per project either way.
 
 ### Message shape
 
-`ExpoPushMessage { To, Title, Body, Data, Sound="default", ChannelId="default" }`.
+`ExpoPushMessage { To, Title, Body, Data, Sound="default", ChannelId="default", Priority="high" }`.
 `ChannelId` is ignored on iOS and routes Android to the named channel created during
-client registration.
+client registration. Without a `priority`, Android gets `normal`, which does not wake a
+sleeping phone and may be delayed; iOS defaults to `high` anyway.
 
 ## Backend: register / unregister
 
@@ -139,6 +169,9 @@ client registration.
 | Expo token fetch fails (network)             | Bail quietly; retried next launch.                  |
 | Token rotates while app is running           | Listener re-registers the new token automatically.  |
 | App uninstalled (server learns on next send) | `DeviceNotRegistered` ticket → token deleted.       |
+| App uninstalled (Apple/Google tell us later) | `DeviceNotRegistered` receipt → token deleted.      |
+| Expo down or rate-limiting (5xx, 429)        | Retried 3 times, then logged and skipped.           |
+| No receipt within 24 hours                   | Ticket dropped with a warning.                      |
 | Notification arrives in foreground           | Data refreshed; no navigation.                      |
 | Notification tapped (background/cold)        | Data refreshed **and** routed to the mapped screen. |
 | App restarted after a tap                    | `handledNotificationId` prevents re-navigation.     |
