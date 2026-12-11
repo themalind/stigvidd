@@ -18,7 +18,9 @@ import { Fontisto, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-ic
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import React, { useRef, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
@@ -28,7 +30,13 @@ export default function ProfilePageScreen() {
   const { t } = useTranslation();
   const [{ data: user, isLoading, isError, error, refetch }] = useAtom(stigviddUserAtom);
   const setError = useSetAtom(showErrorAtom);
-  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+    hide,
+  } = useBackToTop<React.ComponentRef<typeof ScrollView>>();
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
   const { data: incomingFriendRequests } = useAtomValue(incomingRequestsAtom);
@@ -40,7 +48,8 @@ export default function ProfilePageScreen() {
   useFocusEffect(
     React.useCallback(() => {
       scrollViewRef.current?.scrollTo({ y: 0, animated: false });
-    }, []),
+      hide();
+    }, [scrollViewRef, hide]),
   );
 
   if (isLoading) {
@@ -64,86 +73,94 @@ export default function ProfilePageScreen() {
   }
 
   return (
-    <ScrollView
-      testID="profile-scroll"
-      ref={scrollViewRef}
-      contentContainerStyle={[s.container, { backgroundColor: theme.colors.background }]}
-    >
-      <Text style={s.topTitle}>{t("profile.title")}</Text>
-      <View style={s.userInfoContainer}>
-        <Image
-          source={
-            theme.dark
-              ? require("../../../assets/images/wizard-darkmode.png")
-              : require("../../../assets/images/wizard-lightmode.png")
-          }
-          testID="profile-avatar"
-          style={[s.image, { borderColor: theme.colors.outline }]}
-        />
-        <View style={s.userProfileInfoText}>
-          <Text>{user?.nickName}</Text>
-          <Text>{user?.email}</Text>
+    <View style={s.screen}>
+      <ScrollView
+        testID="profile-scroll"
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[s.container, { backgroundColor: theme.colors.background }]}
+      >
+        <Text style={s.topTitle}>{t("profile.title")}</Text>
+        <View style={s.userInfoContainer}>
+          <Image
+            source={
+              theme.dark
+                ? require("../../../assets/images/wizard-darkmode.png")
+                : require("../../../assets/images/wizard-lightmode.png")
+            }
+            testID="profile-avatar"
+            style={[s.image, { borderColor: theme.colors.outline }]}
+          />
+          <View style={s.userProfileInfoText}>
+            <Text>{user?.nickName}</Text>
+            <Text>{user?.email}</Text>
+          </View>
         </View>
-      </View>
-      {user?.bannedAt && <AccountBannedNotice bannedAt={user.bannedAt} />}
-      <View style={s.pressableChoicesContainer}>
-        <ProfileMenuItem
-          text={t("profile.friends")}
-          route="/(tabs)/(profile-stack)/user/friends"
-          icon={<MaterialCommunityIcons name="account-group" size={30} color={theme.colors.onSurfaceVariant} />}
-          badge={incomingFriendRequestCount}
-        />
-        <ProfileMenuItem
-          text={t("profile.favorites")}
-          route="/(tabs)/(profile-stack)/user/favorites"
-          icon={<MaterialCommunityIcons name="cards-heart" size={30} color={theme.colors.onSurfaceVariant} />}
-        />
-        <ProfileMenuItem
-          text={t("profile.wishlist")}
-          route="/(tabs)/(profile-stack)/user/wishlist"
-          icon={<MaterialIcons name="star" size={30} color={theme.colors.onSurfaceVariant} />}
-        />
-        <ProfileMenuItem
-          text={t("profile.createHike")}
-          route="/(tabs)/(profile-stack)/user/create-hike"
-          icon={<MaterialIcons name="hiking" size={30} color={theme.colors.onSurfaceVariant} />}
-        />
-        <ProfileMenuItem
-          text={t("profile.myHikes")}
-          route="/(tabs)/(profile-stack)/user/my-hikes"
-          icon={<MaterialCommunityIcons name="map-legend" size={30} color={theme.colors.onSurfaceVariant} />}
-        />
-        <ProfileMenuItem
-          text={t("profile.myPublishedHikes")}
-          route="/(tabs)/(profile-stack)/user/published-hikes"
-          icon={<MaterialCommunityIcons name="upload" size={30} color={theme.colors.onSurfaceVariant} />}
-        />
-        <ProfileMenuItem
-          text={t("profile.sharedHikes")}
-          route="/(tabs)/(profile-stack)/user/shared-hikes"
-          icon={<Fontisto name="map" size={26} color={theme.colors.onSurfaceVariant} />}
-          badge={incomingSharedHikeRequestCount}
-        />
-        <ProfileMenuItem
-          text={t("profile.about")}
-          route="/(tabs)/(profile-stack)/about"
-          icon={<MaterialIcons name="perm-device-info" size={30} color={theme.colors.onSurfaceVariant} />}
-        />
-        <View testID="profile-account-actions" style={s.accountActionsContainer}>
-          <Pressable hitSlop={24} onPress={handleSignOut}>
-            <Text style={s.actionText}>{t("auth.logout")}</Text>
-          </Pressable>
-          <Pressable hitSlop={24} onPress={() => setVisible(true)}>
-            <Text style={s.actionText}>{t("profile.deleteAccount")}</Text>
-          </Pressable>
+        {user?.bannedAt && <AccountBannedNotice bannedAt={user.bannedAt} />}
+        <View style={s.pressableChoicesContainer}>
+          <ProfileMenuItem
+            text={t("profile.friends")}
+            route="/(tabs)/(profile-stack)/user/friends"
+            icon={<MaterialCommunityIcons name="account-group" size={30} color={theme.colors.onSurfaceVariant} />}
+            badge={incomingFriendRequestCount}
+          />
+          <ProfileMenuItem
+            text={t("profile.favorites")}
+            route="/(tabs)/(profile-stack)/user/favorites"
+            icon={<MaterialCommunityIcons name="cards-heart" size={30} color={theme.colors.onSurfaceVariant} />}
+          />
+          <ProfileMenuItem
+            text={t("profile.wishlist")}
+            route="/(tabs)/(profile-stack)/user/wishlist"
+            icon={<MaterialIcons name="star" size={30} color={theme.colors.onSurfaceVariant} />}
+          />
+          <ProfileMenuItem
+            text={t("profile.createHike")}
+            route="/(tabs)/(profile-stack)/user/create-hike"
+            icon={<MaterialIcons name="hiking" size={30} color={theme.colors.onSurfaceVariant} />}
+          />
+          <ProfileMenuItem
+            text={t("profile.myHikes")}
+            route="/(tabs)/(profile-stack)/user/my-hikes"
+            icon={<MaterialCommunityIcons name="map-legend" size={30} color={theme.colors.onSurfaceVariant} />}
+          />
+          <ProfileMenuItem
+            text={t("profile.myPublishedHikes")}
+            route="/(tabs)/(profile-stack)/user/published-hikes"
+            icon={<MaterialCommunityIcons name="upload" size={30} color={theme.colors.onSurfaceVariant} />}
+          />
+          <ProfileMenuItem
+            text={t("profile.sharedHikes")}
+            route="/(tabs)/(profile-stack)/user/shared-hikes"
+            icon={<Fontisto name="map" size={26} color={theme.colors.onSurfaceVariant} />}
+            badge={incomingSharedHikeRequestCount}
+          />
+          <ProfileMenuItem
+            text={t("profile.about")}
+            route="/(tabs)/(profile-stack)/about"
+            icon={<MaterialIcons name="perm-device-info" size={30} color={theme.colors.onSurfaceVariant} />}
+          />
+          <View testID="profile-account-actions" style={s.accountActionsContainer}>
+            <Pressable hitSlop={24} onPress={handleSignOut}>
+              <Text style={s.actionText}>{t("auth.logout")}</Text>
+            </Pressable>
+            <Pressable hitSlop={24} onPress={() => setVisible(true)}>
+              <Text style={s.actionText}>{t("profile.deleteAccount")}</Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
-      <DeleteAccountModal visible={visible} onDismiss={() => setVisible(false)} />
-    </ScrollView>
+        <DeleteAccountModal visible={visible} onDismiss={() => setVisible(false)} />
+      </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
+    </View>
   );
 }
 
 const s = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   container: {
     flexGrow: 1,
     padding: 10,

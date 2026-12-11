@@ -156,7 +156,8 @@ public class StigViddWebApplicationFactory<TProgram>
                  d.ImplementationType == typeof(MediaReprocessDispatcher) ||
                  d.ImplementationType == typeof(MediaReprocessRetentionService) ||
                  d.ImplementationType == typeof(DomainEventDispatcher) ||
-                 d.ImplementationType == typeof(DomainEventRetentionService)))
+                 d.ImplementationType == typeof(DomainEventRetentionService) ||
+                 d.ImplementationType == typeof(PushReceiptCheckService)))
                 .ToList();
 
             foreach (var startupService in startupServices)

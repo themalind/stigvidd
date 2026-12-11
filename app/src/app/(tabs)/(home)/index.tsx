@@ -24,13 +24,21 @@ import { useIsOnline } from "@/hooks/useIsOnline";
 import { useApproximatePosition } from "@/hooks/location/useApproximatePosition";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
-import React, { useRef } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
+import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 
 export default function HomeScreen() {
-  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+    hide,
+  } = useBackToTop<React.ComponentRef<typeof ScrollView>>();
   const theme = useTheme();
   const { t } = useTranslation();
   // keep-comment: without a real position the section asks for popular trails
@@ -49,61 +57,70 @@ export default function HomeScreen() {
   useFocusEffect(
     React.useCallback(() => {
       scrollViewRef.current?.scrollTo({ y: 0, animated: false });
-    }, []),
+      hide();
+    }, [scrollViewRef, hide]),
   );
 
   return (
-    <ScrollView
-      testID="home-scroll"
-      ref={scrollViewRef}
-      contentContainerStyle={[s.container, { backgroundColor: theme.colors.background }]}
-    >
-      <HeroBanner lat={latitude} lon={longitude} />
-      {(latest.kind === "signedOut" || latest.kind === "empty") && (
-        <GetStartedCard signedIn={latest.kind === "empty"} />
-      )}
-      {/* Offline with nothing cached there is nothing to show; the offline banner says why. keep-comment: hidden coupling to the banner */}
-      {(query.data != null || isOnline) && (
-        <SectionPanel testID="home-popular" title={hasPosition ? t("home.popularNearYou") : t("home.popular")}>
-          {query.data ? (
-            <View style={PANEL_BLEED}>
-              <PagerCarousel
-                data={query.data}
-                containerPadding={SCREEN_PADDING * 2}
-                imageRadius={0}
-                textInset={PANEL_PADDING}
+    <View style={s.screen}>
+      <ScrollView
+        testID="home-scroll"
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[s.container, { backgroundColor: theme.colors.background }]}
+      >
+        <HeroBanner lat={latitude} lon={longitude} />
+        {(latest.kind === "signedOut" || latest.kind === "empty") && (
+          <GetStartedCard signedIn={latest.kind === "empty"} />
+        )}
+        {/* Offline with nothing cached there is nothing to show; the offline banner says why. keep-comment: hidden coupling to the banner */}
+        {(query.data != null || isOnline) && (
+          <SectionPanel testID="home-popular" title={hasPosition ? t("home.popularNearYou") : t("home.popular")}>
+            {query.data ? (
+              <View style={PANEL_BLEED}>
+                <PagerCarousel
+                  data={query.data}
+                  containerPadding={SCREEN_PADDING * 2}
+                  imageRadius={0}
+                  textInset={PANEL_PADDING}
+                />
+              </View>
+            ) : query.isError ? (
+              <InlineError
+                testID="home-popular-error"
+                message={t("home.popularError")}
+                onRetry={() => void query.refetch()}
               />
-            </View>
-          ) : query.isError ? (
-            <InlineError
-              testID="home-popular-error"
-              message={t("home.popularError")}
-              onRetry={() => void query.refetch()}
-            />
-          ) : (
-            <PagerCarouselSkeleton />
-          )}
-        </SectionPanel>
-      )}
+            ) : (
+              <PagerCarouselSkeleton />
+            )}
+          </SectionPanel>
+        )}
 
-      <NearbyAreas />
+        <NearbyAreas />
 
-      {/* keep-comment: held for the returning user; a first-time user resolves to "empty" and sees the get-started card */}
-      {latest.kind === "loading" && <LatestHikeSkeleton />}
-      {latest.kind === "error" && (
-        <SectionPanel testID="home-latest-error" title={t("home.latestHike")}>
-          <InlineError message={t("home.latestHikeError")} onRetry={latest.retry} />
-        </SectionPanel>
-      )}
-      {latest.kind === "hike" && <LatestHikeCard hike={latest.hike} />}
+        {/* keep-comment: held for the returning user; a first-time user resolves to "empty" and sees the get-started card */}
+        {latest.kind === "loading" && <LatestHikeSkeleton />}
+        {latest.kind === "error" && (
+          <SectionPanel testID="home-latest-error" title={t("home.latestHike")}>
+            <InlineError message={t("home.latestHikeError")} onRetry={latest.retry} />
+          </SectionPanel>
+        )}
+        {latest.kind === "hike" && <LatestHikeCard hike={latest.hike} />}
 
-      <PopularContributions latitude={latitude} longitude={longitude} enabled={!locationPending} />
+        <PopularContributions latitude={latitude} longitude={longitude} enabled={!locationPending} />
 
-      <AdventureCard />
-    </ScrollView>
+        <AdventureCard />
+      </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
+    </View>
   );
 }
 const s = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   container: {
     flexGrow: 1,
     paddingBottom: 30,

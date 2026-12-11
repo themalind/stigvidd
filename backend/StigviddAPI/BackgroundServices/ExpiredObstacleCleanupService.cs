@@ -39,7 +39,7 @@ public class ExpiredObstacleCleanupService : BackgroundService
         {
             await RunCleanupAsync(stoppingToken);
         }
-        while (await WaitForNextTickAsync(timer, stoppingToken));
+        while (await timer.WaitForNextTickOrStopAsync(stoppingToken));
     }
 
     private async Task RunCleanupAsync(CancellationToken stoppingToken)
@@ -75,17 +75,4 @@ public class ExpiredObstacleCleanupService : BackgroundService
             // keep-comment: swallowed so a failed run does not stop the host; the next tick retries
             _logger.LogError(ex, "ExpiredObstacleCleanupService: Unexpected error during cleanup.");
         }
-    }
-
-    private static async Task<bool> WaitForNextTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
-    {
-        try
-        {
-            return await timer.WaitForNextTickAsync(stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-    }
-}
+    }}
