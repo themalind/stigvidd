@@ -12,4 +12,7 @@ public class UserAchievementSettings
 
     // keep-comment: secret badges not yet unlocked show their name and progress instead of "secret badge"
     public bool ShowSecret { get; set; }
+
+    // keep-comment: set the first time achievements are turned on and never moved, so the admin dashboard can count new ones
+    public DateTime? FirstEnabledAt { get; set; }
 }

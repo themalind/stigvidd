@@ -8,7 +8,8 @@
 import { deleteAllAchievements, getAchievementSettings, setAchievementsEnabled } from "@/api/achievements";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { AchievementSettings } from "@/data/types";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { track } from "@/services/analytics";
+import { type Query, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 
@@ -28,16 +29,22 @@ export function useAchievementSettings() {
 
   const store = (settings: AchievementSettings) => {
     queryClient.setQueryData(achievementSettingsQueryKey, settings);
-    // keep-comment: badges and trail progress all depend on the setting
-    void queryClient.invalidateQueries({
+    const dependents = {
       queryKey: ["achievements"],
-      predicate: (query) => query.queryKey[1] !== achievementSettingsQueryKey[1],
-    });
+      predicate: (query: Query) => query.queryKey[1] !== achievementSettingsQueryKey[1],
+    };
+    // keep-comment: removed when off, since a disabled query still returns what is cached
+    if (settings.enabled) void queryClient.invalidateQueries(dependents);
+    else queryClient.removeQueries(dependents);
   };
 
   const setEnabled = useMutation({
     mutationFn: (enabled: boolean) => setAchievementsEnabled(enabled),
-    onSuccess: store,
+    onSuccess: (settings) => {
+      store(settings);
+      if (settings.enabled) track("achievements.turned_on", {});
+      else track("achievements.turned_off", { deleted: false });
+    },
     onError: () => {
       setErrorMsg(t("achievements.saveError"));
     },
@@ -47,6 +54,7 @@ export function useAchievementSettings() {
     mutationFn: () => deleteAllAchievements(),
     onSuccess: () => {
       store({ enabled: false, showSecret: false });
+      track("achievements.turned_off", { deleted: true });
     },
     onError: () => {
       setErrorMsg(t("achievements.deleteError"));

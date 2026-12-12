@@ -58,6 +58,7 @@ public class AchievementSettingsRepository : IAchievementSettingsRepository
 
             if (turningOn)
             {
+                settings.FirstEnabledAt ??= DateTime.UtcNow;
                 context.HikeMetrics.AddRange(backfill);
                 context.AddDomainEvent(new AchievementsEnabled(userId), entityKey: $"user:{userId}");
             }

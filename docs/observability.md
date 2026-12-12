@@ -900,8 +900,10 @@ so nothing has to be raised to see it:
   land`, `Unknown notification type`, `Event route unreadable`, `Area list loaded empty`. Every failed API
   call was already logged by `api/core/request.ts` as `<call name> failed`.
 - **App events** (`stigvidd_app_events`, only with consent): `event.saved`, `event.membership_changed`,
-  `event.post_created`, `event.route_followed`, `push.opened`, `area.list_viewed`, `area.opened`
-  (`app/src/services/event-catalogue.ts`). Usage goes here, never into the logger, which has no consent gate.
+  `event.post_created`, `event.route_followed`, `push.opened`, `area.list_viewed`, `area.opened`,
+  `achievements.turned_on`, `achievements.turned_off`, `achievements.page_opened`
+  (`app/src/services/event-catalogue.ts`; how the achievements ones are read:
+  [note](notes/achievements-success-measures-are-read-weekly.md)). Usage goes here, never into the logger, which has no consent gate.
 
 The alert `app_events_areas_failures` (above) watches the app side. One device's retries can fire it
 alone ([note](notes/one-phone-trips-the-app-failures-alert.md)). Go deeper only for a while:

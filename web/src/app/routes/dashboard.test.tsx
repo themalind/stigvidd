@@ -47,6 +47,10 @@ const dashboard: AdminDashboardResponse = {
   newUsersLast7Days: 12,
   reviewCount: 87,
   reviewsLast7Days: 4,
+  achievementsOn: 42,
+  achievementsTurnedOnLast7Days: 5,
+  activeWalkersLast30Days: 40,
+  activeWalkersWithAchievementsOn: 12,
   latestReviews: [
     {
       identifier: "r-1",
@@ -119,6 +123,14 @@ describe("DashboardPage", () => {
     expect(card("Users")).toHaveTextContent("+12");
     expect(card("Reviews")).toHaveTextContent("87");
     expect(card("Reviews")).toHaveTextContent("+4");
+  });
+
+  it("shows how many have achievements on, how many are new, and the share of this month's walkers", async () => {
+    renderPage();
+
+    expect(await screen.findByText("42")).toBeInTheDocument();
+    expect(card("Achievements on")).toHaveTextContent("+5");
+    expect(card("Achievements on")).toHaveTextContent("30 % of 40 who walked this month");
   });
 
   it("lists the latest reviews, marking hidden ones and anonymous authors", async () => {

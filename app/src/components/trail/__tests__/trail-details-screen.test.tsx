@@ -12,6 +12,7 @@ import { renderWithProviders } from "@/test/render";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { defined } from "@/test/defined";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
+import { ScrollView } from "react-native";
 
 const mockGetTrail = jest.fn();
 const mockGetObstacles = jest.fn();
@@ -110,7 +111,7 @@ it("waits for the trail before drawing anything else", async () => {
   await renderWithProviders(<TrailDetailsScreen stack="map" />);
 
   expect(screen.queryByText("Kvarnstigen")).toBeNull();
-  expect(screen.queryByText("Tillbaka till toppen")).toBeNull();
+  expect(screen.queryByTestId("back-to-top")).toBeNull();
 });
 
 it("offers a retry instead of a half-empty page when the trail cannot be fetched", async () => {
@@ -148,7 +149,23 @@ it("shows the trail once it arrives", async () => {
   await show();
 
   expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.getByText("Tillbaka till toppen")).toBeTruthy();
+});
+
+it("offers a way back to the top once the page has been scrolled down", async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
+  await show();
+  expect(screen.queryByTestId("back-to-top")).toBeNull();
+
+  await fireEvent.scroll(screen.getByTestId("trail-details-scroll"), {
+    nativeEvent: {
+      contentOffset: { y: 900 },
+      contentSize: { height: 3000, width: 390 },
+      layoutMeasurement: { height: 800, width: 390 },
+    },
+  });
+  await fireEvent.press(screen.getByTestId("back-to-top"));
+
+  expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
 });
 
 it("puts who shared a walk from a user below the images and above the trail info", async () => {

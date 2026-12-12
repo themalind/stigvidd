@@ -151,6 +151,43 @@ public class AdminDashboardRepositoryTests : TestBase
             before.Value.ImportsAwaitingReview + 1));
     }
 
+    [Fact]
+    public async Task GetAchievementCounts_CountsWhoIsOn_WhoIsNew_AndEachActiveWalkerOnce()
+    {
+        // Arrange
+        var repo = new AdminDashboardRepository(CreateSeededFactory(ctx =>
+        {
+            foreach (var hike in ctx.Hikes)
+                hike.CreatedAt = Since.AddYears(-1);
+            var users = ctx.Users.Select(u => u.Id).Take(3).ToList();
+            users.Should().HaveCount(3);
+            int newOn = users[0], oldOn = users[1], turnedOff = users[2];
+            ctx.UserAchievementSettings.AddRange(
+                new UserAchievementSettings { UserId = newOn, Enabled = true, FirstEnabledAt = Since.AddDays(1) },
+                new UserAchievementSettings { UserId = oldOn, Enabled = true, FirstEnabledAt = Since.AddYears(-1) },
+                new UserAchievementSettings { UserId = turnedOff, Enabled = false, FirstEnabledAt = Since.AddDays(1) });
+            ctx.Hikes.AddRange(
+                RecentHike(newOn), RecentHike(turnedOff), RecentHike(turnedOff), OldHike(oldOn));
+        }), NullLogger<AdminDashboardRepository>.Instance);
+
+        // Act
+        var result = await repo.GetAchievementCountsAsync(Since, Since, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(new AdminAchievementCounts(TurnedOn: 2, NewlyTurnedOn: 1, ActiveWalkers: 2, ActiveWalkersTurnedOn: 1));
+    }
+
+    private static Hike RecentHike(int userId)
+    {
+        return new Hike { Name = "Ny tur", UserId = userId, GeoPath = Utilities.GeoPath(), CreatedAt = Since.AddDays(2) };
+    }
+
+    private static Hike OldHike(int userId)
+    {
+        return new Hike { Name = "Gammal tur", UserId = userId, GeoPath = Utilities.GeoPath(), CreatedAt = Since.AddDays(-2) };
+    }
+
     private static ContentReport Report(ReportStatus status)
     {
         return new ContentReport

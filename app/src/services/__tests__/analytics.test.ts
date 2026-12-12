@@ -5,10 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-// These are the consent rules in executable form. docs/observability.md states that analytics
-// need prior opt-in consent while error logging rides on legitimate interest; the test named
-// "an error log still ships while analytics consent is denied" is the half that keeps those two
-// separable, and is the single most important assertion in this file.
+// keep-comment: the consent rules of docs/observability.md in executable form
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -51,7 +48,6 @@ describe("consent gating", () => {
 
     expect(sink).not.toHaveBeenCalled();
     expect(sent).toHaveLength(0);
-    // Held, not dropped — a later grant must be able to release it.
     expect(analyticsBufferSizes().pending).toBe(1);
   });
 
@@ -81,11 +77,36 @@ describe("consent gating", () => {
 
     expect(analyticsBufferSizes()).toEqual({ pending: 0, buffered: 0 });
 
-    // And a later change of heart must not resurrect them.
     await setConsent("granted");
     await flushEvents();
 
     expect(sent).toHaveLength(0);
+  });
+
+  it("sends the achievements events with consent, as they were given, and none without", async () => {
+    const sent: Sent[] = [];
+    setEventSink(sinkCapturing(sent));
+    const sendAll = () => {
+      track("achievements.turned_on", {});
+      track("achievements.turned_off", { deleted: true });
+      track("achievements.page_opened", {});
+    };
+
+    await setConsent("denied");
+    sendAll();
+    await flushEvents();
+    expect(sent).toHaveLength(0);
+
+    await setConsent("granted");
+    sendAll();
+    await flushEvents();
+    const events = sent.flat();
+    expect(events.map((e) => e.event)).toEqual([
+      "achievements.turned_on",
+      "achievements.turned_off",
+      "achievements.page_opened",
+    ]);
+    expect(events[1]).toMatchObject({ deleted: true });
   });
 
   it("drops a later event at the door once consent is denied", async () => {
@@ -95,8 +116,7 @@ describe("consent gating", () => {
 
     track("hike.recording_started", { engine: "expo_task", backgroundPermission: "granted" });
 
-    // Nothing is buffered at all: the gate is in track(), not in flushEvents(). If the check
-    // moved to flush time this would hold a declined user's event in memory.
+    // keep-comment: the gate is in track(); a check at flush time would hold a declined user's event in memory
     expect(analyticsBufferSizes()).toEqual({ pending: 0, buffered: 0 });
 
     await flushEvents();
@@ -130,9 +150,7 @@ describe("consent gating", () => {
 });
 
 describe("separability from the error safety net", () => {
-  // THE load-bearing test. Consent gates analytics; it must not gate crash and error logging,
-  // which is defensible on legitimate interest and is what keeps the app debuggable for a user
-  // who declined. Route logger.error through the consent gate and this goes red.
+  // keep-comment: the most important test here: error logs rest on legitimate interest, so consent must not gate them
   it("still ships an error log while analytics consent is denied", async () => {
     const logged: unknown[] = [];
     setLogSink((records) => {
@@ -161,8 +179,7 @@ describe("what leaves the device", () => {
     setEventSink(sinkCapturing(sent));
     await setConsent("granted");
 
-    // Cast: this helper is deliberately loose so one body can drive several event shapes,
-    // including the deliberately-invalid properties the redaction tests pass.
+    // keep-comment: cast, so the redaction tests can pass properties the catalogue forbids
     (track as (e: EventName, p: Record<string, unknown>) => void)(event, props);
     await flushEvents();
 
@@ -175,9 +192,7 @@ describe("what leaves the device", () => {
 
     track("consent.granted", {});
 
-    // Holding a pre-consent event ON DISK would be storage on terminal equipment before
-    // consent, which is the thing ePrivacy Art. 5(3) governs. The pending buffer is memory
-    // only, and this is what keeps it that way.
+    // keep-comment: a pre-consent event on disk is storage before consent (ePrivacy 5(3)); pending stays in memory
     const analyticsWrites = setItem.mock.calls.filter(([key]) => key !== "@stigvidd_rum_consent");
     expect(analyticsWrites).toHaveLength(0);
   });
@@ -185,16 +200,14 @@ describe("what leaves the device", () => {
   it("redacts a location-shaped property that a call site passed anyway", async () => {
     const record = await sendAndCapture("consent.granted", { latitude: 57.7, startCoordinate: "57.70891,12.93" });
 
-    // redact() replaces the VALUE with a marker rather than removing the key, so the
-    // assertion is that no real position survives — not that the field vanished.
+    // keep-comment: redact() replaces the value and keeps the key
     expect(record.latitude).toBe("[redacted]");
     expect(record.startCoordinate).toBe("[redacted]");
     expect(JSON.stringify(record)).not.toContain("57.7");
   });
 
   it("coarsens numbers so a coordinate cannot survive as a numeric value", async () => {
-    // The hole this closes: redact()'s coordinate pattern only ever runs on STRINGS, so a
-    // mis-named numeric property would otherwise pass through at full precision.
+    // keep-comment: redact() only matches strings, so a numeric coordinate is caught here by rounding
     const record = await sendAndCapture("hike.recording_stopped", {
       reason: "user",
       durationSeconds: 1800,

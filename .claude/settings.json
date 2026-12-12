@@ -57,6 +57,10 @@
     "2026-11-05 production update shipped the staging API from a variable shared with preview.",
     "It matches PowerShell too, unlike the older Bash-only guards.",
     "",
+    "remind-review-checklist.mjs puts the user's code-review checklist in front of Claude when",
+    "the code-review skill runs, either as a Skill call (PostToolUse) or a typed /code-review",
+    "(UserPromptSubmit). Each item is checked off in the report once the review is back.",
+    "",
     "Machine-specific overrides belong in .claude/settings.local.json, which .gitignore",
     "already excludes.",
     "",
@@ -88,6 +92,12 @@
             "type": "command",
             "command": "node",
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/plan-eval.mjs", "--prompt"],
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/remind-review-checklist.mjs"],
             "timeout": 10
           }
         ]
@@ -193,6 +203,17 @@
             "command": "node",
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-new-comments.mjs", "--after"],
             "statusMessage": "Reviewing older comments in the file you just edited",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/remind-review-checklist.mjs"],
             "timeout": 10
           }
         ]

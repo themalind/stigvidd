@@ -2423,6 +2423,9 @@ namespace Infrastructure.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("FirstEnabledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("ShowSecret")
                         .HasColumnType("boolean");
 

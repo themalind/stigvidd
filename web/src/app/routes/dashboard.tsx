@@ -2,7 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { EyeOff, Flag, ImageOff, MailWarning, MessageSquareText, Mountain, Route, Upload, Users } from "lucide-react";
+import {
+  EyeOff,
+  Flag,
+  ImageOff,
+  MailWarning,
+  MessageSquareText,
+  Mountain,
+  Route,
+  Trophy,
+  Upload,
+  Users,
+} from "lucide-react";
 import { useAttention } from "@/api/attention";
 import { dashboardQueryOptions } from "@/features/dashboard/api/dashboard";
 import { AttentionCard, HealthBar, MetricCard, SectionTitle } from "@/features/dashboard/components/dashboard-cards";
@@ -87,7 +98,7 @@ export default function DashboardPage() {
 
       <section className="flex flex-col gap-3">
         <SectionTitle>Overview</SectionTitle>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
           <MetricCard
             label="Users"
             value={pick(dashboard, (d) => d.userCount)}
@@ -101,6 +112,17 @@ export default function DashboardPage() {
             delta={dashboard.data?.reviewsLast7Days}
             detail="new this week"
             icon={MessageSquareText}
+          />
+          <MetricCard
+            label="Achievements on"
+            value={pick(dashboard, (d) => d.achievementsOn)}
+            delta={dashboard.data?.achievementsTurnedOnLast7Days}
+            detail={
+              dashboard.data
+                ? `new this week · ${share(dashboard.data.activeWalkersWithAchievementsOn, dashboard.data.activeWalkersLast30Days)} % of ${dashboard.data.activeWalkersLast30Days} who walked this month`
+                : undefined
+            }
+            icon={Trophy}
           />
           <MetricCard
             label="Trails"

@@ -50,7 +50,7 @@ public static class DataAnonymizer
             ["Reviews"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt ModerationState Rating TrailId TrailReview UserId"),
             ["ReviewImages"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt ImageUrl ReviewId"),
             ["HikeMetrics"] = Table(kept: "HikeId LocalDate PathFingerprint CountedKm", cleared: "StartedAt EndedAt UtcOffsetMinutes"),
-            ["UserAchievementSettings"] = Table(kept: "UserId Enabled ShowSecret"),
+            ["UserAchievementSettings"] = Table(kept: "UserId Enabled ShowSecret FirstEnabledAt"),
             ["UserAchievements"] = Table(kept: "UserId Key UnlockedAt KmTotalAtUnlock SeenAt Backdated"),
             ["TrailProgress"] = Table(kept: "UserId TrailId Covered CoveragePercent TrailFingerprint UpdatedAt Version"),
             ["CompletedTrails"] = Table(kept: "Id UserId TrailId HikeId Coverage CompletedAt SingleHike TrailLengthKm Classification"),

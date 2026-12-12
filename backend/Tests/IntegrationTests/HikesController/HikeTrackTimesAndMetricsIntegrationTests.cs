@@ -18,6 +18,7 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
 {
     private const string BaseUrl = "/api/v1/hikes/";
     private const string NaturElskaren = "firebase-uid-12345";
+    private const int NaturElskarenId = 1;
     private const string VandrarVennen = "firebase-uid-12346";
     private const int VandrarVennenId = 2;
 
@@ -299,5 +300,34 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
         (await after.Hikes.AnyAsync(h => h.Id == hike.Id, TestContext.Current.CancellationToken)).Should().BeTrue();
         (await after.HikeTrackTimes.AnyAsync(t => t.HikeId == hike.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
         (await after.HikeMetrics.AnyAsync(m => m.HikeId == hike.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteHike_ThatIsShared_KeepsTheOwnersCompletionButUnlinksItFromTheHike()
+    {
+        // Arrange
+        var ctoken = TestContext.Current.CancellationToken;
+        var hike = await SaveAsync(
+            $"[{{\"longitude\":12.81,\"latitude\":57.62,\"time\":{Start},\"segment\":0}},{{\"longitude\":12.83,\"latitude\":57.64,\"time\":{Start + 3_000},\"segment\":0}}]");
+        hike.UserId.Should().Be(NaturElskarenId);
+        int trailId;
+        using (var db = Db())
+        {
+            trailId = await db.Trails.Select(t => t.Id).FirstAsync(ctoken);
+            db.HikeShares.Add(new HikeShare { HikeId = hike.Id, SharedWithId = VandrarVennenId, SharedById = NaturElskarenId });
+            db.TrailProgressHikes.Add(new TrailProgressHike { TrailId = trailId, HikeId = hike.Id, UserId = NaturElskarenId });
+            db.CompletedTrails.Add(new CompletedTrail { UserId = NaturElskarenId, TrailId = trailId, HikeId = hike.Id, Coverage = 95m, CompletedAt = DateTime.UtcNow, SingleHike = true, TrailLengthKm = 3m });
+            await db.SaveChangesAsync(ctoken);
+        }
+
+        // Act
+        var response = await Client().DeleteAsync($"{BaseUrl}{hike.Identifier}", ctoken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var after = Db();
+        (await after.TrailProgressHikes.AnyAsync(p => p.HikeId == hike.Id, ctoken)).Should().BeFalse();
+        var completed = await after.CompletedTrails.SingleAsync(c => c.UserId == NaturElskarenId && c.TrailId == trailId, ctoken);
+        completed.HikeId.Should().BeNull();
     }
 }

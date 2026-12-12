@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { Achievement } from "@/data/types";
-import { flushUntil } from "@/test/flush";
+import { flushUntil, flushUntilGone } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { fireEvent, screen } from "@testing-library/react-native";
 import AchievementsScreen from "../achievements-screen";
@@ -35,6 +35,9 @@ jest.mock("expo-router", () => ({
 }));
 
 jest.mock("@/components/layout/back-button", () => () => null);
+
+const mockTrack = jest.fn();
+jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
 
 function milestone(km: number): Achievement {
   return {
@@ -74,6 +77,22 @@ it("shows the total and the full trail", async () => {
   expect(screen.getByText("km gått · 23 km till nästa")).toBeTruthy();
 });
 
+it("counts the page as opened once, when there is something to show", async () => {
+  await show();
+
+  expect(mockTrack.mock.calls.filter(([event]) => event === "achievements.page_opened")).toEqual([
+    ["achievements.page_opened", {}],
+  ]);
+});
+
+it("counts no opening when the badges cannot be read", async () => {
+  mockGetAchievements.mockRejectedValue(new Error("nere"));
+  await renderWithProviders(<AchievementsScreen />);
+  await flushUntil(() => screen.queryByText("Försök igen"));
+
+  expect(mockTrack).not.toHaveBeenCalledWith("achievements.page_opened", {});
+});
+
 it("goes back to the profile once turned off", async () => {
   await show();
 
@@ -81,6 +100,15 @@ it("goes back to the profile once turned off", async () => {
 
   expect(mockSetEnabled).toHaveBeenCalledWith(false);
   expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+it("keeps showing the trail while it goes back after turning off", async () => {
+  await show();
+
+  await turnOff();
+  await flushUntilGone(() => screen.queryByTestId("own-trail-full"));
+
+  expect(screen.getByTestId("own-trail-full")).toBeTruthy();
 });
 
 it("opens the profile when there is nothing to go back to", async () => {

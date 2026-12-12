@@ -90,4 +90,35 @@ public class AchievementSettingsRepositoryTests : TestBase
         settings.Enabled.Should().BeFalse();
         settings.ShowSecret.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task FirstEnabledAt_IsSetOnTheFirstTurnOn_AndNeverMoved()
+    {
+        // Arrange
+        var ctoken = TestContext.Current.CancellationToken;
+        var factory = CreateSeededFactory();
+        var repo = new AchievementSettingsRepository(factory, new RecordingSignal(), NullLogger<AchievementSettingsRepository>.Instance);
+        await repo.UpdateAsync(UserId, false, true, [], ctoken);
+        DateTime? beforeOn;
+        using (var db = await factory.CreateDbContextAsync(ctoken))
+        {
+            beforeOn = (await db.UserAchievementSettings.SingleAsync(ctoken)).FirstEnabledAt;
+        }
+
+        // Act
+        await repo.UpdateAsync(UserId, true, null, [], ctoken);
+        DateTime? firstOn;
+        using (var db = await factory.CreateDbContextAsync(ctoken))
+        {
+            firstOn = (await db.UserAchievementSettings.SingleAsync(ctoken)).FirstEnabledAt;
+        }
+        await repo.UpdateAsync(UserId, false, null, [], ctoken);
+        await repo.UpdateAsync(UserId, true, null, [], ctoken);
+
+        // Assert
+        beforeOn.Should().BeNull();
+        firstOn.Should().NotBeNull();
+        using var after = await factory.CreateDbContextAsync(ctoken);
+        (await after.UserAchievementSettings.SingleAsync(ctoken)).FirstEnabledAt.Should().Be(firstOn);
+    }
 }

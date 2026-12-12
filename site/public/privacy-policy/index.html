@@ -23,6 +23,9 @@
     §2 driftsuppgifter, inspeln. logRecordingEnvironment i app/src/services/recording-diagnostics.ts
     §2 §3 §5 evenemang           EventMembership (vem ser vad), EventAccountDeletionStep
                                  (kontoradering), UserActionLogs (gräns per dygn)
+    §2 §3 §5 achievements        HikeMetrics, AchievementData.RemoveForUserAsync (radera allt,
+                                 kontoradering), HikeRepository.DeleteHikeAsync (delad tur),
+                                 Admin/AdminUserAchievementsController (bara admin ser andras)
     §3 vidaredelning, e-post     AllowResharing, FriendResponse
     §4 "fyra decimaler"          toFixed(4) i app/src/hooks/location/useWeather.ts
     §4 Expo-raden                expo.updates.url i app/app.json
@@ -225,7 +228,7 @@
     <main id="top">
       <header>
         <h1>Integritetspolicy för Stigvidd</h1>
-        <p class="updated">Senast uppdaterad: 17 november 2026</p>
+        <p class="updated">Senast uppdaterad: 6 december 2026</p>
         <p class="lang-nav"><strong>Svenska</strong> · <a href="#english">In English</a></p>
       </header>
 
@@ -289,11 +292,29 @@
             <tr>
               <td>Innehåll du skapar</td>
               <td>
-                Inspelade vandringar (rutt, sträcka, tid, datum), bilder du laddar upp,
+                Inspelade vandringar (rutt, sträcka, tid, datum, tidpunkten för varje punkt i rutten,
+                var du pausade, och när du startade i vilken tidszon, och det vi räknar fram ur
+                vandringen: hur många km som räknas och ett kännetecken för rutten som visar om samma
+                vandring sparats två gånger), bilder du laddar upp,
                 recensioner och betyg, rapporterade hinder, favoriter och önskelista
               </td>
               <td>Leverera appens funktioner</td>
               <td>Avtal (art. 6.1 b)</td>
+            </tr>
+            <tr>
+              <td>Achievements (bara om du slår på dem)</td>
+              <td>
+                Märken du låst upp, när du låste upp dem och hur långt du sammanlagt hade gått då,
+                när du såg dem, och om de låstes upp i efterhand av tidigare vandringar. Vilka delar av
+                en led du har gått, hur stor andel av leden det är och vilka av dina vandringar som
+                räknades, vilka leder du gått klart, när och med vilken vandring, dina
+                inställningar för achievements och när du först slog på dem
+              </td>
+              <td>
+                Visa dina märken, din egen led och hur långt du kommit på en led, och räkna hur många
+                som använder achievements (bara antal, aldrig vem)
+              </td>
+              <td>Avtal (art. 6.1 b); antalet: berättigat intresse (art. 6.1 f)</td>
             </tr>
             <tr>
               <td>Sociala uppgifter</td>
@@ -414,6 +435,10 @@
         <li>
           <strong>Dina inspelade vandringar är privata</strong> tills du själv väljer att dela dem
           med någon. Den du delar med ser hela rutten, inklusive start- och slutpunkt.
+        </li>
+        <li>
+          <strong>Dina achievements är privata.</strong> Märken, din egen led och hur långt du
+          kommit på en led syns inte för andra användare.
         </li>
         <li>
           <strong>Vidaredelning kräver ditt tillstånd.</strong> När du delar en vandring väljer du
@@ -545,6 +570,13 @@
           den tas bort. Den raderas slutgiltigt när den sista mottagaren tagit bort den.
         </li>
         <li>
+          <strong>Achievements:</strong> tills du raderar dem eller ditt konto. Stänger du av
+          achievements finns allt kvar, så att det är där om du slår på dem igen. Väljer du
+          <strong>Stäng av och radera allt</strong> raderas dina märken, ditt framsteg på leder,
+          vilka leder du gått klart och dina inställningar direkt. Tar du bort en vandring raderas
+          dess tider, men märken du redan låst upp och de delar av en led du gått finns kvar.
+        </li>
+        <li>
           <strong>Vandringar du skickat in för publicering:</strong> ett inskick som väntar på
           granskning sparas tills det granskats, du drar tillbaka det eller avslutar ditt konto.
           Får det avslag raderas rutten, texterna och bilderna direkt – kvar blir bara namnet,
@@ -636,7 +668,7 @@
       <section class="lang-section" id="english" lang="en">
         <header>
           <h1>Privacy Policy for Stigvidd</h1>
-          <p class="updated">Last updated: 17 November 2026</p>
+          <p class="updated">Last updated: 6 December 2026</p>
           <p class="lang-nav"><a href="#top">På svenska</a> · <strong>English</strong></p>
         </header>
 
@@ -697,11 +729,29 @@
               <tr>
                 <td>Content you create</td>
                 <td>
-                  Recorded walks (route, distance, time, date), images you upload, reviews and
-                  ratings, reported obstacles, favourites and wish list
+                  Recorded walks (route, distance, time, date, the time of each point on the route,
+                  where you paused, and when you started in which time zone, and what we derive from
+                  the walk: how many km count and a fingerprint of the route that shows whether the
+                  same walk was saved twice), images you upload,
+                  reviews and ratings, reported obstacles, favourites and wish list
                 </td>
                 <td>Provide the features of the app</td>
                 <td>Contract (Art. 6(1)(b))</td>
+              </tr>
+              <tr>
+                <td>Achievements (only if you turn them on)</td>
+                <td>
+                  Badges you have unlocked, when you unlocked them and how far you had walked in
+                  total by then, when you saw them, and whether they were unlocked afterwards from
+                  earlier walks. Which parts of a trail you have walked, what share of the trail that
+                  is and which of your walks counted, which trails you have completed, when and with
+                  which walk, your achievement settings and when you first turned them on
+                </td>
+                <td>
+                  Show your badges, your own trail and how far along a trail you have come, and count
+                  how many use achievements (numbers only, never who)
+                </td>
+                <td>Contract (Art. 6(1)(b)); the count: legitimate interest (Art. 6(1)(f))</td>
               </tr>
               <tr>
                 <td>Social data</td>
@@ -826,6 +876,10 @@
             <strong>Your recorded walks are private</strong> until you choose to share them with
             someone. The person you share with sees the whole route, including the start and end
             points.
+          </li>
+          <li>
+            <strong>Your achievements are private.</strong> Badges, your own trail and how far along
+            a trail you have come are not shown to other users.
           </li>
           <li>
             <strong>Resharing requires your permission.</strong> When you share a walk you also
@@ -957,6 +1011,14 @@
             delete it or close your account – it is then detached from you, and the information
             about who created it is removed. It is deleted for good when the last recipient has
             removed it.
+          </li>
+          <li>
+            <strong>Achievements:</strong> until you delete them or your account. If you turn
+            achievements off, everything is kept, so it is there if you turn them on again. If you
+            choose <strong>Turn off and delete everything</strong>, your badges, your progress on
+            trails, which trails you have completed and your settings are deleted at once. If you
+            delete a walk, its times are deleted, but badges you have already unlocked and the parts
+            of a trail you have walked remain.
           </li>
           <li>
             <strong>Walks you have submitted for publication:</strong> a submission that is waiting

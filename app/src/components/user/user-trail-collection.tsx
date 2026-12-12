@@ -18,7 +18,9 @@ import { guardedNavigate } from "@/utils/navigation";
 import { Entypo } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { type ComponentRef, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Divider, Text, useTheme } from "react-native-paper";
@@ -42,6 +44,12 @@ export default function UserTrailCollection({
   icon,
 }: UserTrailCollectionProps) {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   // keep-comment: null without a real fix, which hides distances, the distance sort and "near me"
   const userLocation = useRealUserLocation();
@@ -104,6 +112,9 @@ export default function UserTrailCollection({
       </View>
 
       <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[s.container]}
@@ -194,6 +205,7 @@ export default function UserTrailCollection({
           )}
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <TrailFilterModal
         visible={filterModalVisible}
         onClose={() => setFilterModalVisible(false)}

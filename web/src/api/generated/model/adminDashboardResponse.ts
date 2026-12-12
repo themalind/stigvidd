@@ -12,5 +12,9 @@ export interface AdminDashboardResponse {
   newUsersLast7Days: number;
   reviewCount: number;
   reviewsLast7Days: number;
+  achievementsOn: number;
+  achievementsTurnedOnLast7Days: number;
+  activeWalkersLast30Days: number;
+  activeWalkersWithAchievementsOn: number;
   latestReviews: AdminDashboardReviewResponse[];
 }

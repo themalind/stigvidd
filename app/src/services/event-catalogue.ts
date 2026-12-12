@@ -88,6 +88,16 @@ export type EventCatalogue = {
   "area.opened": Record<string, never>;
 
   "consent.granted": Record<string, never>;
+
+  "achievements.turned_on": Record<string, never>;
+
+  // keep-comment: deleted is "turn off and delete everything"; turn-offs per turn-on is a success measure
+  "achievements.turned_off": {
+    deleted: boolean;
+  };
+
+  // keep-comment: no km or badge counts, since a total followed over time profiles one person (rule 2)
+  "achievements.page_opened": Record<string, never>;
 };
 
 export type EventName = keyof EventCatalogue;

@@ -64,6 +64,34 @@ public class AdminDashboardRepository : IAdminDashboardRepository
         }
     }
 
+    public async Task<RepositoryResult<AdminAchievementCounts>> GetAchievementCountsAsync(
+        DateTime since, DateTime activeSince, CancellationToken ctoken)
+    {
+        try
+        {
+            using var context = await _context.CreateDbContextAsync(ctoken);
+
+            var turnedOn = context.UserAchievementSettings.Where(s => s.Enabled);
+            var activeWalkers = context.Hikes
+                .Where(h => h.UserId != null && h.CreatedAt >= activeSince)
+                .Select(h => h.UserId)
+                .Distinct();
+
+            var turnedOnCount = await turnedOn.CountAsync(ctoken);
+            var newlyTurnedOn = await turnedOn.CountAsync(s => s.FirstEnabledAt >= since, ctoken);
+            var activeCount = await activeWalkers.CountAsync(ctoken);
+            var activeTurnedOn = await turnedOn.CountAsync(s => activeWalkers.Contains(s.UserId), ctoken);
+
+            return RepositoryResult<AdminAchievementCounts>.Success(
+                new AdminAchievementCounts(turnedOnCount, newlyTurnedOn, activeCount, activeTurnedOn));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "AdminDashboardRepository: GetAchievementCountsAsync -> Something went wrong when counting who has achievements on.");
+            return RepositoryResult<AdminAchievementCounts>.Error();
+        }
+    }
+
     public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetLatestReviewsAsync<T>(
         int take, Expression<Func<Review, T>> selector, CancellationToken ctoken)
     {

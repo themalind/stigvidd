@@ -38,7 +38,9 @@ import { sharesTo } from "@/utils/share/outgoing-shares";
 import { sharesFrom } from "@/utils/share/shares-by-sender";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAtomValue } from "jotai";
-import { useCallback, useMemo, useState } from "react";
+import { type ComponentRef, useCallback, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Icon, Text, useTheme } from "react-native-paper";
@@ -57,6 +59,12 @@ const tally = (lengths: readonly number[]) => ({
 
 export default function FriendProfileScreen() {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const { identifier } = useLocalSearchParams<{ identifier: string }>();
   const { data: friends, isPending, isError, error, refetch } = useAtomValue(friendsAtom);
@@ -85,7 +93,12 @@ export default function FriendProfileScreen() {
 
   return (
     <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={s.scrollContent}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.scrollContent}
+      >
         <ScreenHeader testID="friend-profile-top-bar" />
         {!friend ? (
           <Text variant="bodyMedium" style={s.notFriend}>
@@ -284,6 +297,7 @@ export default function FriendProfileScreen() {
           </View>
         )}
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
     </View>
   );
 }

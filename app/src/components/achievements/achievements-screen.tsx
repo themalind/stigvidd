@@ -14,18 +14,34 @@ import ErrorView from "@/components/status/error-view";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
 import { useAchievements } from "@/hooks/achievements/useAchievements";
+import { useOnFirstLoad } from "@/hooks/useOnFirstLoad";
+import { track } from "@/services/analytics";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { type ComponentRef, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTheme } from "react-native-paper";
 
 // keep-comment: the achievements page; the badge grid (issue 13) goes below the trail
 export default function AchievementsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const colors = ownTrailColors(theme);
   const { achievementsQuery } = useAchievements();
-  const { data, isError, error, refetch } = achievementsQuery;
+  const { data: fetched, isError, error, refetch } = achievementsQuery;
+  // keep-comment: turning off removes the query while the page is still sliding out, so it keeps what it last showed
+  const [lastShown, setLastShown] = useState(fetched);
+  if (fetched !== undefined && fetched !== lastShown) setLastShown(fetched);
+  const data = fetched ?? lastShown;
+  useOnFirstLoad(data, () => track("achievements.page_opened", {}));
 
   const leave = () => {
     if (router.canGoBack()) router.back();
@@ -38,7 +54,13 @@ export default function AchievementsScreen() {
 
   return (
     <View testID="achievements-screen" style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={s.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.container}
+        showsVerticalScrollIndicator={false}
+      >
         <ScreenHeader title={t("achievements.pageTitle")} />
         <View style={s.content}>
           <View style={[s.trail, { backgroundColor: colors.background }]}>
@@ -48,6 +70,7 @@ export default function AchievementsScreen() {
           <TurnOffAchievements onTurnedOff={leave} />
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
     </View>
   );
 }

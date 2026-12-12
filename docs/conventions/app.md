@@ -58,6 +58,9 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   A trail screen takes its `stack` and looks up `TRAIL_STACK_ROUTES` in `utils/trail/trail-routes.ts`: hooks open a
   walked trail too, and hooks may not import `components`. A stack opened from outside the tab has an `anchor`.
   A new stack also needs a route file per screen and a `Stack.Screen` in its `_layout.tsx`.
+- A full-page vertical scroll screen gets the back-to-top button: `useBackToTop<…>()` (`hooks/useBackToTop.ts`) on the
+  ScrollView/FlatList/SectionList and `<BackToTopButton>` as a sibling inside a `flex: 1` parent. Destructure the hook's
+  result: passing `backToTop.ref` from the object fails `react-hooks/refs`. Not on inverted lists (the event board) or forms.
 - Modals use `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
 - One border radius: `BORDER_RADIUS` (5) from the constants.
 - An icon name is typed `keyof typeof MaterialCommunityIcons.glyphMap`, never `string`, or `tsc` lets a

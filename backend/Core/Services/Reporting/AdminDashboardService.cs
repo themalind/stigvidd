@@ -10,6 +10,7 @@ public class AdminDashboardService : IAdminDashboardService
 {
     private const int LatestReviewCount = 5;
     private const int RecentDays = 7;
+    private const int ActiveWalkerDays = 30;
 
     private readonly IAdminDashboardRepository _repository;
 
@@ -24,6 +25,12 @@ public class AdminDashboardService : IAdminDashboardService
 
         if (!counts.IsSuccess)
             return Result.Fail<AdminDashboardResponse>(new Message(500, "The dashboard counts could not be read."));
+
+        var achievements = await _repository.GetAchievementCountsAsync(
+            DateTime.UtcNow.AddDays(-RecentDays), DateTime.UtcNow.AddDays(-ActiveWalkerDays), ctoken);
+
+        if (!achievements.IsSuccess)
+            return Result.Fail<AdminDashboardResponse>(new Message(500, "The achievement counts could not be read."));
 
         var latest = await _repository.GetLatestReviewsAsync(
             LatestReviewCount,
@@ -50,6 +57,10 @@ public class AdminDashboardService : IAdminDashboardService
             NewUsersLast7Days = counts.Value.NewUsers,
             ReviewCount = counts.Value.ReviewCount,
             ReviewsLast7Days = counts.Value.NewReviews,
+            AchievementsOn = achievements.Value.TurnedOn,
+            AchievementsTurnedOnLast7Days = achievements.Value.NewlyTurnedOn,
+            ActiveWalkersLast30Days = achievements.Value.ActiveWalkers,
+            ActiveWalkersWithAchievementsOn = achievements.Value.ActiveWalkersTurnedOn,
             LatestReviews = latest.Value,
         });
     }

@@ -45,6 +45,9 @@ public class AdminDashboardControllerIntegrationTests : IClassFixture<StigViddWe
         dashboard.ReviewCount.Should().BeGreaterThan(0);
         dashboard.NewUsersLast7Days.Should().BeLessThanOrEqualTo(dashboard.UserCount);
         dashboard.ReviewsLast7Days.Should().BeLessThanOrEqualTo(dashboard.ReviewCount);
+        dashboard.AchievementsTurnedOnLast7Days.Should().BeLessThanOrEqualTo(dashboard.AchievementsOn);
+        dashboard.ActiveWalkersWithAchievementsOn.Should().BeLessThanOrEqualTo(dashboard.ActiveWalkersLast30Days);
+        dashboard.ActiveWalkersLast30Days.Should().BeLessThanOrEqualTo(dashboard.UserCount);
 
         dashboard.LatestReviews.Should().NotBeEmpty().And.HaveCountLessThanOrEqualTo(5);
         dashboard.LatestReviews.Should().BeInDescendingOrder(r => r.CreatedAt);

@@ -219,6 +219,13 @@ public class HikeRepository : IHikeRepository
                     await context.HikeTrackTimes.Where(t => t.HikeId == hike.Id).ToListAsync(ctoken));
                 context.HikeMetrics.RemoveRange(
                     await context.HikeMetrics.Where(m => m.HikeId == hike.Id).ToListAsync(ctoken));
+                // keep-comment: the trail stretches and completions stay, only their link to this hike goes
+                context.TrailProgressHikes.RemoveRange(
+                    await context.TrailProgressHikes.Where(p => p.HikeId == hike.Id).ToListAsync(ctoken));
+                foreach (var completed in await context.CompletedTrails.Where(c => c.HikeId == hike.Id).ToListAsync(ctoken))
+                {
+                    completed.HikeId = null;
+                }
             }
             else
             {

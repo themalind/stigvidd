@@ -21,6 +21,8 @@ import { countSet } from "@/utils/count-set";
 import { guardedNavigate } from "@/utils/navigation";
 import { router } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
@@ -70,6 +72,7 @@ const HikeRow = memo(function HikeRow({ hike, onPress }: HikeRowProps) {
 
 export default function MyHikesScreen() {
   const theme = useTheme();
+  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop } = useBackToTop<FlatList<Hike>>();
   const { t } = useTranslation();
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
@@ -142,6 +145,9 @@ export default function MyHikesScreen() {
         />
       </View>
       <FlatList
+        ref={listRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         data={filteredHikes}
         renderItem={renderHike}
         keyExtractor={(item) => item.identifier}
@@ -167,6 +173,7 @@ export default function MyHikesScreen() {
           )
         }
       />
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <HikeFilterModal
         visible={filterModalVisible}
         onClose={() => setFilterModalVisible(false)}

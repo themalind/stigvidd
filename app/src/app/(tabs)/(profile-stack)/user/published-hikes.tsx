@@ -25,6 +25,8 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSetAtom } from "jotai";
 import { useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Icon, IconButton, MD3Theme, Text, useTheme } from "react-native-paper";
@@ -121,6 +123,7 @@ function SubmissionRow({ submission, coordinates, onWithdraw }: RowProps) {
 
 export default function PublishedHikesScreen() {
   const theme = useTheme();
+  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop } = useBackToTop<FlatList<HikeSubmission>>();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const setErrorMsg = useSetAtom(showErrorAtom);
@@ -151,6 +154,9 @@ export default function PublishedHikesScreen() {
         icon={<Icon source="upload" size={24} color={theme.colors.tertiary} />}
       />
       <FlatList
+        ref={listRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         data={data ?? []}
         keyExtractor={(item) => item.identifier}
         contentContainerStyle={s.list}
@@ -163,6 +169,7 @@ export default function PublishedHikesScreen() {
         )}
         ListEmptyComponent={<Text style={s.empty}>{t("publish.empty")}</Text>}
       />
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <AlertDialog
         visible={toWithdraw !== null}
         onDismiss={() => setToWithdraw(null)}

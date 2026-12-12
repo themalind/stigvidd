@@ -15,11 +15,20 @@ import {
 } from "@/constants/constants";
 import Constants from "expo-constants";
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import type { ComponentRef } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 
 export default function AboutScreen() {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
 
   const features: string[] = t("about.features", { returnObjects: true });
@@ -28,7 +37,13 @@ export default function AboutScreen() {
 
   return (
     <View testID="about-screen" style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={s.container} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={s.container}
+        showsVerticalScrollIndicator={false}
+      >
         <ScreenHeader title="Stigvidd" />
         <View testID="about-content" style={s.content}>
           <Text variant="titleMedium" style={[s.tagline, { color: theme.colors.onBackground }]}>
@@ -142,6 +157,7 @@ export default function AboutScreen() {
           </Text>
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
     </View>
   );
 }
