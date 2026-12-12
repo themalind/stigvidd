@@ -152,6 +152,20 @@ it("falls back to an icon when the walk behind the submission is gone", async ()
   expect(screen.getByTestId("route-thumbnail-fallback", { includeHiddenElements: true })).toBeTruthy();
 });
 
+it("offers a way back and a retry when the published walks fail to load", async () => {
+  mockGetSubmissions.mockRejectedValue(new Error("nätverket"));
+  await renderWithProviders(<PublishedHikesScreen />);
+  await flushUntil(() => screen.queryByText("Försök igen"));
+
+  expect(screen.getByTestId("back-button")).toBeTruthy();
+
+  mockGetSubmissions.mockResolvedValue([submission({ identifier: "b" })]);
+  await fireEvent.press(screen.getByText("Försök igen"));
+  await flushUntil(() => screen.queryByTestId("submission-b"));
+
+  expect(screen.getByTestId("submission-b")).toBeTruthy();
+});
+
 it("explains how to publish when there is nothing yet", async () => {
   await show([]);
 

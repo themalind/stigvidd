@@ -122,7 +122,9 @@ function sharedHike(hikeName: string, sharedByIdentifier: string, sharedAt: stri
 
 async function show() {
   await renderWithProviders(<FriendProfileScreen />);
-  await flushUntil(() => screen.queryByText("anna") ?? screen.queryByText(/inte bland dina vänner/));
+  await flushUntil(
+    () => screen.queryByRole("header", { name: "anna" }) ?? screen.queryByText(/inte bland dina vänner/),
+  );
 }
 
 beforeEach(() => {
@@ -157,11 +159,20 @@ function sentHike(hikeName: string, isOwnHike: boolean, ...recipients: [string, 
   };
 }
 
-it("uses the shared header for its back button", async () => {
+it("uses the shared header, with the friend's name beside the back button", async () => {
   await show();
 
   expect(screen.getByTestId("friend-profile-top-bar")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
   expect(within(screen.getByTestId("friend-profile-top-bar-bar")).getByTestId("back-button")).toBeTruthy();
+  expect(screen.getByRole("header", { name: "anna" }).props.numberOfLines).toBe(1);
+});
+
+it("keeps the way back on the screen when the friends fail to load", async () => {
+  mockFriends = { isPending: false, isError: true };
+  await renderWithProviders(<FriendProfileScreen />);
+
+  expect(screen.getByText("Försök igen")).toBeTruthy();
+  expect(screen.getByTestId("back-button")).toBeTruthy();
 });
 
 it("counts both directions in the tabs and lists what you sent on the second", async () => {

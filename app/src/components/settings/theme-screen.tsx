@@ -9,13 +9,11 @@ import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
 import { APP_THEMES, AUTO_THEMES, type AppTheme, type ThemeChoice } from "@/constants/theme";
 import { useThemeChoice } from "@/hooks/theme/useThemeChoice";
 import ScreenHeader from "@/components/layout/screen-header";
+import TabScreen from "@/components/layout/tab-screen";
 import ThemePreview from "@/components/settings/theme-preview";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import type { ComponentRef } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -23,12 +21,6 @@ type OptionColors = { background: string; text: string; subtext: string; stripes
 
 export default function ThemeScreen() {
   const theme = useTheme();
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { choice, chooseTheme } = useThemeChoice();
@@ -82,40 +74,37 @@ export default function ThemeScreen() {
   };
 
   return (
-    <View testID="theme-screen-root" style={[s.screen, { paddingTop: 8, backgroundColor: theme.colors.background }]}>
-      <ScreenHeader title={t("themes.title")} />
-      <View style={[s.header, { borderBottomColor: theme.colors.outlineVariant }]}>
-        <View style={s.previewSection}>
-          <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-            {t("themes.preview.heading")}
-          </Text>
-          <ThemePreview choice={choice} />
-        </View>
+    <TabScreen
+      testID="theme-screen"
+      header={
+        <>
+          <ScreenHeader title={t("themes.title")} />
+          <View style={[s.header, { borderBottomColor: theme.colors.outlineVariant }]}>
+            <View style={s.previewSection}>
+              <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t("themes.preview.heading")}
+              </Text>
+              <ThemePreview choice={choice} />
+            </View>
+          </View>
+        </>
+      }
+      contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}
+    >
+      <View accessibilityRole="radiogroup" style={s.list}>
+        {renderOption("auto", t("themes.system"), systemColors, t("themes.systemDescription"))}
+
+        <Text variant="labelLarge" style={[s.groupLabel, { color: theme.colors.onSurfaceVariant }]}>
+          {t("themes.light")}
+        </Text>
+        {lightThemes.map((item) => renderOption(item.id, t(`themes.${item.id}`), themeColors(item.theme)))}
+
+        <Text variant="labelLarge" style={[s.groupLabel, { color: theme.colors.onSurfaceVariant }]}>
+          {t("themes.dark")}
+        </Text>
+        {darkThemes.map((item) => renderOption(item.id, t(`themes.${item.id}`), themeColors(item.theme)))}
       </View>
-
-      <ScrollView
-        testID="theme-screen"
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}
-      >
-        <View accessibilityRole="radiogroup" style={s.list}>
-          {renderOption("auto", t("themes.system"), systemColors, t("themes.systemDescription"))}
-
-          <Text variant="labelLarge" style={[s.groupLabel, { color: theme.colors.onSurfaceVariant }]}>
-            {t("themes.light")}
-          </Text>
-          {lightThemes.map((item) => renderOption(item.id, t(`themes.${item.id}`), themeColors(item.theme)))}
-
-          <Text variant="labelLarge" style={[s.groupLabel, { color: theme.colors.onSurfaceVariant }]}>
-            {t("themes.dark")}
-          </Text>
-          {darkThemes.map((item) => renderOption(item.id, t(`themes.${item.id}`), themeColors(item.theme)))}
-        </View>
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
-    </View>
+    </TabScreen>
   );
 }
 
@@ -129,7 +118,6 @@ function themeColors({ colors }: AppTheme): OptionColors {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1 },
   header: {
     paddingHorizontal: SCREEN_PADDING,
     paddingTop: 8,

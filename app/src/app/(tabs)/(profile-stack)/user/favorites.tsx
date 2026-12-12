@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { removeFromFavoritesAtom, userFavoritesAtom } from "@/atoms/user-atoms";
-import ErrorView from "@/components/status/error-view";
+import ErrorScreen from "@/components/status/error-screen";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import UserTrailCollection from "@/components/user/user-trail-collection";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -26,7 +26,7 @@ export default function FavoritesScreen() {
 
   // A failed refetch keeps the cached data, so the error screen is only for having nothing to show. keep-comment: refetch-error semantics
   if (isError && !data) {
-    return <ErrorView error={error} onRetry={refetch} />;
+    return <ErrorScreen error={error} onRetry={refetch} />;
   }
 
   const handleDelete = (trailIdentifier: string) => {

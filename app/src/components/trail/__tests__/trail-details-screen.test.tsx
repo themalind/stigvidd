@@ -8,7 +8,9 @@
 import TrailDetailsScreen from "@/components/trail/trail-details-screen";
 import { Trail } from "@/data/types";
 import { flushUntil, flushUntilGone, settle } from "@/test/flush";
+import { stubMeasureInWindow } from "@/test/measure";
 import { renderWithProviders } from "@/test/render";
+import { scrollTo } from "@/test/scroll";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { defined } from "@/test/defined";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
@@ -55,15 +57,21 @@ jest.mock("@/components/trail/trail-map", () => {
 jest.mock("@/components/review/trail-reviews-container", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
   const ReactActual = jest.requireActual("react");
-  return {
-    __esModule: true,
-    default: ({ onReviewsLoaded }: { onReviewsLoaded: (reviews: unknown[], total: number) => void }) =>
-      ReactActual.createElement(
-        Pressable,
-        { onPress: () => onReviewsLoaded([{ identifier: "r1", rating: 4 }], 3) },
-        ReactActual.createElement(Text, null, "reviews-loaded"),
-      ),
-  };
+  function TrailReviewsContainer(props: {
+    onReviewsLoaded: (reviews: unknown[], total: number) => void;
+    surfaceToScrollToRef: { current: unknown };
+  }) {
+    // keep-comment: where the reviews sit on the screen, which Jest has no layout to tell
+    ReactActual.useImperativeHandle(props.surfaceToScrollToRef, () => ({
+      measureInWindow: (callback: (x: number, y: number) => void) => callback(0, 500),
+    }));
+    return ReactActual.createElement(
+      Pressable,
+      { onPress: () => props.onReviewsLoaded([{ identifier: "r1", rating: 4 }], 3) },
+      ReactActual.createElement(Text, null, "reviews-loaded"),
+    );
+  }
+  return { __esModule: true, default: TrailReviewsContainer };
 });
 
 function trail(overrides: Partial<Trail> = {}): Trail {
@@ -117,7 +125,7 @@ it("waits for the trail before drawing anything else", async () => {
   expect(screen.queryByTestId("back-to-top")).toBeNull();
 });
 
-it("offers a retry instead of a half-empty page when the trail cannot be fetched", async () => {
+it("offers a way back and a retry when the trail cannot be fetched", async () => {
   mockGetTrail.mockRejectedValue(new Error("500"));
   await renderWithProviders(
     <TrailDetailsScreen followRoute="/(tabs)/(map)/follow/[identifier]" guideRoute="/(tabs)/(map)/guide" />,
@@ -127,6 +135,7 @@ it("offers a retry instead of a half-empty page when the trail cannot be fetched
   expect(screen.queryByText("Kvarnstigen")).toBeNull();
   const retry = screen.getByText("Försök igen");
   expect(retry).toBeTruthy();
+  expect(screen.getByTestId("back-button")).toBeTruthy();
 
   mockGetTrail.mockResolvedValue(trail());
   await fireEvent.press(retry);
@@ -156,21 +165,17 @@ it("shows the trail once it arrives", async () => {
   expect(screen.getByText("Kvarnstigen")).toBeTruthy();
 });
 
-it("offers a way back to the top once the page has been scrolled down", async () => {
-  const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
+it("jumps to the reviews from the link under the images", async () => {
+  const nativeScrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
+  const measured = await stubMeasureInWindow({ x: 0, y: 150, width: 390, height: 650 });
   await show();
-  expect(screen.queryByTestId("back-to-top")).toBeNull();
+  await fireEvent.press(screen.getByText("reviews-loaded"));
+  await scrollTo("trail-details-scroll", 40);
 
-  await fireEvent.scroll(screen.getByTestId("trail-details-scroll"), {
-    nativeEvent: {
-      contentOffset: { y: 900 },
-      contentSize: { height: 3000, width: 390 },
-      layoutMeasurement: { height: 800, width: 390 },
-    },
-  });
-  await fireEvent.press(screen.getByTestId("back-to-top"));
+  await fireEvent.press(screen.getByText("Läs recensioner"));
+  measured.restore();
 
-  expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
+  expect(nativeScrollTo).toHaveBeenCalledWith({ y: 390, animated: true });
 });
 
 it("puts who shared a walk from a user below the images and above the trail info", async () => {

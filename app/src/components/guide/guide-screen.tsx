@@ -6,17 +6,16 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import ScreenHeader from "@/components/layout/screen-header";
+import TabScreen from "@/components/layout/tab-screen";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
 import { DIFFICULTIES } from "@/data/trail-content";
 import { asTranslationKey } from "@/i18n";
 import { classificationParser } from "@/utils/classification-parser";
 import { getDifficultyIcon } from "@/components/display/difficulty-icon";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { type ComponentRef, useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LayoutAnimation, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { LayoutAnimation, Linking, Pressable, StyleSheet, View } from "react-native";
 import { Divider, Text, useTheme } from "react-native-paper";
 
 interface AccordionProps {
@@ -72,150 +71,128 @@ function AccordionSection({ icon, title, summary, children, defaultOpen = false 
 
 export default function GuideScreen() {
   const theme = useTheme();
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const cardText = theme.colors.onSurface;
 
   const links = t("guide.links", { returnObjects: true }) as { label: string; url: string }[];
 
   return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={s.container}
-        showsVerticalScrollIndicator={false}
+    <TabScreen
+      header={<ScreenHeader title={t("guide.title")} />}
+      contentContainerStyle={s.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <AccordionSection
+        icon={<MaterialCommunityIcons name="walk" size={18} color={theme.colors.onSurfaceVariant} />}
+        title={t("guide.allemansrattenTitle")}
+        summary={t("guide.allemansrattenSummary")}
+        defaultOpen
       >
-        <ScreenHeader title={t("guide.title")} />
-        <View style={s.content}>
-          <AccordionSection
-            icon={<MaterialCommunityIcons name="walk" size={18} color={theme.colors.onSurfaceVariant} />}
-            title={t("guide.allemansrattenTitle")}
-            summary={t("guide.allemansrattenSummary")}
-            defaultOpen
-          >
-            <Text style={[s.bodyText, { color: cardText }]}>{t("guide.allemansrattenBody1")}</Text>
-            <Text style={[s.bodyText, { color: cardText }]}>
-              <Text style={[s.bold, { color: cardText }]}>{t("guide.allemansrattenMayBold")} </Text>
-              {t("guide.allemansrattenMay")}
-            </Text>
-            <Text style={[s.bodyText, { color: cardText }]}>
-              <Text style={[s.bold, { color: cardText }]}>{t("guide.allemansrattenMayNotBold")} </Text>
-              {t("guide.allemansrattenMayNot")}
-            </Text>
-            <Text style={[s.bodyText, { color: cardText }]}>
-              <Text style={[s.bold, { color: cardText }]}>{t("guide.allemansrattenDogBold")} </Text>
-              {t("guide.allemansrattenDog")}
-            </Text>
-          </AccordionSection>
+        <Text style={[s.bodyText, { color: cardText }]}>{t("guide.allemansrattenBody1")}</Text>
+        <Text style={[s.bodyText, { color: cardText }]}>
+          <Text style={[s.bold, { color: cardText }]}>{t("guide.allemansrattenMayBold")} </Text>
+          {t("guide.allemansrattenMay")}
+        </Text>
+        <Text style={[s.bodyText, { color: cardText }]}>
+          <Text style={[s.bold, { color: cardText }]}>{t("guide.allemansrattenMayNotBold")} </Text>
+          {t("guide.allemansrattenMayNot")}
+        </Text>
+        <Text style={[s.bodyText, { color: cardText }]}>
+          <Text style={[s.bold, { color: cardText }]}>{t("guide.allemansrattenDogBold")} </Text>
+          {t("guide.allemansrattenDog")}
+        </Text>
+      </AccordionSection>
 
-          <AccordionSection
-            icon={
-              <MaterialCommunityIcons name="shield-check-outline" size={18} color={theme.colors.onSurfaceVariant} />
-            }
-            title={t("guide.naturreservatTitle")}
-            summary={t("guide.naturreservatSummary")}
-          >
-            <Text style={[s.bodyText, { color: cardText }]}>{t("guide.naturreservatBody1")}</Text>
-            <Text style={[s.bodyText, { color: cardText }]}>
-              {t("guide.naturreservatRulesPrefix")}
-              <Text style={[s.bold, { color: cardText }]}>{t("guide.naturreservatRulesBold")}</Text>
-              {t("guide.naturreservatRulesSuffix")}
-            </Text>
-            <Text style={[s.bodyText, { color: cardText }]}>
-              {t("guide.naturreservatForbidPrefix")}
-              <Text style={[s.bold, { color: cardText }]}>{t("guide.naturreservatForbidBold")}</Text>
-              {t("guide.naturreservatForbidSuffix")}
-            </Text>
-          </AccordionSection>
+      <AccordionSection
+        icon={<MaterialCommunityIcons name="shield-check-outline" size={18} color={theme.colors.onSurfaceVariant} />}
+        title={t("guide.naturreservatTitle")}
+        summary={t("guide.naturreservatSummary")}
+      >
+        <Text style={[s.bodyText, { color: cardText }]}>{t("guide.naturreservatBody1")}</Text>
+        <Text style={[s.bodyText, { color: cardText }]}>
+          {t("guide.naturreservatRulesPrefix")}
+          <Text style={[s.bold, { color: cardText }]}>{t("guide.naturreservatRulesBold")}</Text>
+          {t("guide.naturreservatRulesSuffix")}
+        </Text>
+        <Text style={[s.bodyText, { color: cardText }]}>
+          {t("guide.naturreservatForbidPrefix")}
+          <Text style={[s.bold, { color: cardText }]}>{t("guide.naturreservatForbidBold")}</Text>
+          {t("guide.naturreservatForbidSuffix")}
+        </Text>
+      </AccordionSection>
 
-          <AccordionSection
-            icon={
-              <MaterialCommunityIcons name="wheelchair-accessibility" size={18} color={theme.colors.onSurfaceVariant} />
-            }
-            title={t("guide.accessibilityGuideTitle")}
-            summary={t("guide.accessibilityGuideSummary")}
-          >
-            <Text style={[s.bodyText, { color: cardText }]}>
-              {t("guide.accessibilityGuideBody1Prefix")}
-              <Text style={[s.bold, { color: cardText }]}>{t("guide.accessibilityGuideBody1Bold")}</Text>
-              {t("guide.accessibilityGuideBody1Suffix")}
-            </Text>
-            <Text style={[s.bodyText, { color: cardText }]}>{t("guide.accessibilityGuideBody2")}</Text>
-            <Text style={[s.bodyText, { color: cardText }]}>
-              {t("guide.accessibilityGuideBody3Prefix")}
-              <Text style={[s.bold, { color: cardText }]}>{t("guide.accessibilityGuideBody3Bold")}</Text>
-              {t("guide.accessibilityGuideBody3Suffix")}
-            </Text>
-          </AccordionSection>
+      <AccordionSection
+        icon={
+          <MaterialCommunityIcons name="wheelchair-accessibility" size={18} color={theme.colors.onSurfaceVariant} />
+        }
+        title={t("guide.accessibilityGuideTitle")}
+        summary={t("guide.accessibilityGuideSummary")}
+      >
+        <Text style={[s.bodyText, { color: cardText }]}>
+          {t("guide.accessibilityGuideBody1Prefix")}
+          <Text style={[s.bold, { color: cardText }]}>{t("guide.accessibilityGuideBody1Bold")}</Text>
+          {t("guide.accessibilityGuideBody1Suffix")}
+        </Text>
+        <Text style={[s.bodyText, { color: cardText }]}>{t("guide.accessibilityGuideBody2")}</Text>
+        <Text style={[s.bodyText, { color: cardText }]}>
+          {t("guide.accessibilityGuideBody3Prefix")}
+          <Text style={[s.bold, { color: cardText }]}>{t("guide.accessibilityGuideBody3Bold")}</Text>
+          {t("guide.accessibilityGuideBody3Suffix")}
+        </Text>
+      </AccordionSection>
 
-          <AccordionSection
-            icon={<Ionicons name="trail-sign-outline" size={18} color={theme.colors.onSurfaceVariant} />}
-            title={t("guide.difficultiesGuideTitle")}
-            summary={t("guide.difficultiesGuideSummary")}
-          >
-            <View style={s.cardStack}>
-              {DIFFICULTIES.map((item) => (
-                <View key={item.value} style={[s.difficultyCard, { borderColor: theme.colors.outlineVariant }]}>
-                  <View style={s.difficultyCardHeader}>
-                    {getDifficultyIcon(classificationParser(item.value))}
-                    <Text style={[s.cardLabel, { color: cardText }]}>{t(asTranslationKey(item.label))}</Text>
-                  </View>
-                  <Text style={[s.bodyText, { color: cardText }]}>{t(asTranslationKey(item.description))}</Text>
-                </View>
-              ))}
-            </View>
-          </AccordionSection>
-
-          <AccordionSection
-            icon={<Ionicons name="book-outline" size={18} color={theme.colors.onSurfaceVariant} />}
-            title={t("guide.readMoreTitle")}
-            summary={t("guide.readMoreSummary")}
-          >
-            {links.map(({ label, url }, index) => (
-              <View key={url}>
-                {index > 0 && <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />}
-                <Pressable style={s.linkRow} onPress={() => Linking.openURL(url)}>
-                  <View
-                    style={[
-                      s.linkIconBox,
-                      { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.outlineVariant },
-                    ]}
-                  >
-                    <MaterialCommunityIcons name="link-variant" size={20} color={theme.colors.onSurfaceVariant} />
-                  </View>
-                  <Text style={[s.linkText, { color: theme.colors.onSurface }]}>{label}</Text>
-                </Pressable>
+      <AccordionSection
+        icon={<Ionicons name="trail-sign-outline" size={18} color={theme.colors.onSurfaceVariant} />}
+        title={t("guide.difficultiesGuideTitle")}
+        summary={t("guide.difficultiesGuideSummary")}
+      >
+        <View style={s.cardStack}>
+          {DIFFICULTIES.map((item) => (
+            <View key={item.value} style={[s.difficultyCard, { borderColor: theme.colors.outlineVariant }]}>
+              <View style={s.difficultyCardHeader}>
+                {getDifficultyIcon(classificationParser(item.value))}
+                <Text style={[s.cardLabel, { color: cardText }]}>{t(asTranslationKey(item.label))}</Text>
               </View>
-            ))}
-          </AccordionSection>
-
-          <Text variant="bodySmall" style={[s.footer, { color: theme.colors.outline }]}>
-            {t("guide.footer")}
-          </Text>
+              <Text style={[s.bodyText, { color: cardText }]}>{t(asTranslationKey(item.description))}</Text>
+            </View>
+          ))}
         </View>
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
-    </View>
+      </AccordionSection>
+
+      <AccordionSection
+        icon={<Ionicons name="book-outline" size={18} color={theme.colors.onSurfaceVariant} />}
+        title={t("guide.readMoreTitle")}
+        summary={t("guide.readMoreSummary")}
+      >
+        {links.map(({ label, url }, index) => (
+          <View key={url}>
+            {index > 0 && <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />}
+            <Pressable style={s.linkRow} onPress={() => Linking.openURL(url)}>
+              <View
+                style={[
+                  s.linkIconBox,
+                  { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.outlineVariant },
+                ]}
+              >
+                <MaterialCommunityIcons name="link-variant" size={20} color={theme.colors.onSurfaceVariant} />
+              </View>
+              <Text style={[s.linkText, { color: theme.colors.onSurface }]}>{label}</Text>
+            </Pressable>
+          </View>
+        ))}
+      </AccordionSection>
+
+      <Text variant="bodySmall" style={[s.footer, { color: theme.colors.outline }]}>
+        {t("guide.footer")}
+      </Text>
+    </TabScreen>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  container: {
+  content: {
     paddingTop: 8,
     paddingBottom: 48,
-    gap: 8,
-  },
-  content: {
     paddingHorizontal: SCREEN_PADDING,
     gap: 12,
   },

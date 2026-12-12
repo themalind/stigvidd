@@ -24,7 +24,7 @@ constants/    constants (colours, BORDER_RADIUS, ...)
 i18n/         translations
 assets/       images and fonts
 @types/       ambient type declarations
-test/         the test harness (render, flush, measure, maplibre)
+test/         the test harness (render, flush, measure, scroll, maplibre)
 ```
 
 ## Who may import whom
@@ -56,9 +56,11 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - A screen shown in more than one tab takes its routes as a prop, one set per stack
   (`components/event/event-routes.ts`, `components/area/area-routes.ts`), so a tap stays in that tab's history.
   A new stack also needs a route file per screen and a `Stack.Screen` in its `_layout.tsx`.
-- A full-page vertical scroll screen gets the back-to-top button: `useBackToTop<…>()` (`hooks/useBackToTop.ts`) on the
-  ScrollView/FlatList/SectionList and `<BackToTopButton>` as a sibling inside a `flex: 1` parent. Destructure the hook's
-  result: passing `backToTop.ref` from the object fails `react-hooks/refs`. Not on inverted lists (the event board) or forms.
+- A scrolling screen in the tabs returns `<TabScreen header={…}>` (`components/layout/tab-screen.tsx`), never a bare
+  ScrollView/FlatList. It carries the background, the fixed header, the back-to-top button and the room for it. A long
+  list passes `data` and `renderItem` instead of children. Dialogs go beside it. A screen that scrolls itself uses the
+  `ref` handle (`scrollToTop`, `scrollIntoView`). Not for maps, forms or inverted lists (the event board).
+  Lint refuses a bare scroller in a route or a `*-screen.tsx`; the exceptions are listed in `eslint.config.js`.
 - Modals use `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
 - One border radius: `BORDER_RADIUS` (5) from the constants.
 - An icon name is typed `keyof typeof MaterialCommunityIcons.glyphMap`, never `string`, or `tsc` lets a

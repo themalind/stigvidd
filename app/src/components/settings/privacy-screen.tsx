@@ -6,12 +6,13 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Switch, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import ScreenHeader from "@/components/layout/screen-header";
+import TabScreen from "@/components/layout/tab-screen";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
 import { getConsentSync, loadConsent, setConsent, subscribeConsent, type ConsentState } from "@/services/consent";
 
@@ -37,38 +38,35 @@ export default function PrivacyScreen() {
   }
 
   return (
-    <ScrollView
+    <TabScreen
       testID="privacy-screen"
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 32 }}
-      style={{ backgroundColor: theme.colors.background }}
+      header={<ScreenHeader title={t("privacy.title")} />}
+      contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}
     >
-      <ScreenHeader title={t("privacy.title")} />
-      <View style={s.content}>
-        <View testID="privacy-stats-row" style={[s.row, { backgroundColor: theme.colors.secondaryContainer }]}>
-          <View style={s.rowText}>
-            <Text variant="titleSmall" style={{ color: theme.colors.onSecondaryContainer }}>
-              {t("privacy.statsLabel")}
-            </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSecondaryContainer }}>
-              {t("privacy.statsDescription")}
-            </Text>
-          </View>
-          <Switch
-            testID="privacy-stats-switch"
-            value={consent === "granted"}
-            onValueChange={handleToggle}
-            accessibilityLabel={t("privacy.statsLabel")}
-          />
+      <View testID="privacy-stats-row" style={[s.row, { backgroundColor: theme.colors.secondaryContainer }]}>
+        <View style={s.rowText}>
+          <Text variant="titleSmall" style={{ color: theme.colors.onSecondaryContainer }}>
+            {t("privacy.statsLabel")}
+          </Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSecondaryContainer }}>
+            {t("privacy.statsDescription")}
+          </Text>
         </View>
-
-        <Text variant="bodyMedium" style={[s.body, { color: theme.colors.onBackground }]}>
-          {t("privacy.explanation")}
-        </Text>
-        <Text variant="bodySmall" style={[s.body, { color: theme.colors.onSurfaceVariant }]}>
-          {t("privacy.errorsNote")}
-        </Text>
+        <Switch
+          testID="privacy-stats-switch"
+          value={consent === "granted"}
+          onValueChange={handleToggle}
+          accessibilityLabel={t("privacy.statsLabel")}
+        />
       </View>
-    </ScrollView>
+
+      <Text variant="bodyMedium" style={[s.body, { color: theme.colors.onBackground }]}>
+        {t("privacy.explanation")}
+      </Text>
+      <Text variant="bodySmall" style={[s.body, { color: theme.colors.onSurfaceVariant }]}>
+        {t("privacy.errorsNote")}
+      </Text>
+    </TabScreen>
   );
 }
 

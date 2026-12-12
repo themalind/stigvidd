@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import BackToTopButton from "@/components/layout/back-to-top-button";
+import BackToTopButton, { BACK_TO_TOP_CLEARANCE } from "@/components/layout/back-to-top-button";
 import { AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
 import { fireEvent, screen } from "@testing-library/react-native";
@@ -16,7 +16,7 @@ it("draws nothing while hidden", async () => {
   expect(screen.queryByTestId("back-to-top")).toBeNull();
 });
 
-it("scrolls to the top when pressed", async () => {
+it("is a named button that reports a press", async () => {
   const onPress = jest.fn();
   await renderWithProviders(<BackToTopButton visible onPress={onPress} />);
 
@@ -25,13 +25,16 @@ it("scrolls to the top when pressed", async () => {
   expect(onPress).toHaveBeenCalledTimes(1);
 });
 
-it("is a raised round button on the surface colour", async () => {
+it("is a round button on a see-through surface colour", async () => {
   await renderWithProviders(<BackToTopButton visible onPress={jest.fn()} />);
 
-  expect(screen.getByTestId("back-to-top")).toHaveStyle({
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  expect(screen.getByTestId("back-to-top")).toHaveStyle({ width: 44, height: 44, borderRadius: 22 });
+  expect(screen.getByTestId("back-to-top-fill")).toHaveStyle({
     backgroundColor: AppDefaultTheme.colors.surface,
+    opacity: 0.88,
   });
+});
+
+it("asks for room equal to its height and both margins", () => {
+  expect(BACK_TO_TOP_CLEARANCE).toBe(76);
 });

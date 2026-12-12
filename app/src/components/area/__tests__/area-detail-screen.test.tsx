@@ -143,12 +143,13 @@ it("draws nothing but a spinner until the area is in", async () => {
   expect(getByType(ActivityIndicator)).toBeTruthy();
 });
 
-it("offers a retry instead of a blank page when the area cannot be fetched", async () => {
+it("offers a way back and a retry when the area cannot be fetched", async () => {
   mockGetArea.mockRejectedValue(new Error("network"));
   await renderWithProviders(<AreaDetailScreen routes={HOME_AREA_ROUTES} />);
   await flushUntil(() => screen.queryByText("Försök igen"));
 
   expect(screen.queryByTestId("area-hero")).toBeNull();
+  expect(screen.getByTestId("back-button")).toBeTruthy();
 
   mockGetArea.mockResolvedValue(area());
   await fireEvent.press(screen.getByText("Försök igen"));
@@ -228,10 +229,12 @@ it("clamps a long area name to two lines and the place to one", async () => {
 });
 
 // keep-comment: Android has its own system back, so the photo carries no button there
-it("puts the shared round back button over the hero on iOS only", async () => {
+it("keeps the shared round back button fixed over the hero, on iOS only", async () => {
   await show();
   expect(screen.getByTestId("area-header")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
   expect(within(screen.getByTestId("area-header")).getByTestId("back-button")).toBeTruthy();
+  // keep-comment: outside what scrolls, so the way back stays in place further down
+  expect(within(screen.getByTestId("tab-screen")).queryByTestId("back-button")).toBeNull();
 
   Platform.OS = "android";
   try {
@@ -570,21 +573,6 @@ it("leaves out the place row for a facility with no place", async () => {
   expect(screen.getByText("Grillplatsen vid sjön")).toBeTruthy();
   expect(screen.queryByTestId("icon-map-marker")).toBeNull();
   expect(emptyTextNodes()).toHaveLength(0);
-});
-
-it("fills the screen on the theme's background", async () => {
-  await show();
-
-  expect(screen.getByTestId("area-screen")).toHaveStyle({
-    flex: 1,
-    backgroundColor: AppDefaultTheme.colors.background,
-  });
-});
-
-it("fills the screen on the dark theme's background too", async () => {
-  await show({}, AppDarkTheme);
-
-  expect(screen.getByTestId("area-screen")).toHaveStyle({ backgroundColor: AppDarkTheme.colors.background });
 });
 
 // Everything below the hero shares one gutter; the hero's content is inset further to clear the rounded photo.

@@ -41,11 +41,12 @@ beforeEach(() => {
   mockWishlistQuery = { data: [], isLoading: false, isError: false };
 });
 
-it("lets the user retry loading the wishlist after a failure", async () => {
+it("offers a way back and a retry when the wishlist fails to load", async () => {
   const refetch = jest.fn();
   mockWishlistQuery = { isLoading: false, isError: true, error: new Error("nätverket"), refetch };
   await renderWithProviders(<WishlistScreen />);
 
+  expect(screen.getByTestId("back-button")).toBeTruthy();
   await fireEvent.press(screen.getByText("Försök igen"));
 
   expect(refetch).toHaveBeenCalledTimes(1);

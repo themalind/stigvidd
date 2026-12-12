@@ -159,6 +159,18 @@ it("loads the walks again when the user retries after a failure", async () => {
   expect(mockGetHikes).toHaveBeenCalledTimes(2);
 });
 
+it("keeps the way back on an iPhone when the walks fail to load", async () => {
+  Platform.OS = "ios";
+  mockGetHikes.mockRejectedValueOnce(new Error("nätverket"));
+  await renderWithProviders(<MyHikesScreen />);
+  await flushUntil(() => screen.queryByText("Försök igen"));
+
+  const backButton = screen.queryByTestId("back-button");
+  Platform.OS = "android";
+
+  expect(backButton).toBeOnTheScreen();
+});
+
 it("opens the walk that was tapped", async () => {
   await show();
 

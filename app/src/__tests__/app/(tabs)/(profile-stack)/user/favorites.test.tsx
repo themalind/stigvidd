@@ -69,11 +69,12 @@ it("shows only the spinner while loading", async () => {
   expect(screen.queryByTestId("collection")).toBeNull();
 });
 
-it("lets the user retry loading the favourites after a failure", async () => {
+it("offers a way back and a retry when the favourites fail to load", async () => {
   const refetch = jest.fn();
   mockFavoritesQuery = { isLoading: false, isError: true, error: new Error("nätverket"), refetch };
   await renderWithProviders(<FavoritesScreen />);
 
+  expect(screen.getByTestId("back-button")).toBeTruthy();
   await fireEvent.press(screen.getByText("Försök igen"));
 
   expect(refetch).toHaveBeenCalledTimes(1);

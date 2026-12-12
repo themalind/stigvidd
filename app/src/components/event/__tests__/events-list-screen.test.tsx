@@ -10,6 +10,7 @@ import EventsListScreen from "@/components/event/events-list-screen";
 import { EventSummary } from "@/data/types";
 import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
+import { FAR_DOWN, scrollTo } from "@/test/scroll";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 
@@ -113,6 +114,16 @@ describe("EventsListScreen", () => {
     expect(screen.getByText("Fikapromenad")).toBeTruthy();
     expect(screen.queryByText("Min tur")).toBeNull();
     expect(screen.queryByTestId("event-invitations")).toBeNull();
+  });
+
+  it("starts the next tab at the top, without the last tab's back-to-top button", async () => {
+    await show();
+    await scrollTo("events-list", FAR_DOWN);
+    expect(screen.getByTestId("back-to-top")).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("events-tabs-mine"));
+
+    expect(screen.queryByTestId("back-to-top")).toBeNull();
   });
 
   it("counts the invitations on the Mina tab", async () => {

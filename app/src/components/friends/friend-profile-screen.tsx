@@ -11,7 +11,8 @@ import EventCard from "@/components/event/event-card";
 import { openEvent, PROFILE_STACK_EVENT_ROUTES } from "@/components/event/event-routes";
 import { useOrganizerEvents } from "@/hooks/events/useEventQueries";
 import ScreenHeader from "@/components/layout/screen-header";
-import ErrorView from "@/components/status/error-view";
+import TabScreen from "@/components/layout/tab-screen";
+import ErrorScreen from "@/components/status/error-screen";
 import BlockUserDialog, { UserRef } from "@/components/friends/block-user-dialog";
 import FriendNoteDialog from "@/components/friends/friend-note-dialog";
 import FriendNoteText from "@/components/friends/friend-note-text";
@@ -38,11 +39,9 @@ import { sharesTo } from "@/utils/share/outgoing-shares";
 import { sharesFrom } from "@/utils/share/shares-by-sender";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAtomValue } from "jotai";
-import { type ComponentRef, useCallback, useMemo, useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Button, Icon, Text, useTheme } from "react-native-paper";
 
 const PROFILE_AVATAR_SIZE = 88;
@@ -59,12 +58,6 @@ const tally = (lengths: readonly number[]) => ({
 
 export default function FriendProfileScreen() {
   const theme = useTheme();
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const { identifier } = useLocalSearchParams<{ identifier: string }>();
   const { data: friends, isPending, isError, error, refetch } = useAtomValue(friendsAtom);
@@ -87,19 +80,16 @@ export default function FriendProfileScreen() {
   const fromYou = useMemo(() => tally((sent.data ?? []).map((share) => share.hike.hikeLength)), [sent.data]);
 
   if (isPending) return <LoadingIndicator />;
-  if (isError && !friends) return <ErrorView error={error} onRetry={refetch} />;
+  if (isError && !friends) return <ErrorScreen error={error} onRetry={refetch} />;
 
   const leave = { onSuccess: () => router.back() };
 
   return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+    <>
+      <TabScreen
         contentContainerStyle={s.scrollContent}
+        header={<ScreenHeader testID="friend-profile-top-bar" title={friend?.nickName} titleLines={1} />}
       >
-        <ScreenHeader testID="friend-profile-top-bar" />
         {!friend ? (
           <Text variant="bodyMedium" style={s.notFriend}>
             {t("friends.notFriend")}
@@ -253,63 +243,62 @@ export default function FriendProfileScreen() {
                 {t("friends.block")}
               </Button>
             </View>
-
-            <AlertDialog
-              visible={confirmRemove}
-              onDismiss={() => setConfirmRemove(false)}
-              onConfirm={() => {
-                removeFriendMutation.mutate(friend.identifier, leave);
-                setConfirmRemove(false);
-              }}
-              title={t("friends.removeTitle")}
-              infoText={[t("friends.removeInfo", { name: friend.nickName }), t("friends.removeContinue")]}
-              cancelText={t("common.cancel")}
-              confirmText={t("friends.remove")}
-              icon="account-remove-outline"
-              tone="danger"
-            />
-            <FriendNoteDialog
-              visible={editingNote}
-              nickName={friend.nickName}
-              note={friend.note}
-              onDismiss={() => setEditingNote(false)}
-              onSave={(note) => setNoteMutation.mutate({ identifier: friend.identifier, note })}
-            />
-            <PickHikeDialog
-              visible={pickingHike}
-              nickName={friend.nickName}
-              onDismiss={() => setPickingHike(false)}
-              onPick={(hike) => {
-                setPickingHike(false);
-                guardedNavigate(() =>
-                  router.navigate({
-                    pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
-                    params: { identifier: hike.identifier, shareWith: friend.nickName },
-                  }),
-                );
-              }}
-            />
-            <BlockUserDialog
-              user={userToBlock}
-              onDismiss={() => setUserToBlock(null)}
-              onConfirm={(user) => blockMutation.mutate(user.identifier, leave)}
-            />
           </View>
         )}
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
-    </View>
+      </TabScreen>
+
+      {friend && (
+        <>
+          <AlertDialog
+            visible={confirmRemove}
+            onDismiss={() => setConfirmRemove(false)}
+            onConfirm={() => {
+              removeFriendMutation.mutate(friend.identifier, leave);
+              setConfirmRemove(false);
+            }}
+            title={t("friends.removeTitle")}
+            infoText={[t("friends.removeInfo", { name: friend.nickName }), t("friends.removeContinue")]}
+            cancelText={t("common.cancel")}
+            confirmText={t("friends.remove")}
+            icon="account-remove-outline"
+            tone="danger"
+          />
+          <FriendNoteDialog
+            visible={editingNote}
+            nickName={friend.nickName}
+            note={friend.note}
+            onDismiss={() => setEditingNote(false)}
+            onSave={(note) => setNoteMutation.mutate({ identifier: friend.identifier, note })}
+          />
+          <PickHikeDialog
+            visible={pickingHike}
+            nickName={friend.nickName}
+            onDismiss={() => setPickingHike(false)}
+            onPick={(hike) => {
+              setPickingHike(false);
+              guardedNavigate(() =>
+                router.navigate({
+                  pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
+                  params: { identifier: hike.identifier, shareWith: friend.nickName },
+                }),
+              );
+            }}
+          />
+          <BlockUserDialog
+            user={userToBlock}
+            onDismiss={() => setUserToBlock(null)}
+            onConfirm={(user) => blockMutation.mutate(user.identifier, leave)}
+          />
+        </>
+      )}
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   scrollContent: {
     paddingTop: 8,
     paddingBottom: 32,
-    gap: 8,
   },
   content: {
     paddingHorizontal: SCREEN_PADDING,
