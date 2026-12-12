@@ -128,7 +128,12 @@ export default function ReportContentForm({
               <MaterialIcons name="flag" size={18} color={theme.colors.error} />
               <Text style={s.title}>{t("report.title")}</Text>
             </View>
-            <Pressable hitSlop={12} onPress={onDismiss}>
+            <Pressable
+              hitSlop={12}
+              onPress={onDismiss}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.close")}
+            >
               <MaterialIcons name="close" size={24} color={theme.colors.onSurface} />
             </Pressable>
           </View>

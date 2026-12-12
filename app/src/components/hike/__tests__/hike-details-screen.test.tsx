@@ -11,7 +11,7 @@ import HikeDetailsScreen, { HikeFollowRoute } from "@/components/hike/hike-detai
 import { MAX_PENDING_SUBMISSIONS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
 import { Hike } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
+import { flushUntil, flushUntilGone, settle } from "@/test/flush";
 import { formatDate } from "@/utils/format/format-date";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
@@ -217,15 +217,50 @@ it("deletes only after confirming, then leaves the screen", async () => {
 });
 
 it("keeps drawing the deleted walk while the screen pops", async () => {
-  await show();
+  const { queryClient } = await show();
 
   mockGetHikes.mockResolvedValue([hike({ identifier: "other", name: "Annan runda" })]);
   await confirmDelete();
-  await flushUntil(() => mockGetHikes.mock.calls.length > 1);
-  await settle();
+  await flushUntil(() => queryClient.getQueryData<Hike[]>(["hikes", "me"])?.length === 1);
+  await flushUntil(() => screen.queryByText("Hittades inte"));
+  expect(queryClient.getQueryData(["hikes", "me"])).toHaveLength(1);
 
   expect(screen.getByText("Kvällspromenad")).toBeTruthy();
   expect(screen.queryByText("Hittades inte")).toBeNull();
+});
+
+it("sends one delete however often the question is asked and confirmed", async () => {
+  let finish: () => void = () => {};
+  mockDeleteHike.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  await show();
+  await confirmDelete();
+  await flushUntil(() => mockDeleteHike.mock.calls.length > 0);
+  await settle();
+
+  await fireEvent.press(screen.getByTestId("alert-dialog-confirm"));
+  await fireEvent.press(screen.getByTestId("hike-delete"));
+  await fireEvent.press(screen.getByTestId("alert-dialog-confirm"));
+  await settle();
+  expect(mockDeleteHike).toHaveBeenCalledTimes(1);
+
+  finish();
+  await settle();
+  expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+it("does not go back a second time when the user left before the delete was done", async () => {
+  let finish: () => void = () => {};
+  mockDeleteHike.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  const { unmount, store } = await show();
+  await confirmDelete();
+  await flushUntil(() => mockDeleteHike.mock.calls.length > 0);
+
+  await unmount();
+  finish();
+  await settle();
+
+  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "success" });
+  expect(mockBack).not.toHaveBeenCalled();
 });
 
 it("stays on the walk when the delete fails", async () => {
@@ -297,6 +332,26 @@ it("keeps the edit form open when the update fails", async () => {
   expect(mockUpdateHike).toHaveBeenCalled();
   expect(screen.getByTestId("edit-name")).toBeTruthy();
   expect(screen.getByText("Kvällspromenad")).toBeTruthy();
+});
+
+it("leaves a dialog opened since alone when a closed edit form is saved", async () => {
+  let save: (updated: Hike) => void = () => {};
+  mockUpdateHike.mockReturnValue(new Promise<Hike>((resolve) => (save = resolve)));
+  await show();
+
+  await fireEvent.press(screen.getByTestId("hike-edit"));
+  await fireEvent.changeText(screen.getByTestId("edit-name"), "Morgonrundan");
+  await fireEvent.press(screen.getByTestId("edit-hike-save"));
+  await flushUntil(() => mockUpdateHike.mock.calls.length > 0);
+  await fireEvent.press(screen.getByLabelText("Stäng"));
+  expect(screen.queryByTestId("edit-name")).toBeNull();
+  await fireEvent.press(screen.getByTestId("hike-delete"));
+
+  save(hike({ name: "Morgonrundan" }));
+  await flushUntil(() => screen.queryByText("Morgonrundan"));
+  await settle();
+
+  expect(screen.getByText("Vill du ta bort promenaden?")).toBeTruthy();
 });
 
 it("opens the share form for an account that may write", async () => {
@@ -600,6 +655,17 @@ describe("sharing", () => {
     expect(screen.queryByText("Dela med en vän")).toBeNull();
   });
 
+  it.each([
+    ["succeeded", undefined],
+    ["failed", new ApiError("boom", 500)],
+  ])("closes the share form once the share has %s", async (_outcome, error) => {
+    if (error) mockShareHike.mockRejectedValue(error);
+    await shareWith("bertil");
+    await flushUntilGone(() => screen.queryByText("Dela med 1 vän"));
+
+    expect(screen.queryByText("Dela med 1 vän")).toBeNull();
+  });
+
   it("refreshes who the walk was shared with after a share", async () => {
     await shareWith("bertil");
     await flushUntil(() => mockGetOutgoing.mock.calls.length > 1);
@@ -625,14 +691,20 @@ describe("sharing", () => {
     expect(screen.queryByTestId("share-recipients-row")).toBeNull();
   });
 
-  it("reports any other failure as a plain error", async () => {
-    mockShareHike.mockRejectedValue(new ApiError("boom", 500));
+  it.each([
+    [500, "error"],
+    [403, "not_allowed"],
+  ])("reports a %s as a plain error", async (status, outcome) => {
+    mockShareHike.mockRejectedValue(new ApiError("boom", status));
 
     const { store } = await shareWith("bertil");
 
-    expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
-    expect(store.get(snackbarAtom).message).not.toBe("Någon du valde är inte längre din vän. Välj igen.");
-    expect(mockTrack).toHaveBeenCalledWith("hike.shared", expect.objectContaining({ outcome: "error" }));
+    expect(store.get(snackbarAtom)).toMatchObject({
+      visible: true,
+      type: "error",
+      message: "Något gick fel försök igen senare.",
+    });
+    expect(mockTrack).toHaveBeenCalledWith("hike.shared", expect.objectContaining({ kind: "share", outcome }));
   });
 });
 
@@ -816,6 +888,30 @@ describe("publishing", () => {
     await flushUntil(() => screen.queryByTestId("publish-submit"));
 
     expect(screen.getByTestId("publish-submit")).toBeTruthy();
+  });
+
+  it("leaves a dialog opened since alone when a closed publish form is sent", async () => {
+    let send: () => void = () => {};
+    mockCreateSubmission.mockReturnValue(new Promise<void>((resolve) => (send = resolve)));
+    const { store } = await show({ description: "Fin runda längs sjön.", gettingThere: "Buss 1 från centrum." });
+    await settle();
+    await expandPublish();
+    await fireEvent.press(screen.getByTestId("hike-publish"));
+    await flushUntil(() => screen.queryByTestId("publish-submit"));
+    await fireEvent.changeText(screen.getByTestId("publish-city"), "Borås");
+    await fireEvent.press(screen.getByTestId("publish-consent"));
+    await fireEvent.press(screen.getByTestId("publish-difficulty-2"));
+    await fireEvent.press(screen.getByTestId("publish-submit"));
+    await flushUntil(() => mockCreateSubmission.mock.calls.length > 0);
+
+    await fireEvent.press(screen.getByTestId("publish-close"));
+    expect(screen.queryByTestId("publish-submit")).toBeNull();
+    await fireEvent.press(screen.getByTestId("hike-edit"));
+    send();
+    await flushUntil(() => store.get(snackbarAtom).visible);
+    await settle();
+
+    expect(screen.getByTestId("edit-name")).toBeTruthy();
   });
 
   it("keeps a banned user out of the form", async () => {

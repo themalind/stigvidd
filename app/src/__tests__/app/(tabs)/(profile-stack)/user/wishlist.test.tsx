@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { renderWithProviders } from "@/test/render";
 import { fireEvent, screen } from "@testing-library/react-native";
 import WishlistScreen from "@/app/(tabs)/(profile-stack)/user/wishlist";
@@ -16,12 +17,13 @@ let mockWishlistQuery: {
   error?: unknown;
   refetch?: () => void;
 };
+const mockRemove = jest.fn();
 
 jest.mock("@/atoms/user-atoms", () => {
   const { atom } = jest.requireActual("jotai");
   return {
     userWishlistAtom: atom(() => mockWishlistQuery),
-    removeFromWishlistAtom: atom(() => ({ mutate: jest.fn() })),
+    removeFromWishlistAtom: atom(() => ({ mutate: mockRemove })),
   };
 });
 
@@ -32,13 +34,24 @@ jest.mock("@/components/user/user-trail-collection", () => {
   const ReactActual = jest.requireActual("react");
   return {
     __esModule: true,
-    default: ({ trails }: { trails: unknown[] }) =>
-      ReactActual.createElement(Text, { testID: "collection" }, String(trails.length)),
+    default: ({ trails, onDelete }: { trails: unknown[]; onDelete: (id: string) => void }) =>
+      ReactActual.createElement(Text, { testID: "collection", onPress: () => onDelete("t1") }, String(trails.length)),
   };
 });
 
 beforeEach(() => {
+  jest.clearAllMocks();
   mockWishlistQuery = { data: [], isLoading: false, isError: false };
+});
+
+it("says when a trail could not be removed from the wishlist", async () => {
+  mockRemove.mockImplementation((_id, { onError }) => onError(new Error("500")));
+  const { store } = await renderWithProviders(<WishlistScreen />);
+
+  await fireEvent.press(screen.getByTestId("collection"));
+
+  expect(mockRemove).toHaveBeenCalledWith("t1", expect.anything());
+  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
 });
 
 it("offers a way back and a retry when the wishlist fails to load", async () => {

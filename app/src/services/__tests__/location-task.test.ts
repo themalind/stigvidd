@@ -34,6 +34,7 @@ import {
   RESTART_GRACE,
   survivedRestart,
 } from "../location-task";
+import { logger } from "../logger";
 
 // Capture the background task callback when the module registers it
 let locationTaskCallback: (body: { data: unknown; error: unknown }) => Promise<void>;
@@ -149,9 +150,13 @@ describe("location background task", () => {
 
   afterAll(() => jest.restoreAllMocks());
 
-  it("does nothing when the task reports an error", async () => {
+  it("logs a task error and leaves the stored hike alone", async () => {
+    const error = jest.spyOn(logger, "error").mockImplementation(() => undefined);
+
     await locationTaskCallback({ data: { locations: [] }, error: { message: "GPS failure" } });
 
+    expect(error).toHaveBeenCalledWith("Background location task error", { errorMessage: "GPS failure" });
+    error.mockRestore();
     expect(mockGetItem).not.toHaveBeenCalled();
     expect(mockSetItem).not.toHaveBeenCalled();
   });

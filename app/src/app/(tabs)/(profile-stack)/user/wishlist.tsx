@@ -9,6 +9,7 @@ import { removeFromWishlistAtom, userWishlistAtom } from "@/atoms/user-atoms";
 import ErrorScreen from "@/components/status/error-screen";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import UserTrailCollection from "@/components/user/user-trail-collection";
+import { useSavedTrailError } from "@/hooks/trail/useSavedTrailError";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useAtom } from "jotai";
 import { useTheme } from "react-native-paper";
@@ -19,6 +20,7 @@ export default function WishlistScreen() {
   const { t } = useTranslation();
   const [{ data, isLoading, isError, error, refetch }] = useAtom(userWishlistAtom);
   const [removeUserWishlist] = useAtom(removeFromWishlistAtom);
+  const onError = useSavedTrailError();
 
   if (isLoading) {
     return <LoadingIndicator />;
@@ -30,7 +32,7 @@ export default function WishlistScreen() {
   }
 
   const handleDelete = (trailIdentifier: string) => {
-    removeUserWishlist.mutate(trailIdentifier);
+    removeUserWishlist.mutate(trailIdentifier, { onError });
   };
 
   return (

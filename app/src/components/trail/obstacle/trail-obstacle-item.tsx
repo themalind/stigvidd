@@ -5,7 +5,6 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { addSolvedVote, deleteSolvedVote, deleteTrailObstacle } from "@/api/trail-obstacles";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import InfoHeading from "@/components/layout/info-heading";
@@ -16,10 +15,10 @@ import ReportContentForm from "@/components/report/report-content-form";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailObstacle } from "@/data/types";
 import { useCanWrite } from "@/hooks/auth/useCanWrite";
+import { useObstacleMutations } from "@/hooks/trail/useObstacleMutations";
 import { formatDate } from "@/utils/format/format-date";
 import issueTypeParser from "@/components/trail/issue-type-parser";
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -38,6 +37,8 @@ interface Props {
   explainVotes?: boolean;
 }
 
+type ObstacleDialog = "signIn" | "banned" | "vote" | "undoVote" | "edit" | "delete" | "report";
+
 export default function TrailObstacleItem({
   obstacle,
   trailIdentifier,
@@ -49,15 +50,11 @@ export default function TrailObstacleItem({
   const { isAuthenticated } = useAuth();
   const { t } = useTranslation();
   const { data: stigviddUser } = useAtomValue(stigviddUserAtom);
-  const [showAuthDialog, setAuthDialog] = useState(false);
-  const [showVoteDialog, setShowVoteDialog] = useState(false);
-  const [showUndoDialog, setShowUndoDialog] = useState(false);
-  const [showUpdateForm, setShowUpdateForm] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [showReportForm, setShowReportForm] = useState(false);
-  const [showBannedDialog, setBannedDialog] = useState(false);
+  const [dialog, setDialog] = useState<ObstacleDialog | null>(null);
+  const closeDialog = () => setDialog(null);
+  // keep-comment: for a late server reply, when the user may have opened another dialog
+  const closeIfOpen = (name: ObstacleDialog) => setDialog((open) => (open === name ? null : open));
   const { reason } = useCanWrite();
-  const queryClient = useQueryClient();
   const hasVoted = obstacle.solvedVotes?.some((v) => v.userIdentifier === stigviddUser?.identifier);
   const isOwner = !!obstacle.userIdentifier && stigviddUser?.identifier === obstacle.userIdentifier;
   const labelStyle = [s.label, { color: theme.colors.onSurfaceVariant }];
@@ -65,76 +62,16 @@ export default function TrailObstacleItem({
   const description = obstacle.description.trim();
   const images = obstacle.images ?? [];
 
-  const { mutate, isPending } = useMutation({
-    mutationFn: () => addSolvedVote(obstacle.identifier),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] });
-    },
-  });
+  const { voteMutation, undoVoteMutation, deleteMutation } = useObstacleMutations(trailIdentifier);
 
-  const { mutate: deleteSolvedVoteMutate, isPending: deleteSolvedVoteIsPending } = useMutation({
-    mutationFn: () => deleteSolvedVote(obstacle.identifier),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] });
-    },
-  });
+  const openSignedIn = (name: ObstacleDialog) => setDialog(isAuthenticated ? name : "signIn");
+  const openUnlessBanned = (name: ObstacleDialog) => openSignedIn(reason === "banned" ? "banned" : name);
+  const openReport = () => openSignedIn("report");
 
-  const { mutate: deleteObstacleMutate, isPending: deleteObstacleIsPending } = useMutation({
-    mutationFn: (trailObstacleIdentifier: string) => deleteTrailObstacle(trailObstacleIdentifier),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] });
-    },
-  });
-
-  const handlePress = () => {
-    if (!isAuthenticated) {
-      setAuthDialog(true);
-      return;
-    }
-
-    if (hasVoted) {
-      setShowUndoDialog(true);
-    } else if (reason === "banned") {
-      setBannedDialog(true);
-    } else {
-      setShowVoteDialog(true);
-    }
+  const confirm = (mutation: typeof voteMutation) => () => {
+    mutation.mutate(obstacle.identifier);
+    closeDialog();
   };
-
-  function handleEdit() {
-    if (!isAuthenticated) {
-      setAuthDialog(true);
-      return;
-    }
-    if (reason === "banned") {
-      setBannedDialog(true);
-      return;
-    }
-    setShowUpdateForm(true);
-  }
-
-  function handleDelete() {
-    deleteObstacleMutate(obstacle.identifier);
-    setShowDeleteDialog(false);
-  }
-
-  function handleAddVote() {
-    mutate();
-    setShowVoteDialog(false);
-  }
-
-  function handleReport() {
-    if (!isAuthenticated) {
-      setAuthDialog(true);
-      return;
-    }
-    setShowReportForm(true);
-  }
-
-  function handleRemoveVote() {
-    deleteSolvedVoteMutate();
-    setShowUndoDialog(false);
-  }
 
   return (
     <View
@@ -151,8 +88,8 @@ export default function TrailObstacleItem({
             <View style={s.ownerActions}>
               <Pressable
                 hitSlop={12}
-                onPress={handleEdit}
-                disabled={deleteObstacleIsPending}
+                onPress={() => openUnlessBanned("edit")}
+                disabled={deleteMutation.isPending}
                 accessibilityRole="button"
                 accessibilityLabel={t("obstacle.editTitle")}
               >
@@ -160,8 +97,8 @@ export default function TrailObstacleItem({
               </Pressable>
               <Pressable
                 hitSlop={12}
-                onPress={() => setShowDeleteDialog(true)}
-                disabled={deleteObstacleIsPending}
+                onPress={() => setDialog("delete")}
+                disabled={deleteMutation.isPending}
                 accessibilityRole="button"
                 accessibilityLabel={t("obstacle.deleteTitle")}
               >
@@ -172,7 +109,7 @@ export default function TrailObstacleItem({
             <Pressable
               testID="report-obstacle-button"
               hitSlop={12}
-              onPress={handleReport}
+              onPress={openReport}
               accessibilityRole="button"
               accessibilityLabel={t("obstacle.reportTitle")}
             >
@@ -189,7 +126,7 @@ export default function TrailObstacleItem({
             </Text>
           </View>
         )}
-        <ImageStrip images={images} variant="plain" onReport={isOwner ? undefined : handleReport} />
+        <ImageStrip images={images} variant="plain" onReport={isOwner ? undefined : openReport} />
         <View style={s.footer}>
           <View style={s.field}>
             <Text style={labelStyle}>{t("obstacle.date")}</Text>
@@ -215,13 +152,13 @@ export default function TrailObstacleItem({
                 <Pressable
                   testID="vote-button"
                   hitSlop={12}
-                  onPress={handlePress}
-                  disabled={isPending || deleteSolvedVoteIsPending}
+                  onPress={() => (hasVoted ? openSignedIn("undoVote") : openUnlessBanned("vote"))}
+                  disabled={voteMutation.isPending || undoVoteMutation.isPending}
                 >
                   <MaterialIcons
                     size={24}
                     name={hasVoted ? "check-circle" : "radio-button-unchecked"}
-                    color={isPending ? theme.colors.outline : theme.colors.tertiary}
+                    color={voteMutation.isPending ? theme.colors.outline : theme.colors.tertiary}
                   />
                 </Pressable>
               )}
@@ -230,8 +167,8 @@ export default function TrailObstacleItem({
         </View>
       </View>
       <TrailObstacleUpdateForm
-        visible={showUpdateForm}
-        onDismiss={() => setShowUpdateForm(false)}
+        visible={dialog === "edit"}
+        onDismiss={() => closeIfOpen("edit")}
         obstacleIdentifier={obstacle.identifier}
         trailIdentifier={trailIdentifier}
         initialDescription={obstacle.description}
@@ -239,49 +176,49 @@ export default function TrailObstacleItem({
         initialImages={images}
       />
       <AlertDialog
-        visible={showDeleteDialog}
-        onDismiss={() => setShowDeleteDialog(false)}
+        visible={dialog === "delete"}
+        onDismiss={closeDialog}
         title={t("obstacle.deleteTitle")}
         infoText={[t("obstacle.deleteConfirm")]}
         icon="delete-outline"
         tone="danger"
         irreversible
-        onConfirm={handleDelete}
+        onConfirm={confirm(deleteMutation)}
         confirmText={t("common.delete")}
         cancelText={t("common.cancel")}
       />
       <ReportContentForm
-        visible={showReportForm}
+        visible={dialog === "report"}
         contentType="TrailObstacle"
         contentIdentifier={obstacle.identifier}
         invalidateQueryKey={["obstacles", trailIdentifier]}
-        onDismiss={() => setShowReportForm(false)}
+        onDismiss={() => closeIfOpen("report")}
       />
-      <AccountBannedDialog visible={showBannedDialog} onDismiss={() => setBannedDialog(false)} />
+      <AccountBannedDialog visible={dialog === "banned"} onDismiss={closeDialog} />
       <NotAuthenticatedDialog
-        visible={showAuthDialog}
-        onDissmiss={() => setAuthDialog(false)}
+        visible={dialog === "signIn"}
+        onDissmiss={closeDialog}
         onBeforeNavigate={onCloseModal}
         infoMessage={t("obstacle.notAuthVote")}
       />
       <AlertDialog
-        visible={showVoteDialog}
-        onDismiss={() => setShowVoteDialog(false)}
+        visible={dialog === "vote"}
+        onDismiss={closeDialog}
         title={t("obstacle.fixedTitle")}
         infoText={[t("obstacle.fixedConfirm"), t("obstacle.fixedInfo")]}
         icon="check-circle-outline"
-        onConfirm={handleAddVote}
+        onConfirm={confirm(voteMutation)}
         confirmText={t("common.ok")}
         cancelText={t("common.cancel")}
       />
       <AlertDialog
-        visible={showUndoDialog}
-        onDismiss={() => setShowUndoDialog(false)}
+        visible={dialog === "undoVote"}
+        onDismiss={closeDialog}
         title={t("obstacle.undoTitle")}
         infoText={[t("obstacle.undoInfo1"), t("obstacle.undoInfo2"), t("obstacle.undoInfo3")]}
         icon="undo-variant"
         tone="danger"
-        onConfirm={handleRemoveVote}
+        onConfirm={confirm(undoVoteMutation)}
         confirmText={t("common.delete")}
         cancelText={t("common.cancel")}
       />

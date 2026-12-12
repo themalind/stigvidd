@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { renderWithProviders } from "@/test/render";
 import { fireEvent, screen } from "@testing-library/react-native";
 import FavoritesScreen from "@/app/(tabs)/(profile-stack)/user/favorites";
@@ -59,7 +60,16 @@ it("removes a trail from the favourites, not from another list", async () => {
 
   await fireEvent.press(screen.getByTestId("collection"));
 
-  expect(mockRemove).toHaveBeenCalledWith("t1");
+  expect(mockRemove).toHaveBeenCalledWith("t1", expect.anything());
+});
+
+it("says when a favourite could not be removed", async () => {
+  mockRemove.mockImplementation((_id, { onError }) => onError(new Error("500")));
+  const { store } = await renderWithProviders(<FavoritesScreen />);
+
+  await fireEvent.press(screen.getByTestId("collection"));
+
+  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
 });
 
 it("shows only the spinner while loading", async () => {

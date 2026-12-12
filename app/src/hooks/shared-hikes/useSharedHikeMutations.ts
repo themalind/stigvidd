@@ -6,10 +6,12 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { isApiStatus } from "@/api/core/api-error";
-import { acceptSharedHike, rejectSharedHike } from "@/api/shared-hikes";
+import { acceptSharedHike, rejectSharedHike, removeSharedHike } from "@/api/shared-hikes";
 import { showErrorAtom, showSuccessAtom, showWarningAtom } from "@/atoms/snackbar-atoms";
+import { stigviddUserAtom } from "@/atoms/user-atoms";
+import { sharedHikesQueryKey } from "@/hooks/shared-hikes/useSharedHikes";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 
 export function useSharedHikeMutations() {
@@ -18,6 +20,7 @@ export function useSharedHikeMutations() {
   const setErrorMsg = useSetAtom(showErrorAtom);
   const setWarningMsg = useSetAtom(showWarningAtom);
   const { t } = useTranslation();
+  const user = useAtomValue(stigviddUserAtom);
 
   const acceptMutation = useMutation({
     mutationFn: (hikeIdentifier: string) => acceptSharedHike(hikeIdentifier),
@@ -52,5 +55,14 @@ export function useSharedHikeMutations() {
     },
   });
 
-  return { acceptMutation, rejectMutation };
+  const removeMutation = useMutation({
+    mutationFn: (hikeIdentifier: string) => removeSharedHike(hikeIdentifier),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: sharedHikesQueryKey(user.data?.identifier) });
+      setSuccessMsg(t("hike.sharedHikeDeleted"));
+    },
+    onError: () => setErrorMsg(t("hike.genericError")),
+  });
+
+  return { acceptMutation, rejectMutation, removeMutation };
 }

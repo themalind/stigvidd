@@ -10,7 +10,7 @@ import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { TrailObstacle } from "@/data/types";
 import { flushUntilGone, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, within } from "@testing-library/react-native";
 
 const mockAddVote = jest.fn();
 const mockDeleteVote = jest.fn();
@@ -28,6 +28,9 @@ jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: mockIsAuthenticated }),
 }));
 
+let mockDismissReport: () => void = () => {};
+let mockDismissUpdate: () => void = () => {};
+
 // The report form is a modal with its own suite; what this item decides is what it opens.
 jest.mock("@/components/report/report-content-form", () => {
   const { Text } = jest.requireActual("react-native");
@@ -38,14 +41,18 @@ jest.mock("@/components/report/report-content-form", () => {
       visible,
       contentType,
       contentIdentifier,
+      onDismiss,
     }: {
       visible: boolean;
       contentType: string;
       contentIdentifier: string;
-    }) =>
-      visible
+      onDismiss: () => void;
+    }) => {
+      mockDismissReport = onDismiss;
+      return visible
         ? ReactActual.createElement(Text, { testID: "report-form" }, `${contentType}:${contentIdentifier}`)
-        : null,
+        : null;
+    },
   };
 });
 
@@ -75,20 +82,24 @@ jest.mock("@/components/trail/obstacle/trail-obstacle-update-form", () => {
       trailIdentifier,
       initialDescription,
       initialIssueType,
+      onDismiss,
     }: {
       visible: boolean;
       obstacleIdentifier: string;
       trailIdentifier: string;
       initialDescription: string;
       initialIssueType: string;
-    }) =>
-      visible
+      onDismiss: () => void;
+    }) => {
+      mockDismissUpdate = onDismiss;
+      return visible
         ? ReactActual.createElement(
             Text,
             { testID: "update-form" },
             `${obstacleIdentifier}|${trailIdentifier}|${initialDescription}|${initialIssueType}`,
           )
-        : null,
+        : null;
+    },
   };
 });
 
@@ -431,6 +442,32 @@ it("opens the edit form on this report, filled in with what it says now", async 
   expect(screen.getByTestId("update-form")).toHaveTextContent(
     `${OBSTACLE_ID}|${TRAIL_ID}|Ett träd ligger över spången.|FallenTree`,
   );
+});
+
+it("closes the edit form when it is done, but not a dialog opened since", async () => {
+  await show(obstacle({ userIdentifier: "me" }));
+
+  await press("icon-edit");
+  await act(() => mockDismissUpdate());
+  expect(screen.queryByTestId("update-form")).toBeNull();
+
+  await press("icon-delete-outline");
+  await act(() => mockDismissUpdate());
+  await press("alert-dialog-confirm");
+  expect(mockDeleteObstacle).toHaveBeenCalledTimes(1);
+});
+
+it("closes the report form when it is done, but not a dialog opened since", async () => {
+  await show();
+
+  await press("report-obstacle-button");
+  await act(() => mockDismissReport());
+  expect(screen.queryByTestId("report-form")).toBeNull();
+
+  await press("vote-button");
+  await act(() => mockDismissReport());
+  await press("alert-dialog-confirm");
+  expect(mockAddVote).toHaveBeenCalledTimes(1);
 });
 
 // A second press while the vote is in flight would send it twice.

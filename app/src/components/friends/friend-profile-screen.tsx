@@ -13,7 +13,7 @@ import { useOrganizerEvents } from "@/hooks/events/useEventQueries";
 import ScreenHeader from "@/components/layout/screen-header";
 import TabScreen from "@/components/layout/tab-screen";
 import ErrorScreen from "@/components/status/error-screen";
-import BlockUserDialog, { UserRef } from "@/components/friends/block-user-dialog";
+import BlockUserDialog from "@/components/friends/block-user-dialog";
 import FriendNoteDialog from "@/components/friends/friend-note-dialog";
 import FriendNoteText from "@/components/friends/friend-note-text";
 import FriendReviewRow from "@/components/friends/friend-review-row";
@@ -48,6 +48,8 @@ const PROFILE_AVATAR_SIZE = 88;
 
 type ShareDirection = "from" | "to";
 
+type FriendDialog = "note" | "pickHike" | "remove" | "block";
+
 const withCount = (label: string, items: readonly unknown[] | undefined) =>
   items ? `${label} · ${items.length}` : label;
 
@@ -68,12 +70,10 @@ export default function FriendProfileScreen() {
   const profile = useFriendProfile(friends?.some((f) => f.identifier === identifier) ? identifier : undefined);
   const organized = useOrganizerEvents(identifier);
   const [direction, setDirection] = useState<ShareDirection>("from");
-  const [pickingHike, setPickingHike] = useState(false);
+  const [dialog, setDialog] = useState<FriendDialog | null>(null);
+  const closeDialog = () => setDialog(null);
   const { removeFriendMutation, setNoteMutation } = useFriendMutations();
   const { blockMutation } = useBlockMutations();
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [editingNote, setEditingNote] = useState(false);
-  const [userToBlock, setUserToBlock] = useState<UserRef | null>(null);
 
   const friend = friends?.find((f) => f.identifier === identifier);
   const fromFriend = useMemo(() => tally((shares.data ?? []).map((h) => h.hikeLength)), [shares.data]);
@@ -107,7 +107,7 @@ export default function FriendProfileScreen() {
                   testID="edit-note"
                   accessibilityRole="button"
                   accessibilityHint={t("friends.editNote")}
-                  onPress={() => setEditingNote(true)}
+                  onPress={() => setDialog("note")}
                   style={({ pressed }) => [
                     s.noteChip,
                     { borderColor: theme.colors.outlineVariant },
@@ -118,7 +118,7 @@ export default function FriendProfileScreen() {
                   <Icon source="pencil-outline" size={16} color={theme.colors.onSurfaceVariant} />
                 </Pressable>
               ) : (
-                <Button testID="add-note" mode="text" icon="note-plus-outline" onPress={() => setEditingNote(true)}>
+                <Button testID="add-note" mode="text" icon="note-plus-outline" onPress={() => setDialog("note")}>
                   {t("friends.addNote")}
                 </Button>
               )}
@@ -128,7 +128,7 @@ export default function FriendProfileScreen() {
               testID="share-hike-with"
               mode="contained"
               icon="share-variant-outline"
-              onPress={() => setPickingHike(true)}
+              onPress={() => setDialog("pickHike")}
               style={s.shareButton}
             >
               {t("friends.shareHikeWith", { name: friend.nickName })}
@@ -227,7 +227,7 @@ export default function FriendProfileScreen() {
                 mode="text"
                 icon="account-remove-outline"
                 textColor={theme.colors.error}
-                onPress={() => setConfirmRemove(true)}
+                onPress={() => setDialog("remove")}
                 disabled={removeFriendMutation.isPending}
               >
                 {t("friends.removeFriend")}
@@ -237,7 +237,7 @@ export default function FriendProfileScreen() {
                 mode="text"
                 icon="cancel"
                 textColor={theme.colors.error}
-                onPress={() => setUserToBlock(friend)}
+                onPress={() => setDialog("block")}
                 disabled={blockMutation.isPending}
               >
                 {t("friends.block")}
@@ -250,11 +250,11 @@ export default function FriendProfileScreen() {
       {friend && (
         <>
           <AlertDialog
-            visible={confirmRemove}
-            onDismiss={() => setConfirmRemove(false)}
+            visible={dialog === "remove"}
+            onDismiss={closeDialog}
             onConfirm={() => {
               removeFriendMutation.mutate(friend.identifier, leave);
-              setConfirmRemove(false);
+              closeDialog();
             }}
             title={t("friends.removeTitle")}
             infoText={[t("friends.removeInfo", { name: friend.nickName }), t("friends.removeContinue")]}
@@ -264,18 +264,18 @@ export default function FriendProfileScreen() {
             tone="danger"
           />
           <FriendNoteDialog
-            visible={editingNote}
+            visible={dialog === "note"}
             nickName={friend.nickName}
             note={friend.note}
-            onDismiss={() => setEditingNote(false)}
+            onDismiss={closeDialog}
             onSave={(note) => setNoteMutation.mutate({ identifier: friend.identifier, note })}
           />
           <PickHikeDialog
-            visible={pickingHike}
+            visible={dialog === "pickHike"}
             nickName={friend.nickName}
-            onDismiss={() => setPickingHike(false)}
+            onDismiss={closeDialog}
             onPick={(hike) => {
-              setPickingHike(false);
+              closeDialog();
               guardedNavigate(() =>
                 router.navigate({
                   pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
@@ -285,8 +285,8 @@ export default function FriendProfileScreen() {
             }}
           />
           <BlockUserDialog
-            user={userToBlock}
-            onDismiss={() => setUserToBlock(null)}
+            user={dialog === "block" ? friend : null}
+            onDismiss={closeDialog}
             onConfirm={(user) => blockMutation.mutate(user.identifier, leave)}
           />
         </>
