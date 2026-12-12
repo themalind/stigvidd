@@ -8,6 +8,7 @@
 import AlertDialog from "@/components/dialog/alert-dialog";
 import OverflowMenu from "@/components/layout/overflow-menu";
 import ReportContentForm from "@/components/report/report-content-form";
+import { queryKeys } from "@/constants/query-keys";
 import { HikingEvent } from "@/data/types";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -118,7 +119,7 @@ export default function EventManageMenu({ event, onEdit, onInvite, onCancel, onD
         <ReportContentForm
           contentType="Event"
           contentIdentifier={event.identifier}
-          invalidateQueryKey={["events"]}
+          invalidateQueryKey={queryKeys.events.all}
           visible
           onDismiss={() => setDialog(null)}
         />
@@ -127,7 +128,7 @@ export default function EventManageMenu({ event, onEdit, onInvite, onCancel, onD
         <ReportContentForm
           contentType="EventImage"
           contentIdentifier={event.imageIdentifier}
-          invalidateQueryKey={["events"]}
+          invalidateQueryKey={queryKeys.events.all}
           visible
           onDismiss={() => setDialog(null)}
         />

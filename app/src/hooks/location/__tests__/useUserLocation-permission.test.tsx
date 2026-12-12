@@ -12,7 +12,7 @@
 // useUserLocation-permission-granted.test.tsx. See docs/notes/android-permission-dialog-loop.md.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { USER_LOCATION_KEY, useUserLocation } from "@/hooks/location/useUserLocation";
+import { useUserLocation } from "@/hooks/location/useUserLocation";
 import { loadConsent, resetConsent, setConsent } from "@/services/consent";
 import { flushUntil } from "@/test/flush";
 import { act } from "@testing-library/react-native";
@@ -135,7 +135,7 @@ describe("every later refetch in the same launch", () => {
     // Granted in Settings while the app was away: the status check picks it up.
     mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
     await act(async () => {
-      await harness.queryClient.refetchQueries({ queryKey: USER_LOCATION_KEY });
+      await harness.queryClient.refetchQueries({ queryKey: ["userLocation"] });
     });
     await flushUntil(() => harness.query().data?.isFallback === false);
 

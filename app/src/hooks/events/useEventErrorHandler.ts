@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { showErrorAtom, showWarningAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { eventErrorKey } from "@/utils/event/event-errors";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
@@ -22,7 +23,7 @@ export function useEventErrorHandler() {
   const refresh = useCallback(
     (gone?: string) => {
       void queryClient.invalidateQueries({
-        queryKey: ["events"],
+        queryKey: queryKeys.events.all,
         predicate: (query) => gone === undefined || query.queryKey[2] !== gone,
       });
     },

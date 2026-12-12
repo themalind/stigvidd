@@ -9,24 +9,20 @@ import { getTrailLike, likeTrail, unlikeTrail } from "@/api/trails";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import { TRAIL_LIKES_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { HikeSubmission, Trail, TrailCard, TrailLike } from "@/data/types";
-import { HIKE_SUBMISSIONS_QUERY_ROOT } from "@/hooks/hike/useMyHikeSubmissions";
-import { POPULAR_CONTRIBUTIONS_QUERY_ROOT } from "@/hooks/trail/usePopularContributions";
 import { QueryClient, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 
-export const trailLikeQueryKey = (identifier: string, userId: string | undefined) =>
-  ["trailLike", identifier, userId] as const;
-
 // keep-comment: the trail page, the home cards and the user's own submissions each cache the count in their own query
 export function syncTrailLikeCount(queryClient: QueryClient, identifier: string, likeCount: number) {
-  queryClient.setQueriesData<Trail>({ queryKey: ["trail"] }, (trail) =>
+  queryClient.setQueriesData<Trail>({ queryKey: queryKeys.trails.allDetails }, (trail) =>
     trail?.identifier === identifier && trail.contribution
       ? { ...trail, contribution: { ...trail.contribution, likeCount } }
       : trail,
   );
-  queryClient.setQueriesData<TrailCard[]>({ queryKey: POPULAR_CONTRIBUTIONS_QUERY_ROOT }, (cards) =>
+  queryClient.setQueriesData<TrailCard[]>({ queryKey: queryKeys.trails.allPopularContributions }, (cards) =>
     Array.isArray(cards)
       ? cards.map((card) =>
           card.identifier === identifier && card.contribution
@@ -35,7 +31,7 @@ export function syncTrailLikeCount(queryClient: QueryClient, identifier: string,
         )
       : cards,
   );
-  queryClient.setQueriesData<HikeSubmission[]>({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] }, (submissions) =>
+  queryClient.setQueriesData<HikeSubmission[]>({ queryKey: queryKeys.hikeSubmissions.all }, (submissions) =>
     Array.isArray(submissions)
       ? submissions.map((submission) =>
           submission.publishedTrailIdentifier === identifier ? { ...submission, likeCount } : submission,
@@ -49,7 +45,7 @@ export function useTrailLike(trailIdentifier: string, fallbackLikeCount: number)
   const { user, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const setErrorMsg = useSetAtom(showErrorAtom);
-  const queryKey = trailLikeQueryKey(trailIdentifier, user?.id);
+  const queryKey = queryKeys.trails.like(trailIdentifier, user?.id);
 
   const { data } = useQuery({
     queryKey,

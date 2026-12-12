@@ -13,6 +13,7 @@ import NotAuthenticatedDialog from "@/components/auth/not-authenticated-msg-dial
 import ImageStrip from "@/components/media/image-strip";
 import ReportContentForm from "@/components/report/report-content-form";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { TrailObstacle } from "@/data/types";
 import { useCanWrite } from "@/hooks/auth/useCanWrite";
 import { useObstacleMutations } from "@/hooks/trail/useObstacleMutations";
@@ -191,7 +192,7 @@ export default function TrailObstacleItem({
         visible={dialog === "report"}
         contentType="TrailObstacle"
         contentIdentifier={obstacle.identifier}
-        invalidateQueryKey={["obstacles", trailIdentifier]}
+        invalidateQueryKey={queryKeys.obstacles.ofTrail(trailIdentifier)}
         onDismiss={() => closeIfOpen("report")}
       />
       <AccountBannedDialog visible={dialog === "banned"} onDismiss={closeDialog} />

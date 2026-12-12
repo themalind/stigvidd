@@ -143,6 +143,16 @@ module.exports = defineConfig([
           message:
             "Read form state with useFormState({ control }); formState from useFormContext goes stale under the React Compiler.",
         },
+        {
+          selector: [
+            "Property[key.name='queryKey'] > ArrayExpression",
+            "Property[key.name='queryKeys'] ArrayExpression > ArrayExpression",
+            "VariableDeclarator[id.name=/queryKey$/i] > ArrayExpression",
+            "JSXAttribute[name.name=/QueryKey$/] ArrayExpression",
+            "CallExpression[callee.property.name=/^[gs]etQueryData$/] > ArrayExpression:first-child",
+          ].join(", "),
+          message: "Take the key from queryKeys (constants/query-keys.ts), so every user of it changes together.",
+        },
       ],
       "no-restricted-imports": ["error", { patterns: [backButtonImport] }],
     },

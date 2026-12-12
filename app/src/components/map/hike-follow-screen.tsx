@@ -5,9 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { getHikeByIdentifier, hikeRouteQueryKey } from "@/api/hikes";
+import { getHikeByIdentifier } from "@/api/hikes";
 import RouteFollowView from "@/components/map/route-follow-view";
 import { HIKE_GEOMETRY_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
@@ -27,7 +28,7 @@ export default function HikeFollowScreen() {
     isLoading,
     isError,
   } = useQuery({
-    queryKey: hikeRouteQueryKey(hikeIdentifier),
+    queryKey: queryKeys.hikes.route(hikeIdentifier),
     // keep-comment: only coordinates, the part that never changes and that both payloads share
     queryFn: async () => (await getHikeByIdentifier(hikeIdentifier)).coordinates ?? "",
     enabled: !!hikeIdentifier,

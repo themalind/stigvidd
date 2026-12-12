@@ -13,6 +13,7 @@ import Map from "@/components/map/map";
 import { routeCasingPaint } from "@/components/map/marker-styles";
 import { toRange } from "@/components/map/route-trimmer";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { ActiveHike, CreateHikeRequest } from "@/data/types";
 import { asTranslationKey } from "@/i18n";
 import FormattedTime from "@/utils/format/format-time-from-ms";
@@ -57,7 +58,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
   const { mutate, isPending } = useMutation({
     mutationFn: (newHike: CreateHikeRequest) => withUnauthorizedRetry(() => createHike(newHike)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["hikes"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.hikes.all });
       onSaveSuccess();
       onDismiss();
       router.replace("/(tabs)/(profile-stack)/user/my-hikes");

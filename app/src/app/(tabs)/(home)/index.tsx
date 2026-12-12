@@ -19,6 +19,7 @@ import PagerCarouselSkeleton from "@/components/skeletons/pager-carousel-skeleto
 import PagerCarousel from "@/components/trail/pager-carousel";
 import { POPULAR_TRAILS_STALE_TIME } from "@/constants/cache";
 import { SCREEN_PADDING } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { useLatestHike } from "@/hooks/hike/useLatestHike";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useApproximatePosition } from "@/hooks/location/useApproximatePosition";
@@ -37,7 +38,7 @@ export default function HomeScreen() {
   const latest = useLatestHike();
   const isOnline = useIsOnline();
   const query = useQuery({
-    queryKey: ["trails", "popular", latitude, longitude],
+    queryKey: queryKeys.trails.popular(latitude, longitude),
     queryFn: () => getPopularTrails(latitude, longitude),
     // keep-comment: waits for the position, so this fires once rather than again with coordinates
     enabled: !locationPending,

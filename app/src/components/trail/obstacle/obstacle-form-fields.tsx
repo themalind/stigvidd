@@ -11,6 +11,7 @@ import SelectInput from "@/components/form/select-input";
 import issueTypeParser from "@/components/trail/issue-type-parser";
 import { ISSUE_TYPES_STALE_TIME } from "@/constants/cache";
 import { MAX_OBSTACLE_DESCRIPTION_LENGTH } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { asTranslationKey } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Controller, useFormContext, useFormState } from "react-hook-form";
@@ -29,7 +30,7 @@ export default function ObstacleFormFields() {
   const { errors, isSubmitted } = useFormState({ control });
 
   const { data: issueTypes } = useQuery({
-    queryKey: ["issueTypes", "obstacle"],
+    queryKey: queryKeys.obstacles.issueTypes,
     queryFn: () => getObstacleIssueTypes(),
     staleTime: ISSUE_TYPES_STALE_TIME,
   });

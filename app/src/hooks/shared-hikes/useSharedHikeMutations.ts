@@ -9,7 +9,7 @@ import { isApiStatus } from "@/api/core/api-error";
 import { acceptSharedHike, rejectSharedHike, removeSharedHike } from "@/api/shared-hikes";
 import { showErrorAtom, showSuccessAtom, showWarningAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
-import { sharedHikesQueryKey } from "@/hooks/shared-hikes/useSharedHikes";
+import { queryKeys } from "@/constants/query-keys";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -26,12 +26,12 @@ export function useSharedHikeMutations() {
     mutationFn: (hikeIdentifier: string) => acceptSharedHike(hikeIdentifier),
     onSuccess: () => {
       // keep-comment: also covers the incoming list, keyed under the same prefix
-      void queryClient.invalidateQueries({ queryKey: ["shared-hikes"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.all });
       setSuccessMsg(t("hike.hikeAdded"));
     },
     onError: (error) => {
       if (isApiStatus(error, 404)) {
-        void queryClient.invalidateQueries({ queryKey: ["shared-hikes"] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.all });
         setWarningMsg(t("hike.shareGone"));
         return;
       }
@@ -42,12 +42,12 @@ export function useSharedHikeMutations() {
   const rejectMutation = useMutation({
     mutationFn: (hikeIdentifier: string) => rejectSharedHike(hikeIdentifier),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["shared-hikes", "incoming"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.allIncoming });
       setSuccessMsg(t("hike.incomingRejected"));
     },
     onError: (error) => {
       if (isApiStatus(error, 404)) {
-        void queryClient.invalidateQueries({ queryKey: ["shared-hikes"] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.all });
         setSuccessMsg(t("hike.incomingRejected"));
         return;
       }
@@ -58,7 +58,7 @@ export function useSharedHikeMutations() {
   const removeMutation = useMutation({
     mutationFn: (hikeIdentifier: string) => removeSharedHike(hikeIdentifier),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: sharedHikesQueryKey(user.data?.identifier) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.list(user.data?.identifier) });
       setSuccessMsg(t("hike.sharedHikeDeleted"));
     },
     onError: () => setErrorMsg(t("hike.genericError")),

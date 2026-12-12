@@ -10,7 +10,6 @@ import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import PublishHikeModal, { PUBLISH_CONSENT_VERSION } from "@/components/hike/publish-hike-modal";
 import { lengthOfPath } from "@/components/map/route-trimmer";
 import { Hike } from "@/data/types";
-import { HIKE_SUBMISSIONS_QUERY_ROOT } from "@/hooks/hike/useMyHikeSubmissions";
 import en from "@/i18n/locales/en.json";
 import sv from "@/i18n/locales/sv.json";
 import { flushUntil, settle } from "@/test/flush";
@@ -196,7 +195,7 @@ it("says the walk is already sent in or published when the server answers 409, a
     type: "error",
     message: "Promenaden är redan inskickad eller publicerad.",
   });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["hikeSubmissions"] });
   expect(onDismiss).not.toHaveBeenCalled();
 });
 

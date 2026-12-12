@@ -22,6 +22,7 @@ import { useSharedHikeMutations } from "@/hooks/shared-hikes/useSharedHikeMutati
 import { useSharedHikes } from "@/hooks/shared-hikes/useSharedHikes";
 import { Fontisto, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SHARED_HIKES_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { ComponentProps, useMemo, useState } from "react";
@@ -64,7 +65,7 @@ export default function SharedHikesScreen() {
     isLoading: incomingDetailLoading,
     isError: incomingDetailError,
   } = useQuery({
-    queryKey: ["incoming-hike-detail", selectedIncomingId],
+    queryKey: queryKeys.sharedHikes.incomingDetail(selectedIncomingId),
     queryFn: selectedIncomingId ? () => getIncomingSharedHike(selectedIncomingId) : skipToken,
     staleTime: SHARED_HIKES_STALE_TIME,
   });

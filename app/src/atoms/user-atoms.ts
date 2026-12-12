@@ -18,6 +18,8 @@ import { UserFavoritesTrail, UserWishlistTrail } from "@/data/types";
 import { retryUnlessAuthFailure } from "@/api/core/unauthorized";
 import { atomWithMutation, atomWithQuery, queryClientAtom } from "jotai-tanstack-query";
 import { CURRENT_USER_STALE_TIME, USER_LIST_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
+import type { QueryKey } from "@tanstack/react-query";
 import { userAtom } from "./auth-atoms";
 
 export const stigviddUserAtom = atomWithQuery((get) => {
@@ -25,7 +27,7 @@ export const stigviddUserAtom = atomWithQuery((get) => {
   const subjectId = user?.id;
 
   return {
-    queryKey: ["currentUser", subjectId],
+    queryKey: queryKeys.user.current(subjectId),
     queryFn: async () => {
       return getStigViddUser();
     },
@@ -39,7 +41,7 @@ export const userFavoritesAtom = atomWithQuery((get) => {
   const user = get(userAtom);
 
   return {
-    queryKey: ["userFavorites", user?.id],
+    queryKey: queryKeys.user.favorites(user?.id),
     queryFn: async () => {
       return getUserFavorites();
     },
@@ -52,7 +54,7 @@ export const userWishlistAtom = atomWithQuery((get) => {
   const user = get(userAtom);
 
   return {
-    queryKey: ["userWishlist", user?.id],
+    queryKey: queryKeys.user.wishlist(user?.id),
     queryFn: async () => {
       return getUserWishlist();
     },
@@ -65,16 +67,16 @@ type SavedTrail = UserFavoritesTrail | UserWishlistTrail;
 
 interface SavedTrailMutation {
   name: string;
-  list: "userFavorites" | "userWishlist";
+  listKey: (userId?: string) => QueryKey;
   send: (trailIdentifier: string) => Promise<unknown>;
   change: (trails: SavedTrail[], trailIdentifier: string) => SavedTrail[];
 }
 
 // Changes the cached list at once, and puts it back if the request fails.
-function savedTrailMutationAtom({ name, list, send, change }: SavedTrailMutation) {
+function savedTrailMutationAtom({ name, listKey, send, change }: SavedTrailMutation) {
   return atomWithMutation((get) => {
     const queryClient = get(queryClientAtom);
-    const queryKey = [list, get(userAtom)?.id];
+    const queryKey = listKey(get(userAtom)?.id);
 
     return {
       mutationKey: [name],
@@ -102,28 +104,28 @@ const withoutTrail = (trails: SavedTrail[], identifier: string) =>
 
 export const addToFavoritesAtom = savedTrailMutationAtom({
   name: "addToFavorites",
-  list: "userFavorites",
+  listKey: queryKeys.user.favorites,
   send: addToUserFavorite,
   change: withTrail,
 });
 
 export const removeFromFavoritesAtom = savedTrailMutationAtom({
   name: "removeFromFavorites",
-  list: "userFavorites",
+  listKey: queryKeys.user.favorites,
   send: removeUserFavorite,
   change: withoutTrail,
 });
 
 export const addToWishlistAtom = savedTrailMutationAtom({
   name: "addToWishlist",
-  list: "userWishlist",
+  listKey: queryKeys.user.wishlist,
   send: addToUserWishlist,
   change: withTrail,
 });
 
 export const removeFromWishlistAtom = savedTrailMutationAtom({
   name: "removeFromWishlist",
-  list: "userWishlist",
+  listKey: queryKeys.user.wishlist,
   send: removeUserWishlist,
   change: withoutTrail,
 });

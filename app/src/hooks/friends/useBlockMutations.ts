@@ -7,6 +7,7 @@
 
 import { blockUser, unblockUser } from "@/api/friends";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -19,12 +20,12 @@ export function useBlockMutations() {
 
   // keep-comment: a block filters the blocker's own reads, so every list that can show the person is re-read
   const invalidateEverythingTheBlockTouches = () => {
-    void queryClient.invalidateQueries({ queryKey: ["friends"] });
-    void queryClient.invalidateQueries({ queryKey: ["blocks"] });
-    void queryClient.invalidateQueries({ queryKey: ["reviews"] });
-    void queryClient.invalidateQueries({ queryKey: ["obstacles"] });
-    void queryClient.invalidateQueries({ queryKey: ["shared-hikes"] });
-    void queryClient.invalidateQueries({ queryKey: ["users", "search"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.friends.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.user.blocks });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.obstacles.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.user.searches });
   };
 
   const blockMutation = useMutation({

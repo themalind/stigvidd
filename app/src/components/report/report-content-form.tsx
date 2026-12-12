@@ -12,6 +12,7 @@ import CountedTextInput from "@/components/form/counted-text-input";
 import SelectInput from "@/components/form/select-input";
 import { REPORT_REASONS_STALE_TIME } from "@/constants/cache";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { CreateContentReportRequest, ReportedContentType } from "@/data/types";
 import { asTranslationKey } from "@/i18n";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
@@ -19,7 +20,7 @@ import { track } from "@/services/analytics";
 import reportReasonParser from "@/components/report/report-reason-parser";
 import { MaterialIcons } from "@expo/vector-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryKey, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import { useSetAtom } from "jotai";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
@@ -40,7 +41,7 @@ const { height } = Dimensions.get("screen");
 interface Props {
   contentType: ReportedContentType;
   contentIdentifier: string;
-  invalidateQueryKey: unknown[];
+  invalidateQueryKey: QueryKey;
   visible: boolean;
   onDismiss: () => void;
 }
@@ -61,7 +62,7 @@ export default function ReportContentForm({
 
   // keep-comment: gated on visible, or every list row fetches it
   const { data: reasons } = useQuery({
-    queryKey: ["reportReasons"],
+    queryKey: queryKeys.reports.reasons,
     queryFn: () => getReportReasons(),
     enabled: visible,
     staleTime: REPORT_REASONS_STALE_TIME,

@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { hasReviewedTrailKey, useHasReviewedTrail } from "@/hooks/review/useHasReviewedTrail";
+import { useHasReviewedTrail } from "@/hooks/review/useHasReviewedTrail";
 import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 
@@ -52,17 +52,6 @@ beforeEach(() => {
   mockIsAuthenticated = true;
   mockUser = { identifier: "me" };
   mockHasReviewedTrail.mockResolvedValue(true);
-});
-
-describe("hasReviewedTrailKey", () => {
-  // Two users on one device must not share the answer.
-  it("keys the answer by trail and user", () => {
-    expect(hasReviewedTrailKey(TRAIL, "me")).toEqual(["review-exists", TRAIL, "me"]);
-  });
-
-  it("is a prefix match for the key the review mutations invalidate", () => {
-    expect(hasReviewedTrailKey(TRAIL, "me").slice(0, 2)).toEqual(["review-exists", TRAIL]);
-  });
 });
 
 describe("useHasReviewedTrail", () => {

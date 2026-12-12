@@ -18,6 +18,7 @@ import {
 import { userAtom } from "@/atoms/auth-atoms";
 import { showSuccessAtom, showWarningAtom } from "@/atoms/snackbar-atoms";
 import { EVENTS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { EventRole } from "@/data/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -28,7 +29,7 @@ import { useEventErrorHandler } from "./useEventErrorHandler";
 export function useEventParticipants(identifier: string | undefined) {
   const user = useAtomValue(userAtom);
   return useQuery({
-    queryKey: ["events", "participants", identifier, user?.id],
+    queryKey: queryKeys.events.participants(identifier, user?.id),
     queryFn: () => {
       if (!identifier) throw new Error("expected an event identifier");
       return getEventParticipants(identifier);
@@ -48,8 +49,8 @@ export function useEventManageMutations(identifier: string) {
 
   // A role, invite or revoke changes only who is in this event, not the cards in any list. keep-comment: why not refresh()
   const refreshParticipants = () => {
-    void queryClient.invalidateQueries({ queryKey: ["events", "participants", identifier] });
-    void queryClient.invalidateQueries({ queryKey: ["events", "detail", identifier] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.events.participantsForAnyone(identifier) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.events.detailForAnyone(identifier) });
   };
 
   const cancelMutation = useMutation({

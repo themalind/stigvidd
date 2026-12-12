@@ -8,9 +8,8 @@
 import { deleteHike, updateHike } from "@/api/hikes";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { Hike, UpdateHikeRequest } from "@/data/types";
-import { myHikesQueryKey } from "@/hooks/hike/useMyHikes";
-import { outgoingSharesQueryKey } from "@/hooks/shared-hikes/useOutgoingShares";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -21,7 +20,7 @@ export function useHikeMutations() {
   const user = useAtomValue(stigviddUserAtom);
   const setErrorMsg = useSetAtom(showErrorAtom);
   const setSuccessMsg = useSetAtom(showSuccessAtom);
-  const listKey = myHikesQueryKey(user.data?.identifier);
+  const listKey = queryKeys.hikes.list(user.data?.identifier);
 
   const updateMutation = useMutation({
     mutationFn: (request: UpdateHikeRequest) => updateHike(request),
@@ -39,7 +38,7 @@ export function useHikeMutations() {
     onSuccess: () => {
       setSuccessMsg(t("hike.deleted"));
       void queryClient.invalidateQueries({ queryKey: listKey });
-      void queryClient.invalidateQueries({ queryKey: outgoingSharesQueryKey });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.allOutgoing });
     },
     onError: () => setErrorMsg(t("hike.genericError")),
   });

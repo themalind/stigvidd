@@ -30,9 +30,7 @@ jest.mock("@/api/shared-hikes", () => ({
   reshareHike: (...args: unknown[]) => mockReshare(...args),
 }));
 
-jest.mock("@/api/hikes", () => ({
-  hikeRouteQueryKey: (identifier: string) => ["hike-route", identifier],
-}));
+jest.mock("@/api/hikes", () => ({}));
 
 jest.mock("@/api/friends", () => ({ getFriends: () => mockGetFriends() }));
 

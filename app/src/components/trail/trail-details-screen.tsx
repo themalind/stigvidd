@@ -17,6 +17,7 @@ import TrailInfo from "@/components/trail/trail-info";
 import TrailMap from "@/components/trail/trail-map";
 import UserBar from "@/components/trail/user-action-bar/user-bar";
 import { TRAIL_DETAIL_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { Review } from "@/data/types";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { guardedNavigate } from "@/utils/navigation";
@@ -84,7 +85,7 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["trail", normalizedIdentifier],
+    queryKey: queryKeys.trails.detail(normalizedIdentifier),
     queryFn: () => getTrailByIdentifier(normalizedIdentifier),
     enabled: !!normalizedIdentifier && typeof normalizedIdentifier === "string",
     staleTime: TRAIL_DETAIL_STALE_TIME,

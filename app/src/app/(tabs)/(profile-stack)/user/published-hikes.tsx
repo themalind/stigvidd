@@ -15,9 +15,10 @@ import LikeCount from "@/components/display/like-count";
 import RouteThumbnail from "@/components/hike/route-thumbnail";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { Hike, HikeSubmission, HikeSubmissionStatus } from "@/data/types";
 import { useMyHikes } from "@/hooks/hike/useMyHikes";
-import { HIKE_SUBMISSIONS_QUERY_ROOT, useMyHikeSubmissions } from "@/hooks/hike/useMyHikeSubmissions";
+import { useMyHikeSubmissions } from "@/hooks/hike/useMyHikeSubmissions";
 import { formatDate } from "@/utils/format/format-date";
 import { formatDistanceKm } from "@/utils/format/format-distance";
 import { guardedNavigate } from "@/utils/navigation";
@@ -134,7 +135,7 @@ export default function PublishedHikesScreen() {
     mutationFn: (submission: HikeSubmission) => withdrawHikeSubmission(submission.identifier),
     onSuccess: () => {
       setSuccessMsg(t("publish.withdrawn"));
-      void queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.hikeSubmissions.all });
     },
     onError: () => setErrorMsg(t("hike.genericError")),
     onSettled: () => setToWithdraw(null),

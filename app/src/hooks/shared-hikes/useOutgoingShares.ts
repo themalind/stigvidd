@@ -9,11 +9,10 @@ import { getOutgoingSharedHikes } from "@/api/shared-hikes";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import { SHARED_HIKES_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { OutgoingSharedHike } from "@/data/types";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-
-export const outgoingSharesQueryKey = ["shared-hikes", "outgoing"] as const;
 
 export function useOutgoingShares<T = OutgoingSharedHike[]>(select?: (hikes: OutgoingSharedHike[]) => T) {
   const { isAuthenticated } = useAuth();
@@ -21,7 +20,7 @@ export function useOutgoingShares<T = OutgoingSharedHike[]>(select?: (hikes: Out
   const userIdentifier = user.data?.identifier;
 
   return useQuery({
-    queryKey: [...outgoingSharesQueryKey, userIdentifier],
+    queryKey: queryKeys.sharedHikes.outgoing(userIdentifier),
     queryFn: isAuthenticated && userIdentifier ? () => getOutgoingSharedHikes() : skipToken,
     staleTime: SHARED_HIKES_STALE_TIME,
     select,

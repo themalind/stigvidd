@@ -8,6 +8,7 @@
 import { createTrailObstacle } from "@/api/trail-obstacles";
 import { useTrailCoordinates } from "@/hooks/trail/useTrailCoordinates";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { DESCRIPTION_OR_IMAGE, hasDescriptionOrImage, obstacleFields } from "./obstacle-fields";
 import ObstacleFormFields from "./obstacle-form-fields";
 import FormModal from "@/components/dialog/form-modal";
@@ -61,7 +62,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
     mutationFn: (obstacle: CreateTrailObstacleRequest) => createTrailObstacle(obstacle),
     onSuccess: () => {
       forget();
-      void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.obstacles.ofTrail(trailIdentifier) });
       form.reset();
       setLocationError(null);
       onDismiss();

@@ -8,7 +8,8 @@
 import { showWarningAtom } from "@/atoms/snackbar-atoms";
 import { AppDefaultTheme } from "@/constants/theme";
 import { lngLat } from "@/utils/geo/geojson";
-import { USER_LOCATION_KEY, useUserLocation } from "@/hooks/location/useUserLocation";
+import { queryKeys } from "@/constants/query-keys";
+import { useUserLocation } from "@/hooks/location/useUserLocation";
 import { Ionicons } from "@expo/vector-icons";
 import { type CameraRef } from "@maplibre/maplibre-react-native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -41,14 +42,14 @@ export default function CenterOnUserButton({ cameraRef, onPress, position }: Pro
   const recover = async () => {
     const current = await Location.getForegroundPermissionsAsync();
     if (current.granted) {
-      await queryClient.invalidateQueries({ queryKey: USER_LOCATION_KEY });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.location.user });
       return;
     }
 
     // Safe: a press, not AppState, so no permission-dialog loop. keep-comment: Android livelock
     if (current.canAskAgain) {
       const requested = await Location.requestForegroundPermissionsAsync();
-      if (requested.granted) await queryClient.invalidateQueries({ queryKey: USER_LOCATION_KEY });
+      if (requested.granted) await queryClient.invalidateQueries({ queryKey: queryKeys.location.user });
       return;
     }
 

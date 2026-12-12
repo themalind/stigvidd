@@ -6,7 +6,6 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { ApiError } from "@/api/core/api-error";
-import { hikeRouteQueryKey } from "@/api/hikes";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import AccountBannedDialog from "@/components/auth/account-banned-dialog";
@@ -18,9 +17,10 @@ import SlimButton from "@/components/display/slim-button";
 import ReportContentForm from "@/components/report/report-content-form";
 import ReshareHikeModal from "@/components/shared-hike/reshare-hike-modal";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { SharedHike } from "@/data/types";
 import { useSharedHikeMutations } from "@/hooks/shared-hikes/useSharedHikeMutations";
-import { sharedHikesQueryKey, useSharedHikes } from "@/hooks/shared-hikes/useSharedHikes";
+import { useSharedHikes } from "@/hooks/shared-hikes/useSharedHikes";
 import { useShareMutations } from "@/hooks/shared-hikes/useShareMutations";
 import { useCanWrite } from "@/hooks/auth/useCanWrite";
 import { formatDate } from "@/utils/format/format-date";
@@ -76,7 +76,7 @@ export default function SharedHikeDetailsScreen() {
 
   const openFollowMap = () => {
     // keep-comment: the follow screen reads the route from this key, so it paints without a second request
-    queryClient.setQueryData(hikeRouteQueryKey(sharedHike.hikeIdentifier), sharedHike.coordinates);
+    queryClient.setQueryData(queryKeys.hikes.route(sharedHike.hikeIdentifier), sharedHike.coordinates);
     guardedNavigate(() =>
       router.navigate({
         pathname: "/(tabs)/(profile-stack)/hike-follow/[identifier]",
@@ -171,7 +171,7 @@ export default function SharedHikeDetailsScreen() {
           visible
           contentType="HikeImage"
           contentIdentifier={dialog.imageIdentifier}
-          invalidateQueryKey={[...sharedHikesQueryKey(user.data?.identifier)]}
+          invalidateQueryKey={queryKeys.sharedHikes.list(user.data?.identifier)}
           onDismiss={() => closeIfOpen("reportImage")}
         />
       )}

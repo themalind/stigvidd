@@ -9,22 +9,17 @@ import { hasReviewedTrail } from "@/api/reviews";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import { REVIEWS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { hasReviewedTrailPrefix } from "./review-queries";
-
-// keep-comment: per user, so the next signed-in user does not inherit the answer
-export const hasReviewedTrailKey = (trailIdentifier: string, userIdentifier?: string) => [
-  ...hasReviewedTrailPrefix(trailIdentifier),
-  userIdentifier,
-];
 
 export function useHasReviewedTrail(trailIdentifier: string) {
   const { isAuthenticated } = useAuth();
   const { data: stigviddUser } = useAtomValue(stigviddUserAtom);
 
   return useQuery({
-    queryKey: hasReviewedTrailKey(trailIdentifier, stigviddUser?.identifier),
+    // keep-comment: per user, so the next signed-in user does not inherit the answer
+    queryKey: queryKeys.reviews.written(trailIdentifier, stigviddUser?.identifier),
     queryFn: () => hasReviewedTrail(trailIdentifier),
     enabled: isAuthenticated && !!stigviddUser?.identifier,
     staleTime: REVIEWS_STALE_TIME,

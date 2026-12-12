@@ -7,6 +7,7 @@
 
 import { updateTrailObstacle } from "@/api/trail-obstacles";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { imageEdit, storedFormImages } from "@/utils/image/form-images";
 import { TrailObstacle, TrailObstacleImage, UpdateTrailObstacleRequest } from "@/data/types";
 import { DESCRIPTION_OR_IMAGE, hasDescriptionOrImage, obstacleFields } from "./obstacle-fields";
@@ -60,10 +61,12 @@ export default function TrailObstacleUpdateForm({
     mutationFn: (request: UpdateTrailObstacleRequest) => updateTrailObstacle(obstacleIdentifier, request),
     onSuccess: (updated, request) => {
       // keep-comment: written before the refetch, so a form reopened before it lands starts from the saved text and photos
-      queryClient.setQueriesData<TrailObstacle[]>({ queryKey: ["obstacles", trailIdentifier] }, (obstacles) =>
-        obstacles?.map((o) => (o.identifier === obstacleIdentifier ? (updated ?? withEdit(o, request)) : o)),
+      queryClient.setQueriesData<TrailObstacle[]>(
+        { queryKey: queryKeys.obstacles.ofTrail(trailIdentifier) },
+        (obstacles) =>
+          obstacles?.map((o) => (o.identifier === obstacleIdentifier ? (updated ?? withEdit(o, request)) : o)),
       );
-      void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.obstacles.ofTrail(trailIdentifier) });
       onDismiss();
       setSuccessMsg(t("obstacle.updated"));
     },

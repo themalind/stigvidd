@@ -19,7 +19,7 @@ import DifficultyInfoModal from "@/components/trail/difficulty-info-modal";
 import { BORDER_RADIUS, MAX_PENDING_SUBMISSIONS } from "@/constants/constants";
 import { DIFFICULTIES } from "@/data/trail-content";
 import { CreateHikeSubmissionRequest, Hike } from "@/data/types";
-import { HIKE_SUBMISSIONS_QUERY_ROOT } from "@/hooks/hike/useMyHikeSubmissions";
+import { queryKeys } from "@/constants/query-keys";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { asTranslationKey } from "@/i18n";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
@@ -122,14 +122,14 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
   const mutation = useMutation({
     mutationFn: (request: CreateHikeSubmissionRequest) => createHikeSubmission(request),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.hikeSubmissions.all });
       setSuccessMsg(t("publish.submitted"));
       onDismiss();
     },
     onError: (error) => {
       const status = error instanceof ApiError ? error.status : null;
       if (status === 409 || status === 429)
-        void queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.hikeSubmissions.all });
       setErrorMsg(
         status === 409
           ? t("publish.alreadySubmitted")

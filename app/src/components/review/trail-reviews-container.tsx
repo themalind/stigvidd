@@ -8,6 +8,7 @@
 import { getReviewsByTrailIdentifier } from "@/api/reviews";
 import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { REVIEWS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { Review, Trail } from "@/data/types";
 import { Ionicons } from "@expo/vector-icons";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -46,7 +47,7 @@ export default function TrailReviewsContainer({ trail, surfaceToScrollToRef, onR
     error,
     refetch,
   } = useInfiniteQuery({
-    queryKey: ["reviews", trail.identifier, user?.id],
+    queryKey: queryKeys.reviews.list(trail.identifier, user?.id),
     queryFn: ({ pageParam }) => getReviewsByTrailIdentifier(trail.identifier, pageParam, 5), // pageParam is the page number
     getNextPageParam: (lastPage, allPages) => (lastPage.hasMore ? allPages.length : undefined),
     initialPageParam: 0, // First page

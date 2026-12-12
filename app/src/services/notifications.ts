@@ -7,7 +7,8 @@
 
 import { registerPushToken, unregisterPushToken } from "@/api/notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { QueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/constants/query-keys";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import * as Device from "expo-device";
 import type { EventSubscription } from "expo";
 import * as Notifications from "expo-notifications";
@@ -37,51 +38,48 @@ export type PushType =
 export type PushData = Record<string, unknown>;
 
 export interface NotificationHandler {
-  queryKeys: (data: PushData) => unknown[][];
+  queryKeys: (data: PushData) => QueryKey[];
   route: (data: PushData) => string | undefined;
   routeBeneath?: (data: PushData) => string | undefined;
 }
 
 export const NOTIFICATION_HANDLERS: Record<PushType, NotificationHandler> = {
   friend_request: {
-    queryKeys: () => [["friends", "incoming"]],
+    queryKeys: () => [queryKeys.friends.allIncoming],
     route: () => "/(tabs)/(profile-stack)/user/friends",
   },
   friend_request_accepted: {
-    queryKeys: () => [["friends"]],
+    queryKeys: () => [queryKeys.friends.all],
     route: () => "/(tabs)/(profile-stack)/user/friends",
   },
   hike_share: {
-    queryKeys: () => [["shared-hikes"]],
+    queryKeys: () => [queryKeys.sharedHikes.all],
     route: () => "/(tabs)/(profile-stack)/user/shared-hikes",
   },
   event_cancelled: {
-    queryKeys: () => [["events"]],
+    queryKeys: () => [queryKeys.events.all],
     route: (data) => eventRoute(data, "event"),
   },
   event_updated: {
-    queryKeys: () => [["events"]],
+    queryKeys: () => [queryKeys.events.all],
     route: (data) => eventRoute(data, "event"),
   },
   event_promoted: {
-    queryKeys: () => [["events"]],
+    queryKeys: () => [queryKeys.events.all],
     route: (data) => eventRoute(data, "event"),
   },
   event_invite: {
     queryKeys: (data) =>
-      forEvent(data, (id) => [
-        ["events", "invitations"],
-        ["events", "detail", id],
-      ]),
+      forEvent(data, (id) => [queryKeys.events.allInvitations, queryKeys.events.detailForAnyone(id)]),
     route: (data) => eventRoute(data, "event"),
   },
   // A post changes one board and the unread counts on the event cards. keep-comment: why not every event query
   event_post: {
     queryKeys: (data) =>
       forEvent(data, (id) => [
-        ["events", "board", id],
-        ["events", "mine"],
-        ["events", "feed"],
+        queryKeys.events.boardForAnyone(id),
+        queryKeys.events.allMine,
+        queryKeys.events.allFeeds,
       ]),
     route: (data) => eventRoute(data, "board"),
     routeBeneath: (data) => eventRoute(data, "event"),
@@ -94,9 +92,9 @@ function eventIdentifier(data: PushData): string | undefined {
 }
 
 // Without an identifier every event query is refreshed. keep-comment: a malformed push still redraws what it may have changed
-function forEvent(data: PushData, keys: (identifier: string) => unknown[][]): unknown[][] {
+function forEvent(data: PushData, keys: (identifier: string) => QueryKey[]): QueryKey[] {
   const identifier = eventIdentifier(data);
-  return identifier ? keys(identifier) : [["events"]];
+  return identifier ? keys(identifier) : [queryKeys.events.all];
 }
 
 function eventRoute(data: PushData, screen: "event" | "board"): string | undefined {

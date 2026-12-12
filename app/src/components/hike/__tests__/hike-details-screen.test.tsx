@@ -39,7 +39,6 @@ jest.mock("@/api/hikes", () => ({
   updateHike: (...args: unknown[]) => mockUpdateHike(...args),
   uploadHikeImage: (...args: unknown[]) => mockUploadImage(...args),
   deleteHikeImage: (...args: unknown[]) => mockDeleteImage(...args),
-  hikeRouteQueryKey: (identifier: string) => ["hike-route", identifier],
 }));
 
 jest.mock("@/utils/image/pick-images", () => ({ pickImages: (...args: unknown[]) => mockPickImages(...args) }));

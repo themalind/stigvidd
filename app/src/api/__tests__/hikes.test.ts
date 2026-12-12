@@ -22,15 +22,7 @@ jest.mock("@/services/logger", () => ({
 
 import { getUserToken } from "@/api/users";
 import { CreateHikeRequest, Hike, ShareHikeRequest, UpdateHikeRequest } from "@/data/types";
-import {
-  createHike,
-  deleteHike,
-  getAllHikesByUserId,
-  getHikeByIdentifier,
-  hikeRouteQueryKey,
-  shareHike,
-  updateHike,
-} from "../hikes";
+import { createHike, deleteHike, getAllHikesByUserId, getHikeByIdentifier, shareHike, updateHike } from "../hikes";
 
 const mockGetUserToken = getUserToken as jest.Mock;
 
@@ -121,12 +113,5 @@ describe("what each call returns", () => {
   it("deleteHike reports success", async () => {
     mockFetch(true);
     await expect(deleteHike("abc-123")).resolves.toEqual({ success: true });
-  });
-});
-
-describe("hikeRouteQueryKey", () => {
-  it("scopes the cached route to a single hike", () => {
-    expect(hikeRouteQueryKey("abc-123")).toEqual(["hike-route", "abc-123"]);
-    expect(hikeRouteQueryKey("abc-123")).not.toEqual(hikeRouteQueryKey("def-456"));
   });
 });

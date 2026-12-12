@@ -7,6 +7,7 @@
 
 import { addSolvedVote, deleteSolvedVote, deleteTrailObstacle } from "@/api/trail-obstacles";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,7 @@ export function useObstacleMutations(trailIdentifier: string) {
   const outcome = {
     onError: () => setErrorMsg(t("obstacle.updateError")),
     // keep-comment: also after a failure, which can mean the obstacle is already gone
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["obstacles", trailIdentifier] }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.obstacles.ofTrail(trailIdentifier) }),
   };
 
   const voteMutation = useMutation({ mutationFn: (identifier: string) => addSolvedVote(identifier), ...outcome });

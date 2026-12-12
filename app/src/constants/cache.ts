@@ -28,7 +28,7 @@ export const REVERSE_GEOCODE_STALE_TIME = 10 * 60 * 1000; // place name for a po
 export const MAP_AMBIENT_CACHE_MAX_BYTES = 100 * 1024 * 1024; // 100 MB, shared by the outdoor and satellite basemaps
 export const MAP_CACHE_BUILD_KEY = "@stigvidd/map_cache_build"; // AsyncStorage key: last build the cache was reset for
 
-// keep-comment: a future profile edit must invalidate ["currentUser"]
+// keep-comment: a future profile edit must invalidate queryKeys.user.current
 export const CURRENT_USER_STALE_TIME = 5 * 60 * 1000; // current user profile
 export const USER_LIST_STALE_TIME = 5 * 60 * 1000; // favorites + wishlist
 export const FRIENDS_STALE_TIME = 5 * 60 * 1000; // accepted friends list

@@ -8,8 +8,8 @@
 import { shareHike } from "@/api/hikes";
 import { reshareHike } from "@/api/shared-hikes";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { ReshareSharedHikeRequest, ShareHikeRequest } from "@/data/types";
-import { outgoingSharesQueryKey } from "@/hooks/shared-hikes/useOutgoingShares";
 import { track } from "@/services/analytics";
 import { shareFailure } from "@/utils/share/share-failure";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -43,14 +43,14 @@ export function useShareMutations() {
 
   const onShared = (details: ShareDetails) => {
     setSuccessMsg(t("hike.shared"));
-    void queryClient.invalidateQueries({ queryKey: outgoingSharesQueryKey });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.allOutgoing });
     track("hike.shared", { ...details, outcome: "success" });
   };
 
   const onFailed = (error: unknown, details: ShareDetails) => {
     const failure = shareFailure(error);
     if (failure === "recipient_unavailable") {
-      void queryClient.invalidateQueries({ queryKey: ["friends"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.friends.all });
       setErrorMsg(t("hike.recipientUnavailable"));
     } else if (failure === "not_allowed" && details.kind === "reshare") {
       setErrorMsg(t("hike.reshareNotAllowed"));

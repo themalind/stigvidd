@@ -9,6 +9,7 @@ import { getFriends, searchUsers } from "@/api/friends";
 import { userAtom } from "@/atoms/auth-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { FRIENDS_STALE_TIME, USER_SEARCH_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { BORDER_RADIUS, MAX_SHARE_RECIPIENTS, MIN_USER_SEARCH_LENGTH } from "@/constants/constants";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -71,7 +72,7 @@ export default function UserPicker({
 
   const { data: friendsRaw, isLoading } = useQuery({
     // keep-comment: same key as friendsAtom, so the picker and the friends screen share one cache entry
-    queryKey: ["friends", authUser?.id],
+    queryKey: queryKeys.friends.list(authUser?.id),
     queryFn: getFriends,
     enabled,
     staleTime: FRIENDS_STALE_TIME,
@@ -79,7 +80,7 @@ export default function UserPicker({
 
   const { data: hitsRaw, isFetching: isSearching } = useQuery({
     // keep-comment: same key as userSearchAtomFamily
-    queryKey: ["users", "search", authUser?.id, query],
+    queryKey: queryKeys.user.search(authUser?.id, query),
     queryFn: () => searchUsers(query),
     enabled: enabled && searching,
     staleTime: USER_SEARCH_STALE_TIME,

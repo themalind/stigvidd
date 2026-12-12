@@ -7,6 +7,7 @@
 
 import { getEventInvitations } from "@/api/events";
 import { REQUESTS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { atom } from "jotai";
 import { atomWithQuery } from "jotai-tanstack-query";
 import { userAtom } from "./auth-atoms";
@@ -14,7 +15,7 @@ import { userAtom } from "./auth-atoms";
 export const incomingEventInvitationsAtom = atomWithQuery((get) => {
   const user = get(userAtom);
   return {
-    queryKey: ["events", "invitations", user?.id],
+    queryKey: queryKeys.events.invitations(user?.id),
     queryFn: () => getEventInvitations(),
     enabled: !!user?.id,
     staleTime: REQUESTS_STALE_TIME,

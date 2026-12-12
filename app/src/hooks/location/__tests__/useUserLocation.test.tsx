@@ -9,7 +9,7 @@
 // reached; useUserLocation-permission.test.tsx owns that.
 
 import { START_COORDINATE_BORAS } from "@/constants/constants";
-import { USER_LOCATION_KEY, useRealUserLocation, useUserLocation } from "@/hooks/location/useUserLocation";
+import { useRealUserLocation, useUserLocation } from "@/hooks/location/useUserLocation";
 import { flushUntil, settle } from "@/test/flush";
 import { staleTimeOf } from "@/test/query";
 import { renderWithProviders } from "@/test/render";
@@ -136,7 +136,7 @@ describe("how long an answer keeps", () => {
     const harness = await renderHook();
     await harness.settled();
 
-    expect(staleTimeOf(harness.queryClient, USER_LOCATION_KEY)).toBe(600_000);
+    expect(staleTimeOf(harness.queryClient, ["userLocation"])).toBe(600_000);
   });
 
   // The fallback records only that we could not ask, so the next foreground return has to
@@ -146,7 +146,7 @@ describe("how long an answer keeps", () => {
     const harness = await renderHook();
     await harness.settled();
 
-    expect(staleTimeOf(harness.queryClient, USER_LOCATION_KEY)).toBe(0);
+    expect(staleTimeOf(harness.queryClient, ["userLocation"])).toBe(0);
   });
 });
 

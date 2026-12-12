@@ -6,7 +6,6 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { ApiError } from "@/api/core/api-error";
-import { hikeRouteQueryKey } from "@/api/hikes";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
@@ -21,6 +20,7 @@ import ShareRecipientsDialog from "@/components/shared-hike/share-recipients-dia
 import ShareRecipientsRow from "@/components/shared-hike/share-recipients-row";
 import EditHikeModal, { EditHikeFormFields } from "@/components/hike/edit-hike-modal";
 import { BORDER_RADIUS, MAX_HIKE_IMAGES, MAX_PENDING_SUBMISSIONS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import PublishHikeCard from "@/components/hike/publish-hike-card";
 import PublishHikeModal from "@/components/hike/publish-hike-modal";
 import { Hike, HikeSubmission, OutgoingSharedHike } from "@/data/types";
@@ -135,7 +135,7 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
 
   const openFollowMap = () => {
     // keep-comment: the follow screen reads the route from this key, so it paints without a second request
-    queryClient.setQueryData(hikeRouteQueryKey(hike.identifier), hike.coordinates ?? "");
+    queryClient.setQueryData(queryKeys.hikes.route(hike.identifier), hike.coordinates ?? "");
     guardedNavigate(() =>
       router.navigate({ pathname: hikeFollowRoute, params: { identifier: hike.identifier, name: hike.name } }),
     );

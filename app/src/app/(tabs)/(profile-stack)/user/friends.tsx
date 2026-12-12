@@ -17,6 +17,7 @@ import PersonRow from "@/components/friends/person-row";
 import ListSection from "@/components/layout/list-section";
 import { BLOCKS_STALE_TIME, REQUESTS_STALE_TIME } from "@/constants/cache";
 import { BORDER_RADIUS, MIN_USER_SEARCH_LENGTH, SCREEN_PADDING } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { SharedHike } from "@/data/types";
 import { useBlockMutations } from "@/hooks/friends/useBlockMutations";
 import { useFriendMutations } from "@/hooks/friends/useFriendMutations";
@@ -73,13 +74,13 @@ export default function FriendsScreen() {
   const { data: latestShares } = useSharedHikes(latestShareBySender);
 
   const outgoing = useQuery({
-    queryKey: ["friends", "outgoing"],
+    queryKey: queryKeys.friends.outgoing,
     queryFn: () => getOutgoingRequests(),
     staleTime: REQUESTS_STALE_TIME,
   });
 
   const blocked = useQuery({
-    queryKey: ["blocks"],
+    queryKey: queryKeys.user.blocks,
     queryFn: () => getBlockedUsers(),
     staleTime: BLOCKS_STALE_TIME,
   });

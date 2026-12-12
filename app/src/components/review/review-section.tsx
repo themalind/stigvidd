@@ -12,6 +12,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import ImageStrip from "@/components/media/image-strip";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { Review } from "@/data/types";
 import { useDeleteReview } from "@/hooks/review/useDeleteReview";
 import { formatDate } from "@/utils/format/format-date";
@@ -132,7 +133,7 @@ export default function ReviewSection({ reviews, onEditOwn }: ReviewProps) {
           visible
           contentType="Review"
           contentIdentifier={reportedReview.identifier}
-          invalidateQueryKey={["reviews", reportedReview.trailIdentifier]}
+          invalidateQueryKey={queryKeys.reviews.ofTrail(reportedReview.trailIdentifier)}
           onDismiss={() => setReportedReview(null)}
         />
       )}
