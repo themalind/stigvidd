@@ -12,10 +12,6 @@ beforeEach(() => {
   jest.useFakeTimers();
 });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe("useDebouncedValue", () => {
   it("starts with the first value", async () => {
     const { result } = await renderHook(() => useDebouncedValue("kype", 300));

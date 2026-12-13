@@ -11,12 +11,14 @@ import { SharedHike } from "@/data/types";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { formatDate } from "@/utils/format/format-date";
 import { Fontisto } from "@expo/vector-icons";
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Dimensions, ScrollView, StyleSheet, View } from "react-native";
+import CloseButton from "@/components/display/close-button";
 import SlimButton from "@/components/display/slim-button";
-import { Icon, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { Portal, Text, useTheme } from "react-native-paper";
 import RoutePreviewMap from "../map/route-preview-map";
 
 interface Props {
@@ -57,9 +59,7 @@ export default function IncomingSharedHikeModal({
         onDismiss={onDismiss}
         contentContainerStyle={[s.contentContainerStyle, { backgroundColor: theme.colors.surface }]}
       >
-        <Pressable style={s.closeIcon} hitSlop={12} onPress={onDismiss}>
-          <Icon size={24} source="close" color={theme.colors.onSurface} />
-        </Pressable>
+        <CloseButton style={s.closeIcon} onPress={onDismiss} />
         {isLoading || !sharedHike ? (
           <View style={s.loadingContainer}>
             {isError ? (

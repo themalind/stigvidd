@@ -5,19 +5,19 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { Achievements } from "@/data/types";
+import { getAchievements } from "@/api/achievements";
+import { Achievement, Achievements } from "@/data/types";
 import { REFETCH_ATTEMPTS, REFETCH_DELAY_MS } from "@/hooks/achievements/refetch-until-changed";
 import { achievementsQueryOptions, refetchAchievementsAfterSave } from "@/hooks/achievements/useAchievements";
+import { achievement } from "@/test/fixtures/achievement";
 import { QueryClient } from "@tanstack/react-query";
 
-const mockGetAchievements = jest.fn();
+const mockGetAchievements = jest.mocked(getAchievements);
 
-jest.mock("@/api/achievements", () => ({
-  getAchievements: (...args: unknown[]) => mockGetAchievements(...args),
-}));
+jest.mock("@/api/achievements");
 
-function badges(totalKm: number): Achievements {
-  return { achievements: [], totalKm };
+function badges(totalKm: number, ...achievements: Achievement[]): Achievements {
+  return { achievements, totalKm };
 }
 
 let queryClient: QueryClient;
@@ -29,13 +29,8 @@ async function refetchToEnd() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   jest.useFakeTimers();
   queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
-});
-
-afterEach(() => {
-  jest.useRealTimers();
 });
 
 it("asks nothing when no badges are shown", async () => {
@@ -52,6 +47,18 @@ it("fetches again until the saved hike is counted", async () => {
 
   expect(mockGetAchievements).toHaveBeenCalledTimes(2);
   expect(queryClient.getQueryData(achievementsQueryOptions.queryKey)?.totalKm).toBe(126.5);
+});
+
+it("fetches again until a badge the new km reach is unlocked", async () => {
+  const reached = achievement({ key: "distance.total.50", progress: { current: 51, target: 50 } });
+  const unlocked = achievement({ key: "distance.total.50", unlockedAt: "2026-12-12T10:00:00Z" });
+  queryClient.setQueryData(achievementsQueryOptions.queryKey, badges(48));
+  mockGetAchievements.mockResolvedValueOnce(badges(51, reached)).mockResolvedValue(badges(51, unlocked));
+
+  await refetchToEnd();
+
+  expect(mockGetAchievements).toHaveBeenCalledTimes(2);
+  expect(queryClient.getQueryData(achievementsQueryOptions.queryKey)?.achievements).toEqual([unlocked]);
 });
 
 it("gives up after a few seconds when the total does not change", async () => {

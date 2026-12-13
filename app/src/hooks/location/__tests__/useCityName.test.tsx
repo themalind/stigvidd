@@ -5,17 +5,18 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { geocodedAddress } from "@/test/location";
+import { reverseGeocodeAsync } from "expo-location";
+import { waitFor } from "@testing-library/react-native";
 import { useCityName } from "@/hooks/location/useCityName";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { staleTimeOf } from "@/test/query";
 import { renderWithProviders } from "@/test/render";
 import { UseQueryResult } from "@tanstack/react-query";
 
-const mockReverseGeocode = jest.fn();
+const mockReverseGeocode = jest.mocked(reverseGeocodeAsync);
 
-jest.mock("expo-location", () => ({
-  reverseGeocodeAsync: (...args: unknown[]) => mockReverseGeocode(...args),
-}));
+jest.mock("expo-location");
 
 type Result = UseQueryResult<string | null>;
 
@@ -29,17 +30,13 @@ async function renderHook(latitude?: number, longitude?: number) {
   return {
     ...rendered,
     query: () => query,
-    settled: () => flushUntil(() => query.isSuccess || query.isError),
+    settled: () => waitFor(() => expect(query.isSuccess || query.isError).toBeTruthy()),
   };
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 describe("looking a position up", () => {
   it("reverse-geocodes the position it was given", async () => {
-    mockReverseGeocode.mockResolvedValue([{ city: "Borås" }]);
+    mockReverseGeocode.mockResolvedValue([geocodedAddress({ city: "Borås" })]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -66,7 +63,7 @@ describe("looking a position up", () => {
 
   // Latitude 0 is a real coordinate, and a falsy check here would refuse to look it up.
   it("treats a zero coordinate as a position", async () => {
-    mockReverseGeocode.mockResolvedValue([{ city: "Null Island" }]);
+    mockReverseGeocode.mockResolvedValue([geocodedAddress({ city: "Null Island" })]);
     const harness = await renderHook(0, 0);
     await harness.settled();
 
@@ -76,7 +73,9 @@ describe("looking a position up", () => {
 
 describe("choosing a name", () => {
   it("prefers the city", async () => {
-    mockReverseGeocode.mockResolvedValue([{ city: "Borås", district: "Norrby", subregion: "Borås kommun" }]);
+    mockReverseGeocode.mockResolvedValue([
+      geocodedAddress({ city: "Borås", district: "Norrby", subregion: "Borås kommun" }),
+    ]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -84,7 +83,9 @@ describe("choosing a name", () => {
   });
 
   it("falls back to the district", async () => {
-    mockReverseGeocode.mockResolvedValue([{ city: null, district: "Norrby", subregion: "Borås kommun" }]);
+    mockReverseGeocode.mockResolvedValue([
+      geocodedAddress({ city: null, district: "Norrby", subregion: "Borås kommun" }),
+    ]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -92,7 +93,7 @@ describe("choosing a name", () => {
   });
 
   it("falls back to the subregion", async () => {
-    mockReverseGeocode.mockResolvedValue([{ city: null, district: null, subregion: "Borås kommun" }]);
+    mockReverseGeocode.mockResolvedValue([geocodedAddress({ city: null, district: null, subregion: "Borås kommun" })]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -102,7 +103,9 @@ describe("choosing a name", () => {
   // Expo does not always give the town its own field, so the second line of the formatted
   // address is the last resort — with the postcode stripped off it.
   it("digs the town out of the formatted address as a last resort", async () => {
-    mockReverseGeocode.mockResolvedValue([{ formattedAddress: "Stora Vägen 1, 501 15 Borås, Sverige" }]);
+    mockReverseGeocode.mockResolvedValue([
+      geocodedAddress({ formattedAddress: "Stora Vägen 1, 501 15 Borås, Sverige" }),
+    ]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -110,7 +113,7 @@ describe("choosing a name", () => {
   });
 
   it("reports nothing when the address has no second line", async () => {
-    mockReverseGeocode.mockResolvedValue([{ formattedAddress: "Sverige" }]);
+    mockReverseGeocode.mockResolvedValue([geocodedAddress({ formattedAddress: "Sverige" })]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -128,7 +131,7 @@ describe("choosing a name", () => {
   });
 
   it("takes the first result when the geocoder returns several", async () => {
-    mockReverseGeocode.mockResolvedValue([{ city: "Borås" }, { city: "Göteborg" }]);
+    mockReverseGeocode.mockResolvedValue([geocodedAddress({ city: "Borås" }), geocodedAddress({ city: "Göteborg" })]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -138,7 +141,7 @@ describe("choosing a name", () => {
 
 describe("caching", () => {
   it("keeps a name for ten minutes", async () => {
-    mockReverseGeocode.mockResolvedValue([{ city: "Borås" }]);
+    mockReverseGeocode.mockResolvedValue([geocodedAddress({ city: "Borås" })]);
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 

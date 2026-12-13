@@ -24,11 +24,9 @@ function sinkCapturing(sent: Sent[]) {
 }
 
 beforeEach(async () => {
-  jest.clearAllMocks();
   resetAnalytics();
   resetConsent();
   resetLogger();
-  await AsyncStorage.clear();
 });
 
 afterEach(() => {

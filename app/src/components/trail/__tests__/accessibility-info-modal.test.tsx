@@ -7,9 +7,10 @@
 
 import AccessibilityInfoModal from "@/components/trail/accessibility-info-modal";
 import { AppDefaultTheme } from "@/constants/theme";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const TITLE = "Tillgänglighet";
 const ADAPTED = "Tillgänglighetsanpassad";
@@ -25,31 +26,26 @@ function icon(name: string) {
   return screen.getByTestId(`icon-${name}`, { includeHiddenElements: true });
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 // The modal explains what the wheelchair symbol promises, so "not adapted" belongs in it too.
 it("explains both what an adapted place is and what an unadapted one is", async () => {
   await show();
 
-  expect(screen.getByText(TITLE)).toBeTruthy();
-  expect(screen.getByText(ADAPTED)).toBeTruthy();
-  expect(screen.getByText(NOT_ADAPTED)).toBeTruthy();
+  expect(screen.getByText(TITLE)).toBeOnTheScreen();
+  expect(screen.getByText(ADAPTED)).toBeOnTheScreen();
+  expect(screen.getByText(NOT_ADAPTED)).toBeOnTheScreen();
   expect(screen.getAllByTestId("accessibility-info-card")).toHaveLength(2);
 });
 
 it("stays out of sight until it is opened", async () => {
   await show(false);
 
-  expect(screen.queryByText(TITLE)).toBeNull();
+  expect(screen.queryByText(TITLE)).not.toBeOnTheScreen();
 });
 
 it("closes from the cross", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("accessibility-info-close"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng" }));
 
   expect(onDismiss).toHaveBeenCalled();
 });
@@ -58,10 +54,10 @@ it("closes from the cross", async () => {
 it("sets each description as separate paragraphs rather than one block", async () => {
   await show();
 
-  expect(screen.getByText(/^Platser som är anpassade är tillgängliga för alla/)).toBeTruthy();
-  expect(screen.getByText(/^Vad som finns på plats varierar/)).toBeTruthy();
-  expect(screen.getByText(/^En plats eller led som inte är tillgänglighetsanpassad/)).toBeTruthy();
-  expect(screen.getByText(/^I appen hittar du information om varje enskilt besöksmål/)).toBeTruthy();
+  expect(screen.getByText(/^Platser som är anpassade är tillgängliga för alla/)).toBeOnTheScreen();
+  expect(screen.getByText(/^Vad som finns på plats varierar/)).toBeOnTheScreen();
+  expect(screen.getByText(/^En plats eller led som inte är tillgänglighetsanpassad/)).toBeOnTheScreen();
+  expect(screen.getByText(/^I appen hittar du information om varje enskilt besöksmål/)).toBeOnTheScreen();
 });
 
 it("leaves no blank line, and no empty paragraph, inside a card", async () => {

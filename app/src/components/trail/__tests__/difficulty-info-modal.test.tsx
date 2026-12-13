@@ -7,11 +7,12 @@
 
 import DifficultyInfoModal from "@/components/trail/difficulty-info-modal";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { settle } from "@/test/flush";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { screen, userEvent, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 type Theme = typeof AppDefaultTheme | typeof AppDarkTheme;
 
@@ -33,44 +34,40 @@ function highlighted(theme: Theme = AppDefaultTheme) {
   return cards().filter((card) => StyleSheet.flatten(card.props.style).borderColor === theme.colors.primary);
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 describe("what the modal explains", () => {
   // Every level the import can assign, including the one it assigns when it cannot classify.
   it("describes all four levels", async () => {
     await show();
 
-    expect(screen.getByText(TITLE)).toBeTruthy();
+    expect(screen.getByText(TITLE)).toBeOnTheScreen();
     expect(cards()).toHaveLength(4);
     for (const label of ["Lätt", "Medel", "Svår", "Inte klassificerad"]) {
-      expect(screen.getByText(label)).toBeTruthy();
+      expect(screen.getByText(label)).toBeOnTheScreen();
     }
   });
 
   it("spells out what each level means on the ground", async () => {
     await show();
 
-    expect(screen.getByText(/möjligt att ta sig fram med barnvagn/)).toBeTruthy();
-    expect(screen.getByText(/mindre vägar och naturstigar/)).toBeTruthy();
-    expect(screen.getByText(/stora nivåskillnader eller branta passager/)).toBeTruthy();
-    expect(screen.getByText("Ingen officiell klassificering finns.")).toBeTruthy();
+    expect(screen.getByText(/möjligt att ta sig fram med barnvagn/)).toBeOnTheScreen();
+    expect(screen.getByText(/mindre vägar och naturstigar/)).toBeOnTheScreen();
+    expect(screen.getByText(/stora nivåskillnader eller branta passager/)).toBeOnTheScreen();
+    expect(screen.getByText("Ingen officiell klassificering finns.")).toBeOnTheScreen();
   });
 
   it("gives each level the marker used on the trail card", async () => {
     await show();
 
     const [easy, medium, hard] = cards();
-    expect(within(defined(easy, "easy card")).getByTestId("icon-circle")).toBeTruthy();
-    expect(within(defined(medium, "medium card")).getByTestId("icon-diamond")).toBeTruthy();
-    expect(within(defined(hard, "hard card")).getByTestId("icon-triangle")).toBeTruthy();
+    expect(within(defined(easy, "easy card")).getByTestId("icon-circle")).toBeOnTheScreen();
+    expect(within(defined(medium, "medium card")).getByTestId("icon-diamond")).toBeOnTheScreen();
+    expect(within(defined(hard, "hard card")).getByTestId("icon-triangle")).toBeOnTheScreen();
   });
 
   it("stays out of sight until it is opened", async () => {
     await show(2, false);
 
-    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(screen.queryByText(TITLE)).not.toBeOnTheScreen();
   });
 });
 
@@ -86,8 +83,8 @@ describe("marking the trail's own level", () => {
     const marked = highlighted();
     expect(marked).toHaveLength(1);
     const card = defined(marked[0], "marked card");
-    expect(within(card).getByText(label)).toBeTruthy();
-    expect(within(card).getByText("Den här leden")).toBeTruthy();
+    expect(within(card).getByText(label)).toBeOnTheScreen();
+    expect(within(card).getByText("Den här leden")).toBeOnTheScreen();
   });
 
   // A level the app does not know must leave every card plain rather than guess one.
@@ -95,7 +92,7 @@ describe("marking the trail's own level", () => {
     await show(9);
 
     expect(highlighted()).toHaveLength(0);
-    expect(screen.queryByText("Den här leden")).toBeNull();
+    expect(screen.queryByText("Den här leden")).not.toBeOnTheScreen();
   });
 
   it("marks nothing when there is no trail to compare with", async () => {
@@ -116,8 +113,7 @@ describe("closing it again", () => {
   it("closes from the cross", async () => {
     await show();
 
-    await fireEvent.press(screen.getByTestId("difficulty-info-close"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Stäng" }));
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
@@ -125,8 +121,7 @@ describe("closing it again", () => {
   it("closes from the Ok button", async () => {
     await show();
 
-    await fireEvent.press(screen.getByTestId("difficulty-info-ok"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ok" }));
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });

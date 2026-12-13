@@ -5,21 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { setPlatform } from "@/test/platform";
 import ScreenHeader from "@/components/layout/screen-header";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { renderWithProviders } from "@/test/render";
 import { screen, within } from "@testing-library/react-native";
-import { Platform, Text } from "react-native";
-
-const originalOS = Platform.OS;
-
-afterEach(() => {
-  Platform.OS = originalOS;
-});
+import { Text } from "react-native";
 
 describe("on iOS", () => {
   beforeEach(() => {
-    Platform.OS = "ios";
+    setPlatform("ios");
   });
 
   it("puts the back button, icon, title and actions on one row", async () => {
@@ -29,10 +24,10 @@ describe("on iOS", () => {
 
     const bar = screen.getByTestId("screen-header-bar");
     expect(bar).toHaveStyle({ flexDirection: "row" });
-    expect(within(bar).getByTestId("back-button")).toBeTruthy();
-    expect(within(bar).getByText("hjärta")).toBeTruthy();
+    expect(within(bar).getByTestId("back-button")).toBeOnTheScreen();
+    expect(within(bar).getByText("hjärta")).toBeOnTheScreen();
     expect(within(bar).getByRole("header", { name: "Mina favoriter" })).toHaveStyle({ fontSize: 17 });
-    expect(within(bar).getByText("sök")).toBeTruthy();
+    expect(within(bar).getByText("sök")).toBeOnTheScreen();
   });
 
   it("spaces the title from the back button once, by the row's gap", async () => {
@@ -51,14 +46,14 @@ describe("on iOS", () => {
   it("shows only the back button when the screen has no title of its own", async () => {
     await renderWithProviders(<ScreenHeader />);
 
-    expect(screen.getByTestId("back-button")).toBeTruthy();
-    expect(screen.queryByRole("header")).toBeNull();
+    expect(screen.getByTestId("back-button")).toBeOnTheScreen();
+    expect(screen.queryByRole("header")).not.toBeOnTheScreen();
   });
 
   it("shows a subtitle under the title", async () => {
     await renderWithProviders(<ScreenHeader title="Kvarnstigen" subtitle="Borås" subtitleIcon="map-marker" />);
 
-    expect(within(screen.getByTestId("screen-header-subtitle")).getByText("Borås")).toBeTruthy();
+    expect(within(screen.getByTestId("screen-header-subtitle")).getByText("Borås")).toBeOnTheScreen();
   });
 
   it("lets touches through where there is no button", async () => {
@@ -71,13 +66,13 @@ describe("on iOS", () => {
 
 describe("on Android", () => {
   beforeEach(() => {
-    Platform.OS = "android";
+    setPlatform("android");
   });
 
   it("shows the same title with no back button, since the phone has its own", async () => {
     await renderWithProviders(<ScreenHeader title="Tema" />);
 
-    expect(screen.queryByTestId("back-button")).toBeNull();
+    expect(screen.queryByTestId("back-button")).not.toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Tema" })).toHaveStyle({ fontSize: 17 });
   });
 

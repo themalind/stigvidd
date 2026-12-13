@@ -86,6 +86,18 @@ public class StartTimeConditionTests
     }
 
     [Fact]
+    public void AHikeThatCountsNoKm_GivesNothingForItsHourWeekSeasonOrDay()
+    {
+        var started = new DateTime(2026, 12, 24, 5, 0, 0, DateTimeKind.Utc);
+        var duplicate = new AchievementHikeFact(1, 0m, started, 0, DateOnly.FromDateTime(started), started);
+        IAchievementCondition[] conditions =
+            [Morning, new DistinctWeeksCondition(1), new AllSeasonsCondition(), new StartDayCondition(SwedishHolidays.IsChristmas)];
+
+        conditions.Should().AllSatisfy(condition => condition.Progress([duplicate]).Current.Should().Be(0));
+        conditions.Should().AllSatisfy(condition => condition.Progress([duplicate with { CountedKm = 1m }]).Current.Should().Be(1));
+    }
+
+    [Fact]
     public void Progress_CountsTheHikesInTheWindow_TowardsTheTarget()
     {
         var progress = new StartTimeCondition(new TimeOnly(4, 0), new TimeOnly(7, 0), 10)

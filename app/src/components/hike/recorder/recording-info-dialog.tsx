@@ -56,7 +56,12 @@ export default function RecordingInfoDialog({ visible, onDismiss, onStart }: Pro
         <DialogText key={index}>{line}</DialogText>
       ))}
       {onStart && (
-        <Pressable style={s.checkboxRow} onPress={() => setDontShowAgain((prev) => !prev)}>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: dontShowAgain }}
+          style={s.checkboxRow}
+          onPress={() => setDontShowAgain((prev) => !prev)}
+        >
           <Checkbox.Android
             status={dontShowAgain ? "checked" : "unchecked"}
             color={theme.colors.primary}

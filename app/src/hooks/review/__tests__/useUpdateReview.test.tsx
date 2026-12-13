@@ -5,18 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { updateReview } from "@/api/reviews";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { Review, UpdateReviewRequest } from "@/data/types";
 import { useUpdateReview } from "@/hooks/review/useUpdateReview";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockUpdateReview = jest.fn();
+const mockUpdateReview = jest.mocked(updateReview);
 
-jest.mock("@/api/reviews", () => ({
-  updateReview: (...args: unknown[]) => mockUpdateReview(...args),
-}));
+jest.mock("@/api/reviews");
 
 const TRAIL = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
 const TRAIL_QUERY = ["trail", TRAIL];
@@ -63,22 +61,15 @@ async function render() {
     onSuccess,
     run: async () => {
       await act(() => hook.mutate(REQUEST));
-      await flushUntil(() => hook.isError || hook.isSuccess);
+      await waitFor(() => expect(hook.isError || hook.isSuccess).toBeTruthy());
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
 }
 
-let consoleError: jest.SpyInstance;
-
 beforeEach(() => {
-  jest.clearAllMocks();
   mockUpdateReview.mockResolvedValue(SAVED);
-  consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
-});
-
-afterEach(() => {
-  consoleError.mockRestore();
+  jest.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("useUpdateReview", () => {

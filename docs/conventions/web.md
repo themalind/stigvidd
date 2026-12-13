@@ -42,7 +42,11 @@ Imports go one way only: shared → features → app.
 - A new page is one row in `app/pages.ts`. Links go through `config/paths.ts`.
 - Reuse before writing: `useSearchState`, `Pager`, `useConfirm`, `ToneBadge`, `useMapLibre`, `underUrl`,
   `DialogFrame` (a dialog with title, body and Close) and `MapDialog` (one with a map and the satellite toggle).
-- Tests are Vitest `*.test.ts(x)` beside the source. Mock the network (`createApiMock()`), not hooks.
+- Tests are Vitest `*.test.ts(x)` beside the source. Mock the network, not hooks:
+  `vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"))`, then `api.on(...)`. Toasts the same way with
+  `@/testing/fake-sonner`. Each test calls `const user = userEvent.setup()`.
+- Tests run in a random order, and `vitest.config.ts` resets mocks, spies, env and globals between them. A red run
+  prints its seed: `npx vitest run --sequence.seed=<seed>` repeats it.
 
 ## Checks
 

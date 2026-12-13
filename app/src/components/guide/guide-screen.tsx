@@ -45,7 +45,12 @@ function AccordionSection({ icon, title, summary, children, defaultOpen = false 
         },
       ]}
     >
-      <Pressable onPress={toggle} style={[s.accordionHeader, { backgroundColor: theme.colors.surfaceVariant }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={toggle}
+        style={[s.accordionHeader, { backgroundColor: theme.colors.surfaceVariant }]}
+      >
         <View style={s.accordionHeaderLeft}>
           <View style={[s.iconWrap, { backgroundColor: theme.colors.surfaceVariant }]}>{icon}</View>
           <View style={s.titleGroup}>
@@ -181,7 +186,7 @@ export default function GuideScreen() {
             {links.map(({ label, url }, index) => (
               <View key={url}>
                 {index > 0 && <Divider style={{ backgroundColor: theme.colors.outlineVariant }} />}
-                <Pressable style={s.linkRow} onPress={() => Linking.openURL(url)}>
+                <Pressable accessibilityRole="link" style={s.linkRow} onPress={() => Linking.openURL(url)}>
                   <View
                     style={[
                       s.linkIconBox,

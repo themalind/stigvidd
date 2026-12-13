@@ -12,12 +12,11 @@ jest.mock("@/api/core/api-config", () => ({
   BASE_URL: "http://test/api/v1",
 }));
 
-jest.mock("@/api/users", () => ({ getUserToken: jest.fn() }));
+jest.mock("@/api/users");
 
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
+import { mockFetch, sentRequest } from "@/test/fetch";
 import { getUserToken } from "@/api/users";
 import { CreateHikeRequest, Hike, ShareHikeRequest, UpdateHikeRequest } from "@/data/types";
 import {
@@ -30,15 +29,7 @@ import {
   updateHike,
 } from "../hikes";
 
-const mockGetUserToken = getUserToken as jest.Mock;
-
-function mockFetch(ok: boolean, body: unknown = {}) {
-  global.fetch = jest.fn().mockResolvedValue({
-    ok,
-    status: ok ? 200 : 500,
-    json: jest.fn().mockResolvedValue(body),
-  });
-}
+const mockGetUserToken = jest.mocked(getUserToken);
 
 const hike: Hike = {
   identifier: "abc-123",
@@ -77,48 +68,46 @@ const shareRequest: ShareHikeRequest = {
 };
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockGetUserToken.mockResolvedValue("bearer-token");
 });
 
 describe("what each call returns", () => {
   it("createHike reports success rather than a body", async () => {
-    mockFetch(true, { identifier: "abc-123" });
+    mockFetch(200, { identifier: "abc-123" });
     await expect(createHike(createRequest)).resolves.toEqual({ success: true });
   });
 
   it("getHikeByIdentifier returns the parsed hike, coordinates and all", async () => {
-    mockFetch(true, hike);
+    mockFetch(200, hike);
     await expect(getHikeByIdentifier("abc-123")).resolves.toEqual(hike);
   });
 
   it("updateHike returns the hike the server wrote, not the request", async () => {
-    mockFetch(true, { ...hike, description: "Fin runda" });
+    mockFetch(200, { ...hike, description: "Fin runda" });
     await expect(updateHike(updateRequest)).resolves.toEqual({ ...hike, description: "Fin runda" });
   });
 
   it("getAllHikesByUserId returns the list as sent", async () => {
-    mockFetch(true, [hike]);
+    mockFetch(200, [hike]);
     await expect(getAllHikesByUserId("user-1")).resolves.toEqual([hike]);
   });
 
   it("sends the client header the API copies onto its trace", async () => {
-    mockFetch(true, [hike]);
+    mockFetch(200, [hike]);
     await getAllHikesByUserId("user-1");
 
-    const init = (global.fetch as jest.Mock).mock.calls[0][1] as RequestInit;
-    expect((init.headers as Record<string, string>)["X-Stigvidd-Client"]).toMatch(
+    expect(sentRequest().headers["X-Stigvidd-Client"]).toMatch(
       /^app=[^;]*;build=[^;]*;platform=[^;]*;os=[^;]*;model=[^;]*$/,
     );
   });
 
   it("shareHike reports success", async () => {
-    mockFetch(true);
+    mockFetch(200);
     await expect(shareHike(shareRequest)).resolves.toEqual({ success: true });
   });
 
   it("deleteHike reports success", async () => {
-    mockFetch(true);
+    mockFetch(200);
     await expect(deleteHike("abc-123")).resolves.toEqual({ success: true });
   });
 });

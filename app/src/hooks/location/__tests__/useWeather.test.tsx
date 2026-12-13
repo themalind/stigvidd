@@ -5,9 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { waitFor } from "@testing-library/react-native";
 import { START_COORDINATE_BORAS } from "@/constants/constants";
 import { useWeather, WeatherData } from "@/hooks/location/useWeather";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { staleTimeOf } from "@/test/query";
 import { renderWithProviders } from "@/test/render";
 import { UseQueryResult } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ async function renderHook(latitude?: number, longitude?: number) {
   return {
     ...rendered,
     query: () => query,
-    settled: () => flushUntil(() => query.isSuccess || query.isError),
+    settled: () => waitFor(() => expect(query.isSuccess || query.isError).toBeTruthy()),
   };
 }
 
@@ -34,23 +35,13 @@ function forecast(temperature: number | null, symbol?: number) {
   };
 }
 
-function respond(...responses: { status?: number; ok?: boolean; body?: unknown; statusText?: string }[]) {
-  const fetchMock = jest.fn();
-  for (const { status = 200, ok = status < 400, body = {}, statusText = "" } of responses) {
-    fetchMock.mockResolvedValueOnce({
-      status,
-      ok,
-      statusText,
-      json: jest.fn().mockResolvedValue(body),
-    });
+function respond(...responses: { status?: number; body?: unknown; statusText?: string }[]) {
+  const fetchMock = jest.spyOn(global, "fetch");
+  for (const { status = 200, body = {}, statusText } of responses) {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(body), { status, statusText }));
   }
-  global.fetch = fetchMock;
   return fetchMock;
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 describe("asking SMHI", () => {
   it("asks for the point forecast at the given position", async () => {
@@ -58,19 +49,19 @@ describe("asking SMHI", () => {
     const harness = await renderHook(57.7209612, 12.9381634);
     await harness.settled();
 
-    expect(fetchMock.mock.calls[0][0]).toBe(
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
       "https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/12.9382/lat/57.7210/data.json",
     );
   });
 
   // SMHI's grid does not cover the whole planet, and a 404 is how it says "outside my area".
   it("falls back to Borås when the position is outside the forecast area", async () => {
-    const fetchMock = respond({ status: 404, ok: false }, { body: forecast(2) });
+    const fetchMock = respond({ status: 404 }, { body: forecast(2) });
     const harness = await renderHook(0, 0);
     await harness.settled();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][0]).toContain(
+    expect(fetchMock.mock.calls[1]?.[0]).toContain(
       `lon/${START_COORDINATE_BORAS.longitude.toFixed(4)}/lat/${START_COORDINATE_BORAS.latitude.toFixed(4)}`,
     );
     expect(harness.query().data).toEqual({ temperature: 2, symbolCode: 6 });
@@ -86,7 +77,7 @@ describe("asking SMHI", () => {
 
   // Anything but a 404 is a real failure; the banner shows nothing rather than a stale guess.
   it("fails on a server error rather than falling back", async () => {
-    respond({ status: 500, ok: false, statusText: "Internal Server Error" });
+    respond({ status: 500, statusText: "Internal Server Error" });
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -177,7 +168,7 @@ describe("reading the forecast", () => {
   });
 
   it("reports nothing when both the position and Borås come back empty", async () => {
-    respond({ status: 404, ok: false }, { status: 404, ok: false });
+    respond({ status: 404 }, { status: 404 });
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 
@@ -196,7 +187,7 @@ describe("caching", () => {
 
   // A failed forecast fails the same way every time; retrying only delays the empty banner.
   it("does not retry a failure", async () => {
-    const fetchMock = respond({ status: 500, ok: false }, { status: 500, ok: false });
+    const fetchMock = respond({ status: 500 }, { status: 500 });
     const harness = await renderHook(57.72, 12.94);
     await harness.settled();
 

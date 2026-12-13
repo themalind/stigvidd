@@ -118,7 +118,6 @@ function show() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockTracking = idle();
   mockCoverage = null;
 });
@@ -127,7 +126,7 @@ it("offers to start the walk, with no state to show yet", async () => {
   await show();
 
   expect(screen.getByTestId("recording-controls")).toHaveTextContent("Gå leden");
-  expect(screen.queryByTestId("trail-walk-header")).toBeNull();
+  expect(screen.queryByTestId("trail-walk-header")).not.toBeOnTheScreen();
 });
 
 it("starts a walk of this trail, and resumes without restarting it", async () => {
@@ -146,10 +145,10 @@ it("shows the walk's state and draws the walked parts as map positions", async (
 
   await show();
 
-  expect(screen.getByText("Gå leden · spelar in")).toBeTruthy();
-  expect(screen.getByText("37 %")).toBeTruthy();
-  expect(screen.getByText("1.50 km")).toBeTruthy();
-  expect(screen.getByText("3.00 km")).toBeTruthy();
+  expect(screen.getByText("Gå leden · spelar in")).toBeOnTheScreen();
+  expect(screen.getByText("37 %")).toBeOnTheScreen();
+  expect(screen.getByText("1.50 km")).toBeOnTheScreen();
+  expect(screen.getByText("3.00 km")).toBeOnTheScreen();
   expect(JSON.parse(screen.getByTestId("covered").props.children)).toEqual([
     [
       [12.9, 57.7],
@@ -164,7 +163,7 @@ it("warns and draws the way back while off the trail and recording", async () =>
 
   await show();
 
-  expect(screen.getByText("Du går bredvid leden")).toBeTruthy();
+  expect(screen.getByText("Du går bredvid leden")).toBeOnTheScreen();
   expect(JSON.parse(screen.getByTestId("off-route").props.children)).toEqual([
     [12.9, 57.7],
     [12.9, 57.7004],
@@ -177,20 +176,20 @@ it("says nothing about the trail's side while paused", async () => {
 
   await show();
 
-  expect(screen.getByText("Gå leden · pausad")).toBeTruthy();
-  expect(screen.queryByText("Du går bredvid leden")).toBeNull();
+  expect(screen.getByText("Gå leden · pausad")).toBeOnTheScreen();
+  expect(screen.queryByText("Du går bredvid leden")).not.toBeOnTheScreen();
   expect(screen.getByTestId("off-route")).toHaveTextContent("null");
 });
 
 it("shows no controls over another trail's walk or a plain recording", async () => {
   mockTracking = { ...walkingRya(), hike: { ...walkingRya().hike, trail: { ...RYA, identifier: "toarp" } } };
   const { rerender } = await show();
-  expect(screen.queryByTestId("recording-controls")).toBeNull();
-  expect(screen.queryByTestId("trail-walk-header")).toBeNull();
+  expect(screen.queryByTestId("recording-controls")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("trail-walk-header")).not.toBeOnTheScreen();
 
   mockTracking = { ...walkingRya(), hike: { ...walkingRya().hike, trail: undefined } };
   await rerender(<TrailWalkFollow trail={RYA} path={[]} isLoading={false} onFinished={onFinished} />);
-  expect(screen.queryByTestId("recording-controls")).toBeNull();
+  expect(screen.queryByTestId("recording-controls")).not.toBeOnTheScreen();
 });
 
 it("is finished once the walk is reset", async () => {

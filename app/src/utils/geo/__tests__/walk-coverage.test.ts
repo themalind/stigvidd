@@ -79,6 +79,21 @@ describe("measureTrailCoverage", () => {
     expect(measureTrailCoverage(trail, first.covered, []).percent).toBe(first.percent);
   });
 
+  // keep-comment: a hairpin with its legs 20 m apart, nearer than the 25 m a GPS track is allowed to be off
+  it("does not spread a stored stretch to the leg beside it", () => {
+    const west = { latitude: 57.7, longitude: 12.9 };
+    const east = { latitude: 57.7, longitude: 12.91 };
+    const north = 20 / 111_370;
+    const hairpin = new TrailPieces([
+      west,
+      east,
+      { ...east, latitude: east.latitude + north },
+      { ...west, latitude: west.latitude + north },
+    ]);
+
+    expect(measureTrailCoverage(hairpin, [[west, east]], []).percent).toBeCloseTo(49, 0);
+  });
+
   it("covers nothing of an empty trail", () => {
     expect(measureTrailCoverage(new TrailPieces([]), [], [walk("wholeLap")]).percent).toBe(0);
   });

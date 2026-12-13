@@ -119,8 +119,9 @@ public class TrailProgressService : ITrailProgressService
         }
 
         var coverage = new TrailCoverage(trailPath, _limits);
-        var percent = PercentOf(current, coverage, GeometryFingerprint.Compute(trailPath));
-        return Result.Ok(_factory.Create(percent, current.TimesCompleted, coverage.CoveredTrail(current.Covered)));
+        var fingerprint = GeometryFingerprint.Compute(trailPath);
+        var covered = CoveredOf(current, coverage, fingerprint);
+        return Result.Ok(_factory.Create(PercentOf(current, covered, coverage, fingerprint), current.TimesCompleted, covered));
     }
 
     private async Task<Result> AddToLapAsync(
@@ -158,8 +159,9 @@ public class TrailProgressService : ITrailProgressService
         int userId, int hikeId, ProgressTrail trail, TrailCoverage coverage, MultiLineString walked, string fingerprint, TrailLap current)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var before = PercentOf(current, coverage, fingerprint);
-        var covered = coverage.Merge(current.Covered, walked);
+        var earlier = CoveredOf(current, coverage, fingerprint);
+        var before = PercentOf(current, earlier, coverage, fingerprint);
+        var covered = coverage.Merge(earlier, walked);
         var percent = coverage.Percent(covered);
 
         if (percent < _limits.CompletePercent)
@@ -183,9 +185,15 @@ public class TrailProgressService : ITrailProgressService
     }
 
     // keep-comment: the stored percent while the trail line is the one it was measured on; measured again once the trail is redrawn
-    private static decimal PercentOf(TrailLap lap, TrailCoverage coverage, string trailFingerprint)
+    private static decimal PercentOf(TrailLap lap, MultiLineString covered, TrailCoverage coverage, string trailFingerprint)
     {
-        return lap.TrailFingerprint == trailFingerprint ? lap.CoveragePercent : coverage.Percent(lap.Covered);
+        return lap.TrailFingerprint == trailFingerprint ? lap.CoveragePercent : coverage.Percent(covered);
+    }
+
+    // keep-comment: the stored stretches as they are, or moved to the trail's current line once it is redrawn
+    private static MultiLineString CoveredOf(TrailLap lap, TrailCoverage coverage, string trailFingerprint)
+    {
+        return lap.Covered is { } covered && lap.TrailFingerprint == trailFingerprint ? covered : coverage.OntoThisLine(lap.Covered);
     }
 
     // keep-comment: null when the settings cannot be read

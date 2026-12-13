@@ -9,7 +9,9 @@ import TrailWalkBar from "@/components/hike/trail-walk-bar";
 import { AppDarkTheme } from "@/constants/theme";
 import { WalkedTrail } from "@/data/types";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockOpenWalkedTrail = jest.fn();
 let mockPercent: number | null = 42.9;
@@ -34,22 +36,21 @@ function show(recording = true) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockPercent = 42.9;
 });
 
 it("names the trail, the distance and the part covered, rounded down", async () => {
   await show();
 
-  expect(screen.getByText("Rya åsar")).toBeTruthy();
-  expect(screen.getByText("2.41 km")).toBeTruthy();
-  expect(screen.getByText("42 %")).toBeTruthy();
+  expect(screen.getByText("Rya åsar")).toBeOnTheScreen();
+  expect(screen.getByText("2.41 km")).toBeOnTheScreen();
+  expect(screen.getByText("42 %")).toBeOnTheScreen();
 });
 
 it("says when the walk is paused", async () => {
   await show(false);
 
-  expect(screen.getByText("Pausad · Rya åsar")).toBeTruthy();
+  expect(screen.getByText("Pausad · Rya åsar")).toBeOnTheScreen();
 });
 
 it("leaves the percent out until the trail is measured", async () => {
@@ -57,7 +58,7 @@ it("leaves the percent out until the trail is measured", async () => {
 
   await show();
 
-  expect(screen.queryByText(/%/)).toBeNull();
+  expect(screen.queryByText(/%/)).not.toBeOnTheScreen();
 });
 
 it("opens the walked trail, and says so to screen readers", async () => {
@@ -65,7 +66,7 @@ it("opens the walked trail, and says so to screen readers", async () => {
   const bar = screen.getByTestId("trail-walk-bar");
 
   expect(bar).toHaveProp("accessibilityLabel", "Öppna Gå leden på Rya åsar");
-  await fireEvent.press(bar);
+  await user.press(bar);
 
   expect(mockOpenWalkedTrail).toHaveBeenCalledWith(RYA);
 });

@@ -5,8 +5,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { setPlatform } from "@/test/platform";
 import { act, renderHook } from "@testing-library/react-native";
-import { Dimensions, Keyboard, KeyboardEvent, Platform } from "react-native";
+import { Dimensions, Keyboard, KeyboardEvent } from "react-native";
 import { useModalKeyboardLift } from "../useModalKeyboardLift";
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -18,19 +19,12 @@ const { height: WINDOW } = Dimensions.get("window");
 
 type Handler = (e: KeyboardEvent) => void;
 let handlers: Record<string, Handler>;
-const originalOS = Platform.OS;
-
 beforeEach(() => {
   handlers = {};
   jest.spyOn(Keyboard, "addListener").mockImplementation((event, handler) => {
     handlers[event] = handler;
     return { remove: jest.fn() };
   });
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
-  Platform.OS = originalOS;
 });
 
 async function emit(event: string) {
@@ -48,7 +42,7 @@ describe("useModalKeyboardLift", () => {
   });
 
   it("lifts above the keyboard on iOS and drops back when it hides", async () => {
-    Platform.OS = "ios";
+    setPlatform("ios");
     const { result } = await renderHook(() => useModalKeyboardLift(0.6));
 
     await emit("keyboardWillShow");
@@ -59,7 +53,7 @@ describe("useModalKeyboardLift", () => {
   });
 
   it("lifts on Android too, adding the navigation bar its keyboard height leaves out", async () => {
-    Platform.OS = "android";
+    setPlatform("android");
     const { result } = await renderHook(() => useModalKeyboardLift(0.6));
 
     await emit("keyboardDidShow");

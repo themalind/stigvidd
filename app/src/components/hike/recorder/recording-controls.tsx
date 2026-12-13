@@ -63,18 +63,27 @@ export default function RecordingControls({
     <>
       <View style={s.actions}>
         {isTracking ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.surface }]} onPress={onPause}>
+          <Pressable
+            accessibilityRole="button"
+            style={[s.actionButton, { backgroundColor: theme.colors.surface }]}
+            onPress={onPause}
+          >
             <Ionicons name="pause" size={28} color={theme.colors.onSurface} />
             <Text style={s.buttonText}>{t("createHike.pause")}</Text>
           </Pressable>
         ) : !hasData ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.primary }]} onPress={handleStartPress}>
+          <Pressable
+            accessibilityRole="button"
+            style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
+            onPress={handleStartPress}
+          >
             <MaterialIcons name="hiking" size={28} color={theme.colors.onPrimary} />
             <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{startLabel}</Text>
           </Pressable>
         ) : (
           <>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => setShowDeleteDialog(true)}
             >
@@ -82,13 +91,18 @@ export default function RecordingControls({
               <Text style={s.buttonText}>{t("createHike.reset")}</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
               onPress={() => setShowSaveModal(true)}
             >
               <MaterialIcons name="save" size={28} color={theme.colors.onPrimary} />
               <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("common.save")}</Text>
             </Pressable>
-            <Pressable style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]} onPress={onResume}>
+            <Pressable
+              accessibilityRole="button"
+              style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
+              onPress={onResume}
+            >
               <MaterialIcons name="play-arrow" size={28} color={theme.colors.onSurface} />
               <Text style={[s.buttonText, { color: theme.colors.onSurface }]}>{t("createHike.resume")}</Text>
             </Pressable>

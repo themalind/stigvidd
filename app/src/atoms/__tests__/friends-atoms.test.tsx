@@ -5,6 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { incomingSharedHike } from "@/test/fixtures/hike";
+import { getIncomingSharedHikes } from "@/api/shared-hikes";
+import { getFriends, getIncomingRequests, searchUsers } from "@/api/friends";
+import { waitFor } from "@testing-library/react-native";
 import { userAtom } from "@/atoms/auth-atoms";
 import {
   friendsAtom,
@@ -15,25 +19,19 @@ import {
 } from "@/atoms/friends-atoms";
 import { FRIENDS_STALE_TIME, REQUESTS_STALE_TIME } from "@/constants/cache";
 import { AuthUser } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { staleTimeOf } from "@/test/query";
 import { renderWithProviders } from "@/test/render";
 import { Atom, useAtomValue } from "jotai";
 
-const mockGetIncomingRequests = jest.fn();
-const mockGetFriends = jest.fn();
-const mockSearchUsers = jest.fn();
-const mockGetIncomingSharedHikes = jest.fn();
+const mockGetIncomingRequests = jest.mocked(getIncomingRequests);
+const mockGetFriends = jest.mocked(getFriends);
+const mockSearchUsers = jest.mocked(searchUsers);
+const mockGetIncomingSharedHikes = jest.mocked(getIncomingSharedHikes);
 
-jest.mock("@/api/friends", () => ({
-  getIncomingRequests: (...args: unknown[]) => mockGetIncomingRequests(...args),
-  getFriends: (...args: unknown[]) => mockGetFriends(...args),
-  searchUsers: (...args: unknown[]) => mockSearchUsers(...args),
-}));
+jest.mock("@/api/friends");
 
-jest.mock("@/api/shared-hikes", () => ({
-  getIncomingSharedHikes: (...args: unknown[]) => mockGetIncomingSharedHikes(...args),
-}));
+jest.mock("@/api/shared-hikes");
 
 const USER = { id: "u1" } as AuthUser;
 
@@ -56,7 +54,7 @@ async function renderQuery(queryAtom: Atom<unknown>, user: AuthUser | null = USE
   return {
     ...rendered,
     result: () => result,
-    settled: () => flushUntil(() => result.isSuccess || result.isError),
+    settled: () => waitFor(() => expect(result.isSuccess || result.isError).toBeTruthy()),
   };
 }
 
@@ -71,12 +69,15 @@ async function renderBadge(user: AuthUser | null = USER) {
   return { ...rendered, count: () => count };
 }
 
+function friendRequest(requesterIdentifier: string) {
+  return { requesterIdentifier, requesterNickName: "Alva", createdAt: "2026-10-15T10:00:00Z" };
+}
+
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockGetIncomingRequests.mockResolvedValue([{ userIdentifier: "u2" }]);
-  mockGetFriends.mockResolvedValue([{ userIdentifier: "u3" }]);
-  mockGetIncomingSharedHikes.mockResolvedValue([{ hikeIdentifier: "h1" }]);
-  mockSearchUsers.mockResolvedValue([{ userIdentifier: "u4" }]);
+  mockGetIncomingRequests.mockResolvedValue([friendRequest("u2")]);
+  mockGetFriends.mockResolvedValue([{ identifier: "u3", nickName: "Alva" }]);
+  mockGetIncomingSharedHikes.mockResolvedValue([incomingSharedHike("h1")]);
+  mockSearchUsers.mockResolvedValue([{ identifier: "u4", nickName: "Alva" }]);
 });
 
 describe("incoming friend requests", () => {
@@ -84,7 +85,7 @@ describe("incoming friend requests", () => {
     const harness = await renderQuery(incomingRequestsAtom);
     await harness.settled();
 
-    expect(harness.result().data).toEqual([{ userIdentifier: "u2" }]);
+    expect(harness.result().data).toEqual([friendRequest("u2")]);
   });
 
   it("is fresh for only a short while, so a request handled on another device soon disappears", async () => {
@@ -116,7 +117,7 @@ describe("incoming shared hikes", () => {
     const harness = await renderQuery(incomingSharedHikesAtom);
     await harness.settled();
 
-    expect(harness.result().data).toEqual([{ hikeIdentifier: "h1" }]);
+    expect(harness.result().data).toEqual([incomingSharedHike("h1")]);
   });
 
   it("asks for nothing at all while signed out", async () => {
@@ -139,7 +140,7 @@ describe("the friends list", () => {
     const harness = await renderQuery(friendsAtom);
     await harness.settled();
 
-    expect(harness.result().data).toEqual([{ userIdentifier: "u3" }]);
+    expect(harness.result().data).toEqual([{ identifier: "u3", nickName: "Alva" }]);
   });
 
   // Unlike the request lists, a friends list barely changes and keeps.
@@ -176,7 +177,7 @@ describe("searching for users", () => {
     await harness.settled();
 
     expect(mockSearchUsers).toHaveBeenCalledWith("st");
-    expect(harness.result().data).toEqual([{ userIdentifier: "u4" }]);
+    expect(harness.result().data).toEqual([{ identifier: "u4", nickName: "Alva" }]);
   });
 
   it("does not search while signed out", async () => {
@@ -197,12 +198,10 @@ describe("searching for users", () => {
 
 describe("the tab-bar badge", () => {
   it("counts both request lists together", async () => {
-    mockGetIncomingRequests.mockResolvedValue([{ userIdentifier: "u2" }, { userIdentifier: "u5" }]);
-    mockGetIncomingSharedHikes.mockResolvedValue([{ hikeIdentifier: "h1" }]);
+    mockGetIncomingRequests.mockResolvedValue([friendRequest("u2"), friendRequest("u5")]);
+    mockGetIncomingSharedHikes.mockResolvedValue([incomingSharedHike("h1")]);
     const harness = await renderBadge();
-    await flushUntil(() => harness.count() === 3);
-
-    expect(harness.count()).toBe(3);
+    await waitFor(() => expect(harness.count()).toBe(3));
   });
 
   // Before either list has landed the badge must be absent, not a zero-less guess.
@@ -223,19 +222,15 @@ describe("the tab-bar badge", () => {
 
   it("counts shared hikes even with no friend requests", async () => {
     mockGetIncomingRequests.mockResolvedValue([]);
-    mockGetIncomingSharedHikes.mockResolvedValue([{ hikeIdentifier: "h1" }, { hikeIdentifier: "h2" }]);
+    mockGetIncomingSharedHikes.mockResolvedValue([incomingSharedHike("h1"), incomingSharedHike("h2")]);
     const harness = await renderBadge();
-    await flushUntil(() => harness.count() === 2);
-
-    expect(harness.count()).toBe(2);
+    await waitFor(() => expect(harness.count()).toBe(2));
   });
 
   it("counts friend requests even with no shared hikes", async () => {
-    mockGetIncomingRequests.mockResolvedValue([{ userIdentifier: "u2" }]);
+    mockGetIncomingRequests.mockResolvedValue([friendRequest("u2")]);
     mockGetIncomingSharedHikes.mockResolvedValue([]);
     const harness = await renderBadge();
-    await flushUntil(() => harness.count() === 1);
-
-    expect(harness.count()).toBe(1);
+    await waitFor(() => expect(harness.count()).toBe(1));
   });
 });

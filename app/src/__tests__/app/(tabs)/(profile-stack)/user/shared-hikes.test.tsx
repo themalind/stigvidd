@@ -5,17 +5,20 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { SharedHike } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
+import { sharedHike } from "@/test/fixtures/hike";
+import { getIncomingSharedHike, getSharedHikes } from "@/api/shared-hikes";
+import { setPlatform } from "@/test/platform";
+import { drainTimers } from "@/test/flush";
 import { stubMeasureInWindow } from "@/test/measure";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import SharedHikesScreen from "@/app/(tabs)/(profile-stack)/user/shared-hikes";
 
-const mockGetSharedHikes = jest.fn();
-const mockGetIncoming = jest.fn();
+const user = userEvent.setup();
+
+const mockGetSharedHikes = jest.mocked(getSharedHikes);
+const mockGetIncoming = jest.mocked(getIncomingSharedHike);
 const mockAccept = jest.fn();
 const mockReject = jest.fn();
 const mockRefetchIncoming = jest.fn();
@@ -23,10 +26,7 @@ const mockNavigate = jest.fn();
 let mockIncoming: { data?: unknown[]; isPending: boolean; isError: boolean };
 let mockMutationsPending = false;
 
-jest.mock("@/api/shared-hikes", () => ({
-  getSharedHikes: () => mockGetSharedHikes(),
-  getIncomingSharedHike: (...args: unknown[]) => mockGetIncoming(...args),
-}));
+jest.mock("@/api/shared-hikes");
 
 jest.mock("@/components/auth/auth-provider", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 
@@ -58,39 +58,6 @@ jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn() },
 }));
 
-let measured: Awaited<ReturnType<typeof stubMeasureInWindow>>;
-
-// The header's sort menu and its selects have their own suites.
-beforeAll(async () => {
-  measured = await stubMeasureInWindow();
-  Platform.OS = "android";
-});
-
-afterAll(() => {
-  measured.restore();
-  Platform.OS = "ios";
-});
-
-function sharedHike(overrides: Partial<SharedHike> = {}): SharedHike {
-  return {
-    hikeIdentifier: "hike-1",
-    hikeName: "Kvällspromenad",
-    hikeLength: 4.2,
-    duration: 5_400_000,
-    coordinates: JSON.stringify([
-      { latitude: 57.72, longitude: 12.94 },
-      { latitude: 57.73, longitude: 12.95 },
-    ]),
-    createdByName: "bertil",
-    sharedByName: "bertil",
-    sharedByIdentifier: "friend-1",
-    sharedAt: "2026-05-04T18:00:00Z",
-    allowResharing: true,
-    images: [],
-    ...overrides,
-  };
-}
-
 function incoming(count: number) {
   return Array.from({ length: count }, (_, i) =>
     sharedHike({ hikeIdentifier: `in-${i}`, hikeName: `Förfrågan ${i}`, sharedByName: `vän-${i}` }),
@@ -99,12 +66,13 @@ function incoming(count: number) {
 
 async function show() {
   const rendered = await renderWithProviders(<SharedHikesScreen />);
-  await flushUntil(() => screen.queryByText("Delade promenader"));
+  await screen.findByText("Delade promenader");
   return rendered;
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
+beforeEach(async () => {
+  await stubMeasureInWindow();
+  setPlatform("android");
   mockMutationsPending = false;
   mockIncoming = { data: [], isPending: false, isError: false };
   mockGetSharedHikes.mockResolvedValue([sharedHike()]);
@@ -115,16 +83,16 @@ it("waits for both lists before drawing the page", async () => {
   mockIncoming = { data: undefined, isPending: true, isError: false };
   await renderWithProviders(<SharedHikesScreen />);
 
-  expect(screen.queryByText("Delade promenader")).toBeNull();
+  expect(screen.queryByText("Delade promenader")).not.toBeOnTheScreen();
 });
 
 it("lists a received walk with who sent it and when", async () => {
   await show();
 
-  expect(screen.getByText("Mottagna promenader")).toBeTruthy();
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.getByText("Delad av: bertil")).toBeTruthy();
-  expect(screen.getByText("2026-05-04")).toBeTruthy();
+  expect(screen.getByText("Mottagna promenader")).toBeOnTheScreen();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.getByText("Delad av: bertil")).toBeOnTheScreen();
+  expect(screen.getByText("2026-05-04")).toBeOnTheScreen();
 });
 
 it("names a sharer who deleted their account as a deleted user, in both lists", async () => {
@@ -137,47 +105,47 @@ it("names a sharer who deleted their account as a deleted user, in both lists", 
   await show();
 
   expect(screen.getAllByText("Delad av: Borttagen användare")).toHaveLength(2);
-  expect(screen.queryByText("Delad av: ")).toBeNull();
+  expect(screen.queryByText("Delad av: ")).not.toBeOnTheScreen();
 });
 
 it("says the shelf is empty rather than showing an empty card", async () => {
   mockGetSharedHikes.mockResolvedValue([]);
   await show();
 
-  expect(screen.getByText("Inga delade promenader här än")).toBeTruthy();
-  expect(screen.queryByText("Mottagna promenader")).toBeNull();
+  expect(screen.getByText("Inga delade promenader här än")).toBeOnTheScreen();
+  expect(screen.queryByText("Mottagna promenader")).not.toBeOnTheScreen();
 });
 
 it("hides the search and filter controls while nothing is received", async () => {
   mockGetSharedHikes.mockResolvedValue([]);
   await show();
 
-  expect(screen.queryByTestId("icon-search")).toBeNull();
-  expect(screen.queryByTestId("icon-filter-list")).toBeNull();
+  expect(screen.queryByTestId("icon-search")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("icon-filter-list")).not.toBeOnTheScreen();
 });
 
 // Two different empty states again: nothing received, and a search that matched nothing.
 it("tells an empty shelf apart from a search that matched nothing", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("icon-search"));
-  await fireEvent.changeText(screen.getByPlaceholderText("Sök bland promenader..."), "finns inte");
+  await user.press(screen.getByRole("button", { name: "Sök" }));
+  await user.type(screen.getByPlaceholderText("Sök bland promenader..."), "finns inte");
 
-  expect(screen.getByText("Inga promenader hittades")).toBeTruthy();
-  expect(screen.queryByText("Inga delade promenader här än")).toBeNull();
+  expect(screen.getByText("Inga promenader hittades")).toBeOnTheScreen();
+  expect(screen.queryByText("Inga delade promenader här än")).not.toBeOnTheScreen();
 });
 
 it("keeps the invitations out of the way until there are some", async () => {
   const { unmount } = await show();
-  expect(screen.queryByText(/Inkommande/)).toBeNull();
+  expect(screen.queryByText(/Inkommande/)).not.toBeOnTheScreen();
   await unmount();
 
   mockIncoming = { data: incoming(2), isPending: false, isError: false };
   await show();
 
-  expect(screen.getByText("Inkommande (2)")).toBeTruthy();
-  expect(screen.getByText("Förfrågan 0")).toBeTruthy();
-  expect(screen.getByText("Delad av: vän-1")).toBeTruthy();
+  expect(screen.getByText("Inkommande (2)")).toBeOnTheScreen();
+  expect(screen.getByText("Förfrågan 0")).toBeOnTheScreen();
+  expect(screen.getByText("Delad av: vän-1")).toBeOnTheScreen();
 });
 
 // The invitation list is a preview: five rows, then a button for the rest.
@@ -185,24 +153,24 @@ it("caps the invitation preview and expands on request", async () => {
   mockIncoming = { data: incoming(7), isPending: false, isError: false };
   await show();
 
-  expect(screen.getByText("Förfrågan 4")).toBeTruthy();
-  expect(screen.queryByText("Förfrågan 5")).toBeNull();
+  expect(screen.getByText("Förfrågan 4")).toBeOnTheScreen();
+  expect(screen.queryByText("Förfrågan 5")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Visa alla (7)"));
-  expect(screen.getByText("Förfrågan 6")).toBeTruthy();
+  await user.press(screen.getByText("Visa alla (7)"));
+  expect(screen.getByText("Förfrågan 6")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Visa färre"));
-  expect(screen.queryByText("Förfrågan 5")).toBeNull();
+  await user.press(screen.getByText("Visa färre"));
+  expect(screen.queryByText("Förfrågan 5")).not.toBeOnTheScreen();
 });
 
 it("accepts and rejects the invitation the button belongs to", async () => {
   mockIncoming = { data: incoming(2), isPending: false, isError: false };
   await show();
 
-  await fireEvent.press(defined(screen.getAllByLabelText("Acceptera")[1], "second Acceptera"));
+  await user.press(defined(screen.getAllByLabelText("Acceptera")[1], "second Acceptera"));
   expect(mockAccept).toHaveBeenCalledWith("in-1");
 
-  await fireEvent.press(defined(screen.getAllByLabelText("Avvisa")[0], "Avvisa"));
+  await user.press(defined(screen.getAllByLabelText("Avvisa")[0], "Avvisa"));
   expect(mockReject).toHaveBeenCalledWith("in-0");
 });
 
@@ -212,8 +180,8 @@ it("takes no second answer while one is in flight", async () => {
   mockMutationsPending = true;
   await show();
 
-  await fireEvent.press(defined(screen.getAllByLabelText("Acceptera")[0], "Acceptera"));
-  await fireEvent.press(defined(screen.getAllByLabelText("Avvisa")[0], "Avvisa"));
+  await user.press(defined(screen.getAllByLabelText("Acceptera")[0], "Acceptera"));
+  await user.press(defined(screen.getAllByLabelText("Avvisa")[0], "Avvisa"));
 
   expect(mockAccept).not.toHaveBeenCalled();
   expect(mockReject).not.toHaveBeenCalled();
@@ -224,71 +192,68 @@ it("opens an invitation for inspection, and answers from inside it", async () =>
   mockIncoming = { data: incoming(2), isPending: false, isError: false };
   await show();
 
-  await fireEvent.press(screen.getByText("Förfrågan 1"));
-  await flushUntil(() => screen.queryByText("Acceptera"));
-
-  expect(screen.getByText("Acceptera")).toBeTruthy();
+  await user.press(screen.getByText("Förfrågan 1"));
+  expect(await screen.findByText("Acceptera")).toBeOnTheScreen();
   expect(mockGetIncoming).toHaveBeenCalledWith("in-1");
 
-  await fireEvent.press(screen.getByText("Acceptera"));
+  await user.press(screen.getByText("Acceptera"));
   expect(mockAccept).toHaveBeenCalledWith("in-1");
-  expect(screen.queryByText("Avvisa")).toBeNull();
+  expect(screen.queryByText("Avvisa")).not.toBeOnTheScreen();
 });
 
 it("opens a received walk as its own screen, without asking for a decision", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("Kvällspromenad"));
-  await settle();
+  await user.press(screen.getByText("Kvällspromenad"));
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(profile-stack)/shared-hike/[identifier]",
     params: { identifier: "hike-1" },
   });
-  expect(screen.queryByText("Acceptera")).toBeNull();
+  expect(screen.queryByText("Acceptera")).not.toBeOnTheScreen();
 });
 
 it("loads the shared walks again when the user retries after a failure", async () => {
   mockGetSharedHikes.mockRejectedValueOnce(new Error("nätverket"));
   await renderWithProviders(<SharedHikesScreen />);
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
-  await fireEvent.press(screen.getByText("Försök igen"));
-  await flushUntil(() => screen.queryByText("Kvällspromenad"));
+  await user.press(screen.getByText("Försök igen"));
+  await screen.findByText("Kvällspromenad");
 
   expect(mockGetSharedHikes).toHaveBeenCalledTimes(2);
 });
 
 it("keeps the way back on the error screen on iOS, the platform that draws one", async () => {
-  Platform.OS = "ios";
+  setPlatform("ios");
   mockGetSharedHikes.mockRejectedValueOnce(new Error("nätverket"));
   await renderWithProviders(<SharedHikesScreen />);
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
-  expect(screen.getByTestId("back-button")).toBeTruthy();
-  Platform.OS = "android";
+  expect(screen.getByTestId("back-button")).toBeOnTheScreen();
+  setPlatform("android");
 });
 
 it("offers a retry when the invitations could not be fetched", async () => {
   mockIncoming = { data: undefined, isPending: false, isError: true };
   await show();
 
-  expect(screen.getByText("Kunde inte hämta förfrågningar")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Försök igen"));
+  expect(screen.getByText("Kunde inte hämta förfrågningar")).toBeOnTheScreen();
+  await user.press(screen.getByText("Försök igen"));
 
   expect(mockRefetchIncoming).toHaveBeenCalledTimes(1);
 });
 
 it("keeps the shared walks on screen when a later refetch fails", async () => {
   const { queryClient } = await show();
-  await flushUntil(() => screen.queryByText("Kvällspromenad"));
+  await screen.findByText("Kvällspromenad");
   mockGetSharedHikes.mockRejectedValue(new TypeError("Network request failed"));
   await act(async () => {
     await queryClient.refetchQueries();
   });
   // Gives an error screen every tick it would need to replace the content. keep-comment: react-query notifies on a timer
-  await flushUntil(() => screen.queryByText("Försök igen") ?? screen.queryByText("Något gick fel"));
+  await drainTimers();
 
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.queryByText("Något gick fel")).toBeNull();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Något gick fel")).not.toBeOnTheScreen();
 });

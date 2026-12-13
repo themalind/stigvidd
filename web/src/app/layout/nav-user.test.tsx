@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { stubMatchMedia } from "@/testing/match-media";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { paths } from "@/config/paths";
 import { AuthContext, type AuthContextValue } from "@/features/auth/context/auth-context";
@@ -13,20 +14,8 @@ import { NavUser } from "./nav-user";
 const logout = vi.fn<AuthContextValue["logout"]>();
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn((query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  );
-  logout.mockReset().mockResolvedValue(undefined);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
+  stubMatchMedia();
+  logout.mockResolvedValue(undefined);
 });
 
 function show(auth: Partial<AuthContextValue>) {
@@ -72,10 +61,11 @@ it("falls back to the sign-in email when the Stigvidd profile has not loaded", (
 });
 
 it("logs out and goes to the login page", async () => {
+  const user = userEvent.setup();
   show({ stigviddUser: STIGVIDD_USER });
 
-  await userEvent.click(screen.getByRole("button", { name: /stigfinnare/ }));
-  await userEvent.click(await screen.findByRole("menuitem", { name: "Log out" }));
+  await user.click(screen.getByRole("button", { name: /stigfinnare/ }));
+  await user.click(await screen.findByRole("menuitem", { name: "Log out" }));
 
   expect(logout).toHaveBeenCalledTimes(1);
   expect(await screen.findByText("Login page")).toBeInTheDocument();

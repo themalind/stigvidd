@@ -104,6 +104,12 @@ public class TrailProgressRepository : ITrailProgressRepository
         try
         {
             using var context = await _context.CreateDbContextAsync(ctoken);
+            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+
+            if (!await AchievementData.LockEnabledAsync(context, update.UserId, ctoken))
+            {
+                return RepositoryResult.Success();
+            }
 
             if (update.ExpectedVersion is int expected)
             {
@@ -129,6 +135,7 @@ public class TrailProgressRepository : ITrailProgressRepository
             }
 
             await context.SaveChangesAsync(ctoken);
+            await transaction.CommitAsync(ctoken);
             return RepositoryResult.Success();
         }
         catch (DbUpdateConcurrencyException)

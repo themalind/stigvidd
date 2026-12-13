@@ -160,10 +160,6 @@ describe("customFetch", () => {
   });
 
   describe("logging a failed request", () => {
-    beforeEach(() => {
-      Object.values(logger).forEach((log) => log.mockClear());
-    });
-
     it("logs a refusal as a warning, with the path but never the query string or the token", async () => {
       vi.mocked(fetch).mockResolvedValue(reply('"Not yours"', 403));
 

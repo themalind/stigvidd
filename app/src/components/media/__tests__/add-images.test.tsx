@@ -5,26 +5,25 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { mediaPermission, pickedAssets } from "@/test/image-picker";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import AddImages from "@/components/media/add-images";
 import type { FormImage } from "@/utils/image/form-images";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { resizeImage } from "@/utils/image/resize-image";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 
-// keep-comment: the picker dialog and the resizer are the platform's; the component owns what it does with their answers
-jest.mock("expo-image-picker", () => ({
-  requestMediaLibraryPermissionsAsync: jest.fn(),
-  launchImageLibraryAsync: jest.fn(),
-}));
-jest.mock("@/utils/image/resize-image", () => ({ resizeImage: jest.fn() }));
+const user = userEvent.setup();
 
-const requestPermission = ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock;
-const launchLibrary = ImagePicker.launchImageLibraryAsync as jest.Mock;
-const resize = resizeImage as jest.Mock;
+// keep-comment: the picker dialog and the resizer are the platform's; the component owns what it does with their answers
+jest.mock("expo-image-picker");
+jest.mock("@/utils/image/resize-image");
+
+const requestPermission = jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync);
+const launchLibrary = jest.mocked(ImagePicker.launchImageLibraryAsync);
+const resize = jest.mocked(resizeImage);
 
 const onChange = jest.fn();
 
@@ -45,25 +44,23 @@ function Form() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  requestPermission.mockResolvedValue({ granted: true });
+  requestPermission.mockResolvedValue(mediaPermission(true));
   resize.mockImplementation(async (uri: string) => uri);
 });
 
 async function pressAdd() {
-  await fireEvent.press(screen.queryByTestId("image-strip-add") ?? screen.getByTestId("image-strip-empty"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: /^Lägg till/ }));
 }
 
 it("shows the hint it is given", async () => {
   await renderWithProviders(<Form />);
 
-  expect(screen.getByText("Lägg till två")).toBeTruthy();
+  expect(screen.getByText("Lägg till två")).toBeOnTheScreen();
 });
 
 it("lets the library pick no more than the max it is given", async () => {
   await renderWithProviders(<Form />);
-  launchLibrary.mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///dcim/ett.jpg" }] });
+  launchLibrary.mockResolvedValueOnce(pickedAssets({ uri: "file:///dcim/ett.jpg" }));
 
   await pressAdd();
 
@@ -73,14 +70,11 @@ it("lets the library pick no more than the max it is given", async () => {
 
 it("stops offering the picker at the max it is given", async () => {
   await renderWithProviders(<Form />);
-  launchLibrary.mockResolvedValueOnce({
-    canceled: false,
-    assets: [{ uri: "file:///dcim/ett.jpg" }, { uri: "file:///dcim/tva.jpg" }],
-  });
+  launchLibrary.mockResolvedValueOnce(pickedAssets({ uri: "file:///dcim/ett.jpg" }, { uri: "file:///dcim/tva.jpg" }));
 
   await pressAdd();
 
-  expect(screen.queryByTestId("image-strip-add")).toBeNull();
+  expect(screen.queryByTestId("image-strip-add")).not.toBeOnTheScreen();
   expect(screen.getByTestId("image-strip-count")).toHaveTextContent("2/2");
 });
 

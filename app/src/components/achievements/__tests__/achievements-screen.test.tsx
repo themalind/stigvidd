@@ -5,11 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { track } from "@/services/analytics";
+import { drainTimers } from "@/test/flush";
 import { Achievement } from "@/data/types";
-import { flushUntil, flushUntilGone } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import AchievementsScreen from "../achievements-screen";
+
+const user = userEvent.setup();
 
 const mockGetAchievements = jest.fn();
 const mockSetEnabled = jest.fn();
@@ -36,8 +39,8 @@ jest.mock("expo-router", () => ({
 
 jest.mock("@/components/layout/back-button", () => () => null);
 
-const mockTrack = jest.fn();
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
 
 function milestone(km: number): Achievement {
   return {
@@ -55,18 +58,17 @@ function milestone(km: number): Achievement {
 async function show() {
   mockGetAchievements.mockResolvedValue({ achievements: [100, 150].map(milestone), totalKm: 127.4 });
   await renderWithProviders(<AchievementsScreen />);
-  await flushUntil(() => screen.queryByTestId("own-trail-full"));
+  await screen.findByTestId("own-trail-full");
 }
 
 async function turnOff() {
   mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
-  await fireEvent.press(screen.getByTestId("achievements-turn-off"));
-  await fireEvent.press(screen.getByTestId("achievements-off-dialog-turn-off"));
-  await flushUntil(() => mockBack.mock.calls.length + mockReplace.mock.calls.length > 0);
+  await user.press(screen.getByRole("button", { name: "Stäng av" }));
+  await user.press(within(screen.getByTestId("achievements-off-dialog")).getByRole("button", { name: "Stäng av" }));
+  await waitFor(() => expect(mockBack.mock.calls.length + mockReplace.mock.calls.length).toBeGreaterThan(0));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockCanGoBack = true;
 });
 
@@ -74,7 +76,7 @@ it("shows the total and the full trail", async () => {
   await show();
 
   expect(screen.getByTestId("own-trail-total")).toHaveTextContent("127");
-  expect(screen.getByText("km gått · 23 km till nästa")).toBeTruthy();
+  expect(screen.getByText("km gått · 23 km till nästa")).toBeOnTheScreen();
 });
 
 it("counts the page as opened once, when there is something to show", async () => {
@@ -88,7 +90,7 @@ it("counts the page as opened once, when there is something to show", async () =
 it("counts no opening when the badges cannot be read", async () => {
   mockGetAchievements.mockRejectedValue(new Error("nere"));
   await renderWithProviders(<AchievementsScreen />);
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
   expect(mockTrack).not.toHaveBeenCalledWith("achievements.page_opened", {});
 });
@@ -106,9 +108,9 @@ it("keeps showing the trail while it goes back after turning off", async () => {
   await show();
 
   await turnOff();
-  await flushUntilGone(() => screen.queryByTestId("own-trail-full"));
+  await drainTimers();
 
-  expect(screen.getByTestId("own-trail-full")).toBeTruthy();
+  expect(screen.getByTestId("own-trail-full")).toBeOnTheScreen();
 });
 
 it("opens the profile when there is nothing to go back to", async () => {
@@ -123,7 +125,7 @@ it("opens the profile when there is nothing to go back to", async () => {
 it("shows an error with a retry when the badges cannot be read", async () => {
   mockGetAchievements.mockRejectedValue(new Error("nere"));
   await renderWithProviders(<AchievementsScreen />);
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
-  expect(screen.queryByTestId("own-trail-full")).toBeNull();
+  expect(screen.queryByTestId("own-trail-full")).not.toBeOnTheScreen();
 });

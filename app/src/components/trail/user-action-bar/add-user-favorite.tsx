@@ -57,7 +57,13 @@ export default function AddToUserFavorite({ trailIdentifier }: Props) {
 
   return (
     <View style={s.container}>
-      <Pressable style={s.pressable} onPress={handlePress} disabled={isPending}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: isInFavorites }}
+        style={s.pressable}
+        onPress={handlePress}
+        disabled={isPending}
+      >
         <MaterialIcons name={isInFavorites ? "favorite" : "favorite-border"} size={30} color={theme.colors.onSurface} />
         <Text style={[s.text, { color: theme.colors.onSurface }]}>{t("userActions.favorite")}</Text>
       </Pressable>

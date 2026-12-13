@@ -18,7 +18,6 @@ function sentBody(): FormData {
 }
 
 beforeEach(() => {
-  customFetch.mockReset();
   customFetch.mockResolvedValue([]);
 });
 

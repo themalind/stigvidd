@@ -125,6 +125,7 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
                     onChangeText={onChange}
                     value={value}
                     label={t("auth.email")}
+                    accessibilityLabel={t("auth.email")}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"
@@ -194,7 +195,7 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
                   {loginError}
                 </Text>
               ) : null}
-              <Pressable hitSlop={12} onPress={() => setVisible(true)}>
+              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setVisible(true)}>
                 <Text style={[s.linkText, { color: theme.colors.onSurface }]}>
                   {t("auth.forgotPassword")} <Text style={{ color: theme.colors.tertiary }}>{t("auth.resetHere")}</Text>
                 </Text>

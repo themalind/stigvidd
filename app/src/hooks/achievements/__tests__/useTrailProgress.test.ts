@@ -5,20 +5,20 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trailProgress } from "@/test/fixtures/achievement";
+import { getTrailProgress } from "@/api/achievements";
 import { TrailProgress } from "@/data/types";
 import { REFETCH_ATTEMPTS, REFETCH_DELAY_MS } from "@/hooks/achievements/refetch-until-changed";
 import { refetchTrailProgressAfterSave, trailProgressQueryOptions } from "@/hooks/achievements/useTrailProgress";
 import { logger } from "@/services/logger";
 import { QueryClient } from "@tanstack/react-query";
 
-const mockGetProgress = jest.fn();
+const mockGetProgress = jest.mocked(getTrailProgress);
 
-jest.mock("@/api/achievements", () => ({
-  getTrailProgress: (...args: unknown[]) => mockGetProgress(...args),
-}));
+jest.mock("@/api/achievements");
 
-function progress(coveragePercent: number, timesCompleted = 0): TrailProgress {
-  return { coveragePercent, timesCompleted, coveredParts: [] };
+function progress(coveragePercent: number, timesCompleted = 0) {
+  return trailProgress({ coveragePercent, timesCompleted });
 }
 
 let queryClient: QueryClient;
@@ -34,15 +34,12 @@ async function refetchToEnd() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   jest.useFakeTimers();
   queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
 });
 
 afterEach(() => {
   queryClient.clear();
-  jest.useRealTimers();
-  jest.restoreAllMocks();
 });
 
 it("fetches until the server has added the saved walk", async () => {

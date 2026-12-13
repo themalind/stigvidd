@@ -12,6 +12,7 @@ import { TrailImage } from "@/data/types";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { Image } from "expo-image";
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   FlatList,
   LayoutChangeEvent,
@@ -42,6 +43,7 @@ export default function ImageGallery({ images }: GalleryProps) {
   const pagerRef = useRef<FlatList<TrailImage>>(null);
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const theme = useTheme();
+  const { t } = useTranslation();
   const isOnline = useIsOnline();
 
   // expo-image never retries a failed load, so a failed URL is remounted under a new key. keep-comment: hidden library behaviour
@@ -123,6 +125,7 @@ export default function ImageGallery({ images }: GalleryProps) {
           <Pressable
             testID={`gallery-page-button-${pageIndex}`}
             accessibilityRole="imagebutton"
+            accessibilityLabel={t("images.openImage", { index: pageIndex + 1, count: images.length })}
             onPress={() => setViewerOpen(true)}
             style={{ width }}
           >
@@ -154,6 +157,7 @@ export default function ImageGallery({ images }: GalleryProps) {
                 key={image.identifier}
                 testID={`gallery-thumb-button-${thumbIndex}`}
                 accessibilityRole="button"
+                accessibilityLabel={t("images.imageNumber", { index: thumbIndex + 1, count: images.length })}
                 accessibilityState={{ selected: active }}
                 onPress={() => handleThumbPress(thumbIndex)}
               >

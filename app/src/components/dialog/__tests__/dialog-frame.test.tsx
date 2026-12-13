@@ -9,10 +9,11 @@ import DialogFrame, { DialogAction } from "@/components/dialog/dialog-frame";
 import { SCRIM_COLOR } from "@/components/dialog/modal-scrim";
 import { DIALOG_BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Text } from "react-native";
+
+const user = userEvent.setup();
 
 const onDismiss = jest.fn();
 const onConfirm = jest.fn();
@@ -37,24 +38,20 @@ function icon(name: string) {
   return screen.getByTestId(`icon-${name}`, { includeHiddenElements: true });
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 it("shows its title, its body and its buttons", async () => {
   await show();
 
-  expect(screen.getByText("Ta bort promenad")).toBeTruthy();
-  expect(screen.getByText("Vill du ta bort promenaden?")).toBeTruthy();
-  expect(screen.getByText("Ta bort")).toBeTruthy();
-  expect(screen.getByText("Avbryt")).toBeTruthy();
+  expect(screen.getByText("Ta bort promenad")).toBeOnTheScreen();
+  expect(screen.getByText("Vill du ta bort promenaden?")).toBeOnTheScreen();
+  expect(screen.getByText("Ta bort")).toBeOnTheScreen();
+  expect(screen.getByText("Avbryt")).toBeOnTheScreen();
 });
 
 it("renders nothing, and dims nothing, while it is hidden", async () => {
   await show({ visible: false });
 
-  expect(screen.queryByText("Ta bort promenad")).toBeNull();
-  expect(screen.queryByTestId("modal-scrim", { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByText("Ta bort promenad")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("modal-scrim", { includeHiddenElements: true })).not.toBeOnTheScreen();
 });
 
 it("dims the screen behind it like the app's other modals", async () => {
@@ -94,15 +91,14 @@ it("turns the icon red for a destructive dialog", async () => {
 
 it("offers a close cross only when asked to", async () => {
   const { rerender } = await show();
-  expect(screen.queryByTestId("dialog-close")).toBeNull();
+  expect(screen.queryByTestId("dialog-close")).not.toBeOnTheScreen();
 
   await rerender(
     <DialogFrame visible onDismiss={onDismiss} title="Info" showClose actions={[]}>
       <Text>Text</Text>
     </DialogFrame>,
   );
-  await fireEvent.press(screen.getByTestId("dialog-close"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng" }));
 
   expect(onDismiss).toHaveBeenCalledTimes(1);
   expect(screen.getByTestId("dialog-close").props.accessibilityLabel).toBe("Stäng");
@@ -111,11 +107,11 @@ it("offers a close cross only when asked to", async () => {
 it("calls back the button that was pressed", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("confirm"));
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
   expect(onConfirm).toHaveBeenCalledTimes(1);
   expect(onDismiss).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId("cancel"));
+  await user.press(screen.getByRole("button", { name: "Avbryt" }));
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 
@@ -152,8 +148,7 @@ it("writes a dangerText button in the error colour, without a fill", async () =>
 it("closes on a tap outside", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("dialog-backdrop"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng rutan" }));
 
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
@@ -161,8 +156,7 @@ it("closes on a tap outside", async () => {
 it("stays put on a tap outside when it needs an explicit answer", async () => {
   await show({ dismissable: false });
 
-  await fireEvent.press(screen.getByTestId("dialog-backdrop"));
-  await settle();
+  await user.press(screen.getByTestId("dialog-backdrop"));
 
   expect(onDismiss).not.toHaveBeenCalled();
 });

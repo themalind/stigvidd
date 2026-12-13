@@ -5,24 +5,19 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
+import { page } from "@/test/page";
 import { TrailStack } from "@/data/types";
 import { openRouteBeneath } from "@/services/open-route-beneath";
 import { walkedTrailRoutes } from "@/utils/trail/trail-routes";
 import { Stack, Tabs, router } from "expo-router";
 import { act, renderRouter, type RenderRouterResult } from "expo-router/testing-library";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
 import * as homeLayout from "@/app/(tabs)/(home)/_layout";
 import * as mapLayout from "@/app/(tabs)/(map)/_layout";
 import * as trailsLayout from "@/app/(tabs)/trails/_layout";
 import * as profileLayout from "@/app/(tabs)/(profile-stack)/_layout";
 import * as eventsLayout from "@/app/(tabs)/events/_layout";
-
-function page(label: string) {
-  return function Page() {
-    return <Text>{label}</Text>;
-  };
-}
 
 function PlainStack() {
   return <Stack screenOptions={{ headerShown: false }} />;
@@ -80,7 +75,7 @@ async function renderApp(onReady?: () => void) {
   await act(async () => {
     finishStartup();
   });
-  await act(async () => {});
+  await settle();
   return app;
 }
 
@@ -102,7 +97,7 @@ async function tapBar(stack: TrailStack) {
   actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
   await openWalk(stack);
   actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
-  await act(async () => {});
+  await settle();
 }
 
 type NavigationLevel = {

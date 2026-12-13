@@ -36,6 +36,7 @@ export default function AreaTrailSection({ trails, trailRoute }: AreaTrailSectio
           <Pressable
             key={trail.identifier}
             testID={`area-trail-${trail.identifier}`}
+            accessibilityRole="button"
             onPress={() =>
               guardedNavigate(() =>
                 router.navigate({

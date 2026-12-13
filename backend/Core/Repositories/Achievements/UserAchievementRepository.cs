@@ -72,16 +72,7 @@ public class UserAchievementRepository : IUserAchievementRepository
 
         try
         {
-            try
-            {
-                await AddMissingAsync(userId, unlocked, ctoken);
-            }
-            catch (DbUpdateException)
-            {
-                // keep-comment: another run added some of them between the read and the save; the second pass skips those
-                await AddMissingAsync(userId, unlocked, ctoken);
-            }
-
+            await AddMissingAsync(userId, unlocked, ctoken);
             return RepositoryResult.Success();
         }
         catch (Exception ex)
@@ -113,6 +104,13 @@ public class UserAchievementRepository : IUserAchievementRepository
     private async Task AddMissingAsync(int userId, IReadOnlyCollection<UserAchievement> unlocked, CancellationToken ctoken)
     {
         using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+
+        // keep-comment: the lock also makes two runs for one user take turns, so the read below sees what the other added
+        if (!await AchievementData.LockEnabledAsync(context, userId, ctoken))
+        {
+            return;
+        }
 
         var keys = unlocked.Select(a => a.Key).ToList();
         var existing = await context.UserAchievements
@@ -132,5 +130,6 @@ public class UserAchievementRepository : IUserAchievementRepository
             }));
 
         await context.SaveChangesAsync(ctoken);
+        await transaction.CommitAsync(ctoken);
     }
 }

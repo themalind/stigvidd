@@ -36,7 +36,6 @@ export function createApiMock() {
     reset() {
       handlers.clear();
       calls.length = 0;
-      customFetch.mockClear();
     },
   };
 }

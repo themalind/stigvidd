@@ -7,6 +7,8 @@
 
 import FormTextField from "@/components/form/form-text-field";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
+import Modal from "@/components/dialog/modal";
+import CloseButton from "@/components/display/close-button";
 import SlimButton from "@/components/display/slim-button";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { Hike } from "@/data/types";
@@ -14,8 +16,8 @@ import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Divider, Icon, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { StyleSheet, View } from "react-native";
+import { Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 // keep-comment: limits mirror UpdateHikeRequestValidator; the name rules match the save form
@@ -68,14 +70,7 @@ export default function EditHikeModal({ hike, onDismiss, onSave, isPending }: Pr
             <Text variant="titleMedium" style={[s.title, { color: theme.colors.onSurface }]}>
               {t("hike.editTitle")}
             </Text>
-            <Pressable
-              hitSlop={12}
-              onPress={onDismiss}
-              accessibilityRole="button"
-              accessibilityLabel={t("common.close")}
-            >
-              <Icon size={24} source="close" color={theme.colors.onSurface} />
-            </Pressable>
+            <CloseButton onPress={onDismiss} />
           </View>
           <Divider />
           <ModalFormScrollView style={s.scroll} contentContainerStyle={s.formContent}>

@@ -5,9 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-jest.mock("@/services/logger", () => ({
-  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
 import EnvironmentBadge from "@/components/status/environment-badge";
 import { AppDefaultTheme } from "@/constants/theme";
@@ -20,20 +18,16 @@ function show(environment: AppEnvironment) {
   return renderWithProviders(<EnvironmentBadge environment={environment} />, { theme: AppDefaultTheme });
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 it("shows nothing in production", async () => {
   await show("production");
 
-  expect(screen.queryByTestId("environment-badge")).toBeNull();
+  expect(screen.queryByTestId("environment-badge")).not.toBeOnTheScreen();
 });
 
 it("shows nothing when the environment is unknown", async () => {
   await show("unknown");
 
-  expect(screen.queryByTestId("environment-badge")).toBeNull();
+  expect(screen.queryByTestId("environment-badge")).not.toBeOnTheScreen();
 });
 
 it("marks a staging build", async () => {

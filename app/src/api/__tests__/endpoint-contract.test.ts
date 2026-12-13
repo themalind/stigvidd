@@ -13,13 +13,12 @@ jest.mock("@/api/core/api-config", () => ({
   BASE_URL: "http://test/api/v1",
 }));
 
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
 // keep-comment: the single source of every bearer token; mocking it rather than @/api/users keeps users.ts under test
-jest.mock("@/services/keycloak-auth", () => ({ getValidAccessToken: jest.fn() }));
+jest.mock("@/services/keycloak-auth");
 
+import { mockFetch, sentRequest } from "@/test/fetch";
 import { getValidAccessToken } from "@/services/keycloak-auth";
 import { defined } from "@/test/defined";
 import { File } from "expo-file-system";
@@ -140,18 +139,7 @@ import {
 } from "../users";
 
 const BASE = "http://test/api/v1";
-const mockToken = getValidAccessToken as jest.Mock;
-
-function mockFetch(ok: boolean, status = ok ? 200 : 500, body: unknown = {}) {
-  const fn = jest.fn().mockResolvedValue({
-    ok,
-    status,
-    headers: new Headers(),
-    json: jest.fn().mockResolvedValue(body),
-  });
-  global.fetch = fn;
-  return fn;
-}
+const mockToken = jest.mocked(getValidAccessToken);
 
 // keep-comment: how an endpoint treats a missing token:
 // keep-comment:  - "required"  refuses to call the network at all
@@ -1003,17 +991,13 @@ class RecordingFormData {
 
 const realFormData = global.FormData;
 
-beforeAll(() => {
-  global.FormData = RecordingFormData as unknown as typeof FormData;
-});
-
-afterAll(() => {
-  global.FormData = realFormData;
-});
-
 beforeEach(() => {
-  jest.clearAllMocks();
+  global.FormData = RecordingFormData as unknown as typeof FormData;
   mockToken.mockResolvedValue("bearer-token");
+});
+
+afterEach(() => {
+  global.FormData = realFormData;
 });
 
 describe("api endpoint contract", () => {
@@ -1024,51 +1008,51 @@ describe("api endpoint contract", () => {
 
   describe.each(endpoints)("$name", (endpoint) => {
     it(`calls ${endpoint.method} ${endpoint.path}`, async () => {
-      const fetchMock = mockFetch(true, 200, endpoint.name === "getReviewsByTrailIdentifier" ? { reviews: [] } : {});
+      mockFetch(200, endpoint.name === "getReviewsByTrailIdentifier" ? { reviews: [] } : {});
       await endpoint.call();
 
-      const [url, init] = fetchMock.mock.calls[0];
+      const { url, init } = sentRequest();
       expect(url).toBe(`${BASE}${endpoint.path}`);
       // keep-comment: a request sent with no init at all is a GET; anything else must say so explicitly
-      expect(init?.method ?? "GET").toBe(endpoint.method);
+      expect(init.method ?? "GET").toBe(endpoint.method);
     });
 
     if (endpoint.auth === "required") {
       it("sends the bearer token", async () => {
-        const fetchMock = mockFetch(true);
+        mockFetch(200);
         await endpoint.call();
 
-        const headers = fetchMock.mock.calls[0][1]?.headers as Record<string, string>;
+        const { headers } = sentRequest();
         expect(headers.Authorization).toBe("Bearer bearer-token");
       });
     }
 
     if (endpoint.auth === "none") {
       it("sends no Authorization header", async () => {
-        const fetchMock = mockFetch(true, 200, { reviews: [] });
+        mockFetch(200, { reviews: [] });
         await endpoint.call();
 
-        const headers = (fetchMock.mock.calls[0][1]?.headers ?? {}) as Record<string, string>;
+        const { headers } = sentRequest();
         expect(headers.Authorization).toBeUndefined();
       });
     }
 
     if (endpoint.auth === "optional") {
       it("sends the bearer token when there is one", async () => {
-        const fetchMock = mockFetch(true, 200, { reviews: [] });
+        mockFetch(200, { reviews: [] });
         await endpoint.call();
 
-        const headers = (fetchMock.mock.calls[0][1]?.headers ?? {}) as Record<string, string>;
+        const { headers } = sentRequest();
         expect(headers.Authorization).toBe("Bearer bearer-token");
       });
 
       it("still reaches the network without one, since a signed-out reader has no blocks", async () => {
         mockToken.mockResolvedValue(null);
-        const fetchMock = mockFetch(true, 200, { reviews: [] });
+        const fetchMock = mockFetch(200, { reviews: [] });
 
         await endpoint.call();
 
-        const headers = (fetchMock.mock.calls[0][1]?.headers ?? {}) as Record<string, string>;
+        const { headers } = sentRequest();
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(headers.Authorization).toBeUndefined();
       });
@@ -1077,7 +1061,7 @@ describe("api endpoint contract", () => {
     if (endpoint.auth === "required") {
       it("refuses to reach the network without a token", async () => {
         mockToken.mockResolvedValue(null);
-        const fetchMock = mockFetch(true);
+        const fetchMock = mockFetch(200);
 
         await expect(endpoint.call()).rejects.toThrow(/not authenticated/i);
         expect(fetchMock).not.toHaveBeenCalled();
@@ -1085,26 +1069,26 @@ describe("api endpoint contract", () => {
     }
 
     it("throws on a non-2xx response", async () => {
-      mockFetch(false, 500);
-      await expect(endpoint.call()).rejects.toThrow();
+      mockFetch(500);
+      await expect(endpoint.call()).rejects.toMatchObject({ status: 500 });
     });
 
     // keep-comment: the wishlist/favourite buttons read error.status for 409, so a plain Error
     // keep-comment: would silently turn "already in list" into a generic failure
     it("throws an ApiError carrying the status", async () => {
-      mockFetch(false, 409);
+      mockFetch(409);
       await expect(endpoint.call()).rejects.toMatchObject({ status: 409 });
       await expect(endpoint.call()).rejects.toBeInstanceOf(ApiError);
     });
 
     if (endpoint.body !== undefined) {
       it("sends the documented JSON body", async () => {
-        const fetchMock = mockFetch(true);
+        mockFetch(200);
         await endpoint.call();
 
-        const init = fetchMock.mock.calls[0][1];
+        const { init, headers } = sentRequest();
         expect(JSON.parse(init.body as string)).toEqual(endpoint.body);
-        expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+        expect(headers["Content-Type"]).toBe("application/json");
       });
     }
   });
@@ -1112,10 +1096,10 @@ describe("api endpoint contract", () => {
 
 describe("endpoints that are not plain JSON", () => {
   it("createReview posts multipart with the review fields", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await createReview({ trailIdentifier: "t1", review: "Fin led", rating: 4, imageUris: [] });
 
-    const body = fetchMock.mock.calls[0][1].body as unknown as RecordingFormData;
+    const body = sentRequest().body as unknown as RecordingFormData;
     expect(body).toBeInstanceOf(RecordingFormData);
     expect(body.parts).toEqual(
       expect.arrayContaining([
@@ -1127,7 +1111,7 @@ describe("endpoints that are not plain JSON", () => {
   });
 
   it("createReview appends one image part per uri, each as a jpeg", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await createReview({
       trailIdentifier: "t1",
       review: "Fin led",
@@ -1135,7 +1119,7 @@ describe("endpoints that are not plain JSON", () => {
       imageUris: ["file:///cache/a.jpg", "file:///cache/b.jpg"],
     });
 
-    const body = fetchMock.mock.calls[0][1].body as unknown as RecordingFormData;
+    const body = sentRequest().body as unknown as RecordingFormData;
     const images = body.parts.filter(([key]) => key === "images").map(([, part]) => part);
     expect(images).toHaveLength(2);
     expect(images.every((part) => part instanceof File)).toBe(true);
@@ -1144,16 +1128,16 @@ describe("endpoints that are not plain JSON", () => {
 
   // keep-comment: setting Content-Type by hand drops the multipart boundary and the upload fails server-side
   it("createReview leaves Content-Type to the runtime", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await createReview({ trailIdentifier: "t1", review: "Fin led", rating: 4, imageUris: [] });
 
-    const headers = fetchMock.mock.calls[0][1].headers as Record<string, string>;
+    const { headers } = sentRequest();
     expect(headers["Content-Type"]).toBeUndefined();
     expect(headers.Authorization).toBe("Bearer bearer-token");
   });
 
   it("updateReview puts multipart with the fields, the removed identifiers and the new images", async () => {
-    const fetchMock = mockFetch(true, 200, {});
+    mockFetch(200, {});
     await updateReview({
       reviewIdentifier: "r1",
       review: "Blöt efter regnet",
@@ -1162,7 +1146,7 @@ describe("endpoints that are not plain JSON", () => {
       newImageUris: ["file:///cache/ny.jpg"],
     });
 
-    const init = fetchMock.mock.calls[0][1];
+    const { init, headers } = sentRequest();
     const body = init.body as unknown as RecordingFormData;
     expect(body.parts).toEqual(
       expect.arrayContaining([
@@ -1175,15 +1159,15 @@ describe("endpoints that are not plain JSON", () => {
     const images = body.parts.filter(([key]) => key === "images").map(([, part]) => part);
     expect(images).toHaveLength(1);
     expect((images[0] as File).uri).toBe("file:///cache/ny.jpg");
-    expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+    expect(headers["Content-Type"]).toBeUndefined();
   });
 
   it("createTrailObstacle posts multipart with the fields, the location and one part per image", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await createTrailObstacle({ ...obstacleRequest, imageUris: ["file:///cache/tree.jpg"] });
 
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/trailobstacles\/with-images$/);
-    const init = fetchMock.mock.calls[0][1];
+    expect(sentRequest().url).toMatch(/\/trailobstacles\/with-images$/);
+    const { init, headers } = sentRequest();
     const body = init.body as unknown as RecordingFormData;
     expect(body.parts).toEqual(
       expect.arrayContaining([
@@ -1198,11 +1182,11 @@ describe("endpoints that are not plain JSON", () => {
     const images = body.parts.filter(([key]) => key === "images").map(([, part]) => part);
     expect(images).toHaveLength(1);
     expect((images[0] as File).uri).toBe("file:///cache/tree.jpg");
-    expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+    expect(headers["Content-Type"]).toBeUndefined();
   });
 
   it("updateTrailObstacle puts multipart to the photo route when the photos change", async () => {
-    const fetchMock = mockFetch(true, 200, {});
+    mockFetch(200, {});
     await updateTrailObstacle("o1", {
       description: "Röjt",
       issueType: "Hinder",
@@ -1210,8 +1194,8 @@ describe("endpoints that are not plain JSON", () => {
       newImageUris: ["file:///cache/ny.jpg"],
     });
 
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/trailobstacles\/o1\/with-images$/);
-    const init = fetchMock.mock.calls[0][1];
+    expect(sentRequest().url).toMatch(/\/trailobstacles\/o1\/with-images$/);
+    const { init } = sentRequest();
     expect(init.method).toBe("PUT");
     const body = init.body as unknown as RecordingFormData;
     expect(body.parts).toEqual(
@@ -1228,7 +1212,7 @@ describe("endpoints that are not plain JSON", () => {
 
   // keep-comment: the JSON route keeps the stored text when none is sent, so clearing it needs the photo route
   it("updateTrailObstacle takes the photo route to clear the text", async () => {
-    const fetchMock = mockFetch(true, 200, {});
+    mockFetch(200, {});
     await updateTrailObstacle("o1", {
       description: "",
       issueType: "Hinder",
@@ -1236,11 +1220,11 @@ describe("endpoints that are not plain JSON", () => {
       newImageUris: [],
     });
 
-    expect(fetchMock.mock.calls[0][0]).toMatch(/\/trailobstacles\/o1\/with-images$/);
+    expect(sentRequest().url).toMatch(/\/trailobstacles\/o1\/with-images$/);
   });
 
   it("createTrailObstacle leaves the location out when none was attached", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await createTrailObstacle({
       ...obstacleRequest,
       incidentLatitude: null,
@@ -1248,75 +1232,75 @@ describe("endpoints that are not plain JSON", () => {
       imageUris: ["file:///cache/tree.jpg"],
     });
 
-    const body = fetchMock.mock.calls[0][1].body as unknown as RecordingFormData;
+    const body = sentRequest().body as unknown as RecordingFormData;
     const keys = body.parts.map(([key]) => key);
     expect(keys).not.toContain("incidentLatitude");
     expect(keys).not.toContain("incidentLongitude");
   });
 
   it("setEventImage posts the cover as one multipart image part", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await setEventImage("e1", "file:///cache/cover.jpg");
 
-    const init = fetchMock.mock.calls[0][1];
+    const { init, headers } = sentRequest();
     const body = init.body as unknown as RecordingFormData;
     expect(body.parts).toHaveLength(1);
     const [key, part] = defined(body.parts[0], "image part");
     expect(key).toBe("image");
     expect(part).toBeInstanceOf(File);
     expect((part as File).uri).toBe("file:///cache/cover.jpg");
-    expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+    expect(headers["Content-Type"]).toBeUndefined();
   });
 
   it("an event error carries the ProblemDetails code", async () => {
-    mockFetch(false, 409, { title: "Conflict", status: 409, code: "event_full" });
+    mockFetch(409, { title: "Conflict", status: 409, code: "event_full" });
 
     await expect(joinEvent("e1")).rejects.toMatchObject({ status: 409, code: "event_full" });
   });
 
   it("an invite naming unknown nicknames carries them on the error", async () => {
-    mockFetch(false, 404, { status: 404, code: "unknown_nicknames", nickNames: ["borta", 7] });
+    mockFetch(404, { status: 404, code: "unknown_nicknames", nickNames: ["borta", 7] });
 
     const error = await inviteToEvent("e1", ["borta", "kvar"]).catch((caught: unknown) => caught);
     expect(problemStrings(error, "nickNames")).toEqual(["borta"]);
   });
 
   it("an uncoded event error carries no code", async () => {
-    mockFetch(false, 400, "Titel saknas");
+    mockFetch(400, "Titel saknas");
 
     await expect(createEventPost("e1", "", "k")).rejects.toMatchObject({ status: 400, code: undefined });
   });
 
   it("getEvents leaves out what the caller did not set", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await getEvents();
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/events`);
+    expect(sentRequest().url).toBe(`${BASE}/events`);
   });
 
   it("getAreas appends the position when it has one", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await getAreas(57.72, 12.94);
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/cityareas?latitude=57.72&longitude=12.94`);
+    expect(sentRequest().url).toBe(`${BASE}/cityareas?latitude=57.72&longitude=12.94`);
   });
 
   it("getPopularTrails appends the position when it has one", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await getPopularTrails(57.72, 12.94);
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/trails/popular?latitude=57.72&longitude=12.94`);
+    expect(sentRequest().url).toBe(`${BASE}/trails/popular?latitude=57.72&longitude=12.94`);
   });
 
   it("getPopularTrails omits the query when longitude is missing", async () => {
-    const fetchMock = mockFetch(true);
+    mockFetch(200);
     await getPopularTrails(57.72, undefined);
 
-    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/trails/popular`);
+    expect(sentRequest().url).toBe(`${BASE}/trails/popular`);
   });
 
   it("getReviewsByTrailIdentifier returns the page the server sent", async () => {
-    mockFetch(true, 200, { reviews: [{ identifier: "r1" }], total: 1, hasMore: false });
+    mockFetch(200, { reviews: [{ identifier: "r1" }], total: 1, hasMore: false });
     const page = await getReviewsByTrailIdentifier("t1", 0, 5);
 
     expect(page).toEqual({ reviews: [{ identifier: "r1" }], total: 1, hasMore: false });
@@ -1328,7 +1312,7 @@ describe("endpoints that are not plain JSON", () => {
     ["deleteSolvedVote", () => deleteSolvedVote("o1")],
   ])("%s never sends a null bearer token", async (_name, call) => {
     mockToken.mockResolvedValue(null);
-    const fetchMock = mockFetch(true);
+    const fetchMock = mockFetch(200);
 
     await expect(call()).rejects.toThrow(/not authenticated/i);
     expect(fetchMock).not.toHaveBeenCalled();

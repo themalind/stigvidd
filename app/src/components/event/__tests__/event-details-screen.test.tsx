@@ -5,51 +5,48 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { NO_PERMISSIONS, hikingEvent } from "@/test/fixtures/event";
+import { getCoordinatesByTrailIdentifier } from "@/api/trails";
+import {
+  acceptEventInvitation,
+  getEvent,
+  getEventParticipants,
+  joinEvent,
+  leaveEvent,
+  markEventInterested,
+  removeEventParticipant,
+  unmarkEventInterested,
+} from "@/api/events";
 import { ApiError } from "@/api/core/api-error";
 import { loginReturnPathAtom, userAtom } from "@/atoms/auth-atoms";
 import EventDetailsScreen from "@/components/event/event-details-screen";
 import { EVENTS_TAB_ROUTES } from "@/components/event/event-routes";
 import { EventParticipants, HikingEvent } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 
-const mockGetEvent = jest.fn();
-const mockGetParticipants = jest.fn();
-const mockJoin = jest.fn();
-const mockAccept = jest.fn();
-const mockRemove = jest.fn();
-const mockLeave = jest.fn();
-const mockMarkInterested = jest.fn();
-const mockUnmarkInterested = jest.fn();
+const user = userEvent.setup();
+
+const mockGetEvent = jest.mocked(getEvent);
+const mockGetParticipants = jest.mocked(getEventParticipants);
+const mockJoin = jest.mocked(joinEvent);
+const mockAccept = jest.mocked(acceptEventInvitation);
+const mockRemove = jest.mocked(removeEventParticipant);
+const mockLeave = jest.mocked(leaveEvent);
+const mockMarkInterested = jest.mocked(markEventInterested);
+const mockUnmarkInterested = jest.mocked(unmarkEventInterested);
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
 
-jest.mock("@/api/events", () => ({
-  getEvent: (...args: unknown[]) => mockGetEvent(...args),
-  getEventParticipants: (...args: unknown[]) => mockGetParticipants(...args),
-  joinEvent: (...args: unknown[]) => mockJoin(...args),
-  acceptEventInvitation: (...args: unknown[]) => mockAccept(...args),
-  removeEventParticipant: (...args: unknown[]) => mockRemove(...args),
-  leaveEvent: (...args: unknown[]) => mockLeave(...args),
-  markEventInterested: (...args: unknown[]) => mockMarkInterested(...args),
-  unmarkEventInterested: (...args: unknown[]) => mockUnmarkInterested(...args),
-  declineEventInvitation: jest.fn(),
-  cancelEvent: jest.fn(),
-  deleteEvent: jest.fn(),
-  setEventParticipantRole: jest.fn(),
-  revokeEventInvitation: jest.fn(),
-  inviteToEvent: jest.fn(),
-}));
+jest.mock("@/api/events");
 
 jest.mock("@/utils/navigation", () => ({ guardedNavigate: (fn: () => void) => fn() }));
 
-const mockTrailCoordinates = jest.fn();
-jest.mock("@/api/trails", () => ({
-  getCoordinatesByTrailIdentifier: (...args: unknown[]) => mockTrailCoordinates(...args),
-}));
+const mockTrailCoordinates = jest.mocked(getCoordinatesByTrailIdentifier);
+jest.mock("@/api/trails");
 
 jest.mock("@/api/friends", () => ({ getFriends: () => Promise.resolve([]), searchUsers: () => Promise.resolve([]) }));
 
@@ -78,42 +75,6 @@ jest.mock("@/atoms/user-atoms", () => {
   return { stigviddUserAtom: atom({ data: { identifier: "me", nickName: "jag" } }) };
 });
 
-const NO_PERMISSIONS = {
-  canEdit: false,
-  canCancel: false,
-  canDelete: false,
-  canInvite: false,
-  canJoin: false,
-  canMarkInterested: false,
-  canChangeRoles: false,
-  canRemoveParticipants: false,
-  canPinOrDeletePosts: false,
-  canReadBoard: false,
-  canPost: false,
-};
-
-function hikingEvent(overrides: Partial<HikingEvent> = {}): HikingEvent {
-  return {
-    identifier: "e1",
-    title: "Kvällsvandring Rya åsar",
-    description: "Pannlampa behövs.",
-    trailIdentifier: "t1",
-    trailName: "Rya åsar runt",
-    startsAt: "2026-11-05T17:30:00Z",
-    participantCount: 3,
-    interestedCount: 1,
-    maxParticipants: 15,
-    visibility: "Open",
-    allowParticipantInvites: false,
-    status: "Published",
-    isPast: false,
-    organizerNickName: "Artemis",
-    hasPendingInvite: false,
-    permissions: { ...NO_PERMISSIONS },
-    ...overrides,
-  };
-}
-
 function outsiders(): EventParticipants {
   return { participantCount: 3, interestedCount: 1, participants: null, invited: null };
 }
@@ -125,12 +86,12 @@ async function show(event: HikingEvent | Error, participants: EventParticipants 
   const rendered = await renderWithProviders(<EventDetailsScreen routes={EVENTS_TAB_ROUTES} />, {
     initialAtoms: mockSignedIn ? [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]] : [],
   });
-  await flushUntil(() => mockGetEvent.mock.calls.length > 0 && !screen.queryByTestId("loading-indicator"));
+  await waitFor(() => expect(mockGetEvent).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByTestId("loading-indicator")).not.toBeOnTheScreen());
   return rendered;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockSignedIn = true;
   mockJoin.mockResolvedValue(undefined);
   mockAccept.mockResolvedValue(undefined);
@@ -148,31 +109,31 @@ describe("EventDetailsScreen", () => {
   it("shows the gone screen, not the generic error, when the event answers 404", async () => {
     await show(new ApiError("HTTP error: getEvent: 404", 404, "event_gone"));
 
-    await flushUntil(() => screen.queryByTestId("event-gone") !== null);
-    expect(screen.getByText("Evenemanget finns inte längre")).toBeTruthy();
+    await screen.findByTestId("event-gone");
+    expect(screen.getByText("Evenemanget finns inte längre")).toBeOnTheScreen();
   });
 
   it("keeps the way back on the error screen of an event that failed to load", async () => {
     await show(new ApiError("HTTP error: getEvent: 401", 401));
 
-    await flushUntil(() => screen.queryByText("Försök igen") !== null);
-    expect(screen.getByTestId("back-button")).toBeTruthy();
+    await screen.findByText("Försök igen");
+    expect(screen.getByTestId("back-button")).toBeOnTheScreen();
   });
 
   it("uses the shared header, with share and the menu on the bar", async () => {
     await show(hikingEvent());
-    await flushUntil(() => screen.queryByTestId("event-top-bar") !== null);
+    await screen.findByTestId("event-top-bar");
 
     expect(screen.getByTestId("event-top-bar")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
-    expect(within(screen.getByTestId("event-top-bar-bar")).getByTestId("back-button")).toBeTruthy();
+    expect(within(screen.getByTestId("event-top-bar-bar")).getByTestId("back-button")).toBeOnTheScreen();
   });
 
   it("joins an open event from the action bar", async () => {
     await show(hikingEvent({ permissions: { ...NO_PERMISSIONS, canJoin: true, canMarkInterested: true } }));
-    await flushUntil(() => screen.queryByText("Gå med") !== null);
+    await screen.findByText("Gå med");
 
-    await fireEvent.press(screen.getByText("Gå med"));
-    await flushUntil(() => mockJoin.mock.calls.length > 0);
+    await user.press(screen.getByText("Gå med"));
+    await waitFor(() => expect(mockJoin).toHaveBeenCalled());
 
     expect(mockJoin).toHaveBeenCalledWith("e1");
   });
@@ -182,14 +143,14 @@ describe("EventDetailsScreen", () => {
     const { store } = await show(
       hikingEvent({ permissions: { ...NO_PERMISSIONS, canJoin: true, canMarkInterested: true } }),
     );
-    await flushUntil(() => screen.queryByText("Gå med") !== null);
+    await screen.findByText("Gå med");
 
-    expect(screen.getByText("Kvällsvandring Rya åsar")).toBeTruthy();
+    expect(screen.getByText("Kvällsvandring Rya åsar")).toBeOnTheScreen();
     expect(mockGetParticipants).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByText("Gå med"));
-    expect(screen.getByTestId("not-authenticated-dialog")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Logga in"));
+    await user.press(screen.getByText("Gå med"));
+    expect(screen.getByTestId("not-authenticated-dialog")).toBeOnTheScreen();
+    await user.press(screen.getByText("Logga in"));
 
     expect(mockJoin).not.toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
@@ -199,23 +160,23 @@ describe("EventDetailsScreen", () => {
   it("asks a signed-out user for a login on interested too", async () => {
     mockSignedIn = false;
     await show(hikingEvent({ permissions: { ...NO_PERMISSIONS, canJoin: true, canMarkInterested: true } }));
-    await flushUntil(() => screen.queryByText("Intresserad") !== null);
+    await screen.findByText("Intresserad");
 
-    await fireEvent.press(screen.getByText("Intresserad"));
+    await user.press(screen.getByText("Intresserad"));
 
-    expect(screen.getByTestId("not-authenticated-dialog")).toBeTruthy();
+    expect(screen.getByTestId("not-authenticated-dialog")).toBeOnTheScreen();
   });
 
   it("shows Interested as an empty tree that marks the event", async () => {
     mockMarkInterested.mockResolvedValue(undefined);
     await show(hikingEvent({ permissions: { ...NO_PERMISSIONS, canMarkInterested: true } }));
-    await flushUntil(() => screen.queryByTestId("event-interested") !== null);
+    await screen.findByTestId("event-interested");
 
-    expect(screen.getByLabelText("Intresserad")).toBeTruthy();
-    expect(screen.queryByText("Inte intresserad")).toBeNull();
-    expect(screen.queryByTestId("event-interested-on")).toBeNull();
-    await fireEvent.press(screen.getByTestId("event-interested"));
-    await flushUntil(() => mockMarkInterested.mock.calls.length > 0);
+    expect(screen.getByLabelText("Intresserad")).toBeOnTheScreen();
+    expect(screen.queryByText("Inte intresserad")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("event-interested-on")).not.toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Intresserad" }));
+    await waitFor(() => expect(mockMarkInterested).toHaveBeenCalled());
     expect(mockMarkInterested).toHaveBeenCalledWith("e1");
     expect(mockUnmarkInterested).not.toHaveBeenCalled();
   });
@@ -223,13 +184,13 @@ describe("EventDetailsScreen", () => {
   it("keeps the label once interested, says it is selected, and unmarks on a second press", async () => {
     mockUnmarkInterested.mockResolvedValue(undefined);
     await show(hikingEvent({ myStatus: "Interested", permissions: { ...NO_PERMISSIONS, canMarkInterested: true } }));
-    await flushUntil(() => screen.queryByTestId("event-interested") !== null);
+    await screen.findByTestId("event-interested");
 
-    expect(screen.getByText("Intresserad")).toBeTruthy();
-    expect(screen.getByLabelText("Intresserad, vald. Tryck för att ta bort.")).toBeTruthy();
-    expect(screen.getByTestId("event-interested-on")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("event-interested"));
-    await flushUntil(() => mockUnmarkInterested.mock.calls.length > 0);
+    expect(screen.getByText("Intresserad")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Intresserad, vald. Tryck för att ta bort.")).toBeOnTheScreen();
+    expect(screen.getByTestId("event-interested-on")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Intresserad, vald. Tryck för att ta bort." }));
+    await waitFor(() => expect(mockUnmarkInterested).toHaveBeenCalled());
     expect(mockUnmarkInterested).toHaveBeenCalledWith("e1");
     expect(mockMarkInterested).not.toHaveBeenCalled();
   });
@@ -238,11 +199,11 @@ describe("EventDetailsScreen", () => {
     await show(
       hikingEvent({ visibility: "Private", hasPendingInvite: true, permissions: { ...NO_PERMISSIONS, canJoin: true } }),
     );
-    await flushUntil(() => screen.queryByTestId("event-invite-banner") !== null);
+    await screen.findByTestId("event-invite-banner");
 
-    expect(screen.queryByTestId("event-action-bar")).toBeNull();
-    await fireEvent.press(screen.getByText("Tacka ja"));
-    await flushUntil(() => mockAccept.mock.calls.length > 0);
+    expect(screen.queryByTestId("event-action-bar")).not.toBeOnTheScreen();
+    await user.press(screen.getByText("Tacka ja"));
+    await waitFor(() => expect(mockAccept).toHaveBeenCalled());
     expect(mockAccept).toHaveBeenCalledWith("e1");
   });
 
@@ -254,46 +215,46 @@ describe("EventDetailsScreen", () => {
         permissions: { ...NO_PERMISSIONS, canMarkInterested: true },
       }),
     );
-    await flushUntil(() => screen.queryByTestId("event-action-bar") !== null);
+    await screen.findByTestId("event-action-bar");
 
     expect(screen.getByTestId("event-full")).toBeDisabled();
-    expect(screen.queryByText("Gå med")).toBeNull();
-    expect(screen.getByText("Intresserad")).toBeTruthy();
+    expect(screen.queryByText("Gå med")).not.toBeOnTheScreen();
+    expect(screen.getByText("Intresserad")).toBeOnTheScreen();
   });
 
   it("shows no Full to someone who already joined a full event", async () => {
     await show(hikingEvent({ participantCount: 15, maxParticipants: 15, myStatus: "Joined" }));
-    await flushUntil(() => screen.queryByTestId("event-action-bar") !== null);
+    await screen.findByTestId("event-action-bar");
 
-    expect(screen.queryByTestId("event-full")).toBeNull();
-    expect(screen.getByText("Lämna")).toBeTruthy();
+    expect(screen.queryByTestId("event-full")).not.toBeOnTheScreen();
+    expect(screen.getByText("Lämna")).toBeOnTheScreen();
   });
 
   it("leaves an open event at once, since joining again undoes it", async () => {
     await show(hikingEvent({ myStatus: "Joined" }));
-    await flushUntil(() => screen.queryByText("Lämna") !== null);
+    await screen.findByText("Lämna");
 
-    await fireEvent.press(screen.getByText("Lämna"));
-    await flushUntil(() => mockLeave.mock.calls.length > 0);
+    await user.press(screen.getByText("Lämna"));
+    await waitFor(() => expect(mockLeave).toHaveBeenCalled());
 
-    expect(screen.queryByTestId("event-leave-dialog")).toBeNull();
+    expect(screen.queryByTestId("event-leave-dialog")).not.toBeOnTheScreen();
     expect(mockLeave).toHaveBeenCalledWith("e1");
   });
 
   it("asks before leaving a private event, and stays when the answer is no", async () => {
     await show(hikingEvent({ visibility: "Private", myStatus: "Joined" }));
-    await flushUntil(() => screen.queryByText("Lämna") !== null);
+    await screen.findByText("Lämna");
 
-    await fireEvent.press(screen.getByText("Lämna"));
+    await user.press(screen.getByText("Lämna"));
 
-    expect(screen.getByTestId("event-leave-dialog")).toBeTruthy();
-    expect(screen.getByText(/behöver en ny inbjudan/)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("event-leave-dialog-cancel"));
+    expect(screen.getByTestId("event-leave-dialog")).toBeOnTheScreen();
+    expect(screen.getByText(/behöver en ny inbjudan/)).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Avbryt" }));
     expect(mockLeave).not.toHaveBeenCalled();
 
-    await fireEvent.press(defined(screen.getAllByText("Lämna")[0], "Lämna"));
-    await fireEvent.press(screen.getByTestId("event-leave-dialog-confirm"));
-    await flushUntil(() => mockBack.mock.calls.length > 0);
+    await user.press(defined(screen.getAllByText("Lämna")[0], "Lämna"));
+    await user.press(within(screen.getByTestId("event-leave-dialog")).getByRole("button", { name: "Lämna" }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
 
     expect(mockLeave).toHaveBeenCalledWith("e1");
     expect(mockBack).toHaveBeenCalledTimes(1);
@@ -301,10 +262,10 @@ describe("EventDetailsScreen", () => {
 
   it("stays on an open event after leaving it", async () => {
     await show(hikingEvent({ myStatus: "Joined" }));
-    await flushUntil(() => screen.queryByText("Lämna") !== null);
+    await screen.findByText("Lämna");
 
-    await fireEvent.press(screen.getByText("Lämna"));
-    await flushUntil(() => mockLeave.mock.calls.length > 0);
+    await user.press(screen.getByText("Lämna"));
+    await waitFor(() => expect(mockLeave).toHaveBeenCalled());
     await settle();
 
     expect(mockBack).not.toHaveBeenCalled();
@@ -318,7 +279,7 @@ describe("EventDetailsScreen", () => {
         permissions: { ...NO_PERMISSIONS, canReadBoard: true },
       }),
     );
-    await flushUntil(() => screen.queryByTestId("event-board-link") !== null);
+    await screen.findByTestId("event-board-link");
 
     const badge = screen.getByTestId("event-board-link-badge");
     expect(badge).toHaveTextContent("3");
@@ -329,66 +290,66 @@ describe("EventDetailsScreen", () => {
     await show(
       hikingEvent({ myStatus: "Joined", unreadPostCount: 0, permissions: { ...NO_PERMISSIONS, canReadBoard: true } }),
     );
-    await flushUntil(() => screen.queryByTestId("event-board-link") !== null);
+    await screen.findByTestId("event-board-link");
 
-    expect(screen.queryByTestId("event-board-link-badge")).toBeNull();
+    expect(screen.queryByTestId("event-board-link-badge")).not.toBeOnTheScreen();
   });
 
   it("labels the trail row as a link to the trail", async () => {
     await show(hikingEvent());
-    await flushUntil(() => screen.queryByTestId("event-trail-link") !== null);
+    await screen.findByTestId("event-trail-link");
 
     expect(screen.getByTestId("event-trail-link")).toHaveTextContent(/Visa leden/);
   });
 
   it("shows the past banner on an event that has taken place", async () => {
     await show(hikingEvent({ isPast: true }));
-    await flushUntil(() => screen.queryByText("Kvällsvandring Rya åsar") !== null);
+    await screen.findByText("Kvällsvandring Rya åsar");
     expect(screen.getByTestId("event-past-banner")).toHaveTextContent("Evenemanget är avslutat.");
   });
 
   it("offers no Leave on an event that has ended, so the action bar goes", async () => {
     await show(hikingEvent({ isPast: true, myStatus: "Joined" }));
-    await flushUntil(() => screen.queryByTestId("event-past-banner") !== null);
+    await screen.findByTestId("event-past-banner");
 
-    expect(screen.queryByText("Lämna")).toBeNull();
-    expect(screen.queryByTestId("event-action-bar")).toBeNull();
+    expect(screen.queryByText("Lämna")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("event-action-bar")).not.toBeOnTheScreen();
   });
 
   it("leaves a past cancelled event to its cancelled banner", async () => {
     await show(hikingEvent({ isPast: true, status: "Cancelled" }));
-    await flushUntil(() => screen.queryByTestId("event-cancelled-banner") !== null);
-    expect(screen.queryByTestId("event-past-banner")).toBeNull();
+    await screen.findByTestId("event-cancelled-banner");
+    expect(screen.queryByTestId("event-past-banner")).not.toBeOnTheScreen();
   });
 
   it("shows no past banner on an upcoming event", async () => {
     await show(hikingEvent());
-    await flushUntil(() => screen.queryByText("Kvällsvandring Rya åsar") !== null);
-    expect(screen.queryByTestId("event-past-banner")).toBeNull();
+    await screen.findByText("Kvällsvandring Rya åsar");
+    expect(screen.queryByTestId("event-past-banner")).not.toBeOnTheScreen();
   });
 
   it("shows the cancelled banner and no join", async () => {
     await show(hikingEvent({ status: "Cancelled" }));
-    await flushUntil(() => screen.queryByTestId("event-cancelled-banner") !== null);
+    await screen.findByTestId("event-cancelled-banner");
 
-    expect(screen.queryByText("Gå med")).toBeNull();
+    expect(screen.queryByText("Gå med")).not.toBeOnTheScreen();
   });
 
   it("locks the board for someone who has not joined", async () => {
     await show(hikingEvent());
-    await flushUntil(() => screen.queryByTestId("event-board-link") !== null);
+    await screen.findByTestId("event-board-link");
 
-    expect(screen.getByText("Gå med för att läsa och skriva")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("event-board-link"));
+    expect(screen.getByText("Gå med för att läsa och skriva")).toBeOnTheScreen();
+    await user.press(screen.getByText("Anslagstavlan"));
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("draws the linked trail on the map and opens the trail's follow view from it", async () => {
     await show(hikingEvent());
-    await flushUntil(() => screen.queryByTestId("route-preview") !== null);
+    await screen.findByTestId("route-preview");
 
     expect(mockTrailCoordinates).toHaveBeenCalledWith("t1");
-    await fireEvent.press(screen.getByLabelText("Visa kartvy"));
+    await user.press(screen.getByLabelText("Visa kartvy"));
     expect(mockNavigate).toHaveBeenCalledWith({
       pathname: "/(tabs)/events/follow/[identifier]",
       params: { identifier: "t1" },
@@ -403,9 +364,9 @@ describe("EventDetailsScreen", () => {
     await show(
       hikingEvent({ trailIdentifier: null, trailName: null, route: { kind: "Own", lengthMeters: 1200, coordinates } }),
     );
-    await flushUntil(() => screen.queryByTestId("route-preview") !== null);
+    await screen.findByTestId("route-preview");
 
-    await fireEvent.press(screen.getByLabelText("Visa kartvy"));
+    await user.press(screen.getByLabelText("Visa kartvy"));
     expect(mockTrailCoordinates).not.toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith({
       pathname: "/(tabs)/events/route/[identifier]",
@@ -423,29 +384,27 @@ describe("EventDetailsScreen", () => {
         meetingPointName: "Parkeringen",
       }),
     );
-    await flushUntil(() => screen.queryByTestId("route-preview") !== null);
-
-    expect(screen.getByTestId("route-preview")).toBeTruthy();
-    expect(screen.queryByLabelText("Visa kartvy")).toBeNull();
+    expect(await screen.findByTestId("route-preview")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Visa kartvy")).not.toBeOnTheScreen();
   });
 
   it("offers sharing for an open event only", async () => {
     await show(hikingEvent());
-    await flushUntil(() => screen.queryByTestId("event-board-link") !== null);
-    expect(screen.queryByTestId("event-share")).not.toBeNull();
+    await screen.findByTestId("event-board-link");
+    expect(screen.getByTestId("event-share")).toBeOnTheScreen();
 
     await show(hikingEvent({ visibility: "Private" }));
-    await flushUntil(() => screen.queryByTestId("event-board-link") !== null);
-    expect(screen.queryByTestId("event-share")).toBeNull();
+    await screen.findByTestId("event-board-link");
+    expect(screen.queryByTestId("event-share")).not.toBeOnTheScreen();
   });
 
   it("opens the edit form in the same stack from the manage menu", async () => {
     await show(hikingEvent({ myRole: "CoHost", permissions: { ...NO_PERMISSIONS, canEdit: true } }));
-    await flushUntil(() => screen.queryByTestId("event-manage-menu") !== null);
+    await screen.findByTestId("event-manage-menu");
 
-    await fireEvent.press(screen.getByTestId("event-manage-menu"));
-    await flushUntil(() => screen.queryByText("Redigera") !== null);
-    await fireEvent.press(screen.getByText("Redigera"));
+    await user.press(screen.getByRole("button", { name: "Fler val" }));
+    await screen.findByText("Redigera");
+    await user.press(screen.getByText("Redigera"));
 
     expect(mockNavigate).toHaveBeenCalledWith({
       pathname: "/(tabs)/events/edit/[identifier]",
@@ -470,17 +429,17 @@ describe("EventDetailsScreen", () => {
         invited: [],
       },
     );
-    await flushUntil(() => screen.queryByTestId("event-participant-bertil") !== null);
+    await screen.findByTestId("event-participant-bertil");
 
-    expect(screen.queryByTestId("event-participant-menu-jag")).toBeNull();
-    await fireEvent.press(screen.getByTestId("event-participant-menu-bertil"));
-    await flushUntil(() => screen.queryByText("Ta bort från evenemanget") !== null);
-    await fireEvent.press(screen.getByText("Ta bort från evenemanget"));
-    await flushUntil(() => screen.queryByTestId("event-remove-participant-dialog") !== null);
+    expect(screen.queryByTestId("event-participant-menu-jag")).not.toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Val för bertil" }));
+    await screen.findByText("Ta bort från evenemanget");
+    await user.press(screen.getByText("Ta bort från evenemanget"));
+    await screen.findByTestId("event-remove-participant-dialog");
     expect(mockRemove).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByTestId("event-remove-participant-dialog-confirm"));
-    await flushUntil(() => mockRemove.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "Ta bort från evenemanget" }));
+    await waitFor(() => expect(mockRemove).toHaveBeenCalled());
     expect(mockRemove).toHaveBeenCalledWith("e1", "u2");
   });
 });

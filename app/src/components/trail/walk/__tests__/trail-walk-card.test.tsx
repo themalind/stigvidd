@@ -5,12 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trailProgress } from "@/test/fixtures/achievement";
 import TrailWalkCard from "@/components/trail/walk/trail-walk-card";
 import { TrailProgress, WalkedTrail } from "@/data/types";
 import { HikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 const mockOpenWalkedTrail = jest.fn();
@@ -47,8 +50,8 @@ jest.mock("@/hooks/hike/useOpenWalkedTrail", () => ({
 
 const TOARP = { identifier: "toarp", name: "Toarpsrundan" };
 
-function progress(coveragePercent: number, timesCompleted = 0): TrailProgress {
-  return { coveragePercent, timesCompleted, coveredParts: [] };
+function progress(coveragePercent: number, timesCompleted = 0) {
+  return trailProgress({ coveragePercent, timesCompleted });
 }
 
 function walking(trail?: WalkedTrail): HikeInProgress {
@@ -64,7 +67,6 @@ function button() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockEnabled = true;
   mockProgress = progress(0);
   mockInProgress = null;
@@ -75,7 +77,7 @@ it("is not there with achievements off", async () => {
 
   await show();
 
-  expect(screen.queryByTestId("trail-walk-card")).toBeNull();
+  expect(screen.queryByTestId("trail-walk-card")).not.toBeOnTheScreen();
 });
 
 it("waits for the progress before it shows", async () => {
@@ -83,14 +85,14 @@ it("waits for the progress before it shows", async () => {
 
   await show();
 
-  expect(screen.queryByTestId("trail-walk-card")).toBeNull();
+  expect(screen.queryByTestId("trail-walk-card")).not.toBeOnTheScreen();
 });
 
 it("invites a first walk, and opens this tab's follow screen ready to walk", async () => {
   await show();
-  expect(screen.getByText(/se hur mycket du har kvar/)).toBeTruthy();
+  expect(screen.getByText(/se hur mycket du har kvar/)).toBeOnTheScreen();
 
-  await fireEvent.press(button());
+  await user.press(button());
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/trails/follow/[identifier]",
@@ -103,8 +105,8 @@ it("shows a started lap, rounded down, and offers to go on", async () => {
 
   await show();
 
-  expect(screen.getByText("99 %")).toBeTruthy();
-  expect(screen.getByText("Du har gått 99 % av leden.")).toBeTruthy();
+  expect(screen.getByText("99 %")).toBeOnTheScreen();
+  expect(screen.getByText("Du har gått 99 % av leden.")).toBeOnTheScreen();
   expect(button()).toHaveTextContent("Fortsätt gå leden");
 });
 
@@ -113,7 +115,7 @@ it("counts the finished laps and offers another", async () => {
 
   await show();
 
-  expect(screen.getByText("Du har gått leden 2 gånger.")).toBeTruthy();
+  expect(screen.getByText("Du har gått leden 2 gånger.")).toBeOnTheScreen();
   expect(button()).toHaveTextContent("Gå leden igen");
 });
 
@@ -123,8 +125,8 @@ it("leads to the walk under way on this trail", async () => {
   mockProgress = progress(40);
 
   await show();
-  expect(screen.getByText("Du går leden just nu.")).toBeTruthy();
-  await fireEvent.press(button());
+  expect(screen.getByText("Du går leden just nu.")).toBeOnTheScreen();
+  await user.press(button());
 
   expect(mockOpenWalkedTrail).toHaveBeenCalledWith(walked);
   expect(mockNavigate).not.toHaveBeenCalled();
@@ -135,12 +137,12 @@ it("will not start over a walk of another trail, and leads to that one instead",
   mockInProgress = walking(other);
 
   await show();
-  await fireEvent.press(button());
+  await user.press(button());
 
-  expect(screen.getByText("Du går redan Rya åsar")).toBeTruthy();
+  expect(screen.getByText("Du går redan Rya åsar")).toBeOnTheScreen();
   expect(mockNavigate).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByText("Till leden"));
+  await user.press(screen.getByText("Till leden"));
   expect(mockOpenWalkedTrail).toHaveBeenCalledWith(other);
 });
 
@@ -148,11 +150,11 @@ it("will not start over a plain recording, and leads to the recorder instead", a
   mockInProgress = walking();
 
   await show();
-  await fireEvent.press(button());
+  await user.press(button());
 
-  expect(screen.getByText("Du spelar in en tur just nu")).toBeTruthy();
+  expect(screen.getByText("Du spelar in en tur just nu")).toBeOnTheScreen();
   expect(mockNavigate).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByText("Till inspelningen"));
+  await user.press(screen.getByText("Till inspelningen"));
   expect(mockNavigate).toHaveBeenCalledWith(RECORDER_ROUTE, { withAnchor: true });
 });

@@ -5,24 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { NO_PERMISSIONS } from "@/test/fixtures/event";
 import EventParticipantsPanel, { PARTICIPANTS_PAGE } from "@/components/event/event-participants-panel";
 import { EventParticipants, EventPermissions } from "@/data/types";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 
-const NO_PERMISSIONS: EventPermissions = {
-  canEdit: false,
-  canCancel: false,
-  canDelete: false,
-  canInvite: false,
-  canJoin: false,
-  canMarkInterested: false,
-  canChangeRoles: false,
-  canRemoveParticipants: false,
-  canPinOrDeletePosts: false,
-  canReadBoard: true,
-  canPost: true,
-};
+const user = userEvent.setup();
 
 const PARTICIPANTS: EventParticipants = {
   participantCount: 3,
@@ -54,15 +43,15 @@ describe("EventParticipantsPanel", () => {
 
     expect(screen.getByTestId("event-participant-role-jag")).toHaveTextContent("Arrangör");
     expect(screen.getByTestId("event-participant-role-bertil")).toHaveTextContent("Medarrangör");
-    expect(screen.queryByTestId("event-participant-role-cissi")).toBeNull();
+    expect(screen.queryByTestId("event-participant-role-cissi")).not.toBeOnTheScreen();
   });
 
   it("gives the organizer no menu while others can be managed", async () => {
     await show({ ...NO_PERMISSIONS, canChangeRoles: true, canRemoveParticipants: true });
 
-    expect(screen.queryByTestId("event-participant-menu-jag")).toBeNull();
-    expect(screen.getByTestId("event-participant-menu-bertil")).toBeTruthy();
-    expect(screen.getByTestId("event-participant-menu-cissi")).toBeTruthy();
+    expect(screen.queryByTestId("event-participant-menu-jag")).not.toBeOnTheScreen();
+    expect(screen.getByTestId("event-participant-menu-bertil")).toBeOnTheScreen();
+    expect(screen.getByTestId("event-participant-menu-cissi")).toBeOnTheScreen();
   });
 
   // keep-comment: the API refuses a co-host removing another co-host, so the menu must not offer it
@@ -80,10 +69,10 @@ describe("EventParticipantsPanel", () => {
       },
     );
 
-    expect(screen.queryByTestId("event-participant-menu-olle")).toBeNull();
-    expect(screen.queryByTestId("event-participant-menu-jag")).toBeNull();
-    expect(screen.queryByTestId("event-participant-menu-bertil")).toBeNull();
-    expect(screen.getByTestId("event-participant-menu-cissi")).toBeTruthy();
+    expect(screen.queryByTestId("event-participant-menu-olle")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("event-participant-menu-jag")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("event-participant-menu-bertil")).not.toBeOnTheScreen();
+    expect(screen.getByTestId("event-participant-menu-cissi")).toBeOnTheScreen();
   });
 
   it("shows the first page of a long list and grows it a page per press until all are shown", async () => {
@@ -96,20 +85,20 @@ describe("EventParticipantsPanel", () => {
     }));
     await show(NO_PERMISSIONS, { ...PARTICIPANTS, participantCount: total, participants: many });
 
-    expect(screen.getByTestId("event-participant-deltagare0")).toBeTruthy();
-    expect(screen.getByTestId(`event-participant-deltagare${PARTICIPANTS_PAGE - 1}`)).toBeTruthy();
-    expect(screen.queryByTestId(`event-participant-deltagare${PARTICIPANTS_PAGE}`)).toBeNull();
+    expect(screen.getByTestId("event-participant-deltagare0")).toBeOnTheScreen();
+    expect(screen.getByTestId(`event-participant-deltagare${PARTICIPANTS_PAGE - 1}`)).toBeOnTheScreen();
+    expect(screen.queryByTestId(`event-participant-deltagare${PARTICIPANTS_PAGE}`)).not.toBeOnTheScreen();
     expect(screen.getByTestId("event-participants-more")).toHaveTextContent(
       `Visa fler (${total - PARTICIPANTS_PAGE} till)`,
     );
 
-    await fireEvent.press(screen.getByTestId("event-participants-more"));
-    expect(screen.getByTestId(`event-participant-deltagare${PARTICIPANTS_PAGE * 2 - 1}`)).toBeTruthy();
+    await user.press(screen.getByRole("button", { name: "Visa fler (13 till)" }));
+    expect(screen.getByTestId(`event-participant-deltagare${PARTICIPANTS_PAGE * 2 - 1}`)).toBeOnTheScreen();
     expect(screen.getByTestId("event-participants-more")).toHaveTextContent("Visa fler (3 till)");
 
-    await fireEvent.press(screen.getByTestId("event-participants-more"));
-    expect(screen.getByTestId(`event-participant-deltagare${total - 1}`)).toBeTruthy();
-    expect(screen.queryByTestId("event-participants-more")).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Visa fler (3 till)" }));
+    expect(screen.getByTestId(`event-participant-deltagare${total - 1}`)).toBeOnTheScreen();
+    expect(screen.queryByTestId("event-participants-more")).not.toBeOnTheScreen();
   });
 
   describe("invitations", () => {
@@ -125,7 +114,7 @@ describe("EventParticipantsPanel", () => {
     it("lets a participant who may invite revoke only the invitations they sent", async () => {
       await show({ ...NO_PERMISSIONS, canInvite: true }, INVITED);
 
-      expect(screen.getByTestId("event-invitee-erik")).toBeTruthy();
+      expect(screen.getByTestId("event-invitee-erik")).toBeOnTheScreen();
       expect(revokeButton("dagny")).toBeTruthy();
       expect(revokeButton("erik")).toBeNull();
     });
@@ -141,16 +130,16 @@ describe("EventParticipantsPanel", () => {
   it("tells a host that a removal can be undone by inviting again, with no 'cannot be undone' warning", async () => {
     await show({ ...NO_PERMISSIONS, canChangeRoles: true, canRemoveParticipants: true });
 
-    await fireEvent.press(screen.getByTestId("event-participant-menu-cissi"));
-    await fireEvent.press(screen.getByText("Ta bort från evenemanget"));
+    await user.press(screen.getByRole("button", { name: "Val för cissi" }));
+    await user.press(screen.getByText("Ta bort från evenemanget"));
 
-    expect(screen.getByText(/du kan bjuda in personen igen/)).toBeTruthy();
-    expect(screen.queryByTestId("event-remove-participant-dialog-warning")).toBeNull();
+    expect(screen.getByText(/du kan bjuda in personen igen/)).toBeOnTheScreen();
+    expect(screen.queryByTestId("event-remove-participant-dialog-warning")).not.toBeOnTheScreen();
   });
 
   it("offers no 'show more' when everyone fits on the first page", async () => {
     await show(NO_PERMISSIONS);
 
-    expect(screen.queryByTestId("event-participants-more")).toBeNull();
+    expect(screen.queryByTestId("event-participants-more")).not.toBeOnTheScreen();
   });
 });

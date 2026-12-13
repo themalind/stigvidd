@@ -5,23 +5,24 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { defined } from "@/test/defined";
+import { createHike } from "@/api/hikes";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import SaveHikeForm from "@/components/hike/recorder/save-hike-form";
 import { ActiveHike, Segment } from "@/data/types";
 import { handleUnauthorized } from "@/services/keycloak-auth";
 import { getByType, queryByType } from "@/test/composites";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { Slider } from "@miblanchard/react-native-slider";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 
-const mockCreateHike = jest.fn();
+const user = userEvent.setup();
+
+const mockCreateHike = jest.mocked(createHike);
 const mockReplace = jest.fn();
 
-jest.mock("@/api/hikes", () => ({
-  createHike: (...args: unknown[]) => mockCreateHike(...args),
-}));
+jest.mock("@/api/hikes");
 
 jest.mock("expo-router", () => ({
   router: { replace: (...args: unknown[]) => mockReplace(...args) },
@@ -37,7 +38,7 @@ jest.mock("@/services/keycloak-auth", () => ({
   handleUnauthorized: jest.fn(),
 }));
 
-const mockHandleUnauthorized = handleUnauthorized as jest.MockedFunction<typeof handleUnauthorized>;
+const mockHandleUnauthorized = jest.mocked(handleUnauthorized);
 
 const onDismiss = jest.fn();
 const onSaveSuccess = jest.fn();
@@ -69,19 +70,17 @@ function trimSlider() {
 }
 
 async function save() {
-  await fireEvent.press(screen.getByText("Spara"));
-  await settle();
+  await user.press(screen.getByText("Spara"));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockCreateHike.mockResolvedValue(undefined);
+  mockCreateHike.mockResolvedValue({ success: true });
   mockRefetchAchievements.mockResolvedValue(undefined);
 });
 
 it("has the badges fetched again once any walk is saved, so its km show", async () => {
   await show();
-  await fireEvent.changeText(nameField(), "Kvällstur");
+  await user.type(nameField(), "Kvällstur");
   await save();
 
   expect(mockRefetchAchievements).toHaveBeenCalledTimes(1);
@@ -90,7 +89,7 @@ it("has the badges fetched again once any walk is saved, so its km show", async 
 it("has nothing fetched again when the save fails", async () => {
   mockCreateHike.mockRejectedValue(new Error("nere"));
   await show();
-  await fireEvent.changeText(nameField(), "Kvällstur");
+  await user.type(nameField(), "Kvällstur");
   await save();
 
   expect(mockRefetchAchievements).not.toHaveBeenCalled();
@@ -99,7 +98,7 @@ it("has nothing fetched again when the save fails", async () => {
 it("saves the walk under the name it was given", async () => {
   await show();
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(mockCreateHike).toHaveBeenCalledWith(
@@ -110,7 +109,7 @@ it("saves the walk under the name it was given", async () => {
 it("sends no trail with a plain recording, and opens my hikes once saved", async () => {
   await show();
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(mockCreateHike.mock.calls[0]?.[0]).toHaveProperty("trailIdentifier", undefined);
@@ -120,7 +119,7 @@ it("sends no trail with a plain recording, and opens my hikes once saved", async
 it("sends the walked trail, and stays on its follow screen once saved", async () => {
   await show({ ...hike(), trail: { identifier: "rya", name: "Rya åsar", stack: "trails" } });
 
-  await fireEvent.changeText(nameField(), "Rya åsar");
+  await user.type(nameField(), "Rya åsar");
   await save();
 
   expect(mockCreateHike).toHaveBeenCalledWith(expect.objectContaining({ trailIdentifier: "rya" }));
@@ -133,17 +132,17 @@ it("sends the same key when the form is reopened after a failed save", async () 
   mockCreateHike.mockRejectedValue(new Error("offline"));
   const active = hike();
   const first = await show(active);
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
   await first.unmount();
 
   await show(active);
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
-  const [[firstSave], [secondSave]] = mockCreateHike.mock.calls;
-  expect(firstSave.clientRequestId).toEqual(expect.any(String));
-  expect(secondSave.clientRequestId).toBe(firstSave.clientRequestId);
+  const [firstKey, secondKey] = mockCreateHike.mock.calls.map(([request]) => request.clientRequestId);
+  expect(firstKey).toEqual(expect.any(String));
+  expect(secondKey).toBe(firstKey);
 });
 
 // keep-comment: the field defaults to "", so an untouched form is "too short", never "missing"
@@ -151,20 +150,19 @@ it("refuses a name shorter than three characters, empty included", async () => {
   await show();
 
   await save();
-  expect(screen.getByText("Namnet är för kort. Minst 3 tecken")).toBeTruthy();
+  expect(screen.getByText("Namnet är för kort. Minst 3 tecken")).toBeOnTheScreen();
   expect(mockCreateHike).not.toHaveBeenCalled();
 
-  await fireEvent.changeText(nameField(), "Ab");
-  await settle();
+  await user.type(nameField(), "Ab");
   await save();
-  expect(screen.getByText("Namnet är för kort. Minst 3 tecken")).toBeTruthy();
+  expect(screen.getByText("Namnet är för kort. Minst 3 tecken")).toBeOnTheScreen();
   expect(mockCreateHike).not.toHaveBeenCalled();
 });
 
 it("goes to the saved walks once the save lands", async () => {
   await show();
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(onSaveSuccess).toHaveBeenCalled();
@@ -176,7 +174,7 @@ it("keeps the form open and says so when the save fails", async () => {
   mockCreateHike.mockRejectedValue(new Error("500"));
   const { store } = await show();
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(store.get(snackbarAtom)).toMatchObject({
@@ -188,11 +186,11 @@ it("keeps the form open and says so when the save fails", async () => {
 });
 
 it("saves on a second try when the first is refused with 401 and the token refreshes", async () => {
-  mockCreateHike.mockRejectedValueOnce(new ApiError("expired", 401)).mockResolvedValue(undefined);
+  mockCreateHike.mockRejectedValueOnce(new ApiError("expired", 401)).mockResolvedValue({ success: true });
   mockHandleUnauthorized.mockResolvedValue("refreshed");
   await show();
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(mockCreateHike).toHaveBeenCalledTimes(2);
@@ -204,7 +202,7 @@ it("keeps the recording and asks for a new login when the 401 cannot be refreshe
   mockHandleUnauthorized.mockResolvedValue("expired");
   const { store } = await show();
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(store.get(snackbarAtom)).toMatchObject({
@@ -223,23 +221,23 @@ it("recomputes the figures from the kept window and saves those", async () => {
   const trimmed = screen.getByText(/km|m$/).props.children;
   expect(trimmed).not.toEqual(full);
   // keep-comment: two minutes of the six-minute recording are left
-  expect(screen.getByText("00:02:00")).toBeTruthy();
+  expect(screen.getByText("00:02:00")).toBeOnTheScreen();
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(mockCreateHike).toHaveBeenCalledWith(expect.objectContaining({ duration: 120_000 }));
-  expect(mockCreateHike.mock.calls[0][0].coordinates).toHaveLength(3);
+  expect(mockCreateHike.mock.calls[0]?.[0].coordinates).toHaveLength(3);
 });
 
 it("saves each kept point's time and segment, and the phone's UTC offset", async () => {
   await show(hike([segment(3)]));
 
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  await user.type(nameField(), "Kvällspromenad");
   await save();
 
-  const request = mockCreateHike.mock.calls[0][0];
-  expect(request.coordinates.map((p: { time: number; segment: number }) => [p.time, p.segment])).toEqual([
+  const [request] = defined(mockCreateHike.mock.calls[0], "the save request");
+  expect(request.coordinates.map((p) => [p.time, p.segment])).toEqual([
     [1_700_000_000_000, 0],
     [1_700_000_060_000, 0],
     [1_700_000_120_000, 0],
@@ -252,7 +250,7 @@ it("takes the ends in either order, so a dragged-past thumb still trims", async 
 
   await act(() => trimSlider().props.onValueChange([4, 1]));
 
-  expect(screen.getByText("00:03:00")).toBeTruthy();
+  expect(screen.getByText("00:03:00")).toBeOnTheScreen();
 });
 
 // keep-comment: the backend rejects a hike with no distance or duration, so the form says so first
@@ -261,8 +259,8 @@ it("blocks the save while the trim leaves nothing to save", async () => {
 
   await act(() => trimSlider().props.onValueChange([2, 2]));
 
-  expect(screen.getByText("Den valda rutten är för kort för att sparas. Justera trimningen.")).toBeTruthy();
-  await fireEvent.changeText(nameField(), "Kvällspromenad");
+  expect(screen.getByText("Den valda rutten är för kort för att sparas. Justera trimningen.")).toBeOnTheScreen();
+  await user.type(nameField(), "Kvällspromenad");
   await save();
   expect(mockCreateHike).not.toHaveBeenCalled();
 });
@@ -270,7 +268,7 @@ it("blocks the save while the trim leaves nothing to save", async () => {
 it("offers no trim control for a route too short to trim", async () => {
   await show(hike([segment(2)]));
 
-  expect(screen.queryByText("Trimma rutt")).toBeNull();
+  expect(screen.queryByText("Trimma rutt")).not.toBeOnTheScreen();
   expect(queryByType(Slider)).toBeNull();
 });
 

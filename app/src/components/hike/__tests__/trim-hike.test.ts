@@ -107,10 +107,6 @@ describe("recomputeTrimmedHike, the points it saves", () => {
     ]),
   ];
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it("gives every point its time and its segment, two segments across a pause", () => {
     const result = recomputeTrimmedHike(withPause, 0, 3);
 

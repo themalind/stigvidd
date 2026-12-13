@@ -25,20 +25,12 @@ class FormDataStub {
 }
 (global as unknown as { FormData: unknown }).FormData = FormDataStub;
 
+import { mockFetch } from "@/test/fetch";
 import { getUserToken } from "../users";
 import { addTrail, getPopularContributedTrails } from "../trails";
 import { CreateTrailRequest } from "@/data/types";
 
-const mockGetUserToken = getUserToken as jest.Mock;
-
-function mockFetch(ok: boolean, status = ok ? 200 : 500) {
-  global.fetch = jest.fn().mockResolvedValue({
-    ok,
-    status,
-    headers: new Headers(),
-    body: null,
-  });
-}
+const mockGetUserToken = jest.mocked(getUserToken);
 
 const baseRequest = {
   name: "Testled",
@@ -58,26 +50,25 @@ const baseRequest = {
 } as unknown as CreateTrailRequest;
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockGetUserToken.mockResolvedValue("bearer-token");
 });
 
 describe("addTrail", () => {
   it("makes POST to /trails/create", async () => {
-    mockFetch(true);
+    mockFetch(200);
     await addTrail(baseRequest);
     expect(fetch).toHaveBeenCalledWith("http://test/api/v1/trails/create", expect.objectContaining({ method: "POST" }));
   });
 
   it("returns success: true when the response is ok", async () => {
-    mockFetch(true);
+    mockFetch(200);
     const result = await addTrail(baseRequest);
     expect(result).toEqual({ success: true });
   });
 
   it("throws when the response is not ok", async () => {
-    mockFetch(false, 400);
-    await expect(addTrail(baseRequest)).rejects.toThrow();
+    mockFetch(400);
+    await expect(addTrail(baseRequest)).rejects.toMatchObject({ status: 400 });
   });
 
   it("throws when there is no auth token", async () => {
@@ -87,17 +78,8 @@ describe("addTrail", () => {
 });
 
 describe("getPopularContributedTrails", () => {
-  function mockJson() {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      headers: new Headers(),
-      json: async () => [],
-    });
-  }
-
   it("sends the position as query parameters", async () => {
-    mockJson();
+    mockFetch(200, []);
     await getPopularContributedTrails(57.71, 11.97);
     expect(fetch).toHaveBeenCalledWith(
       "http://test/api/v1/trails/popular-contributions?latitude=57.71&longitude=11.97",
@@ -106,7 +88,7 @@ describe("getPopularContributedTrails", () => {
   });
 
   it("asks without parameters when the position is unknown", async () => {
-    mockJson();
+    mockFetch(200, []);
     await getPopularContributedTrails();
     expect(fetch).toHaveBeenCalledWith("http://test/api/v1/trails/popular-contributions", expect.anything());
   });

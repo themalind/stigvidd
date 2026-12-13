@@ -6,11 +6,12 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { BORDER_RADIUS, DIALOG_BORDER_RADIUS } from "@/constants/constants";
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
+import CloseButton from "@/components/display/close-button";
 import { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Button, Icon, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Button, Icon, Portal, Text, useTheme } from "react-native-paper";
 
 export type DialogTone = "default" | "danger";
 
@@ -49,7 +50,6 @@ export default function DialogFrame({
   testID = "dialog",
 }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const accent = tone === "danger" ? theme.colors.error : theme.colors.primary;
 
@@ -69,17 +69,7 @@ export default function DialogFrame({
               {icon && <Icon source={icon} size={18} color={accent} />}
               <Text style={[s.title, { color: theme.colors.onSurface }]}>{title}</Text>
             </View>
-            {showClose && (
-              <Pressable
-                testID={`${testID}-close`}
-                hitSlop={12}
-                onPress={onDismiss}
-                accessibilityRole="button"
-                accessibilityLabel={t("common.close")}
-              >
-                <Icon source="close" size={24} color={theme.colors.onSurface} />
-              </Pressable>
-            )}
+            {showClose && <CloseButton testID={`${testID}-close`} onPress={onDismiss} />}
           </View>
 
           {children && (

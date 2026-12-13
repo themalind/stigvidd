@@ -9,8 +9,10 @@ import MapBackChip from "@/components/map/map-back-chip";
 import MapFilterMenu from "@/components/map/map-filter-menu";
 import { MAP_CONTROL_HEIGHT } from "@/constants/constants";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 const mockBack = jest.fn();
 
@@ -45,7 +47,7 @@ it("shrinks to the room its row leaves when inline", async () => {
 it("goes back when pressed", async () => {
   await renderWithProviders(<MapBackChip title={LONG_NAME} inline />);
 
-  await fireEvent.press(screen.getByRole("button"));
+  await user.press(screen.getByRole("button"));
 
   expect(mockBack).toHaveBeenCalled();
 });

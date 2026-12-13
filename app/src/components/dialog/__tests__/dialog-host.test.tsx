@@ -7,9 +7,10 @@
 
 import { DialogHost } from "@/components/dialog/dialog-host";
 import { getDialog, hideDialog, showDialog } from "@/services/dialog";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const onOpen = jest.fn();
 
@@ -27,10 +28,6 @@ async function ask() {
   });
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 afterEach(async () => {
   await act(() => hideDialog());
 });
@@ -38,7 +35,7 @@ afterEach(async () => {
 it("draws nothing until something asks", async () => {
   await renderWithProviders(<DialogHost />);
 
-  expect(screen.queryByTestId("dialog-host")).toBeNull();
+  expect(screen.queryByTestId("dialog-host")).not.toBeOnTheScreen();
 });
 
 it("draws what was asked for", async () => {
@@ -46,29 +43,27 @@ it("draws what was asked for", async () => {
 
   await ask();
 
-  expect(screen.getByText("Vägbeskrivning")).toBeTruthy();
-  expect(screen.getByText("Öppna kartappen?")).toBeTruthy();
-  expect(screen.getByText("Öppna")).toBeTruthy();
+  expect(screen.getByText("Vägbeskrivning")).toBeOnTheScreen();
+  expect(screen.getByText("Öppna kartappen?")).toBeOnTheScreen();
+  expect(screen.getByText("Öppna")).toBeOnTheScreen();
 });
 
 it("closes and runs the action that was pressed", async () => {
   await renderWithProviders(<DialogHost />);
   await ask();
 
-  await fireEvent.press(screen.getByText("Öppna"));
-  await settle();
+  await user.press(screen.getByText("Öppna"));
 
   expect(onOpen).toHaveBeenCalledTimes(1);
   expect(getDialog()).toBeNull();
-  expect(screen.queryByText("Vägbeskrivning")).toBeNull();
+  expect(screen.queryByText("Vägbeskrivning")).not.toBeOnTheScreen();
 });
 
 it("closes on an action that has nothing to run", async () => {
   await renderWithProviders(<DialogHost />);
   await ask();
 
-  await fireEvent.press(screen.getByText("Avbryt"));
-  await settle();
+  await user.press(screen.getByText("Avbryt"));
 
   expect(onOpen).not.toHaveBeenCalled();
   expect(getDialog()).toBeNull();
@@ -78,8 +73,7 @@ it("closes on a tap outside", async () => {
   await renderWithProviders(<DialogHost />);
   await ask();
 
-  await fireEvent.press(screen.getByTestId("dialog-host-backdrop"));
-  await settle();
+  await user.press(screen.getByTestId("dialog-host-backdrop"));
 
   expect(getDialog()).toBeNull();
 });

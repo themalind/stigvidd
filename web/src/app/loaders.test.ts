@@ -1,19 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LoaderFunctionArgs, Params, ShouldRevalidateFunctionArgs } from "react-router";
 import { mailTemplateQueryOptions } from "@/features/mail/api/mail-templates";
 import { createTestQueryClient } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
 const auth = vi.hoisted(() => ({ signedIn: true }));
 vi.mock("@/lib/keycloak-auth", async (importOriginal) => ({
@@ -24,13 +18,13 @@ vi.mock("@/lib/keycloak-auth", async (importOriginal) => ({
 import { detailLoaders, onlyWhenParamsChange } from "./loaders";
 
 const args = (params: Params) => ({ params, request: new Request("http://admin.test/") }) as LoaderFunctionArgs;
-const paths = () => api.mock.calls.map((call) => `${call.method} ${call.path}`);
+const paths = () => api.calls.map((call) => `${call.method} ${call.path}`);
 
 let release: () => void = () => {};
 
 beforeEach(() => {
   auth.signedIn = true;
-  api.mock.reset();
+  api.reset();
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
@@ -41,7 +35,7 @@ beforeEach(() => {
     "/api/v1/admin/trail-import/sessions/4",
     "/api/v1/admin/trails",
   ]) {
-    api.mock.on("GET", path, () => held.then(() => ({ path })));
+    api.on("GET", path, () => held.then(() => ({ path })));
   }
 });
 
@@ -82,7 +76,7 @@ describe("the detail loaders", () => {
     loaders.mailTemplate(args({ identifier: "welcome" }));
     loaders.trailImportSession(args({ sessionId: "4" }));
 
-    expect(api.mock.calls).toHaveLength(0);
+    expect(api.calls).toHaveLength(0);
   });
 });
 

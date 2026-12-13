@@ -5,13 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { getBlockedUsers, getOutgoingRequests } from "@/api/friends";
+import { drainTimers } from "@/test/flush";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
-import { flushUntil } from "@/test/flush";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, within } from "@testing-library/react-native";
 import FriendsScreen from "@/app/(tabs)/(profile-stack)/user/friends";
+
+const user = userEvent.setup();
 
 type Row = { identifier: string; nickName: string; note?: string | null };
 
@@ -21,8 +24,8 @@ const mockSendRequest = jest.fn();
 const mockRemoveFriend = jest.fn();
 const mockWithdraw = jest.fn();
 const mockBlock = jest.fn();
-const mockGetOutgoing = jest.fn();
-const mockGetBlocked = jest.fn();
+const mockGetOutgoing = jest.mocked(getOutgoingRequests);
+const mockGetBlocked = jest.mocked(getBlockedUsers);
 const mockUnblock = jest.fn();
 const mockRefetchFriends = jest.fn();
 const mockRefetchIncoming = jest.fn();
@@ -68,10 +71,7 @@ jest.mock("@/hooks/friends/useBlockMutations", () => ({
   }),
 }));
 
-jest.mock("@/api/friends", () => ({
-  getOutgoingRequests: () => mockGetOutgoing(),
-  getBlockedUsers: () => mockGetBlocked(),
-}));
+jest.mock("@/api/friends");
 
 let mockWriteBlocked: "banned" | null = null;
 jest.mock("@/hooks/auth/useCanWrite", () => ({
@@ -100,8 +100,8 @@ function incomingRequest(nickName: string, createdAt = "2026-09-18T09:00:00Z") {
 }
 
 async function openBlockFromMenu() {
-  await fireEvent.press(screen.getByTestId("block-requester-menu"));
-  await fireEvent.press(screen.getByText("Blockera"));
+  await user.press(screen.getByRole("button", { name: "Fler val för Grima" }));
+  await user.press(screen.getByText("Blockera"));
 }
 
 function sharedHike(hikeName: string, sharedByIdentifier: string, sharedAt: string) {
@@ -113,23 +113,18 @@ function blockedUser(nickName: string) {
 }
 
 function outgoingRequest(nickName: string) {
-  return { receiverIdentifier: `id-${nickName}`, receiverNickName: nickName };
+  return { receiverIdentifier: `id-${nickName}`, receiverNickName: nickName, createdAt: "2026-10-15T10:00:00Z" };
 }
 
 async function show() {
   const rendered = await renderWithProviders(<FriendsScreen />);
   // Not the title: the failed list carries "Vänner" too, and queryByText throws on two matches.
-  await flushUntil(() => screen.queryByPlaceholderText("Sök användare"));
+  await screen.findByPlaceholderText("Sök användare");
   return rendered;
 }
 
 async function searchFor(query: string) {
-  await fireEvent.changeText(screen.getByPlaceholderText("Sök användare"), query);
-}
-
-// An absent section gives nothing to wait for, so the ticks are drained instead.
-async function drainQueries() {
-  await flushUntil(() => false, 10);
+  await user.type(screen.getByPlaceholderText("Sök användare"), query);
 }
 
 // Each action button names itself, since the icon inside is hidden from accessibility.
@@ -138,7 +133,6 @@ function actionButton(label: string, index = 0) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockSearchQueries = [];
   mockSearchAtoms.clear();
   mockRemovePending = false;
@@ -154,9 +148,9 @@ beforeEach(() => {
 it("lists the friends there are", async () => {
   await show();
 
-  expect(screen.getByText("Vänner (2)")).toBeTruthy();
-  expect(screen.getByText("bertil")).toBeTruthy();
-  expect(screen.getByText("cissi")).toBeTruthy();
+  expect(screen.getByText("Vänner (2)")).toBeOnTheScreen();
+  expect(screen.getByText("bertil")).toBeOnTheScreen();
+  expect(screen.getByText("cissi")).toBeOnTheScreen();
 });
 
 it("shows a friend's note beside the name", async () => {
@@ -164,14 +158,14 @@ it("shows a friend's note beside the name", async () => {
   await show();
 
   expect(screen.getAllByTestId("friend-note")).toHaveLength(1);
-  expect(screen.getByText("Grannen")).toBeTruthy();
+  expect(screen.getByText("Grannen")).toBeOnTheScreen();
 });
 
 it("says so when there are none", async () => {
   mockFriends = { data: [], isPending: false, isError: false };
   await show();
 
-  expect(screen.getByText(/Du har inga vänner än/)).toBeTruthy();
+  expect(screen.getByText(/Du har inga vänner än/)).toBeOnTheScreen();
 });
 
 // keep-comment: two letters is the shortest nickname, so it must already show results
@@ -179,13 +173,23 @@ it("shows results from two characters", async () => {
   await show();
 
   await searchFor("b");
-  expect(screen.queryByText("Sökresultat")).toBeNull();
+  expect(screen.queryByText("Sökresultat")).not.toBeOnTheScreen();
 
   mockSearch = { data: [friend("bo")], isPending: false, isError: false };
   await searchFor("bo");
 
-  expect(screen.getByText("Sökresultat")).toBeTruthy();
-  expect(screen.getByText("bo")).toBeTruthy();
+  expect(screen.getByText("Sökresultat")).toBeOnTheScreen();
+  expect(screen.getByText("bo")).toBeOnTheScreen();
+});
+
+it("clears the search with the cross in the field", async () => {
+  mockSearch = { data: [friend("bo")], isPending: false, isError: false };
+  await show();
+  await searchFor("bo");
+
+  await user.press(screen.getByRole("button", { name: "Rensa" }));
+
+  expect(screen.queryByText("Sökresultat")).not.toBeOnTheScreen();
 });
 
 it("sends a request to the user that was picked", async () => {
@@ -193,7 +197,7 @@ it("sends a request to the user that was picked", async () => {
   await show();
   await searchFor("ber");
 
-  await fireEvent.press(actionButton("Skicka vänförfrågan"));
+  await user.press(actionButton("Skicka vänförfrågan"));
 
   expect(mockSendRequest).toHaveBeenCalledWith("bengt");
 });
@@ -206,19 +210,19 @@ it("offers no second request to someone already asked or already a friend", asyn
   await searchFor("bertil");
 
   // The two states that replace the button are plain icons, with no action to name.
-  expect(screen.getByTestId("icon-account-check", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.getByTestId("icon-clock-outline", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.queryByLabelText("Skicka vänförfrågan")).toBeNull();
+  expect(screen.getByTestId("icon-account-check", { includeHiddenElements: true })).toBeOnTheScreen();
+  expect(screen.getByTestId("icon-clock-outline", { includeHiddenElements: true })).toBeOnTheScreen();
+  expect(screen.queryByLabelText("Skicka vänförfrågan")).not.toBeOnTheScreen();
 });
 
 it("answers an incoming request with the requester's own identifier", async () => {
   mockIncoming = { data: [incomingRequest("erik"), incomingRequest("frida")], isPending: false, isError: false };
   await show();
 
-  await fireEvent.press(actionButton("Acceptera vänförfrågan", 1));
+  await user.press(actionButton("Acceptera vänförfrågan", 1));
   expect(mockAccept).toHaveBeenCalledWith("id-frida");
 
-  await fireEvent.press(actionButton("Avvisa vänförfrågan", 0));
+  await user.press(actionButton("Avvisa vänförfrågan", 0));
   expect(mockReject).toHaveBeenCalledWith("id-erik");
 });
 
@@ -231,7 +235,7 @@ it("sets each incoming request on its own plate, with who asked and when, and co
   };
   await show();
 
-  expect(screen.getByText("Vänförfrågningar")).toBeTruthy();
+  expect(screen.getByText("Vänförfrågningar")).toBeOnTheScreen();
   expect(screen.getByTestId("friend-requests-badge")).toHaveTextContent("2");
   expect(screen.getByTestId("friend-request-id-erik")).toHaveStyle({
     paddingHorizontal: 12,
@@ -241,8 +245,8 @@ it("sets each incoming request on its own plate, with who asked and when, and co
   expect(screen.getByTestId("friend-requests-card")).not.toHaveStyle({
     backgroundColor: AppDefaultTheme.colors.surface,
   });
-  expect(screen.getByText("vill bli din vän · igår")).toBeTruthy();
-  expect(screen.getByText("vill bli din vän · 2026-09-18")).toBeTruthy();
+  expect(screen.getByText("vill bli din vän · igår")).toBeOnTheScreen();
+  expect(screen.getByText("vill bli din vän · 2026-09-18")).toBeOnTheScreen();
 });
 
 describe("a banned account", () => {
@@ -252,10 +256,10 @@ describe("a banned account", () => {
     await show();
     await searchFor("ber");
 
-    await fireEvent.press(actionButton("Skicka vänförfrågan"));
+    await user.press(actionButton("Skicka vänförfrågan"));
 
     expect(mockSendRequest).not.toHaveBeenCalled();
-    expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
+    expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
   });
 
   it("is told why instead of accepting, but can still reject", async () => {
@@ -263,11 +267,11 @@ describe("a banned account", () => {
     mockIncoming = { data: [incomingRequest("erik")], isPending: false, isError: false };
     await show();
 
-    await fireEvent.press(actionButton("Acceptera vänförfrågan"));
+    await user.press(actionButton("Acceptera vänförfrågan"));
     expect(mockAccept).not.toHaveBeenCalled();
-    expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
+    expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
 
-    await fireEvent.press(actionButton("Avvisa vänförfrågan"));
+    await user.press(actionButton("Avvisa vänförfrågan"));
     expect(mockReject).toHaveBeenCalledWith("id-erik");
   });
 });
@@ -276,7 +280,7 @@ describe("a friend row", () => {
   it("opens that friend's profile", async () => {
     await show();
 
-    await fireEvent.press(screen.getByLabelText("cissi"));
+    await user.press(screen.getByLabelText("cissi"));
 
     expect(mockNavigate).toHaveBeenCalledWith({
       pathname: "/(tabs)/(profile-stack)/user/friend/[identifier]",
@@ -292,17 +296,17 @@ describe("a friend row", () => {
     ];
     await show();
 
-    expect(screen.getByText("Delade Kypesjön runt · 2026-09-01")).toBeTruthy();
-    expect(screen.queryByText(/Rya åsar/)).toBeNull();
-    expect(screen.queryByText(/Öresjö runt/)).toBeNull();
-    expect(screen.getByText("Inga delade turer än")).toBeTruthy();
+    expect(screen.getByText("Delade Kypesjön runt · 2026-09-01")).toBeOnTheScreen();
+    expect(screen.queryByText(/Rya åsar/)).not.toBeOnTheScreen();
+    expect(screen.queryByText(/Öresjö runt/)).not.toBeOnTheScreen();
+    expect(screen.getByText("Inga delade turer än")).toBeOnTheScreen();
   });
 
   it("offers no way to remove or block, which live on the profile", async () => {
     await show();
 
-    expect(screen.queryByLabelText("Ta bort vän")).toBeNull();
-    expect(screen.queryByTestId("block-friend")).toBeNull();
+    expect(screen.queryByLabelText("Ta bort vän")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("block-friend")).not.toBeOnTheScreen();
   });
 });
 
@@ -315,14 +319,14 @@ it("caps each list at five rows and expands on request", async () => {
   };
   await show();
 
-  expect(screen.getByText("vän-4")).toBeTruthy();
-  expect(screen.queryByText("vän-5")).toBeNull();
+  expect(screen.getByText("vän-4")).toBeOnTheScreen();
+  expect(screen.queryByText("vän-5")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Visa alla (7)"));
-  expect(screen.getByText("vän-6")).toBeTruthy();
+  await user.press(screen.getByText("Visa alla (7)"));
+  expect(screen.getByText("vän-6")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Visa färre"));
-  expect(screen.queryByText("vän-5")).toBeNull();
+  await user.press(screen.getByText("Visa färre"));
+  expect(screen.queryByText("vän-5")).not.toBeOnTheScreen();
 });
 
 // Each list fetches on its own, so one failing must not take the others with it.
@@ -331,31 +335,31 @@ it("keeps a failed list to itself, and offers it a retry", async () => {
   mockIncoming = { data: [incomingRequest("erik")], isPending: false, isError: false };
   await show();
 
-  expect(screen.getByText(/Kunde inte hämta/)).toBeTruthy();
-  expect(screen.getByText("erik")).toBeTruthy();
+  expect(screen.getByText(/Kunde inte hämta/)).toBeOnTheScreen();
+  expect(screen.getByText("erik")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Försök igen"));
+  await user.press(screen.getByText("Försök igen"));
   expect(mockRefetchFriends).toHaveBeenCalledTimes(1);
 });
 
 it("shows the sent requests with a way to take them back", async () => {
   mockGetOutgoing.mockResolvedValue([outgoingRequest("dora")]);
   await show();
-  await flushUntil(() => screen.queryByText("dora"));
+  await screen.findByText("dora");
 
-  expect(screen.getByText("Skickade (1)")).toBeTruthy();
+  expect(screen.getByText("Skickade (1)")).toBeOnTheScreen();
 
-  await fireEvent.press(actionButton("Ångra skickad förfrågan"));
-  expect(screen.getByText(/dra tillbaka din vänförfrågan till dora/)).toBeTruthy();
+  await user.press(actionButton("Ångra skickad förfrågan"));
+  expect(screen.getByText(/dra tillbaka din vänförfrågan till dora/)).toBeOnTheScreen();
   expect(mockWithdraw).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByText("Avbryt"));
+  await user.press(screen.getByText("Avbryt"));
   expect(mockWithdraw).not.toHaveBeenCalled();
 
-  await fireEvent.press(actionButton("Ångra skickad förfrågan"));
+  await user.press(actionButton("Ångra skickad förfrågan"));
   const confirm = screen.getAllByText("Dra tillbaka").at(-1);
   if (!confirm) throw new Error("expected a confirm button");
-  await fireEvent.press(confirm);
+  await user.press(confirm);
 
   expect(mockWithdraw).toHaveBeenCalledWith("id-dora");
   expect(mockRemoveFriend).not.toHaveBeenCalled();
@@ -367,10 +371,10 @@ describe("blocking a requester", () => {
     mockIncoming = { data: [incomingRequest("Grima")], isPending: false, isError: false };
     await show();
 
-    expect(screen.queryByText("Blockera")).toBeNull();
+    expect(screen.queryByText("Blockera")).not.toBeOnTheScreen();
     await openBlockFromMenu();
 
-    expect(screen.getByText("Blockera Grima?")).toBeTruthy();
+    expect(screen.getByText("Blockera Grima?")).toBeOnTheScreen();
     expect(mockBlock).not.toHaveBeenCalled();
   });
 
@@ -379,7 +383,7 @@ describe("blocking a requester", () => {
     await show();
 
     await openBlockFromMenu();
-    await fireEvent.press(screen.getByTestId("alert-dialog-confirm"));
+    await user.press(screen.getByRole("button", { name: "Blockera" }));
 
     expect(mockBlock).toHaveBeenCalledWith("id-Grima");
   });
@@ -388,22 +392,22 @@ describe("blocking a requester", () => {
 describe("the blocked section", () => {
   async function openBlocked(label: string) {
     await show();
-    await flushUntil(() => screen.queryByText(label));
-    await fireEvent.press(screen.getByText(label));
+    await screen.findByText(label);
+    await user.press(screen.getByText(label));
   }
 
   it("stays away entirely when nobody is blocked", async () => {
     await show();
-    await drainQueries();
+    await drainTimers();
 
-    expect(screen.queryByTestId("toggle-blocked")).toBeNull();
+    expect(screen.queryByTestId("toggle-blocked")).not.toBeOnTheScreen();
     expect(screen.queryAllByTestId("blocked-row")).toHaveLength(0);
   });
 
   it("stays folded until asked for", async () => {
     mockGetBlocked.mockResolvedValue([blockedUser("Grima")]);
     await show();
-    await flushUntil(() => screen.queryByTestId("toggle-blocked"));
+    await screen.findByTestId("toggle-blocked");
 
     expect(screen.queryAllByTestId("blocked-row")).toHaveLength(0);
   });
@@ -413,8 +417,8 @@ describe("the blocked section", () => {
     await openBlocked("Blockerade (2)");
 
     expect(screen.getAllByTestId("blocked-row")).toHaveLength(2);
-    expect(screen.getByText("Grima")).toBeTruthy();
-    expect(screen.getByText("Bill")).toBeTruthy();
+    expect(screen.getByText("Grima")).toBeOnTheScreen();
+    expect(screen.getByText("Bill")).toBeOnTheScreen();
     expect(screen.getAllByText("Blockerad 2026-09-18")).toHaveLength(2);
   });
 
@@ -422,7 +426,8 @@ describe("the blocked section", () => {
     mockGetBlocked.mockResolvedValue([blockedUser("Grima"), blockedUser("Bill")]);
     await openBlocked("Blockerade (2)");
 
-    await fireEvent.press(defined(screen.getAllByTestId("unblock-user")[1], "second unblock"));
+    const bill = defined(screen.getAllByTestId("blocked-row")[1], "Bill's row");
+    await user.press(within(bill).getByRole("button", { name: "Häv blockering" }));
 
     expect(mockUnblock).toHaveBeenCalledWith("id-Bill");
   });
@@ -431,7 +436,7 @@ describe("the blocked section", () => {
     mockGetBlocked.mockRejectedValue(new Error("nope"));
     await openBlocked("Blockerade");
 
-    expect(screen.getByText("Kunde inte hämta blockerade användare")).toBeTruthy();
+    expect(screen.getByText("Kunde inte hämta blockerade användare")).toBeOnTheScreen();
     expect(screen.queryAllByTestId("blocked-row")).toHaveLength(0);
   });
 });

@@ -9,13 +9,14 @@ import ImageViewer from "@/components/media/image-viewer";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { ReviewImage } from "@/data/types";
 import { getAllByType } from "@/test/composites";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { ZOOM_TYPE, Zoomable } from "@likashefqet/react-native-image-zoom";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
 import { defined } from "@/test/defined";
 import { Image } from "expo-image";
 import { Dimensions, StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 const { width: ITEM_WIDTH, height: ITEM_HEIGHT } = Dimensions.get("window");
 
@@ -45,12 +46,7 @@ async function scrollTo(offset: number) {
   await fireEvent(list(), "momentumScrollEnd", {
     nativeEvent: { contentOffset: { x: offset }, layoutMeasurement: {} },
   });
-  await settle();
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 it("shows every picture the review carries", async () => {
   await show();
@@ -66,8 +62,8 @@ it("shows every picture the review carries", async () => {
 it("stays out of sight until it is opened", async () => {
   await show(images(3), false);
 
-  expect(screen.queryByTestId("image-viewer-item")).toBeNull();
-  expect(screen.queryByTestId("image-viewer-close")).toBeNull();
+  expect(screen.queryByTestId("image-viewer-item")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("image-viewer-close")).not.toBeOnTheScreen();
 });
 
 it("shows each picture whole, filling the screen", async () => {
@@ -147,7 +143,7 @@ it("counts the picture nearest to where the swipe stopped", async () => {
 it("shows no dots for a single picture", async () => {
   await show(images(1));
 
-  expect(screen.queryByTestId("image-viewer-pagination")).toBeNull();
+  expect(screen.queryByTestId("image-viewer-pagination")).not.toBeOnTheScreen();
   expect(screen.queryAllByTestId("image-viewer-dot")).toHaveLength(0);
 });
 
@@ -155,7 +151,7 @@ it("marks one dot per picture, with a ring around the one being shown", async ()
   await show();
 
   expect(screen.getAllByTestId("image-viewer-dot")).toHaveLength(3);
-  expect(screen.getByTestId("image-viewer-indicator")).toBeTruthy();
+  expect(screen.getByTestId("image-viewer-indicator")).toBeOnTheScreen();
 });
 
 it("sets the dots in the theme's accent, and the ring in its primary", async () => {
@@ -210,7 +206,7 @@ describe("closing", () => {
     await show();
     await scrollTo(ITEM_WIDTH * 2);
 
-    await fireEvent.press(screen.getByTestId("image-viewer-close"));
+    await user.press(screen.getByRole("button", { name: "Stäng" }));
 
     expect(onDismiss).toHaveBeenCalledWith(2);
   });
@@ -219,8 +215,7 @@ describe("closing", () => {
     await show();
     await scrollTo(ITEM_WIDTH);
 
-    await fireEvent.press(screen.getByTestId("modal-backdrop"));
-    await settle();
+    await user.press(screen.getByTestId("modal-backdrop"));
 
     expect(onDismiss).toHaveBeenCalledWith(1);
   });
@@ -245,7 +240,7 @@ describe("zooming", () => {
     await act(() => zoom().props.onPinchStart());
 
     expect(list().props.scrollEnabled).toBe(false);
-    expect(screen.queryByTestId("image-viewer-pagination")).toBeNull();
+    expect(screen.queryByTestId("image-viewer-pagination")).not.toBeOnTheScreen();
   });
 
   it("swipes again once zoomed back out", async () => {
@@ -272,9 +267,7 @@ describe("zooming", () => {
     await act(() => zoom().props.onPinchStart());
 
     await rerender(<ImageViewer images={images(2)} visible={false} onDismiss={onDismiss} />);
-    await settle();
     await rerender(<ImageViewer images={images(2)} visible onDismiss={onDismiss} />);
-    await settle();
 
     expect(list().props.scrollEnabled).toBe(true);
   });
@@ -293,7 +286,6 @@ describe("opening on a chosen picture", () => {
     );
 
     await rerender(<ImageViewer images={images(4)} visible initialIndex={3} onDismiss={onDismiss} />);
-    await settle();
 
     expect(list().props.initialScrollIndex).toBe(3);
   });
@@ -307,7 +299,7 @@ describe("reporting", () => {
       <ImageViewer images={images(3)} visible initialIndex={2} onDismiss={onDismiss} onReport={onReport} />,
     );
 
-    await fireEvent.press(screen.getByTestId("image-viewer-report"));
+    await user.press(screen.getByRole("button", { name: "Anmäl innehåll" }));
 
     expect(onReport).toHaveBeenCalledWith(images(3)[2]);
   });
@@ -315,6 +307,6 @@ describe("reporting", () => {
   it("offers no flag when nobody asked for one", async () => {
     await renderWithProviders(<ImageViewer images={images(2)} visible onDismiss={onDismiss} />);
 
-    expect(screen.queryByTestId("image-viewer-report")).toBeNull();
+    expect(screen.queryByTestId("image-viewer-report")).not.toBeOnTheScreen();
   });
 });

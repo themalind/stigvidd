@@ -5,29 +5,26 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { mediaPermission, pickedAssets } from "@/test/image-picker";
 import "@/i18n";
 import { getDialog, hideDialog } from "@/services/dialog";
 import { pickImages } from "@/utils/image/pick-images";
 import { resizeImage } from "@/utils/image/resize-image";
 import * as ImagePicker from "expo-image-picker";
 
-jest.mock("expo-image-picker", () => ({
-  requestMediaLibraryPermissionsAsync: jest.fn(),
-  launchImageLibraryAsync: jest.fn(),
-}));
-jest.mock("@/utils/image/resize-image", () => ({ resizeImage: jest.fn() }));
+jest.mock("expo-image-picker");
+jest.mock("@/utils/image/resize-image");
 
-const requestPermission = ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock;
-const launchLibrary = ImagePicker.launchImageLibraryAsync as jest.Mock;
-const resize = resizeImage as jest.Mock;
+const requestPermission = jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync);
+const launchLibrary = jest.mocked(ImagePicker.launchImageLibraryAsync);
+const resize = jest.mocked(resizeImage);
 
 function picked(...names: string[]) {
-  return { canceled: false, assets: names.map((name) => ({ uri: `file:///dcim/${name}.heic` })) };
+  return pickedAssets(...names.map((name) => ({ uri: `file:///dcim/${name}.heic` })));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  requestPermission.mockResolvedValue({ granted: true });
+  requestPermission.mockResolvedValue(mediaPermission(true));
   resize.mockImplementation(async (uri: string) => uri.replace(".heic", ".jpg"));
 });
 
@@ -36,7 +33,7 @@ afterEach(() => {
 });
 
 it("explains and opens nothing when library access is denied", async () => {
-  requestPermission.mockResolvedValue({ granted: false });
+  requestPermission.mockResolvedValue(mediaPermission(false));
 
   await expect(pickImages({ limit: 3 })).resolves.toBeNull();
 

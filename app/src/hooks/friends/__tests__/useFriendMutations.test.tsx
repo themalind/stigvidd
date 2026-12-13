@@ -5,26 +5,26 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import {
+  acceptFriendRequest,
+  rejectFriendRequest,
+  removeFriend,
+  sendFriendRequest,
+  setFriendNote,
+} from "@/api/friends";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { useFriendMutations } from "@/hooks/friends/useFriendMutations";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockAccept = jest.fn();
-const mockReject = jest.fn();
-const mockSend = jest.fn();
-const mockRemove = jest.fn();
-const mockSetNote = jest.fn();
+const mockAccept = jest.mocked(acceptFriendRequest);
+const mockReject = jest.mocked(rejectFriendRequest);
+const mockSend = jest.mocked(sendFriendRequest);
+const mockRemove = jest.mocked(removeFriend);
+const mockSetNote = jest.mocked(setFriendNote);
 
-jest.mock("@/api/friends", () => ({
-  acceptFriendRequest: (...args: unknown[]) => mockAccept(...args),
-  rejectFriendRequest: (...args: unknown[]) => mockReject(...args),
-  sendFriendRequest: (...args: unknown[]) => mockSend(...args),
-  removeFriend: (...args: unknown[]) => mockRemove(...args),
-  setFriendNote: (...args: unknown[]) => mockSetNote(...args),
-}));
+jest.mock("@/api/friends");
 
 const FRIENDS = ["friends", "u1"];
 const INCOMING = ["friends", "incoming", "u1"];
@@ -51,23 +51,22 @@ async function render() {
     ...rendered,
     run: async (name: MutationName, arg: string) => {
       await act(() => hook[name].mutate(arg));
-      await flushUntil(() => hook[name].isError || hook[name].isSuccess);
+      await waitFor(() => expect(hook[name].isError || hook[name].isSuccess).toBeTruthy());
     },
     setNote: async (identifier: string, note: string | null) => {
       await act(() => hook.setNoteMutation.mutate({ identifier, note }));
-      await flushUntil(() => hook.setNoteMutation.isError || hook.setNoteMutation.isSuccess);
+      await waitFor(() => expect(hook.setNoteMutation.isError || hook.setNoteMutation.isSuccess).toBeTruthy());
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockAccept.mockResolvedValue({ success: true });
   mockReject.mockResolvedValue({ success: true });
   mockSend.mockResolvedValue({ success: true });
   mockRemove.mockResolvedValue({ success: true });
-  mockSetNote.mockResolvedValue(undefined);
+  mockSetNote.mockResolvedValue({ success: true });
 });
 
 describe("useFriendMutations", () => {

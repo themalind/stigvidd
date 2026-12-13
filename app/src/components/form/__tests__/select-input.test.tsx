@@ -5,13 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { setPlatform } from "@/test/platform";
 import SelectInput from "@/components/form/select-input";
 import { AppDarkTheme } from "@/constants/theme";
 import { getByType, queryByType } from "@/test/composites";
 import { renderWithProviders } from "@/test/render";
 import { Picker } from "@react-native-picker/picker";
-import { fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const options = [
   { label: "Alla orter", value: "" },
@@ -21,39 +23,38 @@ const options = [
 
 const onValueChange = jest.fn();
 
-function show(selectedValue = "", props = {}) {
+function show(selectedValue = "", { placeholder, theme }: { placeholder?: string; theme?: typeof AppDarkTheme } = {}) {
   return renderWithProviders(
-    <SelectInput selectedValue={selectedValue} onValueChange={onValueChange} options={options} {...props} />,
+    <SelectInput
+      title="Ort"
+      selectedValue={selectedValue}
+      onValueChange={onValueChange}
+      options={options}
+      placeholder={placeholder}
+    />,
+    { theme },
   );
 }
 
-// Android mounts no Picker at all — both of its native components double-free on teardown under
-// RN 0.81 — and gets plain rows instead, so both platforms are driven here.
-async function asAndroid(run: () => Promise<void>) {
-  const original = Platform.OS;
-  Platform.OS = "android";
-  try {
-    await run();
-  } finally {
-    Platform.OS = original;
-  }
-}
+it("tells a screen reader what is chosen and what the choice is about", async () => {
+  await show("Boras");
 
-beforeEach(() => {
-  jest.clearAllMocks();
+  expect(screen.getByRole("button", { name: "Borås, Ort" })).toBeOnTheScreen();
 });
 
+// Android mounts no Picker at all — both of its native components double-free on teardown under
+// RN 0.81 — and gets plain rows instead, so both platforms are driven here.
 it("shows the label of what is selected, not its value", async () => {
   await show("Boras");
 
-  expect(screen.getByText("Borås")).toBeTruthy();
-  expect(screen.queryByText("Alla orter")).toBeNull();
+  expect(screen.getByText("Borås")).toBeOnTheScreen();
+  expect(screen.queryByText("Alla orter")).not.toBeOnTheScreen();
 });
 
 it("falls back to the placeholder when nothing matches", async () => {
   await show("nonesuch", { placeholder: "Välj ort" });
 
-  expect(screen.getByText("Välj ort")).toBeTruthy();
+  expect(screen.getByText("Välj ort")).toBeOnTheScreen();
 });
 
 it("opens nothing until it is pressed", async () => {
@@ -65,7 +66,7 @@ it("opens nothing until it is pressed", async () => {
 it("hands iOS a wheel carrying every option", async () => {
   await show("Boras");
 
-  await fireEvent.press(screen.getByText("Borås"));
+  await user.press(screen.getByText("Borås"));
 
   const picker = getByType(Picker);
   expect(picker.props.selectedValue).toBe("Boras");
@@ -73,11 +74,9 @@ it("hands iOS a wheel carrying every option", async () => {
 });
 
 it("colours the iOS wheel from the app theme, not the phone's", async () => {
-  await renderWithProviders(<SelectInput selectedValue="Boras" onValueChange={onValueChange} options={options} />, {
-    theme: AppDarkTheme,
-  });
+  await show("Boras", { theme: AppDarkTheme });
 
-  await fireEvent.press(screen.getByText("Borås"));
+  await user.press(screen.getByText("Borås"));
 
   const picker = getByType(Picker);
   expect(picker.props.itemStyle).toEqual({ color: AppDarkTheme.colors.onSurface });
@@ -87,33 +86,30 @@ it("colours the iOS wheel from the app theme, not the phone's", async () => {
 });
 
 it("gives Android rows instead of a picker", async () => {
-  await asAndroid(async () => {
-    await show();
-    await fireEvent.press(screen.getByText("Alla orter"));
+  setPlatform("android");
+  await show();
+  await user.press(screen.getByText("Alla orter"));
 
-    expect(queryByType(Picker)).toBeNull();
-    expect(screen.getByText("Göteborg")).toBeTruthy();
-  });
+  expect(queryByType(Picker)).toBeNull();
+  expect(screen.getByText("Göteborg")).toBeOnTheScreen();
 });
 
 // A tap on a row is the final answer, unlike a wheel that is scrolled and confirmed.
 it("reports the Android row that was tapped and closes the sheet", async () => {
-  await asAndroid(async () => {
-    await show();
-    await fireEvent.press(screen.getByText("Alla orter"));
-    await fireEvent.press(screen.getByText("Göteborg"));
+  setPlatform("android");
+  await show();
+  await user.press(screen.getByText("Alla orter"));
+  await user.press(screen.getByText("Göteborg"));
 
-    expect(onValueChange).toHaveBeenCalledWith("Goteborg");
-    // Closed: the sheet's other rows are gone and only the button label is left.
-    expect(screen.queryByText("Borås")).toBeNull();
-  });
+  expect(onValueChange).toHaveBeenCalledWith("Goteborg");
+  // Closed: the sheet's other rows are gone and only the button label is left.
+  expect(screen.queryByText("Borås")).not.toBeOnTheScreen();
 });
 
 it("marks the current choice in the Android list", async () => {
-  await asAndroid(async () => {
-    await show("Goteborg");
-    await fireEvent.press(screen.getByText("Göteborg"));
+  setPlatform("android");
+  await show("Goteborg");
+  await user.press(screen.getByText("Göteborg"));
 
-    expect(screen.getByText("✓")).toBeTruthy();
-  });
+  expect(screen.getByText("✓")).toBeOnTheScreen();
 });

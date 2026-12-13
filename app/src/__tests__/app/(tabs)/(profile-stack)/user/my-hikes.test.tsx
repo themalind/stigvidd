@@ -5,20 +5,21 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { Hike } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
+import { hike } from "@/test/fixtures/hike";
+import { getAllHikesByUserId } from "@/api/hikes";
+import { setPlatform } from "@/test/platform";
+import { drainTimers } from "@/test/flush";
 import { stubMeasureInWindow } from "@/test/measure";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import MyHikesScreen from "@/app/(tabs)/(profile-stack)/user/my-hikes";
 
-const mockGetHikes = jest.fn();
+const user = userEvent.setup();
+
+const mockGetHikes = jest.mocked(getAllHikesByUserId);
 const mockNavigate = jest.fn();
 
-jest.mock("@/api/hikes", () => ({
-  getAllHikesByUserId: (...args: unknown[]) => mockGetHikes(...args),
-}));
+jest.mock("@/api/hikes");
 
 jest.mock("@/components/auth/auth-provider", () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 
@@ -31,35 +32,6 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ navigate: mockNavigate, back: jest.fn() }),
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn() },
 }));
-
-let measured: Awaited<ReturnType<typeof stubMeasureInWindow>>;
-
-beforeAll(async () => {
-  measured = await stubMeasureInWindow();
-  Platform.OS = "android";
-});
-
-afterAll(() => {
-  measured.restore();
-  Platform.OS = "ios";
-});
-
-function hike(overrides: Partial<Hike> = {}): Hike {
-  return {
-    identifier: "hike-1",
-    name: "Kvällspromenad",
-    hikeLength: 4.2,
-    duration: 5_400_000,
-    createdBy: "me",
-    createdAt: "2026-05-04T18:00:00Z",
-    coordinates: JSON.stringify([
-      { latitude: 57.72, longitude: 12.94 },
-      { latitude: 57.73, longitude: 12.95 },
-    ]),
-    images: [],
-    ...overrides,
-  };
-}
 
 const HIKES = [
   hike(),
@@ -74,27 +46,28 @@ const HIKES = [
 
 async function show() {
   const rendered = await renderWithProviders(<MyHikesScreen />);
-  await flushUntil(() => screen.queryByText("Kvällspromenad") ?? screen.queryByText("Inga sparade promenader"));
+  await screen.findByText(/^(Kvällspromenad|Inga sparade promenader)$/);
   return rendered;
 }
 
 async function search(query: string) {
-  await fireEvent.press(screen.getByTestId("icon-search"));
-  await fireEvent.changeText(screen.getByPlaceholderText("Sök bland promenader..."), query);
+  await user.press(screen.getByRole("button", { name: "Sök" }));
+  await user.type(screen.getByPlaceholderText("Sök bland promenader..."), query);
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
+beforeEach(async () => {
+  await stubMeasureInWindow();
+  setPlatform("android");
   mockGetHikes.mockResolvedValue(HIKES);
 });
 
 it("lists the walks with their length, time and date", async () => {
   await show();
 
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.getByText("4.2 km")).toBeTruthy();
-  expect(screen.getByText("01:30:00")).toBeTruthy();
-  expect(screen.getByText("2026-05-04")).toBeTruthy();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.getByText("4.2 km")).toBeOnTheScreen();
+  expect(screen.getByText("01:30:00")).toBeOnTheScreen();
+  expect(screen.getByText("2026-05-04")).toBeOnTheScreen();
 });
 
 it("fetches only the signed-in user's own walks", async () => {
@@ -107,23 +80,23 @@ it("fetches only the signed-in user's own walks", async () => {
 it("tells an empty list apart from a search that matched nothing", async () => {
   mockGetHikes.mockResolvedValue([]);
   const { unmount } = await show();
-  expect(screen.getByText("Inga sparade promenader")).toBeTruthy();
+  expect(screen.getByText("Inga sparade promenader")).toBeOnTheScreen();
   await unmount();
 
   mockGetHikes.mockResolvedValue(HIKES);
   await show();
   await search("finns inte");
 
-  expect(screen.getByText("Inga promenader hittades")).toBeTruthy();
-  expect(screen.getByText("Prova att ändra dina filter")).toBeTruthy();
+  expect(screen.getByText("Inga promenader hittades")).toBeOnTheScreen();
+  expect(screen.getByText("Prova att ändra dina filter")).toBeOnTheScreen();
 });
 
 it("hides the search and filter controls while there are no walks", async () => {
   mockGetHikes.mockResolvedValue([]);
   await show();
 
-  expect(screen.queryByTestId("icon-search")).toBeNull();
-  expect(screen.queryByTestId("icon-filter-list")).toBeNull();
+  expect(screen.queryByTestId("icon-search")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("icon-filter-list")).not.toBeOnTheScreen();
 });
 
 it("searches the walks by name", async () => {
@@ -131,39 +104,38 @@ it("searches the walks by name", async () => {
 
   await search("morgon");
 
-  expect(screen.getByText("Morgonrunda")).toBeTruthy();
-  expect(screen.queryByText("Kvällspromenad")).toBeNull();
-  expect(screen.getByText("Visar 1 av 2 promenader")).toBeTruthy();
+  expect(screen.getByText("Morgonrunda")).toBeOnTheScreen();
+  expect(screen.queryByText("Kvällspromenad")).not.toBeOnTheScreen();
+  expect(screen.getByText("Visar 1 av 2 promenader")).toBeOnTheScreen();
 });
 
 // The banner sums the whole collection, and there is nothing to sum when it is empty.
 it("keeps the summary banner off an empty list", async () => {
   const { unmount } = await show();
-  expect(screen.getByText("Vandrat totalt")).toBeTruthy();
+  expect(screen.getByText("Vandrat totalt")).toBeOnTheScreen();
   await unmount();
 
   mockGetHikes.mockResolvedValue([]);
   await show();
-  expect(screen.queryByText("Vandrat totalt")).toBeNull();
+  expect(screen.queryByText("Vandrat totalt")).not.toBeOnTheScreen();
 });
 
 it("loads the walks again when the user retries after a failure", async () => {
   mockGetHikes.mockRejectedValueOnce(new Error("nätverket"));
   await renderWithProviders(<MyHikesScreen />);
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
-  await fireEvent.press(screen.getByText("Försök igen"));
-  await flushUntil(() => screen.queryByText("Kvällspromenad"));
+  await user.press(screen.getByText("Försök igen"));
+  await screen.findByText("Kvällspromenad");
 
-  expect(screen.getByText("Morgonrunda")).toBeTruthy();
+  expect(screen.getByText("Morgonrunda")).toBeOnTheScreen();
   expect(mockGetHikes).toHaveBeenCalledTimes(2);
 });
 
 it("opens the walk that was tapped", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("Morgonrunda"));
-  await settle();
+  await user.press(screen.getByText("Morgonrunda"));
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
@@ -178,8 +150,8 @@ it("keeps the walks on screen when a later refetch fails", async () => {
     await queryClient.refetchQueries();
   });
   // Gives an error screen every tick it would need to replace the content. keep-comment: react-query notifies on a timer
-  await flushUntil(() => screen.queryByText("Försök igen") ?? screen.queryByText("Något gick fel"));
+  await drainTimers();
 
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.queryByText("Försök igen")).toBeNull();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
 });

@@ -5,27 +5,25 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { LatLng, TrailProgress } from "@/data/types";
+import { trailProgress } from "@/test/fixtures/achievement";
+import { getAchievementSettings, getTrailProgress } from "@/api/achievements";
+import { getCoordinatesByTrailIdentifier } from "@/api/trails";
+import { LatLng } from "@/data/types";
 import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
 import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { screen } from "@testing-library/react-native";
+import { screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 
-const mockGetCoordinates = jest.fn();
-const mockGetProgress = jest.fn();
-const mockGetSettings = jest.fn();
+const mockGetCoordinates = jest.mocked(getCoordinatesByTrailIdentifier);
+const mockGetProgress = jest.mocked(getTrailProgress);
+const mockGetSettings = jest.mocked(getAchievementSettings);
 let mockSignedIn = true;
 
-jest.mock("@/api/trails", () => ({
-  getCoordinatesByTrailIdentifier: (...args: unknown[]) => mockGetCoordinates(...args),
-}));
+jest.mock("@/api/trails");
 
-jest.mock("@/api/achievements", () => ({
-  getTrailProgress: (...args: unknown[]) => mockGetProgress(...args),
-  getAchievementSettings: () => mockGetSettings(),
-}));
+jest.mock("@/api/achievements");
 
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: mockSignedIn }),
@@ -43,8 +41,8 @@ const TRAIL = north(0, 0.01);
 const FIRST_HALF = north(0, 0.005);
 const SECOND_HALF = north(0.005, 0.01);
 
-function progress(coveredParts: LatLng[][] = []): TrailProgress {
-  return { coveragePercent: 0, timesCompleted: 0, coveredParts };
+function progress(coveredParts: LatLng[][] = []) {
+  return trailProgress({ coveredParts });
 }
 
 function Probe({ walk }: { walk: LatLng[][] }) {
@@ -67,16 +65,15 @@ function percent() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockSignedIn = true;
   mockGetCoordinates.mockResolvedValue({ coordinates: JSON.stringify(TRAIL) });
-  mockGetSettings.mockResolvedValue({ enabled: true });
+  mockGetSettings.mockResolvedValue({ enabled: true, showSecret: false });
   mockGetProgress.mockResolvedValue(progress());
 });
 
 describe("useTrailProgress", () => {
   it("asks for no progress with achievements off", async () => {
-    mockGetSettings.mockResolvedValue({ enabled: false });
+    mockGetSettings.mockResolvedValue({ enabled: false, showSecret: false });
 
     await renderWithProviders(<Probe walk={[]} />);
     await settle();
@@ -108,7 +105,7 @@ describe("useTrailWalkCoverage", () => {
 
   it("measures the walk against the trail", async () => {
     await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
-    await flushUntil(() => shown("coverage") !== "none");
+    await waitFor(() => expect(shown("coverage")).not.toBe("none"));
 
     expect(percent()).toBeGreaterThan(45);
     expect(percent()).toBeLessThan(55);
@@ -119,18 +116,18 @@ describe("useTrailWalkCoverage", () => {
     mockGetProgress.mockResolvedValue(progress([SECOND_HALF]));
 
     await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
-    await flushUntil(() => shown("coverage") !== "none");
+    await waitFor(() => expect(shown("coverage")).not.toBe("none"));
 
     expect(percent()).toBeGreaterThan(99);
   });
 
   it("follows the walk as it grows", async () => {
     const { rerender } = await renderWithProviders(<Probe walk={[]} />);
-    await flushUntil(() => shown("coverage") !== "none");
+    await waitFor(() => expect(shown("coverage")).not.toBe("none"));
     expect(percent()).toBe(0);
 
     await rerender(<Probe walk={[FIRST_HALF]} />);
-    await flushUntil(() => percent() > 0);
+    await waitFor(() => expect(percent()).toBeGreaterThan(0));
 
     expect(percent()).toBeGreaterThan(45);
   });

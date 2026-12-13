@@ -28,6 +28,7 @@ function TrailItem({ item, handlePress }: TrailItemProps) {
 
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={() => handlePress(item.identifier)}
       style={[s.trailCard, { backgroundColor: theme.colors.surface }]}
     >

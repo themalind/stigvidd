@@ -11,7 +11,7 @@ public interface IUserAchievementRepository
     Task<RepositoryResult<IReadOnlyList<AchievementHikeFact>>> GetHikeFactsAsync(int userId, CancellationToken ctoken);
     Task<RepositoryResult<IReadOnlyList<UserAchievement>>> GetUnlockedAsync(int userId, CancellationToken ctoken);
 
-    // keep-comment: a badge the user already has is skipped, so a run that races another adds nothing twice
+    // keep-comment: a badge the user already has is skipped, so a run that races another adds nothing twice; adds nothing while achievements are off
     Task<RepositoryResult> AddUnlockedAsync(int userId, IReadOnlyCollection<UserAchievement> unlocked, CancellationToken ctoken);
 
     // keep-comment: sets SeenAt only where it is still null, so a repeat keeps the first time; unknown keys are ignored

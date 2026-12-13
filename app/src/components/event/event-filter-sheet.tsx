@@ -55,6 +55,7 @@ export default function EventFilterSheet({ visible, onClose, search, showWhen }:
       {hasLocation ? (
         <FilterSection title={t("events.search.sort")}>
           <OptionGroup<EventSort>
+            title={t("events.search.sort")}
             options={[
               { value: "Date", label: t("events.search.sortDate"), testID: "event-sort-date" },
               { value: "Distance", label: t("events.search.sortDistance"), testID: "event-sort-distance" },
@@ -68,6 +69,7 @@ export default function EventFilterSheet({ visible, onClose, search, showWhen }:
       {showWhen ? (
         <FilterSection title={t("events.search.when")}>
           <OptionGroup<EventWhen | undefined>
+            title={t("events.search.when")}
             layout="wrap"
             options={[
               { value: undefined, label: t("events.search.any"), testID: "event-when-any" },
@@ -116,6 +118,7 @@ export default function EventFilterSheet({ visible, onClose, search, showWhen }:
 
       <FilterSection title={t("events.search.length")}>
         <OptionGroup<EventLength | undefined>
+          title={t("events.search.length")}
           layout="wrap"
           options={[
             { value: undefined, label: t("events.search.any"), testID: "event-length-any" },
@@ -130,6 +133,7 @@ export default function EventFilterSheet({ visible, onClose, search, showWhen }:
 
       <FilterSection title={t("events.search.route")}>
         <OptionGroup<EventRouteKind | undefined>
+          title={t("events.search.route")}
           layout="wrap"
           options={[
             { value: undefined, label: t("events.search.any"), testID: "event-route-any" },

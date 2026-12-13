@@ -58,7 +58,13 @@ export default function AddToUserWishlist({ trailIdentifier }: Props) {
 
   return (
     <View style={s.container}>
-      <Pressable style={s.pressable} onPress={handlePress} disabled={isPending}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: isInWishlist }}
+        style={s.pressable}
+        onPress={handlePress}
+        disabled={isPending}
+      >
         <MaterialIcons name={isInWishlist ? "check" : "add"} size={30} color={theme.colors.onSurface} />
         <Text style={[s.text, { color: theme.colors.onSurface }]}>{t("userActions.wishlist")}</Text>
       </Pressable>

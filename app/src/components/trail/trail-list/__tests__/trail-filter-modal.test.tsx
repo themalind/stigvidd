@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { setPlatform } from "@/test/platform";
 import { TrailFilterModal } from "@/components/trail/trail-list/trail-filter-modal";
 import { AppDefaultTheme } from "@/constants/theme";
 import { FilterOptions } from "@/data/types";
@@ -12,8 +13,9 @@ import { getAllByType } from "@/test/composites";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
 import { Slider as RangeSlider } from "@miblanchard/react-native-slider";
-import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const onClose = jest.fn();
 const onUpdateFilter = jest.fn();
@@ -23,12 +25,8 @@ const onClearFilters = jest.fn();
 
 // The selects are a native wheel on iOS, unreachable from a test, and plain rows on Android;
 // driving them means being Android. See select-input.test.tsx.
-beforeAll(() => {
-  Platform.OS = "android";
-});
-
-afterAll(() => {
-  Platform.OS = "ios";
+beforeEach(() => {
+  setPlatform("android");
 });
 
 function show(props: Partial<React.ComponentProps<typeof TrailFilterModal>> = {}) {
@@ -65,23 +63,19 @@ function slider(range: { minimumValue: number; maximumValue: number }) {
 }
 
 async function openSelect(currentLabel: string) {
-  await fireEvent.press(screen.getByText(currentLabel));
+  await user.press(screen.getByText(currentLabel));
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 it("turns a chosen city into a filter, and 'all cities' back into none", async () => {
   await show();
 
   await openSelect("Alla orter");
-  await fireEvent.press(screen.getByText("Borås"));
+  await user.press(screen.getByText("Borås"));
   expect(onUpdateFilter).toHaveBeenCalledWith("city", "Borås");
 
   await show({ filters: { city: "Borås" } });
   await openSelect("Borås");
-  await fireEvent.press(defined(screen.getAllByText("Alla orter")[0], "Alla orter"));
+  await user.press(defined(screen.getAllByText("Alla orter")[0], "Alla orter"));
   expect(onUpdateFilter).toHaveBeenCalledWith("city", undefined);
 });
 
@@ -91,12 +85,12 @@ it("sends the difficulty back as a number, zero included", async () => {
   await show();
 
   await openSelect("Alla svårighetsgrader");
-  await fireEvent.press(screen.getByText("Inte klassificerad"));
+  await user.press(screen.getByText("Inte klassificerad"));
   expect(onUpdateFilter).toHaveBeenCalledWith("classification", 0);
 
   await show({ filters: { classification: 0 } });
   await openSelect("Inte klassificerad");
-  await fireEvent.press(defined(screen.getAllByText("Alla svårighetsgrader")[0], "Alla svårighetsgrader"));
+  await user.press(defined(screen.getAllByText("Alla svårighetsgrader")[0], "Alla svårighetsgrader"));
   expect(onUpdateFilter).toHaveBeenCalledWith("classification", undefined);
 });
 
@@ -107,7 +101,7 @@ it("commits the length range on release, never while it is being dragged", async
   await act(() => slider(LENGTH_RANGE).props.onValueChange([4, 11]));
   expect(onUpdateLengthFilter).not.toHaveBeenCalled();
   // The label follows the drag, so the numbers under your thumb are the live ones.
-  expect(screen.getByText("Ledlängd: 4 - 11 km")).toBeTruthy();
+  expect(screen.getByText("Ledlängd: 4 - 11 km")).toBeOnTheScreen();
 
   await act(() => slider(LENGTH_RANGE).props.onSlidingComplete([4, 11]));
   expect(onUpdateLengthFilter).toHaveBeenCalledTimes(1);
@@ -119,7 +113,7 @@ it("commits the distance the same way", async () => {
 
   await act(() => slider(DISTANCE_RANGE).props.onValueChange([25]));
   expect(onUpdateFilter).not.toHaveBeenCalled();
-  expect(screen.getByText("Max avstånd: 25 km")).toBeTruthy();
+  expect(screen.getByText("Max avstånd: 25 km")).toBeOnTheScreen();
 
   await act(() => slider(DISTANCE_RANGE).props.onSlidingComplete([25]));
   expect(onUpdateFilter).toHaveBeenCalledWith("maxDistance", 25);
@@ -129,17 +123,17 @@ it("commits the distance the same way", async () => {
 it("hides everything that needs a position until there is one", async () => {
   await show();
 
-  expect(screen.queryByTestId("filter-nearme-on")).toBeNull();
+  expect(screen.queryByTestId("filter-nearme-on")).not.toBeOnTheScreen();
   await openSelect("Namn (A-Ö)");
-  expect(screen.queryByText("Närmast först")).toBeNull();
+  expect(screen.queryByText("Närmast först")).not.toBeOnTheScreen();
 });
 
 it("offers the nearest-first sort once there is a position", async () => {
   await show({ hasLocation: true });
 
-  expect(screen.getByTestId("filter-nearme-on")).toBeTruthy();
+  expect(screen.getByTestId("filter-nearme-on")).toBeOnTheScreen();
   await openSelect("Namn (A-Ö)");
-  await fireEvent.press(screen.getByText("Närmast först"));
+  await user.press(screen.getByText("Närmast först"));
 
   expect(onUpdateSort).toHaveBeenCalledWith("distance-asc");
 });
@@ -147,30 +141,39 @@ it("offers the nearest-first sort once there is a position", async () => {
 it("hides the whole sort section where the list header owns sorting", async () => {
   await show({ showSort: false });
 
-  expect(screen.queryByText("Sortera efter")).toBeNull();
+  expect(screen.queryByText("Sortera efter")).not.toBeOnTheScreen();
 });
 
 // The distance slider is only meaningful once "near me" is on.
 it("reveals the distance slider only while near-me is on", async () => {
   await show({ hasLocation: true });
-  expect(screen.queryByText(/Max avstånd/)).toBeNull();
+  expect(screen.queryByText(/Max avstånd/)).not.toBeOnTheScreen();
 
   await show({ hasLocation: true, filters: { nearMe: true } });
-  expect(screen.getByText("Max avstånd: 50 km")).toBeTruthy();
+  expect(screen.getByText("Max avstånd: 50 km")).toBeOnTheScreen();
 });
 
 it("sends a minimum rating back as a number, and 'all' as no filter", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("filter-rating-4-5"));
+  await user.press(screen.getByRole("button", { name: "4,5+, Betyg" }));
   expect(onUpdateFilter).toHaveBeenCalledWith("minRating", 4.5);
 
-  await fireEvent.press(screen.getByTestId("filter-rating-3"));
+  await user.press(screen.getByRole("button", { name: "3+, Betyg" }));
   expect(onUpdateFilter).toHaveBeenCalledWith("minRating", 3);
 
   await show({ filters: { minRating: 4 } });
-  await fireEvent.press(defined(screen.getAllByTestId("filter-rating-all")[0], "filter-rating-all"));
+  await user.press(screen.getByRole("button", { name: "Alla, Betyg" }));
   expect(onUpdateFilter).toHaveBeenCalledWith("minRating", undefined);
+});
+
+it("tells a screen reader which filter each 'all' belongs to", async () => {
+  await show({ hasLocation: true });
+
+  for (const name of ["Alla, Tillgänglighet", "Alla, Nära mig", "Alla, Betyg"]) {
+    expect(screen.getByRole("button", { name })).toBeOnTheScreen();
+  }
+  expect(screen.getByRole("button", { name: "Nära mig" })).toBeOnTheScreen();
 });
 
 it("marks which rating step is active", async () => {
@@ -188,7 +191,7 @@ it("offers the highest-rated sort", async () => {
   await show();
 
   await openSelect("Namn (A-Ö)");
-  await fireEvent.press(screen.getByText("Högst betyg"));
+  await user.press(screen.getByText("Högst betyg"));
 
   expect(onUpdateSort).toHaveBeenCalledWith("rating-desc");
 });
@@ -207,8 +210,8 @@ it("marks which accessibility choice is active", async () => {
 it("passes the header buttons straight through", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("Rensa"));
-  await fireEvent.press(screen.getByText("Klar"));
+  await user.press(screen.getByText("Rensa"));
+  await user.press(screen.getByText("Klar"));
 
   expect(onClearFilters).toHaveBeenCalledTimes(1);
   expect(onClose).toHaveBeenCalledTimes(1);

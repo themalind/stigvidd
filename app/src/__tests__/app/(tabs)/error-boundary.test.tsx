@@ -14,17 +14,17 @@ import * as TrailsStackLayout from "@/app/(tabs)/trails/_layout";
 import RouteErrorBoundary from "@/components/status/route-error-boundary";
 import "@/i18n";
 import sv from "@/i18n/locales/sv.json";
-import { fireEvent } from "@testing-library/react-native";
+import { userEvent } from "@testing-library/react-native";
 import { Tabs, router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
 import { Text } from "react-native";
 
+const user = userEvent.setup();
+
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: false, logout: jest.fn() }),
 }));
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
 let mockCrashes = true;
 
@@ -78,17 +78,17 @@ it.each([
 it("shows the error view in place of a screen that threw while rendering", async () => {
   await renderApp();
 
-  expect(screen.getByText(sv.error.default.title)).toBeTruthy();
-  expect(screen.queryByText("Lederna")).toBeNull();
+  expect(screen.getByText(sv.error.default.title)).toBeOnTheScreen();
+  expect(screen.queryByText("Lederna")).not.toBeOnTheScreen();
 });
 
 it("renders the screen again on retry", async () => {
   await renderApp();
 
   mockCrashes = false;
-  await act(() => fireEvent.press(screen.getByText(sv.error.retry)));
+  await user.press(screen.getByRole("button", { name: sv.error.retry }));
 
-  expect(screen.getByText("Lederna")).toBeTruthy();
+  expect(screen.getByText("Lederna")).toBeOnTheScreen();
 });
 
 function renderLinkedTrail() {
@@ -110,24 +110,24 @@ function renderLinkedTrail() {
 it("keeps a linked screen that always crashes on retry, which is why it needs a way out", async () => {
   await renderLinkedTrail();
 
-  await act(() => fireEvent.press(screen.getByText(sv.error.retry)));
+  await user.press(screen.getByRole("button", { name: sv.error.retry }));
 
-  expect(screen.getByText(sv.error.default.title)).toBeTruthy();
+  expect(screen.getByText(sv.error.default.title)).toBeOnTheScreen();
 });
 
 it("takes the reader back to the start of the tab from a linked screen that keeps crashing", async () => {
   const app = await renderLinkedTrail();
 
-  await act(() => fireEvent.press(screen.getByText(sv.error.backToStart)));
+  await user.press(screen.getByRole("button", { name: sv.error.backToStart }));
 
   expect(app.getPathname()).toBe("/trails");
-  expect(screen.getByText("Lederna")).toBeTruthy();
+  expect(screen.getByText("Lederna")).toBeOnTheScreen();
 });
 
 it("offers no way back from the first screen of a tab, which has nothing beneath it", async () => {
   await renderApp();
 
-  expect(screen.queryByText(sv.error.backToStart)).toBeNull();
+  expect(screen.queryByText(sv.error.backToStart)).not.toBeOnTheScreen();
 });
 
 it("leaves the other tabs reachable", async () => {
@@ -136,5 +136,5 @@ it("leaves the other tabs reachable", async () => {
   await act(() => router.navigate("/"));
 
   expect(app.getPathname()).toBe("/");
-  expect(screen.getByText("Start")).toBeTruthy();
+  expect(screen.getByText("Start")).toBeOnTheScreen();
 });

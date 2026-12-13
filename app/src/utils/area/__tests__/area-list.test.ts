@@ -5,13 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { cityArea } from "@/test/fixtures/area";
 import { CityArea, FacilityType } from "@/data/types";
 import { AreaFilters, DEFAULT_AREA_FILTERS, areaFeatures, areaMunicipalities, groupAreas } from "../area-list";
 
 const OTHER = "Övriga";
 
-function area(name: string, overrides: Partial<CityArea> = {}): CityArea {
-  return { identifier: name, name, location: "", facilities: [], trails: [], municipality: "Borås", ...overrides };
+function area(name: string, overrides: Partial<CityArea> = {}) {
+  return cityArea({ identifier: name, name, ...overrides });
 }
 
 function facility(facilityType: number, isAccessible = false) {

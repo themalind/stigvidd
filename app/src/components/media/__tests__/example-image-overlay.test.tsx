@@ -29,24 +29,24 @@ async function measure(width: number) {
 it("stays out of the way of a real photograph", async () => {
   await show(REAL_URL);
 
-  expect(screen.queryByTestId("example-image-overlay")).toBeNull();
+  expect(screen.queryByTestId("example-image-overlay")).not.toBeOnTheScreen();
 });
 
 it("stays away from a bundled image and from no image at all", async () => {
   await show(42);
-  expect(screen.queryByTestId("example-image-overlay")).toBeNull();
+  expect(screen.queryByTestId("example-image-overlay")).not.toBeOnTheScreen();
 
   await screen.unmount();
   // A trail with no images hands over an undefined source, which show()'s default would stand in for.
   await renderWithProviders(<ExampleImageOverlay source={undefined} />);
-  expect(screen.queryByTestId("example-image-overlay")).toBeNull();
+  expect(screen.queryByTestId("example-image-overlay")).not.toBeOnTheScreen();
 });
 
 it("marks a mock image handed over as a { uri } object", async () => {
   await show({ uri: MOCK_URL });
   await measure(300);
 
-  expect(screen.getByText(LABEL)).toBeTruthy();
+  expect(screen.getByText(LABEL)).toBeOnTheScreen();
 });
 
 // The rule is a substring match on the path, and the path's case is not ours to assume.
@@ -54,20 +54,20 @@ it("marks a mock image whatever case its path is in", async () => {
   await show("https://stigvidd.se/trails/MOCK/a.jpg");
   await measure(300);
 
-  expect(screen.getByText(LABEL)).toBeTruthy();
+  expect(screen.getByText(LABEL)).toBeOnTheScreen();
 });
 
 // Nothing is drawn before the width is known, or a full-size pill flashes across a 60 px thumbnail.
 it("draws nothing until it has been measured", async () => {
   await show();
 
-  expect(screen.getByTestId("example-image-overlay")).toBeTruthy();
+  expect(screen.getByTestId("example-image-overlay")).toBeOnTheScreen();
   // A width of zero is narrower than every threshold, so an unmeasured overlay would draw the ribbon.
   for (const form of ["example-image-badge", "example-image-ribbon", "example-image-watermark"]) {
-    expect(screen.queryByTestId(form)).toBeNull();
+    expect(screen.queryByTestId(form)).not.toBeOnTheScreen();
   }
-  expect(screen.queryByText(LABEL)).toBeNull();
-  expect(screen.queryByText(SHORT_LABEL)).toBeNull();
+  expect(screen.queryByText(LABEL)).not.toBeOnTheScreen();
+  expect(screen.queryByText(SHORT_LABEL)).not.toBeOnTheScreen();
 });
 
 it("puts a pill in the corner of a full-width picture", async () => {
@@ -110,7 +110,7 @@ it("lays a ribbon along the bottom of a thumbnail", async () => {
   await show();
   await measure(72);
 
-  expect(screen.queryByTestId("example-image-badge")).toBeNull();
+  expect(screen.queryByTestId("example-image-badge")).not.toBeOnTheScreen();
   expect(screen.getByTestId("example-image-ribbon")).toHaveStyle({
     position: "absolute",
     left: 3,
@@ -124,8 +124,8 @@ it("still shows a pill at exactly the width the ribbon starts below", async () =
   await show();
   await measure(120);
 
-  expect(screen.getByTestId("example-image-badge")).toBeTruthy();
-  expect(screen.queryByTestId("example-image-ribbon")).toBeNull();
+  expect(screen.getByTestId("example-image-badge")).toBeOnTheScreen();
+  expect(screen.queryByTestId("example-image-ribbon")).not.toBeOnTheScreen();
 });
 
 // The ribbon abbreviates "Exempelbild", but a screen reader is told the whole word.
@@ -133,8 +133,8 @@ it("shortens the ribbon's label on screen but not for a screen reader", async ()
   await show();
   await measure(72);
 
-  expect(screen.getByText(SHORT_LABEL)).toBeTruthy();
-  expect(screen.queryByText(LABEL)).toBeNull();
+  expect(screen.getByText(SHORT_LABEL)).toBeOnTheScreen();
+  expect(screen.queryByText(LABEL)).not.toBeOnTheScreen();
   expect(screen.getByText(SHORT_LABEL).props.accessibilityLabel).toBe(LABEL);
   expect(screen.getByText(SHORT_LABEL).props.numberOfLines).toBe(1);
   expect(screen.getByText(SHORT_LABEL).props.adjustsFontSizeToFit).toBe(true);
@@ -145,20 +145,20 @@ it("rounds the measured width before it decides", async () => {
   await show();
   await measure(119.6);
 
-  expect(screen.getByTestId("example-image-badge")).toBeTruthy();
-  expect(screen.queryByTestId("example-image-ribbon")).toBeNull();
+  expect(screen.getByTestId("example-image-badge")).toBeOnTheScreen();
+  expect(screen.queryByTestId("example-image-ribbon")).not.toBeOnTheScreen();
 });
 
 // The overlay is re-laid out when its host changes size: a rotated phone, a thumbnail opened full screen.
 it("changes form when the picture is measured again at another size", async () => {
   await show();
   await measure(72);
-  expect(screen.getByTestId("example-image-ribbon")).toBeTruthy();
+  expect(screen.getByTestId("example-image-ribbon")).toBeOnTheScreen();
 
   await measure(360);
 
-  expect(screen.getByTestId("example-image-badge")).toBeTruthy();
-  expect(screen.queryByTestId("example-image-ribbon")).toBeNull();
+  expect(screen.getByTestId("example-image-badge")).toBeOnTheScreen();
+  expect(screen.queryByTestId("example-image-ribbon")).not.toBeOnTheScreen();
 });
 
 it("writes the label diagonally across the picture as a watermark", async () => {
@@ -177,9 +177,9 @@ it("keeps the watermark a watermark on a thumbnail", async () => {
   await show(MOCK_URL, "watermark");
   await measure(60);
 
-  expect(screen.getByTestId("example-image-watermark")).toBeTruthy();
-  expect(screen.queryByTestId("example-image-ribbon")).toBeNull();
-  expect(screen.queryByTestId("example-image-badge")).toBeNull();
+  expect(screen.getByTestId("example-image-watermark")).toBeOnTheScreen();
+  expect(screen.queryByTestId("example-image-ribbon")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("example-image-badge")).not.toBeOnTheScreen();
 });
 
 it("scales the watermark to the picture it lies on", async () => {

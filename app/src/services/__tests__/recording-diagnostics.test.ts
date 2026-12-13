@@ -48,7 +48,7 @@ describe("recordingEnvironment", () => {
       isBatteryOptimizationEnabledAsync: jest.fn().mockResolvedValue(true),
     });
 
-    expect(await recordingEnvironment()).toEqual({
+    await expect(recordingEnvironment()).resolves.toEqual({
       foregroundPermission: "granted",
       backgroundPermission: "denied",
       accuracyGrant: "coarse",

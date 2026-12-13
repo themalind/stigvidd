@@ -5,11 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { track } from "@/services/analytics";
 import { achievementSettingsQueryKey, useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
-import { flushUntil } from "@/test/flush";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react-native";
-import { ReactNode } from "react";
+import { renderHookWithProviders } from "@/test/render";
+import { act, waitFor } from "@testing-library/react-native";
 
 const mockSetEnabled = jest.fn();
 const mockDeleteAll = jest.fn();
@@ -19,26 +18,20 @@ jest.mock("@/api/achievements", () => ({
   deleteAllAchievements: (...args: unknown[]) => mockDeleteAll(...args),
 }));
 
-const mockTrack = jest.fn();
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
 
 const BADGES = ["achievements", "badges"] as const;
 const PROGRESS = ["achievements", "trails", "rya", "progress"] as const;
 
 async function setup() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+  const { result, queryClient } = await renderHookWithProviders(() => useAchievementSettings());
+  // keep-comment: the harness's gcTime 0 drops unobserved data, and Infinity schedules no timer
+  queryClient.setQueryDefaults(["achievements"], { gcTime: Infinity });
   queryClient.setQueryData(BADGES, { achievements: [], totalKm: 12 });
   queryClient.setQueryData(PROGRESS, { coveragePercent: 40, timesCompleted: 0, coveredParts: [] });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-  const { result } = await renderHook(() => useAchievementSettings(), { wrapper });
   return { result, queryClient };
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 it("counts turning on and turning off, and whether everything was deleted", async () => {
   const { result } = await setup();
@@ -105,9 +98,8 @@ it("marks the badges and trail progress stale when turned on, but not the settin
   await act(async () => {
     await result.current.setEnabled.mutateAsync(true);
   });
-  await flushUntil(() => queryClient.getQueryState(BADGES)?.isInvalidated);
+  await waitFor(() => expect(queryClient.getQueryState(BADGES)?.isInvalidated).toBe(true));
 
-  expect(queryClient.getQueryState(BADGES)?.isInvalidated).toBe(true);
   expect(queryClient.getQueryState(PROGRESS)?.isInvalidated).toBe(true);
   expect(queryClient.getQueryState(achievementSettingsQueryKey)?.isInvalidated).toBe(false);
 });

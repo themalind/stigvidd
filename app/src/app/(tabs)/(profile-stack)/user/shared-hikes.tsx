@@ -158,6 +158,7 @@ export default function SharedHikesScreen() {
                       (req, i, arr) => (
                         <View key={req.hikeIdentifier}>
                           <Pressable
+                            accessibilityRole="button"
                             style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}
                             onPress={() => {
                               setSelectedIncomingId(req.hikeIdentifier);

@@ -18,9 +18,7 @@ import { getDefaultStore } from "jotai";
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: false, logout: jest.fn() }),
 }));
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
 beforeEach(() => {
   jest.mocked(logger.error).mockClear();
@@ -31,7 +29,7 @@ describe("the root boundary", () => {
   it("renders without the root layout's providers, which a crash there takes with it", async () => {
     await render(<RootErrorBoundary error={new Error("boom")} retry={() => Promise.resolve()} />);
 
-    expect(screen.getByText(sv.error.default.title)).toBeTruthy();
+    expect(screen.getByText(sv.error.default.title)).toBeOnTheScreen();
   });
 
   it("keeps a dark-theme user's dark background", async () => {

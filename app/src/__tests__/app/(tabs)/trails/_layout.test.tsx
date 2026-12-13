@@ -5,18 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
+import { page } from "@/test/page";
+import { userEvent } from "@testing-library/react-native";
 import { Stack, Tabs, router } from "expo-router";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { act, renderRouter, screen } from "expo-router/testing-library";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
 import TrailsStackLayout, * as layout from "@/app/(tabs)/trails/_layout";
 import * as nativeIntent from "@/app/+native-intent";
 
-function page(label: string) {
-  return function Page() {
-    return <Text>{label}</Text>;
-  };
-}
+const user = userEvent.setup();
 
 // Like the app's root layout, it draws nothing until its startup work is done. keep-comment: a link acted on in the first effect is lost behind this gate
 function GatedRoot() {
@@ -60,7 +58,7 @@ async function renderApp(initialUrl: string) {
     },
     { initialUrl },
   );
-  await act(async () => {});
+  await settle();
   return app;
 }
 
@@ -80,7 +78,7 @@ async function openLinkWhileRunning(url: string) {
 
 // The stack pops to its top a frame after the press, and renderRouter fakes the timers. keep-comment: native-stack's tabPress listener uses requestAnimationFrame
 async function pressTab(testID: string) {
-  await fireEvent.press(screen.getByTestId(testID));
+  await user.press(screen.getByTestId(testID));
   await act(async () => {
     jest.runOnlyPendingTimers();
   });
@@ -90,7 +88,7 @@ it("starts on the start page", async () => {
   const app = await renderApp("/");
 
   expect(app.getPathname()).toBe("/");
-  expect(screen.getByText("Start")).toBeTruthy();
+  expect(screen.getByText("Start")).toBeOnTheScreen();
 });
 
 it("puts the trail list beneath a trail a shared link opens the app on", async () => {
@@ -99,7 +97,7 @@ it("puts the trail list beneath a trail a shared link opens the app on", async (
 
   await act(() => router.back());
   expect(app.getPathname()).toBe("/trails");
-  expect(screen.getByText("trail list")).toBeTruthy();
+  expect(screen.getByText("trail list")).toBeOnTheScreen();
 });
 
 it("returns to the trail list when the tab is pressed on a trail a shared link opened the app on", async () => {
@@ -108,7 +106,7 @@ it("returns to the trail list when the tab is pressed on a trail a shared link o
   await pressTab("trails-tab");
 
   expect(app.getPathname()).toBe("/trails");
-  expect(screen.getByText("trail list")).toBeTruthy();
+  expect(screen.getByText("trail list")).toBeOnTheScreen();
 });
 
 it("returns to the trail list when the tab is pressed on a trail a shared link opened while the app ran", async () => {
@@ -172,5 +170,5 @@ it("opens the trail list from another tab", async () => {
 
   await act(() => router.navigate("/(tabs)/trails"));
   expect(app.getPathname()).toBe("/trails");
-  expect(screen.getByText("trail list")).toBeTruthy();
+  expect(screen.getByText("trail list")).toBeOnTheScreen();
 });

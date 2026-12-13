@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -18,11 +18,6 @@ function Greeting() {
 beforeEach(() => {
   // keep-comment: React logs every error a boundary catches, and these tests provoke them on purpose
   vi.spyOn(console, "error").mockImplementation(() => {});
-  load.mockReset();
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe("QueryBoundary", () => {
@@ -39,6 +34,7 @@ describe("QueryBoundary", () => {
   });
 
   it("shows the failure, and fetches again when asked to", async () => {
+    const user = userEvent.setup();
     load.mockRejectedValueOnce(new Error("The API is down.")).mockResolvedValueOnce("Hej");
     renderWithProviders(
       <QueryBoundary>
@@ -48,7 +44,7 @@ describe("QueryBoundary", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("The API is down.");
 
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText("Hej")).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);

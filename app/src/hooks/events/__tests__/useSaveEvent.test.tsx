@@ -5,26 +5,22 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { hikingEvent } from "@/test/fixtures/event";
+import { track } from "@/services/analytics";
+import { createEvent, inviteToEvent, setEventImage } from "@/api/events";
 import { CoverChange, useSaveEvent } from "@/hooks/events/useSaveEvent";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { EventFormValues, emptyEventForm } from "@/utils/event/event-form";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockCreate = jest.fn();
-const mockSetImage = jest.fn();
-const mockInvite = jest.fn();
+const mockCreate = jest.mocked(createEvent);
+const mockSetImage = jest.mocked(setEventImage);
+const mockInvite = jest.mocked(inviteToEvent);
 
-jest.mock("@/api/events", () => ({
-  createEvent: (...args: unknown[]) => mockCreate(...args),
-  updateEvent: jest.fn(),
-  setEventImage: (...args: unknown[]) => mockSetImage(...args),
-  deleteEventImage: jest.fn(),
-  inviteToEvent: (...args: unknown[]) => mockInvite(...args),
-}));
+jest.mock("@/api/events");
 
-const mockTrack = jest.fn();
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
 
 function values(overrides: Partial<EventFormValues> = {}): EventFormValues {
   return {
@@ -49,13 +45,12 @@ async function save(input: EventFormValues, cover: CoverChange) {
   };
 
   await act(() => current().mutate({ values: input, cover }));
-  await flushUntil(() => current().isSuccess || current().isError);
+  await waitFor(() => expect(current().isSuccess || current().isError).toBeTruthy());
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockCreate.mockResolvedValue({ identifier: "e1" });
-  mockSetImage.mockResolvedValue({});
+  mockCreate.mockResolvedValue(hikingEvent());
+  mockSetImage.mockResolvedValue({ identifier: "i1", imageUrl: "https://media.example/1.jpg" });
   mockInvite.mockResolvedValue(undefined);
 });
 

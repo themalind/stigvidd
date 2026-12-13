@@ -1,23 +1,17 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { act, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminDashboardResponse } from "@/api/generated/model";
 import { trailListItem } from "@/testing/fixtures/trails";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import DashboardPage from "./dashboard";
 
@@ -30,7 +24,7 @@ function renderPage() {
 }
 
 const fail = (path: string) =>
-  api.mock.on("GET", path, () => {
+  api.on("GET", path, () => {
     throw new Error("offline");
   });
 
@@ -78,16 +72,15 @@ const dashboard: AdminDashboardResponse = {
 };
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
+  api.reset();
   pendingReports = 3;
-  api.mock.on("GET", ATTENTION, () => ({
+  api.on("GET", ATTENTION, () => ({
     pendingHikeSubmissions: 2,
     pendingReports,
     failedMails: 0,
     importsAwaitingReview: 1,
   }));
-  api.mock.on("GET", TRAILS, () => [
+  api.on("GET", TRAILS, () => [
     trailListItem({ identifier: "a", isVerified: true, hasImages: true, hasExampleImages: true, hasDescription: true }),
     trailListItem({
       identifier: "b",
@@ -97,7 +90,7 @@ beforeEach(() => {
       hasDescription: false,
     }),
   ]);
-  api.mock.on("GET", DASHBOARD, () => dashboard);
+  api.on("GET", DASHBOARD, () => dashboard);
 });
 
 describe("DashboardPage", () => {
@@ -198,7 +191,7 @@ describe("DashboardPage", () => {
       await act(() => vi.advanceTimersByTimeAsync(60_000));
 
       expect(card("Reports to moderate")).toHaveTextContent("3");
-      expect(toasts.toast.error).toHaveBeenCalledWith("Could not count the work waiting for you.");
+      expect(toast.error).toHaveBeenCalledWith("Could not count the work waiting for you.");
     });
   });
 });

@@ -7,10 +7,11 @@
 
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { flushUntil, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import TurnOffAchievements from "../turn-off-achievements";
+
+const user = userEvent.setup();
 
 const mockSetEnabled = jest.fn();
 const mockDeleteAll = jest.fn();
@@ -24,22 +25,17 @@ const onTurnedOff = jest.fn();
 
 async function openDialog(theme = AppDefaultTheme) {
   const rendered = await renderWithProviders(<TurnOffAchievements onTurnedOff={onTurnedOff} />, { theme });
-  await fireEvent.press(screen.getByTestId("achievements-turn-off"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng av" }));
   return rendered;
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 it("asks before turning off, with keep, delete and cancel", async () => {
   await openDialog();
 
-  expect(screen.getByText("Stäng av achievements?")).toBeTruthy();
-  expect(screen.getByTestId("achievements-off-dialog-turn-off")).toBeTruthy();
+  expect(screen.getByText("Stäng av achievements?")).toBeOnTheScreen();
+  expect(screen.getByTestId("achievements-off-dialog-turn-off")).toBeOnTheScreen();
   expect(screen.getByTestId("achievements-off-dialog-delete")).toHaveTextContent("Stäng av och radera allt");
-  expect(screen.getByTestId("achievements-off-dialog-cancel")).toBeTruthy();
+  expect(screen.getByTestId("achievements-off-dialog-cancel")).toBeOnTheScreen();
   expect(mockSetEnabled).not.toHaveBeenCalled();
 });
 
@@ -56,8 +52,8 @@ it("turns off, keeps everything, and says it is done", async () => {
   mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
   await openDialog();
 
-  await fireEvent.press(screen.getByTestId("achievements-off-dialog-turn-off"));
-  await flushUntil(() => onTurnedOff.mock.calls.length > 0);
+  await user.press(within(screen.getByTestId("achievements-off-dialog")).getByRole("button", { name: "Stäng av" }));
+  await waitFor(() => expect(onTurnedOff).toHaveBeenCalled());
 
   expect(mockSetEnabled).toHaveBeenCalledWith(false);
   expect(mockDeleteAll).not.toHaveBeenCalled();
@@ -67,8 +63,8 @@ it("turns off, deletes everything, and says it is done", async () => {
   mockDeleteAll.mockResolvedValue(undefined);
   await openDialog();
 
-  await fireEvent.press(screen.getByTestId("achievements-off-dialog-delete"));
-  await flushUntil(() => onTurnedOff.mock.calls.length > 0);
+  await user.press(screen.getByRole("button", { name: "Stäng av och radera allt" }));
+  await waitFor(() => expect(onTurnedOff).toHaveBeenCalled());
 
   expect(mockDeleteAll).toHaveBeenCalledTimes(1);
   expect(mockSetEnabled).not.toHaveBeenCalled();
@@ -78,8 +74,7 @@ it("says so when deleting fails, and stays", async () => {
   mockDeleteAll.mockRejectedValue(new Error("nere"));
   const { store } = await openDialog();
 
-  await fireEvent.press(screen.getByTestId("achievements-off-dialog-delete"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng av och radera allt" }));
 
   expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
   expect(onTurnedOff).not.toHaveBeenCalled();
@@ -88,8 +83,7 @@ it("says so when deleting fails, and stays", async () => {
 it("cancels without changing anything", async () => {
   await openDialog();
 
-  await fireEvent.press(screen.getByTestId("achievements-off-dialog-cancel"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Avbryt" }));
 
   expect(mockSetEnabled).not.toHaveBeenCalled();
   expect(mockDeleteAll).not.toHaveBeenCalled();

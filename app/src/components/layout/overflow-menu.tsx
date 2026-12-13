@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { StyleProp, View, ViewStyle } from "react-native";
 import { IconButton, Menu } from "react-native-paper";
 
@@ -26,6 +27,7 @@ type Props = {
 
 // A "more" button whose menu closes before the chosen action runs; nothing shows when no item is visible. keep-comment: an action may open a dialog over the menu
 export default function OverflowMenu({ items, testID, accessibilityLabel, size, style }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [everOpened, setEverOpened] = useState(false);
   const shown = items.filter((item) => item.visible !== false);
@@ -50,7 +52,12 @@ export default function OverflowMenu({ items, testID, accessibilityLabel, size, 
   if (!everOpened) return <View collapsable={false}>{button}</View>;
 
   return (
-    <Menu visible={open} onDismiss={() => setOpen(false)} anchor={button}>
+    <Menu
+      visible={open}
+      onDismiss={() => setOpen(false)}
+      anchor={button}
+      overlayAccessibilityLabel={t("common.closeMenu")}
+    >
       {shown.map((item) => (
         <Menu.Item
           key={item.title}

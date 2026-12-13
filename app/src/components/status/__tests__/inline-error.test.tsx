@@ -8,12 +8,14 @@
 import InlineError from "@/components/status/inline-error";
 import { AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 it("shows the message on the page background", async () => {
   await renderWithProviders(<InlineError testID="error" message="Kunde inte hämta" onRetry={jest.fn()} />);
 
-  expect(screen.getByText("Kunde inte hämta")).toBeTruthy();
+  expect(screen.getByText("Kunde inte hämta")).toBeOnTheScreen();
   expect(screen.getByTestId("error")).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.background });
 });
 
@@ -21,7 +23,7 @@ it("calls onRetry when the retry button is pressed", async () => {
   const onRetry = jest.fn();
   await renderWithProviders(<InlineError message="Kunde inte hämta" onRetry={onRetry} />);
 
-  await fireEvent.press(screen.getByText("Försök igen"));
+  await user.press(screen.getByText("Försök igen"));
 
   expect(onRetry).toHaveBeenCalledTimes(1);
 });

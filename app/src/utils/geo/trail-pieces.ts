@@ -12,6 +12,8 @@ import { LocalMetricProjection, Metric } from "./local-metric-projection";
 // keep-comment: the backend's piece length and TrailProgress:ToleranceMetres (TrailCoverage.cs); the shared fixture test keeps them equal
 const PIECE_METRES = 5;
 export const TOLERANCE_METRES = 25;
+// keep-comment: stored stretches lie on the trail, simplified to 2 m; the GPS tolerance would spread them to a parallel leg
+const STORED_TOLERANCE_METRES = 3;
 const GRID_METRES = 50;
 const SAME_POINT_METRES = 1e-6;
 
@@ -49,7 +51,7 @@ export class TrailPieces {
 
     for (const line of lines) {
       for (const [from, to] of adjacentPairs(line)) {
-        this.forEachPieceAround(from, to, TOLERANCE_METRES, (piece, index) => {
+        this.forEachPieceAround(from, to, STORED_TOLERANCE_METRES, (piece, index) => {
           const candidate = closestOnSegment(piece.middle, from, to);
           const best = nearest.get(index);
           if (best === undefined || candidate.metres < best.metres) nearest.set(index, candidate);
@@ -60,7 +62,7 @@ export class TrailPieces {
     // keep-comment: closestOnSegment returns the segment's own end object when the nearest point is an end, so identity is enough
     return new Set(
       [...nearest]
-        .filter(([, best]) => best.metres <= TOLERANCE_METRES && !ends.has(best.point))
+        .filter(([, best]) => best.metres <= STORED_TOLERANCE_METRES && !ends.has(best.point))
         .map(([index]) => index),
     );
   }

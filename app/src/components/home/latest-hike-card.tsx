@@ -71,7 +71,11 @@ export default function LatestHikeCard({ hike }: Props) {
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
         />
-        <Pressable style={({ pressed }) => [s.content, pressed && { opacity: 0.7 }]} onPress={openHike}>
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [s.content, pressed && { opacity: 0.7 }]}
+          onPress={openHike}
+        >
           <View style={s.textColumn}>
             <Text style={s.name} numberOfLines={1}>
               {hike.name}

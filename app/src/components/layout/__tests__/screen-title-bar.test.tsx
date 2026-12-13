@@ -25,7 +25,7 @@ it("keeps the button's slot as tall as the button when the button hides, whateve
 
   await rerender(<ScreenTitleBar title="Leder" style={{ paddingBottom: 20 }} />);
 
-  expect(screen.queryByTestId("title-action")).toBeNull();
+  expect(screen.queryByTestId("title-action")).not.toBeOnTheScreen();
   expect(style("screen-title-bar-end").minHeight).toBe(TITLE_BAR_ACTION_HEIGHT);
 });
 

@@ -85,8 +85,9 @@ public class AchievementSettingsRepository : IAchievementSettingsRepository
         {
             using var context = await _context.CreateDbContextAsync(ctoken);
 
+            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
             await AchievementData.RemoveForUserAsync(context, userId, ctoken);
-            await context.SaveChangesAsync(ctoken);
+            await transaction.CommitAsync(ctoken);
 
             return RepositoryResult.Success();
         }

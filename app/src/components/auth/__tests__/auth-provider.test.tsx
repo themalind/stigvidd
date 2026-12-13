@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
+import { defined } from "@/test/defined";
 import { registerAccount } from "@/api/auth";
 import { deleteStigViddUser } from "@/api/users";
 import { authLoadingAtom, userAtom } from "@/atoms/auth-atoms";
@@ -14,29 +16,22 @@ import { logger } from "@/services/logger";
 import { logoutKeycloak, passwordGrant, restoreSession, setSessionExpiredHandler } from "@/services/keycloak-auth";
 import { unregisterForPushNotificationsAsync } from "@/services/notifications";
 import { renderWithProviders } from "@/test/render";
-import { act, screen } from "@testing-library/react-native";
+import { act, screen, waitFor } from "@testing-library/react-native";
 import { useEffect } from "react";
 
-jest.mock("@/api/auth", () => ({ registerAccount: jest.fn() }));
-jest.mock("@/api/users", () => ({ deleteStigViddUser: jest.fn() }));
+jest.mock("@/api/auth");
+jest.mock("@/api/users");
 jest.mock("@/services/notifications", () => ({ unregisterForPushNotificationsAsync: jest.fn() }));
-jest.mock("@/services/logger", () => ({
-  logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
-}));
-jest.mock("@/services/keycloak-auth", () => ({
-  passwordGrant: jest.fn(),
-  logoutKeycloak: jest.fn(),
-  restoreSession: jest.fn(),
-  setSessionExpiredHandler: jest.fn(),
-}));
+jest.mock("@/services/logger");
+jest.mock("@/services/keycloak-auth");
 
-const register = registerAccount as jest.Mock;
-const deleteUser = deleteStigViddUser as jest.Mock;
-const unregisterPush = unregisterForPushNotificationsAsync as jest.Mock;
-const grant = passwordGrant as jest.Mock;
-const keycloakLogout = logoutKeycloak as jest.Mock;
-const restore = restoreSession as jest.Mock;
-const setExpiredHandler = setSessionExpiredHandler as jest.Mock;
+const register = jest.mocked(registerAccount);
+const deleteUser = jest.mocked(deleteStigViddUser);
+const unregisterPush = jest.mocked(unregisterForPushNotificationsAsync);
+const grant = jest.mocked(passwordGrant);
+const keycloakLogout = jest.mocked(logoutKeycloak);
+const restore = jest.mocked(restoreSession);
+const setExpiredHandler = jest.mocked(setSessionExpiredHandler);
 
 const USER: AuthUser = { id: "u-1", email: "vandrare@stigvidd.se", username: "Vandraren" };
 const FORM: RegisterData = {
@@ -63,7 +58,6 @@ function InitProbe() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   grant.mockResolvedValue(USER);
   register.mockResolvedValue(undefined);
   deleteUser.mockResolvedValue(undefined);
@@ -235,18 +229,16 @@ it("brings back the session stored on the device at start-up", async () => {
   restore.mockResolvedValue(USER);
 
   const { store } = await renderWithProviders(<InitProbe />);
-  await act(async () => {});
+  await waitFor(() => expect(store.get(authLoadingAtom)).toBe(false));
 
   expect(store.get(userAtom)).toEqual(USER);
-  expect(store.get(authLoadingAtom)).toBe(false);
 });
 
 it("lets the first paint through when there is no session to restore", async () => {
   const { store } = await renderWithProviders(<InitProbe />);
-  await act(async () => {});
+  await waitFor(() => expect(store.get(authLoadingAtom)).toBe(false));
 
   expect(store.get(userAtom)).toBeNull();
-  expect(store.get(authLoadingAtom)).toBe(false);
 });
 
 // restoreSession throws when a refresh token is stored without an access token and Keycloak is out of reach.
@@ -254,10 +246,9 @@ it("lets the first paint through, signed out, when restoring the session throws"
   restore.mockRejectedValue(new Error("session-unavailable"));
 
   const { store } = await renderWithProviders(<InitProbe />);
-  await act(async () => {});
+  await waitFor(() => expect(store.get(authLoadingAtom)).toBe(false));
 
   expect(store.get(userAtom)).toBeNull();
-  expect(store.get(authLoadingAtom)).toBe(false);
   expect(logger.warn).toHaveBeenCalledWith("Session restore failed", { errorMessage: "Error: session-unavailable" });
 });
 
@@ -265,11 +256,10 @@ it("lets the first paint through, signed out, when restoring the session throws"
 it("signs the user out when the session expires while the app is open", async () => {
   restore.mockResolvedValue(USER);
   const { store, queryClient } = await renderWithProviders(<InitProbe />);
-  await act(async () => {});
-  expect(store.get(userAtom)).toEqual(USER);
+  await waitFor(() => expect(store.get(userAtom)).toEqual(USER));
   const clear = jest.spyOn(queryClient, "clear");
 
-  const onExpired = setExpiredHandler.mock.calls[0][0];
+  const onExpired = defined(setExpiredHandler.mock.calls[0]?.[0], "the expiry handler");
   await act(() => onExpired());
 
   expect(store.get(userAtom)).toBeNull();
@@ -278,7 +268,7 @@ it("signs the user out when the session expires while the app is open", async ()
 
 it("takes the expiry handler back down with the tree", async () => {
   await renderWithProviders(<InitProbe />);
-  await act(async () => {});
+  await waitFor(() => expect(setExpiredHandler).toHaveBeenLastCalledWith(expect.any(Function)));
 
   await screen.unmount();
 
@@ -287,17 +277,13 @@ it("takes the expiry handler back down with the tree", async () => {
 
 // The restore outlives a tree that unmounts while it is in flight, so it writes no user afterwards.
 it("drops a session that finishes restoring after the tree is gone", async () => {
-  let finish: (user: AuthUser | null) => void = () => {};
-  restore.mockReturnValue(
-    new Promise<AuthUser | null>((resolve) => {
-      finish = resolve;
-    }),
-  );
+  const session = deferred<AuthUser | null>();
+  restore.mockReturnValue(session.promise);
   const { store } = await renderWithProviders(<InitProbe />);
 
   await screen.unmount();
   await act(async () => {
-    finish(USER);
+    session.resolve(USER);
   });
 
   expect(store.get(userAtom)).toBeNull();

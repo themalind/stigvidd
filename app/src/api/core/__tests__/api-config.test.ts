@@ -7,28 +7,25 @@
 
 import { API_REQUEST_TIMEOUT_MS, apiFetch } from "@/api/core/api-config";
 
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 it("gives up on a request that never answers, and aborts it", async () => {
   jest.useFakeTimers();
   let signal: AbortSignal | undefined;
-  global.fetch = jest.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+  jest.spyOn(global, "fetch").mockImplementation((_url: RequestInfo | URL, init?: RequestInit) => {
     signal = init?.signal ?? undefined;
     return new Promise<Response>(() => {});
   });
 
-  const settled = expect(apiFetch("http://test/api/v1/trails")).rejects.toThrow("API request timed out");
-  await jest.advanceTimersByTimeAsync(API_REQUEST_TIMEOUT_MS);
-  await settled;
+  await Promise.all([
+    expect(apiFetch("http://test/api/v1/trails")).rejects.toThrow("API request timed out"),
+    jest.advanceTimersByTimeAsync(API_REQUEST_TIMEOUT_MS),
+  ]);
 
   expect(signal?.aborted).toBe(true);
 });
 
 it("passes the caller's options through and returns the response", async () => {
   const response = { ok: true } as Response;
-  global.fetch = jest.fn().mockResolvedValue(response);
+  jest.spyOn(global, "fetch").mockResolvedValue(response);
 
   await expect(apiFetch("http://test/api/v1/trails", { method: "POST" })).resolves.toBe(response);
   expect(global.fetch).toHaveBeenCalledWith(

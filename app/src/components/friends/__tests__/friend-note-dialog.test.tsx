@@ -6,8 +6,10 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import FriendNoteDialog from "../friend-note-dialog";
+
+const user = userEvent.setup();
 
 const onSave = jest.fn();
 const onDismiss = jest.fn();
@@ -18,13 +20,11 @@ async function show(note: string | null) {
   );
 }
 
-beforeEach(() => jest.clearAllMocks());
-
 it("saves the trimmed text and closes", async () => {
   await show(null);
 
-  await fireEvent.changeText(screen.getByTestId("note-input"), "  Från jobbet  ");
-  await fireEvent.press(screen.getByTestId("note-save"));
+  await user.type(screen.getByLabelText("Anteckning"), "  Från jobbet  ");
+  await user.press(screen.getByRole("button", { name: "Spara" }));
 
   expect(onSave).toHaveBeenCalledWith("Från jobbet");
   expect(onDismiss).toHaveBeenCalled();
@@ -33,7 +33,7 @@ it("saves the trimmed text and closes", async () => {
 it("cannot save an unchanged note", async () => {
   await show("Från jobbet");
 
-  await fireEvent.press(screen.getByTestId("note-save"));
+  await user.press(screen.getByRole("button", { name: "Spara" }));
 
   expect(onSave).not.toHaveBeenCalled();
 });
@@ -41,8 +41,8 @@ it("cannot save an unchanged note", async () => {
 it("saves a cleared note as a removal", async () => {
   await show("Från jobbet");
 
-  await fireEvent.changeText(screen.getByTestId("note-input"), "   ");
-  await fireEvent.press(screen.getByTestId("note-save"));
+  await user.paste(screen.getByLabelText("Anteckning"), "   ");
+  await user.press(screen.getByRole("button", { name: "Spara" }));
 
   expect(onSave).toHaveBeenCalledWith(null);
 });
@@ -53,7 +53,7 @@ function dialog(visible: boolean, note: string | null) {
 
 it("drops a discarded edit when it is opened again", async () => {
   const { rerender } = await renderWithProviders(dialog(true, "Från jobbet"));
-  await fireEvent.changeText(screen.getByTestId("note-input"), "Halvskriven");
+  await user.type(screen.getByLabelText("Anteckning"), "Halvskriven");
 
   await rerender(dialog(false, "Från jobbet"));
   await rerender(dialog(true, "Från jobbet"));
@@ -72,8 +72,8 @@ it("picks up a note that changes while it is open", async () => {
 it("offers removal only when there is a note", async () => {
   await show(null);
 
-  expect(screen.queryByTestId("note-remove")).toBeNull();
-  expect(screen.getByText("Bara du ser anteckningen.")).toBeTruthy();
+  expect(screen.queryByTestId("note-remove")).not.toBeOnTheScreen();
+  expect(screen.getByText("Bara du ser anteckningen.")).toBeOnTheScreen();
 });
 
 it("caps the note at the backend's limit", async () => {

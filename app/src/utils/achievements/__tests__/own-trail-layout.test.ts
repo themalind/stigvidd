@@ -5,29 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { Achievement } from "@/data/types";
+import { achievement } from "@/test/fixtures/achievement";
 import { flagsOf, milestonesOf, ownTrailLayout, TrailFlag } from "@/utils/achievements/own-trail-layout";
 
 const LEVELS = [1, 5, 10, 25, 50, 75, 100, 150, 250, 500, 750, 1000, 1500, 2000];
 
-function badge(overrides: Partial<Achievement>): Achievement {
-  return {
-    key: "x",
-    iconKey: "x",
-    secret: false,
-    unlockedAt: null,
-    kmTotalAtUnlock: null,
-    backdated: false,
-    progress: null,
-    targetKm: null,
-    ...overrides,
-  };
-}
-
 const CATALOG = [
-  badge({ key: "distance.journey", iconKey: "distance-journey", targetKm: 2863 }),
-  ...LEVELS.map((km) => badge({ key: `distance.total.${km}`, iconKey: "distance-total", targetKm: km })),
-  badge({ key: "hikes.count.1", iconKey: "hikes-count" }),
+  achievement({ key: "distance.journey", iconKey: "distance-journey", targetKm: 2863 }),
+  ...LEVELS.map((km) => achievement({ key: `distance.total.${km}`, iconKey: "distance-total", targetKm: km })),
+  achievement({ key: "hikes.count.1", iconKey: "hikes-count" }),
 ];
 const MILESTONES = milestonesOf(CATALOG);
 const FULL = { behind: 3, ahead: 2 };
@@ -50,9 +36,9 @@ describe("milestonesOf", () => {
 describe("flagsOf", () => {
   it("is every other unlocked badge, at the total it was reached at", () => {
     const flags = flagsOf([
-      badge({ key: "hikes.count.1", iconKey: "hikes-count", unlockedAt: "2026-11-20", kmTotalAtUnlock: 121 }),
-      badge({ key: "weeks.4", iconKey: "weeks" }),
-      badge({ key: "distance.total.1", targetKm: 1, unlockedAt: "2026-11-01", kmTotalAtUnlock: 1.2 }),
+      achievement({ key: "hikes.count.1", iconKey: "hikes-count", unlockedAt: "2026-11-20", kmTotalAtUnlock: 121 }),
+      achievement({ key: "weeks.4", iconKey: "weeks" }),
+      achievement({ key: "distance.total.1", targetKm: 1, unlockedAt: "2026-11-01", kmTotalAtUnlock: 1.2 }),
     ]);
 
     expect(flags).toEqual([{ key: "hikes.count.1", iconKey: "hikes-count", km: 121 }]);

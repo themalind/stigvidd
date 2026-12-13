@@ -93,6 +93,7 @@ function TrailList({ onPick }: { onPick: (route: EventRouteChoice) => void }) {
         value={query}
         onChangeText={setQuery}
         placeholder={t("events.form.searchTrail")}
+        accessibilityLabel={t("events.form.searchTrail")}
         left={<TextInput.Icon icon="magnify" />}
       />
       <FlatList

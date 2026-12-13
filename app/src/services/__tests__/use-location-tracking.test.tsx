@@ -10,8 +10,25 @@
 // AsyncStorage mock. What is faked is everything below it: permissions, the background
 // task, and the native engine.
 
+import { permission } from "@/test/location";
+import {
+  addLiveLocationListener,
+  drainLiveLocation,
+  isLiveLocationAvailable,
+  startLiveLocation,
+  stopLiveLocation,
+} from "@/services/live-location";
+import {
+  getBackgroundPermissionsAsync,
+  hasStartedLocationUpdatesAsync,
+  requestBackgroundPermissionsAsync,
+  requestForegroundPermissionsAsync,
+  startLocationUpdatesAsync,
+  stopLocationUpdatesAsync,
+  watchPositionAsync,
+} from "expo-location";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
-import { LocationData, Segment, WalkedTrail } from "@/data/types";
+import { Segment, WalkedTrail } from "@/data/types";
 import {
   LOCATION_TASK_NAME,
   MIN_SEGMENT_DISTANCE,
@@ -20,76 +37,41 @@ import {
   writeHikeState,
 } from "@/services/location-task";
 import { getDialog, hideDialog } from "@/services/dialog";
-import { useLocationTracking } from "@/services/use-location-tracking";
+import { setHikeRecoveryAttempted, useLocationTracking } from "@/services/use-location-tracking";
 import { defined } from "@/test/defined";
-import { flushUntil, settle } from "@/test/flush";
+import { fix, NOW, segment, storedHike } from "@/test/fixtures/recording";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, waitFor } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 
 // location-task registers the background task at import; the registration itself is
 // covered by its own suite.
 jest.mock("expo-task-manager", () => ({ defineTask: jest.fn() }));
 
-const mockRequestForeground = jest.fn();
-const mockRequestBackground = jest.fn();
-const mockGetBackground = jest.fn();
-const mockHasStarted = jest.fn();
-const mockStartUpdates = jest.fn();
-const mockStopUpdates = jest.fn();
-const mockWatchPosition = jest.fn();
+const mockRequestForeground = jest.mocked(requestForegroundPermissionsAsync);
+const mockRequestBackground = jest.mocked(requestBackgroundPermissionsAsync);
+const mockGetBackground = jest.mocked(getBackgroundPermissionsAsync);
+const mockHasStarted = jest.mocked(hasStartedLocationUpdatesAsync);
+const mockStartUpdates = jest.mocked(startLocationUpdatesAsync);
+const mockStopUpdates = jest.mocked(stopLocationUpdatesAsync);
+const mockWatchPosition = jest.mocked(watchPositionAsync);
 
-jest.mock("expo-location", () => ({
-  requestForegroundPermissionsAsync: (...args: unknown[]) => mockRequestForeground(...args),
-  requestBackgroundPermissionsAsync: (...args: unknown[]) => mockRequestBackground(...args),
-  getBackgroundPermissionsAsync: (...args: unknown[]) => mockGetBackground(...args),
-  hasStartedLocationUpdatesAsync: (...args: unknown[]) => mockHasStarted(...args),
-  startLocationUpdatesAsync: (...args: unknown[]) => mockStartUpdates(...args),
-  stopLocationUpdatesAsync: (...args: unknown[]) => mockStopUpdates(...args),
-  watchPositionAsync: (...args: unknown[]) => mockWatchPosition(...args),
-  Accuracy: { BestForNavigation: 6, High: 4 },
-  ActivityType: { Fitness: 3 },
-}));
+jest.mock("expo-location");
 
-const mockIsAvailable = jest.fn();
-const mockStartLive = jest.fn();
-const mockStopLive = jest.fn();
-const mockDrainLive = jest.fn();
-const mockAddListener = jest.fn();
+const mockIsAvailable = jest.mocked(isLiveLocationAvailable);
+const mockStartLive = jest.mocked(startLiveLocation);
+const mockStopLive = jest.mocked(stopLiveLocation);
+const mockDrainLive = jest.mocked(drainLiveLocation);
+const mockAddListener = jest.mocked(addLiveLocationListener);
 
-jest.mock("@/services/live-location", () => ({
-  isLiveLocationAvailable: () => mockIsAvailable(),
-  startLiveLocation: (...args: unknown[]) => mockStartLive(...args),
-  stopLiveLocation: (...args: unknown[]) => mockStopLive(...args),
-  drainLiveLocation: (...args: unknown[]) => mockDrainLive(...args),
-  addLiveLocationListener: (...args: unknown[]) => mockAddListener(...args),
-}));
-
-const NOW = 1_757_000_000_000;
+jest.mock("@/services/live-location");
 
 // AppState under jest has no emit, so the hook's own listener is captured and called.
 const appStateListeners: ((next: string) => void)[] = [];
 
 function emitAppState(next: string) {
   for (const listener of appStateListeners) listener(next);
-}
-
-function fix(timeStamp: number, latitude = 57.72, longitude = 12.94): LocationData {
-  return { data: { latitude, longitude }, timeStamp };
-}
-
-function segment(overrides: Partial<Segment> = {}): Segment {
-  return { coordinates: [], distance: 0, startTime: NOW - 60_000, ...overrides };
-}
-
-function state(overrides: Partial<StoredHikeState> = {}): StoredHikeState {
-  return {
-    isTracking: false,
-    hike: { segments: [], totalDistance: 0, totalTime: 0 },
-    currentSegment: null,
-    ...overrides,
-  };
 }
 
 type Tracking = ReturnType<typeof useLocationTracking>;
@@ -117,12 +99,10 @@ async function mount(seed?: StoredHikeState) {
 }
 
 beforeEach(async () => {
-  jest.clearAllMocks();
-  await AsyncStorage.clear();
-
-  mockRequestForeground.mockResolvedValue({ status: "granted" });
-  mockRequestBackground.mockResolvedValue({ status: "granted" });
-  mockGetBackground.mockResolvedValue({ status: "granted" });
+  setHikeRecoveryAttempted(true);
+  mockRequestForeground.mockResolvedValue(permission({ granted: true }));
+  mockRequestBackground.mockResolvedValue(permission({ granted: true }));
+  mockGetBackground.mockResolvedValue(permission({ granted: true }));
   mockHasStarted.mockResolvedValue(false);
   mockStartUpdates.mockResolvedValue(undefined);
   mockStopUpdates.mockResolvedValue(undefined);
@@ -143,13 +123,12 @@ beforeEach(async () => {
 
 afterEach(() => {
   hideDialog();
-  jest.restoreAllMocks();
 });
 
 describe("startTracking", () => {
   describe("permissions", () => {
     it("refuses to record without foreground access", async () => {
-      mockRequestForeground.mockResolvedValue({ status: "denied" });
+      mockRequestForeground.mockResolvedValue(permission({ granted: false }));
       const harness = await mount();
 
       await act(async () => harness.hook().startTracking());
@@ -164,7 +143,7 @@ describe("startTracking", () => {
     });
 
     it("writes nothing to storage when foreground access is refused", async () => {
-      mockRequestForeground.mockResolvedValue({ status: "denied" });
+      mockRequestForeground.mockResolvedValue(permission({ granted: false }));
       const harness = await mount();
 
       await act(async () => harness.hook().startTracking());
@@ -173,7 +152,7 @@ describe("startTracking", () => {
     });
 
     it("never asks for background access once foreground is refused", async () => {
-      mockRequestForeground.mockResolvedValue({ status: "denied" });
+      mockRequestForeground.mockResolvedValue(permission({ granted: false }));
       const harness = await mount();
 
       await act(async () => harness.hook().startTracking());
@@ -184,7 +163,7 @@ describe("startTracking", () => {
     // iOS only offers "When In Use" first and escalates later, so a refusal here must
     // warn without blocking the recording.
     it("starts recording anyway when background access is not granted", async () => {
-      mockRequestBackground.mockResolvedValue({ status: "denied" });
+      mockRequestBackground.mockResolvedValue(permission({ granted: false }));
       const harness = await mount();
 
       await act(async () => harness.hook().startTracking());
@@ -198,7 +177,7 @@ describe("startTracking", () => {
     });
 
     it("offers to open Settings from that prompt", async () => {
-      mockRequestBackground.mockResolvedValue({ status: "denied" });
+      mockRequestBackground.mockResolvedValue(permission({ granted: false }));
       const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
       const harness = await mount();
 
@@ -212,9 +191,9 @@ describe("startTracking", () => {
     });
 
     it("neither asks for background access nor warns again on resume", async () => {
-      mockRequestBackground.mockResolvedValue({ status: "denied" });
-      mockGetBackground.mockResolvedValue({ status: "denied" });
-      const paused = state({
+      mockRequestBackground.mockResolvedValue(permission({ granted: false }));
+      mockGetBackground.mockResolvedValue(permission({ granted: false }));
+      const paused = storedHike({
         hike: {
           segments: [segment({ distance: 400, endTime: NOW - 30_000 })],
           totalDistance: 400,
@@ -261,7 +240,7 @@ describe("startTracking", () => {
 
       await act(async () => harness.hook().startTracking());
 
-      expect(mockStartUpdates.mock.calls[0][1].foregroundService).toEqual({
+      expect(mockStartUpdates.mock.calls[0]?.[1]?.foregroundService).toEqual({
         notificationTitle: "Stigvidd",
         notificationBody: "Spelar in vandring...",
       });
@@ -304,7 +283,7 @@ describe("startTracking", () => {
 
     // Resuming a paused hike must add a segment, not restart the walk.
     it("keeps the hike recorded so far when resuming", async () => {
-      const paused = state({
+      const paused = storedHike({
         hike: { segments: [segment({ endTime: NOW - 30_000 })], totalDistance: 120, totalTime: 30_000 },
       });
       const harness = await mount(paused);
@@ -330,14 +309,13 @@ describe("startTracking", () => {
       await settle();
 
       await act(async () => defined(hooks[0], "the first screen").startTracking());
-      await settle();
 
-      expect(defined(hooks[1], "the second screen").isTracking).toBe(true);
+      await waitFor(() => expect(defined(hooks[1], "the second screen").isTracking).toBe(true));
     });
 
     it("keeps the open segment and its points when another screen already started", async () => {
       const open = segment({ coordinates: [fix(NOW - 5_000)], distance: 12 });
-      const harness = await mount(state({ isTracking: true, currentSegment: open }));
+      const harness = await mount(storedHike({ isTracking: true, currentSegment: open }));
 
       await act(async () => harness.hook().startTracking({ identifier: "rya", name: "Rya åsar", stack: "map" }));
 
@@ -369,7 +347,7 @@ describe("startTracking", () => {
       });
 
       it("keeps the trail a hike started with when it is resumed", async () => {
-        const paused = state({
+        const paused = storedHike({
           hike: { segments: [segment({ endTime: NOW - 30_000 })], totalDistance: 120, totalTime: 30_000, trail: RYA },
         });
         const harness = await mount(paused);
@@ -389,8 +367,10 @@ describe("startTracking", () => {
     });
 
     it("starts the live tail empty so the new segment carries no old points", async () => {
-      const harness = await mount(state({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }));
-      const onFix = mockWatchPosition.mock.calls[0][1] as (location: unknown) => void;
+      const harness = await mount(
+        storedHike({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }),
+      );
+      const onFix = mockWatchPosition.mock.calls[0]?.[1] as (location: unknown) => void;
       await act(async () =>
         onFix({ coords: { latitude: 57.72, longitude: 12.94, accuracy: 5, speed: 1.2 }, timestamp: NOW }),
       );
@@ -432,7 +412,7 @@ describe("startTracking", () => {
 
 describe("stopTracking", () => {
   async function recording(seg: Segment) {
-    const harness = await mount(state({ isTracking: true, currentSegment: seg }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: seg }));
     return harness;
   }
 
@@ -520,7 +500,11 @@ describe("stopTracking", () => {
     it("gives back the distance the task counted for it", async () => {
       const short = segment({ distance: 4, coordinates: [fix(NOW - 1_000)] });
       const harness = await mount(
-        state({ isTracking: true, currentSegment: short, hike: { segments: [], totalDistance: 30, totalTime: 0 } }),
+        storedHike({
+          isTracking: true,
+          currentSegment: short,
+          hike: { segments: [], totalDistance: 30, totalTime: 0 },
+        }),
       );
 
       await act(async () => harness.hook().stopTracking());
@@ -531,7 +515,7 @@ describe("stopTracking", () => {
     it("never rolls the total distance below zero", async () => {
       const short = segment({ distance: MIN_SEGMENT_DISTANCE - 1, coordinates: [fix(NOW - 1_000)] });
       const harness = await mount(
-        state({ isTracking: true, currentSegment: short, hike: { segments: [], totalDistance: 5, totalTime: 0 } }),
+        storedHike({ isTracking: true, currentSegment: short, hike: { segments: [], totalDistance: 5, totalTime: 0 } }),
       );
 
       await act(async () => harness.hook().stopTracking());
@@ -558,6 +542,7 @@ describe("stopTracking", () => {
     });
 
     it("leaves the expo task alone", async () => {
+      mockHasStarted.mockResolvedValue(true);
       const harness = await recording(segment());
 
       await act(async () => harness.hook().stopTracking());
@@ -582,16 +567,20 @@ describe("stopTracking", () => {
 
 describe("resetTracking", () => {
   it("wipes the stored hike", async () => {
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ distance: 50 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ distance: 50 }) }));
 
     await act(async () => harness.hook().resetTracking());
 
-    expect(await readHikeState()).toEqual(state());
+    await expect(readHikeState()).resolves.toEqual(storedHike());
   });
 
   it("resets the hike shown to the user", async () => {
     const harness = await mount(
-      state({ isTracking: true, currentSegment: segment(), hike: { segments: [], totalDistance: 90, totalTime: 1 } }),
+      storedHike({
+        isTracking: true,
+        currentSegment: segment(),
+        hike: { segments: [], totalDistance: 90, totalTime: 1 },
+      }),
     );
 
     await act(async () => harness.hook().resetTracking());
@@ -603,7 +592,7 @@ describe("resetTracking", () => {
 
   it("stops a running task", async () => {
     mockHasStarted.mockResolvedValue(true);
-    const harness = await mount(state({ isTracking: true, currentSegment: segment() }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment() }));
 
     await act(async () => harness.hook().resetTracking());
 
@@ -617,7 +606,7 @@ describe("resetTracking", () => {
 
     // Buffered fixes are dropped rather than ingested: this recording is being thrown away.
     it("stops the engine and throws away what it buffered", async () => {
-      const harness = await mount(state({ isTracking: true, currentSegment: segment() }));
+      const harness = await mount(storedHike({ isTracking: true, currentSegment: segment() }));
 
       await act(async () => harness.hook().resetTracking());
 
@@ -629,7 +618,7 @@ describe("resetTracking", () => {
 
   it("reports a failure", async () => {
     mockHasStarted.mockRejectedValue(new Error("task manager unavailable"));
-    const harness = await mount(state({ isTracking: true, currentSegment: segment() }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment() }));
 
     await act(async () => harness.hook().resetTracking());
 
@@ -649,7 +638,7 @@ describe("getActiveTime", () => {
 
   it("adds up the completed segments", async () => {
     const harness = await mount(
-      state({
+      storedHike({
         hike: {
           segments: [
             segment({ startTime: NOW - 100_000, endTime: NOW - 80_000 }),
@@ -666,14 +655,14 @@ describe("getActiveTime", () => {
 
   // A stopwatch, not a GPS span: it ticks while the user stands still.
   it("counts the open segment against the wall clock", async () => {
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ startTime: NOW - 15_000 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ startTime: NOW - 15_000 }) }));
 
     expect(harness.hook().getActiveTime()).toBe(15_000);
   });
 
   it("adds the open segment to the completed ones", async () => {
     const harness = await mount(
-      state({
+      storedHike({
         isTracking: true,
         currentSegment: segment({ startTime: NOW - 5_000 }),
         hike: {
@@ -690,14 +679,14 @@ describe("getActiveTime", () => {
   // A segment that starts in the future — a clock correction mid-hike — must not run the
   // timer backwards.
   it("never counts the open segment backwards", async () => {
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ startTime: NOW + 5_000 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ startTime: NOW + 5_000 }) }));
 
     expect(harness.hook().getActiveTime()).toBe(0);
   });
 
   it("never counts a segment backwards", async () => {
     const harness = await mount(
-      state({
+      storedHike({
         hike: {
           segments: [segment({ startTime: NOW, endTime: NOW - 10_000 })],
           totalDistance: 0,
@@ -711,7 +700,7 @@ describe("getActiveTime", () => {
 
   it("counts a segment with no end time as lasting no time", async () => {
     const harness = await mount(
-      state({ hike: { segments: [segment({ startTime: NOW - 10_000 })], totalDistance: 0, totalTime: 0 } }),
+      storedHike({ hike: { segments: [segment({ startTime: NOW - 10_000 })], totalDistance: 0, totalTime: 0 } }),
     );
 
     expect(harness.hook().getActiveTime()).toBe(0);
@@ -720,25 +709,25 @@ describe("getActiveTime", () => {
 
 describe("staying in step with the background task", () => {
   it("reflects what the task wrote while the app was away", async () => {
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
 
     await writeHikeState(
-      state({
+      storedHike({
         isTracking: true,
         currentSegment: segment({ distance: 250, coordinates: [fix(NOW - 1_000)] }),
         hike: { segments: [], totalDistance: 250, totalTime: 0 },
       }),
     );
     await act(() => emitAppState("active"));
-    await flushUntil(() => harness.hook().hike.totalDistance === 250);
+    await waitFor(() => expect(harness.hook().hike.totalDistance).toBe(250));
 
     expect(harness.hook().currentSegment).toMatchObject({ distance: 250 });
   });
 
   it("ignores the app going to the background", async () => {
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
 
-    await writeHikeState(state({ isTracking: true, currentSegment: segment({ distance: 250 }) }));
+    await writeHikeState(storedHike({ isTracking: true, currentSegment: segment({ distance: 250 }) }));
     await act(() => emitAppState("background"));
     await settle();
 
@@ -754,7 +743,7 @@ describe("staying in step with the background task", () => {
     });
     mockHasStarted.mockResolvedValue(true);
 
-    const harness = await mount(state({ isTracking: true, currentSegment: stale }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: stale }));
 
     expect(harness.hook().isTracking).toBe(false);
     expect(harness.hook().hike.segments).toHaveLength(1);
@@ -764,7 +753,7 @@ describe("staying in step with the background task", () => {
   it("leaves a healthy recording running", async () => {
     const fresh = segment({ startTime: NOW - 60_000, distance: 50, coordinates: [fix(NOW - 5_000)] });
 
-    const harness = await mount(state({ isTracking: true, currentSegment: fresh }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: fresh }));
 
     expect(harness.hook().isTracking).toBe(true);
     expect(mockStopUpdates).not.toHaveBeenCalled();
@@ -788,15 +777,11 @@ describe("polling while recording", () => {
     await settle();
   }
 
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
   it("picks up what the task wrote, without any app-state change", async () => {
     useTimers();
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
 
-    await writeHikeState(state({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
+    await writeHikeState(storedHike({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
     await tick(2_000);
 
     expect(harness.hook().currentSegment).toMatchObject({ distance: 90 });
@@ -804,11 +789,11 @@ describe("polling while recording", () => {
 
   it("polls again on the next interval", async () => {
     useTimers();
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
 
-    await writeHikeState(state({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
+    await writeHikeState(storedHike({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
     await tick(2_000);
-    await writeHikeState(state({ isTracking: true, currentSegment: segment({ distance: 140 }) }));
+    await writeHikeState(storedHike({ isTracking: true, currentSegment: segment({ distance: 140 }) }));
     await tick(2_000);
 
     expect(harness.hook().currentSegment).toMatchObject({ distance: 140 });
@@ -816,9 +801,9 @@ describe("polling while recording", () => {
 
   it("never starts polling while idle", async () => {
     useTimers();
-    const harness = await mount(state({ isTracking: false, currentSegment: null }));
+    const harness = await mount(storedHike({ isTracking: false, currentSegment: null }));
 
-    await writeHikeState(state({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
+    await writeHikeState(storedHike({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
     await tick(10_000);
 
     expect(harness.hook().currentSegment).toBeNull();
@@ -826,10 +811,10 @@ describe("polling while recording", () => {
 
   it("stops polling when the recording stops", async () => {
     useTimers();
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ distance: 5 }) }));
 
     await act(async () => harness.hook().stopTracking());
-    await writeHikeState(state({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
+    await writeHikeState(storedHike({ isTracking: true, currentSegment: segment({ distance: 90 }) }));
     await tick(10_000);
 
     expect(harness.hook().isTracking).toBe(false);
@@ -844,14 +829,14 @@ describe("the foreground watcher", () => {
   });
 
   it("watches at navigation accuracy while recording", async () => {
-    await mount(state({ isTracking: true, currentSegment: segment() }));
+    await mount(storedHike({ isTracking: true, currentSegment: segment() }));
 
     expect(mockWatchPosition).toHaveBeenCalledWith(expect.objectContaining({ accuracy: 6 }), expect.any(Function));
   });
 
   it("appends an accepted fix to the live tail", async () => {
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }));
-    const onFix = mockWatchPosition.mock.calls[0][1] as (location: unknown) => void;
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }));
+    const onFix = mockWatchPosition.mock.calls[0]?.[1] as (location: unknown) => void;
 
     await act(async () =>
       onFix({ coords: { latitude: 57.72, longitude: 12.94, accuracy: 5, speed: 1.2 }, timestamp: NOW }),
@@ -861,8 +846,8 @@ describe("the foreground watcher", () => {
   });
 
   it("drops a fix the filter rejects", async () => {
-    const harness = await mount(state({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }));
-    const onFix = mockWatchPosition.mock.calls[0][1] as (location: unknown) => void;
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }));
+    const onFix = mockWatchPosition.mock.calls[0]?.[1] as (location: unknown) => void;
 
     await act(async () =>
       onFix({ coords: { latitude: 57.72, longitude: 12.94, accuracy: 400, speed: 1.2 }, timestamp: NOW }),
@@ -873,7 +858,7 @@ describe("the foreground watcher", () => {
 
   it("survives a watcher that will not start", async () => {
     mockWatchPosition.mockRejectedValue(new Error("no gps"));
-    const harness = await mount(state({ isTracking: true, currentSegment: segment() }));
+    const harness = await mount(storedHike({ isTracking: true, currentSegment: segment() }));
 
     expect(harness.hook().isTracking).toBe(true);
   });
@@ -885,15 +870,17 @@ describe("the foreground watcher", () => {
 
     // Running expo-location's watcher too would mean two competing location managers.
     it("listens to the engine rather than starting a second watcher", async () => {
-      await mount(state({ isTracking: true, currentSegment: segment() }));
+      await mount(storedHike({ isTracking: true, currentSegment: segment() }));
 
       expect(mockAddListener).toHaveBeenCalled();
       expect(mockWatchPosition).not.toHaveBeenCalled();
     });
 
     it("appends an accepted fix from the engine", async () => {
-      const harness = await mount(state({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }));
-      const onFix = mockAddListener.mock.calls[0][0] as (fix: unknown) => void;
+      const harness = await mount(
+        storedHike({ isTracking: true, currentSegment: segment({ startTime: NOW - 60_000 }) }),
+      );
+      const onFix = mockAddListener.mock.calls[0]?.[0] as (fix: unknown) => void;
 
       await act(async () => onFix({ latitude: 57.72, longitude: 12.94, accuracy: 5, timestamp: NOW }));
 

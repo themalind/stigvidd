@@ -8,19 +8,21 @@
 import BackToTopButton from "@/components/layout/back-to-top-button";
 import { AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 it("draws nothing while hidden", async () => {
   await renderWithProviders(<BackToTopButton visible={false} onPress={jest.fn()} />);
 
-  expect(screen.queryByTestId("back-to-top")).toBeNull();
+  expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
 });
 
 it("scrolls to the top when pressed", async () => {
   const onPress = jest.fn();
   await renderWithProviders(<BackToTopButton visible onPress={onPress} />);
 
-  await fireEvent.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
+  await user.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
 
   expect(onPress).toHaveBeenCalledTimes(1);
 });

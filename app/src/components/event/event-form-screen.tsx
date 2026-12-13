@@ -299,6 +299,7 @@ function EventForm({ original }: { original?: HikingEvent }) {
                     <Chip
                       key={nickName}
                       testID={`event-form-invitee-${nickName}`}
+                      closeIconAccessibilityLabel={t("common.removeName", { name: nickName })}
                       onClose={() =>
                         set(
                           "invitees",

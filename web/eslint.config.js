@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import js from "@eslint/js";
+import vitest from "@vitest/eslint-plugin";
 import globals from "globals";
+import jestDom from "eslint-plugin-jest-dom";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
+import testingLibrary from "eslint-plugin-testing-library";
 import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
 
@@ -102,4 +105,32 @@ export default defineConfig([
       rules: restrict(noApp, otherFeatures(feature)),
     },
   ]),
+  {
+    // Current practice of Vitest and Testing Library, as their plugins define it.
+    files: [...tests, "src/testing/**/*.{ts,tsx}"],
+    extends: [vitest.configs.recommended, testingLibrary.configs["flat/react"], jestDom.configs["flat/recommended"]],
+    rules: {
+      "vitest/no-duplicate-hooks": "error",
+      "vitest/prefer-comparison-matcher": "error",
+      "vitest/prefer-equality-matcher": "error",
+      "vitest/prefer-hooks-in-order": "error",
+      "vitest/prefer-hooks-on-top": "error",
+      "vitest/prefer-mock-promise-shorthand": "error",
+      "vitest/prefer-spy-on": "error",
+      "vitest/prefer-to-be": "error",
+      "vitest/prefer-to-contain": "error",
+      "vitest/prefer-to-have-length": "error",
+      "vitest/require-to-throw-message": "error",
+      "testing-library/prefer-explicit-assert": [
+        "error",
+        { assertion: "toBeInTheDocument", includeFindQueries: false },
+      ],
+      "testing-library/prefer-user-event": "error",
+      // keep-comment: a card, a list row and a count beside its label have no role of their own to query
+      "testing-library/no-node-access": "off",
+      // keep-comment: renderWithProviders also returns the query client, so its result is not a view
+      "testing-library/render-result-naming-convention": "off",
+      "testing-library/prefer-user-event-setup": "error",
+    },
+  },
 ]);

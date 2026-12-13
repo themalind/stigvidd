@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,17 +12,9 @@ import { QueryBoundary } from "@/components/query-boundary";
 import { trailListItem } from "@/testing/fixtures/trails";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import TrailsPage from "./trails";
 
@@ -42,14 +36,13 @@ const toggle = () => screen.getByRole("checkbox", { name: "Active: Knalleleden" 
 let stored = [trailListItem()];
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
+  api.reset();
   stored = [
     trailListItem(),
     trailListItem({ identifier: "trail-2", name: "Ryaslingan", city: "Alingsås", isVerified: false, trailLength: 4 }),
   ];
-  api.mock.on("GET", TRAILS, () => stored);
-  api.mock.on("PUT", VERIFIED, (body) => {
+  api.on("GET", TRAILS, () => stored);
+  api.on("PUT", VERIFIED, (body) => {
     const { isVerified } = body as { isVerified: boolean };
     stored = stored.map((trail) => (trail.identifier === "trail-1" ? { ...trail, isVerified } : trail));
     return undefined;
@@ -83,10 +76,11 @@ describe("the trail list", () => {
   });
 
   it("narrows the list by search", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByText("2 of 2 trails");
 
-    await userEvent.type(screen.getByLabelText("Search trails"), "rya");
+    await user.type(screen.getByLabelText("Search trails"), "rya");
 
     expect(screen.getByText("1 of 2 trails")).toBeInTheDocument();
     expect(rows()).toHaveLength(1);
@@ -101,15 +95,17 @@ describe("the trail list", () => {
   });
 
   it("clears every filter at once", async () => {
+    const user = userEvent.setup();
     renderPage("/trails?status=Inactive");
     await screen.findByText("1 of 2 trails");
 
-    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await user.click(screen.getByRole("button", { name: "Clear" }));
 
     expect(screen.getByText("2 of 2 trails")).toBeInTheDocument();
   });
 
   it("follows the address when a link changes it while the page is open", async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <QueryBoundary>
         <Link to="/trails">All trails</Link>
@@ -119,7 +115,7 @@ describe("the trail list", () => {
     );
     await screen.findByText("1 of 2 trails");
 
-    await userEvent.click(screen.getByRole("link", { name: "All trails" }));
+    await user.click(screen.getByRole("link", { name: "All trails" }));
 
     expect(await screen.findByText("2 of 2 trails")).toBeInTheDocument();
   });
@@ -134,82 +130,88 @@ describe("activating and hiding a trail", () => {
   });
 
   it("hides an active trail before the server has answered", async () => {
+    const user = userEvent.setup();
     let answer = () => {};
-    api.mock.on("PUT", VERIFIED, () => new Promise<void>((resolve) => (answer = resolve)));
+    api.on("PUT", VERIFIED, () => new Promise<void>((resolve) => (answer = resolve)));
     renderPage();
     await screen.findByText("2 of 2 trails");
 
-    await userEvent.click(toggle());
+    await user.click(toggle());
 
     await waitFor(() => expect(toggle()).not.toBeChecked());
-    expect(toasts.toast.success).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     answer();
   });
 
   it("sends the new state and says so once saved", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByText("2 of 2 trails");
 
-    await userEvent.click(toggle());
+    await user.click(toggle());
 
-    await waitFor(() => expect(toasts.toast.success).toHaveBeenCalledWith("Knalleleden is now hidden from the app."));
-    expect(api.mock.calls.find((call) => call.method === "PUT")?.body).toEqual({ isVerified: false });
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Knalleleden is now hidden from the app."));
+    expect(api.calls.find((call) => call.method === "PUT")?.body).toEqual({ isVerified: false });
     expect(toggle()).not.toBeChecked();
   });
 
   it("keeps the filtered count in step with the change", async () => {
+    const user = userEvent.setup();
     renderPage("/trails?status=Active");
     await screen.findByText("1 of 2 trails");
 
-    await userEvent.click(toggle());
+    await user.click(toggle());
 
     expect(await screen.findByText("0 of 2 trails")).toBeInTheDocument();
   });
 
   it("puts the old state back, and names the trail, when the server refuses", async () => {
-    api.mock.on("PUT", VERIFIED, () => {
+    const user = userEvent.setup();
+    api.on("PUT", VERIFIED, () => {
       throw new ApiError("Server error", 500);
     });
     let release = () => {};
     renderPage();
     await screen.findByText("2 of 2 trails");
-    api.mock.on("GET", TRAILS, () => new Promise((resolve) => (release = () => resolve([]))));
+    api.on("GET", TRAILS, () => new Promise((resolve) => (release = () => resolve([]))));
 
-    await userEvent.click(toggle());
+    await user.click(toggle());
 
-    await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith("Failed to update Knalleleden."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to update Knalleleden."));
     expect(toggle()).toBeChecked();
     release();
   });
 
   it("still says so when the change filters the trail out of view", async () => {
+    const user = userEvent.setup();
     renderPage("/trails?status=Active");
     await screen.findByText("1 of 2 trails");
 
-    await userEvent.click(toggle());
+    await user.click(toggle());
 
-    await waitFor(() => expect(toasts.toast.success).toHaveBeenCalledWith("Knalleleden is now hidden from the app."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Knalleleden is now hidden from the app."));
     expect(screen.queryByRole("checkbox", { name: "Active: Knalleleden" })).not.toBeInTheDocument();
   });
 
   it("keeps a second trail's change when the first one fails", async () => {
+    const user = userEvent.setup();
     let failFirst = () => {};
-    api.mock.on(
+    api.on(
       "PUT",
       VERIFIED,
       () => new Promise<void>((_, reject) => (failFirst = () => reject(new ApiError("Server error", 500)))),
     );
     let answerSecond = () => {};
-    api.mock.on("PUT", `${TRAILS}/trail-2/verified`, () => new Promise<void>((resolve) => (answerSecond = resolve)));
+    api.on("PUT", `${TRAILS}/trail-2/verified`, () => new Promise<void>((resolve) => (answerSecond = resolve)));
     renderPage();
     await screen.findByText("2 of 2 trails");
 
-    await userEvent.click(toggle());
-    await userEvent.click(screen.getByRole("checkbox", { name: "Active: Ryaslingan" }));
-    await waitFor(() => expect(api.mock.calls.filter((call) => call.method === "PUT")).toHaveLength(2));
+    await user.click(toggle());
+    await user.click(screen.getByRole("checkbox", { name: "Active: Ryaslingan" }));
+    await waitFor(() => expect(api.calls.filter((call) => call.method === "PUT")).toHaveLength(2));
     failFirst();
 
-    await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith("Failed to update Knalleleden."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to update Knalleleden."));
     expect(toggle()).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Active: Ryaslingan" })).toBeChecked();
     answerSecond();

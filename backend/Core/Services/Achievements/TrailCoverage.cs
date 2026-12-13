@@ -16,8 +16,14 @@ public sealed class TrailCoverage
     // keep-comment: short enough that a covered stretch is measured to within a few metres
     private const double PieceMetres = 5;
 
+    // keep-comment: added to SimplifyMetres, how far a stored stretch can lie from the line it was cut from
+    private const double StoredRoundingMetres = 1;
+
     private readonly LocalMetricProjection _projection;
     private readonly double _toleranceMetres;
+
+    // keep-comment: stored stretches lie on the trail, so the GPS tolerance would spread them to a parallel leg
+    private readonly double _storedToleranceMetres;
     private readonly double _simplifyMetres;
     private readonly IReadOnlyList<Piece> _pieces;
     private readonly double _trailMetres;
@@ -27,6 +33,7 @@ public sealed class TrailCoverage
         _projection = LocalMetricProjection.CentredOn(trail.EnvelopeInternal);
         _toleranceMetres = limits.ToleranceMetres;
         _simplifyMetres = limits.SimplifyMetres;
+        _storedToleranceMetres = limits.SimplifyMetres + StoredRoundingMetres;
 
         // keep-comment: dissolved, so a stretch the trail runs twice (out and back) is one stretch to cover
         _pieces = Cut(_projection.Project(trail).Union());
@@ -37,15 +44,16 @@ public sealed class TrailCoverage
     public MultiLineString WalkedNear(LineString hikePath, IReadOnlyList<bool> countedSteps)
     {
         var runs = CountedRuns(_projection.Project(hikePath), countedSteps).ToList();
-        return ToStored(PiecesNear(runs, endsMidPiece: true));
+        return ToStored(PiecesNear(runs, _toleranceMetres, endsMidPiece: true));
     }
 
+    // keep-comment: both are stretches of this line, as WalkedNear and OntoThisLine return them
     public MultiLineString Merge(MultiLineString? covered, MultiLineString walked)
     {
-        return ToStored(PiecesNear([.. Project(covered), .. Project(walked)], endsMidPiece: false));
+        return ToStored(PiecesNear([.. Project(covered), .. Project(walked)], _storedToleranceMetres, endsMidPiece: false));
     }
 
-    // keep-comment: 0..100 of the trail's current line; stretches stored against an older line count where they lie within the tolerance
+    // keep-comment: 0..100 of the trail; covered is stretches of this line, as WalkedNear and OntoThisLine return them
     public decimal Percent(MultiLineString? covered)
     {
         if (_trailMetres <= 0)
@@ -53,20 +61,20 @@ public sealed class TrailCoverage
             return 0m;
         }
 
-        var metres = PiecesNear(Project(covered), endsMidPiece: false).Sum(piece => piece.Metres);
+        var metres = PiecesNear(Project(covered), _storedToleranceMetres, endsMidPiece: false).Sum(piece => piece.Metres);
         return Math.Round((decimal)Math.Min(1.0, metres / _trailMetres) * 100m, 2);
     }
 
-    // keep-comment: the covered stretches of the trail's current line, for drawing on the map
-    public MultiLineString CoveredTrail(MultiLineString? covered)
+    // keep-comment: stretches stored against an older line of the trail, moved to this one where they lie within the tolerance
+    public MultiLineString OntoThisLine(MultiLineString? coveredOnOlderLine)
     {
-        return ToStored(PiecesNear(Project(covered), endsMidPiece: false));
+        return ToStored(PiecesNear(Project(coveredOnOlderLine), _toleranceMetres, endsMidPiece: false));
     }
 
     // keep-comment: a piece is covered when a line passes within the tolerance of its middle, alongside it rather than past an end,
     // keep-comment: so a walk that stops does not also cover the stretch beyond where it stopped
     // keep-comment: endsMidPiece: a walk ending past a piece's middle covers it; stored stretches end on piece bounds, so never set for them
-    private List<Piece> PiecesNear(IReadOnlyList<LineString> lines, bool endsMidPiece)
+    private List<Piece> PiecesNear(IReadOnlyList<LineString> lines, double toleranceMetres, bool endsMidPiece)
     {
         var usable = lines.Where(line => line.NumPoints >= 2).ToList();
         if (usable.Count == 0)
@@ -84,7 +92,7 @@ public sealed class TrailCoverage
             var nearest = index.NearestPoints(middle)[0];
             var metres = nearest.Distance(piece.Middle);
 
-            if (metres <= _toleranceMetres && (!ends.Contains(nearest) || (endsMidPiece && metres <= piece.Metres / 2)))
+            if (metres <= toleranceMetres &&(!ends.Contains(nearest) || (endsMidPiece && metres <= piece.Metres / 2)))
             {
                 near.Add(piece);
             }

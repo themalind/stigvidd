@@ -44,6 +44,7 @@ export default function ObstacleFormFields() {
             name="issueType"
             render={({ field: { onChange, value } }) => (
               <SelectInput
+                title={t("obstacle.selectCategory")}
                 selectedValue={value}
                 onValueChange={onChange}
                 options={issueTypes.map((type) => ({ label: issueTypeParser(type), value: type }))}

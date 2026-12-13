@@ -3,12 +3,9 @@
 
 using AwesomeAssertions;
 using Core.DomainEvents;
-using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using StigviddAPI;
 using System.Net;
 using System.Net.Http.Json;
@@ -171,55 +168,41 @@ public class AchievementUnlockIntegrationTests : IClassFixture<StigViddWebApplic
     }
 
     [Fact]
-    public async Task ABadgeAddedByAnotherRunMeanwhile_IsKeptOnceAndTheRestStillSaved()
+    public async Task ABadgeAnotherRunAlreadyAdded_IsKeptOnceAndTheRestStillSaved()
     {
         // Arrange
-        var options = _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>();
-        var racing = new RacingFactory(options, new CompeteOnFirstSave(async () =>
-        {
-            using var db = _host.Db();
-            db.UserAchievements.Add(Badge("distance.total.1"));
-            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }));
-        var repository = new UserAchievementRepository(racing, NullLogger<UserAchievementRepository>.Instance);
+        await _host.TurnOnAsync();
+        await AddUnlockedAsync("distance.total.1");
 
         // Act
-        var result = await repository.AddUnlockedAsync(
-            NaturElskarenId, [Badge("distance.total.1"), Badge("distance.total.5")], TestContext.Current.CancellationToken);
+        var result = await AddUnlockedAsync("distance.total.1", "distance.total.5");
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         (await _host.AchievementsOf(NaturElskarenId)).Select(a => a.Key).Should().Equal("distance.total.1", "distance.total.5");
     }
 
-    private static UserAchievement Badge(string key)
+    [Fact]
+    public async Task ABadgeSavedAfterDeletingAll_IsNotStored()
     {
-        return new UserAchievement { UserId = NaturElskarenId, Key = key, UnlockedAt = DateTime.UtcNow, KmTotalAtUnlock = 5m };
+        // Arrange: the run found the badge while achievements were on
+        await _host.TurnOnAsync();
+        await _host.Client().DeleteAsync("/api/v1/achievements", TestContext.Current.CancellationToken);
+
+        // Act
+        var result = await AddUnlockedAsync("distance.total.1");
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        (await _host.AchievementsOf(NaturElskarenId)).Should().BeEmpty();
     }
 
-    private sealed class CompeteOnFirstSave(Func<Task> compete) : SaveChangesInterceptor
+    private async Task<RepositoryResult> AddUnlockedAsync(params string[] keys)
     {
-        private bool _armed = true;
-
-        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            if (_armed)
-            {
-                _armed = false;
-                await compete();
-            }
-
-            return result;
-        }
-    }
-
-    private sealed class RacingFactory(DbContextOptions<StigViddDbContext> options, params IInterceptor[] interceptors) : IDbContextFactory<StigViddDbContext>
-    {
-        public StigViddDbContext CreateDbContext()
-        {
-            return new StigViddDbContext(new DbContextOptionsBuilder<StigViddDbContext>(options).AddInterceptors(interceptors).Options);
-        }
+        using var scope = _factory.Services.CreateScope();
+        var badges = keys.Select(key => new UserAchievement { UserId = NaturElskarenId, Key = key, UnlockedAt = DateTime.UtcNow, KmTotalAtUnlock = 5m });
+        return await scope.ServiceProvider.GetRequiredService<IUserAchievementRepository>()
+            .AddUnlockedAsync(NaturElskarenId, [.. badges], TestContext.Current.CancellationToken);
     }
 
     [Fact]

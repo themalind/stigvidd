@@ -29,6 +29,13 @@ const WIDTH = Dimensions.get("screen").width;
 // keep-comment: mirrors the backend's EmailVerification:ResendCooldownSeconds, which ignores earlier resends
 const RESEND_COOLDOWN_SECONDS = 60;
 
+const CODE_LENGTH = 6;
+
+// keep-comment: cut here, not with maxLength, which would cut a pasted code's last digit when a space comes first
+function toCode(text: string): string {
+  return text.replace(/\s/g, "").slice(0, CODE_LENGTH);
+}
+
 const verifyFields = z.object({
   code: z
     .string({ error: "auth.validation.codeRequired" })
@@ -150,12 +157,12 @@ export default function VerifyEmailScreen() {
                     dense
                     style={s.textInput}
                     onBlur={onBlur}
-                    onChangeText={onChange}
+                    onChangeText={(text) => onChange(toCode(text))}
                     value={value}
                     label={t("auth.verificationCode")}
+                    accessibilityLabel={t("auth.verificationCode")}
                     autoCapitalize="none"
                     keyboardType="number-pad"
-                    maxLength={6}
                     onSubmitEditing={() => handleSubmit(onSubmit)()}
                     theme={{ colors: { primary: theme.colors.onSurface } }}
                   />

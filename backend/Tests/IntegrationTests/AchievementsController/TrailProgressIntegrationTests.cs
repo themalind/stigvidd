@@ -283,6 +283,27 @@ public class TrailProgressIntegrationTests : IClassFixture<StigViddWebApplicatio
     }
 
     [Fact]
+    public async Task ALapSavedAfterDeletingAll_IsNotStored()
+    {
+        // Arrange: the lap was read while achievements were on
+        await _host.TurnOnAsync();
+        var hike = await _host.WalkAlongAsync(Stretch(0, 0.3), TrailIdentifier);
+        await _host.Client().DeleteAsync("/api/v1/achievements", TestContext.Current.CancellationToken);
+        using var db = _host.Db();
+        var hikeId = await db.Hikes.Where(h => h.Identifier == hike).Select(h => h.Id).SingleAsync(TestContext.Current.CancellationToken);
+        using var scope = _factory.Services.CreateScope();
+
+        // Act
+        var saved = await scope.ServiceProvider.GetRequiredService<ITrailProgressRepository>().SaveLapAsync(
+            new TrailLapUpdate(NaturElskarenId, TrailId, hikeId, null, 30m, "fingerprint", DateTime.UtcNow, null, null), TestContext.Current.CancellationToken);
+
+        // Assert
+        saved.IsSuccess.Should().BeTrue();
+        (await db.TrailProgress.CountAsync(p => p.UserId == NaturElskarenId, TestContext.Current.CancellationToken)).Should().Be(0);
+        (await db.TrailProgressHikes.CountAsync(h => h.UserId == NaturElskarenId, TestContext.Current.CancellationToken)).Should().Be(0);
+    }
+
+    [Fact]
     public async Task TheProgressOfAnUnknownTrail_IsNotFound()
     {
         // Act

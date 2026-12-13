@@ -117,24 +117,67 @@ public class TrailCoverageTests
         var redrawnToThatHalf = GeoPointFactory.FromLonLatPath(Trail.Coordinates.Take(Trail.NumPoints / 2));
 
         // Act
-        var percent = new TrailCoverage(redrawnToThatHalf, Limits).Percent(walkedFirstHalf);
+        var redrawn = new TrailCoverage(redrawnToThatHalf, Limits);
+        var percent = redrawn.Percent(redrawn.OntoThisLine(walkedFirstHalf));
 
         // Assert
         percent.Should().BeGreaterThanOrEqualTo(95m);
     }
 
     [Fact]
-    public void TheCoveredTrail_IsTheTrailItself_AsLongAsTheShareCovered()
+    public void AStretchStoredOnAnOlderLine_CountsWhereItLiesWithinTheGpsTolerance()
     {
         // Arrange
-        var walked = Walked(TrailWalks.Walk(Trail, 0, 0.5));
+        var covered = Walked(TrailWalks.Walk(Trail, 0, 1));
+        var movedTenMetres = new TrailCoverage(GeoPointFactory.FromLonLatPath(Trail.Coordinates.Select(c => new Coordinate(c.X, c.Y + Metres(10)))), Limits);
 
         // Act
-        var onTrail = Coverage.CoveredTrail(walked);
+        var percent = movedTenMetres.Percent(movedTenMetres.OntoThisLine(covered));
+
+        // Assert
+        percent.Should().BeGreaterThanOrEqualTo(98m);
+    }
+
+    [Fact]
+    public void AStoredStretch_DoesNotSpreadToTheParallelLegOfAHairpin()
+    {
+        // Arrange: three legs 20 m apart, walked 15 m outside the first, so only that one is within the tolerance
+        const double west = 12.9;
+        const double east = 12.91;
+        const double south = 57.7;
+        var hairpins = new TrailCoverage(GeoPointFactory.FromLonLatPath(
+        [
+            new Coordinate(west, south), new Coordinate(east, south),
+            new Coordinate(east, south + Metres(20)), new Coordinate(west, south + Metres(20)),
+            new Coordinate(west, south + Metres(40)), new Coordinate(east, south + Metres(40)),
+        ]), Limits);
+        var outsideTheFirstLeg = GeoPointFactory.FromLonLatPath([new Coordinate(west, south - Metres(15)), new Coordinate(east, south - Metres(15))]);
+
+        // Act
+        var covered = hairpins.WalkedNear(outsideTheFirstLeg, [true]);
+        for (var i = 0; i < 3; i++)
+        {
+            covered = hairpins.Merge(covered, covered);
+        }
+
+        // Assert
+        hairpins.Percent(covered).Should().BeInRange(30m, 35m);
+    }
+
+    private static double Metres(double northwards)
+    {
+        return northwards / 111_370;
+    }
+
+    [Fact]
+    public void TheWalkedStretches_AreTheTrailItself_AsLongAsTheShareCovered()
+    {
+        // Act
+        var onTrail = Walked(TrailWalks.Walk(Trail, 0, 0.5));
 
         // Assert
         var share = onTrail.Geometries.OfType<LineString>().Sum(PathMetrics.LengthMetres) / PathMetrics.LengthMetres(Trail);
-        ((decimal)share * 100m).Should().BeApproximately(Coverage.Percent(walked), 1m);
+        ((decimal)share * 100m).Should().BeApproximately(Coverage.Percent(onTrail), 1m);
         onTrail.SRID.Should().Be(GeoPointFactory.Wgs84Srid);
     }
 
@@ -160,6 +203,6 @@ public class TrailCoverageTests
     public void NothingCovered_IsZero()
     {
         Coverage.Percent(null).Should().Be(0m);
-        Coverage.CoveredTrail(null).IsEmpty.Should().BeTrue();
+        Coverage.OntoThisLine(null).IsEmpty.Should().BeTrue();
     }
 }

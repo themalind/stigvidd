@@ -11,12 +11,8 @@ const React = require("react");
 const { View } = require("react-native");
 
 const iconSet = (setName) => {
-  const Mock = ({ name, ...props }) =>
-    React.createElement(View, {
-      accessibilityLabel: `${setName}/${name}`,
-      ...props,
-      testID: props.testID ?? `icon-${name}`,
-    });
+  // No label: it would end up in the accessible name of the button around the icon.
+  const Mock = ({ name, ...props }) => React.createElement(View, { ...props, testID: props.testID ?? `icon-${name}` });
   Mock.displayName = setName;
   Mock.font = {};
   Mock.loadFont = jest.fn().mockResolvedValue(undefined);

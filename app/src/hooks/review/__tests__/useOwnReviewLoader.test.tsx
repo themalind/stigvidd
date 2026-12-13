@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { getOwnReview, hasReviewedTrail } from "@/api/reviews";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { Review } from "@/data/types";
@@ -12,13 +13,10 @@ import { OwnReview, useOwnReviewLoader } from "@/hooks/review/useOwnReviewLoader
 import { renderWithProviders } from "@/test/render";
 import { act } from "@testing-library/react-native";
 
-const mockGetOwnReview = jest.fn();
-const mockHasReviewedTrail = jest.fn();
+const mockGetOwnReview = jest.mocked(getOwnReview);
+const mockHasReviewedTrail = jest.mocked(hasReviewedTrail);
 
-jest.mock("@/api/reviews", () => ({
-  getOwnReview: (...args: unknown[]) => mockGetOwnReview(...args),
-  hasReviewedTrail: (...args: unknown[]) => mockHasReviewedTrail(...args),
-}));
+jest.mock("@/api/reviews");
 
 const TRAIL = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
 
@@ -50,15 +48,11 @@ async function render() {
   return { ...rendered, load };
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 it("returns the user's review for the trail", async () => {
   mockGetOwnReview.mockResolvedValue(REVIEW);
   const { load, store } = await render();
 
-  expect(await load()).toEqual({ kind: "found", review: REVIEW });
+  await expect(load()).resolves.toEqual({ kind: "found", review: REVIEW });
   expect(mockGetOwnReview).toHaveBeenCalledWith(TRAIL);
   expect(store.get(snackbarAtom).visible).toBe(false);
 });
@@ -68,7 +62,7 @@ it("says the trail is already rated when the review is hidden from them", async 
   mockHasReviewedTrail.mockResolvedValue(true);
   const { load, store } = await render();
 
-  expect(await load()).toEqual({ kind: "unavailable" });
+  await expect(load()).resolves.toEqual({ kind: "unavailable" });
   expect(mockHasReviewedTrail).toHaveBeenCalledWith(TRAIL);
   expect(store.get(snackbarAtom)).toMatchObject({
     visible: true,
@@ -83,7 +77,7 @@ it("reports no review and refreshes the cached answer when the review is gone", 
   const { load, store, queryClient } = await render();
   const invalidate = jest.spyOn(queryClient, "invalidateQueries");
 
-  expect(await load()).toEqual({ kind: "none" });
+  await expect(load()).resolves.toEqual({ kind: "none" });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["review-exists", TRAIL] });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["reviews", TRAIL] });
   expect(store.get(snackbarAtom).visible).toBe(false);
@@ -94,7 +88,7 @@ it("reports an error when the recheck after a 404 fails", async () => {
   mockHasReviewedTrail.mockRejectedValue(new TypeError("Network request failed"));
   const { load, store } = await render();
 
-  expect(await load()).toEqual({ kind: "unavailable" });
+  await expect(load()).resolves.toEqual({ kind: "unavailable" });
   expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
 });
 
@@ -102,7 +96,7 @@ it("reports a failed fetch as an error, not as already rated", async () => {
   mockGetOwnReview.mockRejectedValue(new TypeError("Network request failed"));
   const { load, store } = await render();
 
-  expect(await load()).toEqual({ kind: "unavailable" });
+  await expect(load()).resolves.toEqual({ kind: "unavailable" });
   expect(store.get(snackbarAtom)).toMatchObject({
     visible: true,
     type: "error",

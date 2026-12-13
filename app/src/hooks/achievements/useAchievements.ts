@@ -7,6 +7,7 @@
 
 import { getAchievements } from "@/api/achievements";
 import { useAuth } from "@/components/auth/auth-provider";
+import { Achievement } from "@/data/types";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { refetchUntilChanged } from "./refetch-until-changed";
 import { achievementSettingsQueryOptions } from "./useAchievementSettings";
@@ -32,7 +33,12 @@ export async function refetchAchievementsAfterSave(queryClient: QueryClient): Pr
   await refetchUntilChanged(
     queryClient,
     achievementsQueryOptions,
-    (before, after) => after.totalKm !== before.totalKm,
+    (before, after) => after.totalKm !== before.totalKm && !after.achievements.some(isWaitingToUnlock),
     "achievements",
   );
+}
+
+// keep-comment: the km are saved with the hike, the badges they reach a moment later
+function isWaitingToUnlock({ unlockedAt, progress }: Achievement): boolean {
+  return unlockedAt === null && progress !== null && progress.current >= progress.target;
 }
