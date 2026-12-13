@@ -5,9 +5,12 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { savedTrail } from "@/test/fixtures/trail";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import FavoritesScreen from "@/app/(tabs)/(profile-stack)/user/favorites";
+
+const user = userEvent.setup();
 
 let mockFavoritesQuery: {
   data?: unknown[];
@@ -28,45 +31,40 @@ jest.mock("@/atoms/user-atoms", () => {
 
 jest.mock("@/components/auth/auth-provider", () => ({ useAuth: () => ({ isAuthenticated: true, logout: jest.fn() }) }));
 
-jest.mock("@/components/user/user-trail-collection", () => {
-  const { Pressable, Text } = jest.requireActual("react-native");
-  const ReactActual = jest.requireActual("react");
-  return {
-    __esModule: true,
-    default: ({ trails, title, onDelete }: { trails: unknown[]; title: string; onDelete: (id: string) => void }) =>
-      ReactActual.createElement(
-        Pressable,
-        { testID: "collection", onPress: () => onDelete("t1") },
-        ReactActual.createElement(Text, null, `${title}: ${trails.length}`),
-      ),
-  };
-});
+jest.mock("@/hooks/location/useUserLocation", () => ({ useRealUserLocation: () => null }));
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockFavoritesQuery = { data: [], isLoading: false, isError: false };
+  mockFavoritesQuery = { data: [savedTrail()], isLoading: false, isError: false };
 });
 
 it("shows the favourites under their own title", async () => {
-  mockFavoritesQuery = { data: [{}, {}, {}], isLoading: false, isError: false };
   await renderWithProviders(<FavoritesScreen />);
 
-  expect(screen.getByTestId("collection")).toHaveTextContent("Mina favoriter: 3");
+  expect(screen.getByText("Mina favoriter")).toBeOnTheScreen();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+});
+
+it("says how to add a favourite when there is none", async () => {
+  mockFavoritesQuery = { data: [], isLoading: false, isError: false };
+  await renderWithProviders(<FavoritesScreen />);
+
+  expect(screen.getByText(/^Inga Favoriter sparade än/)).toBeOnTheScreen();
 });
 
 it("removes a trail from the favourites, not from another list", async () => {
   await renderWithProviders(<FavoritesScreen />);
 
-  await fireEvent.press(screen.getByTestId("collection"));
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
-  expect(mockRemove).toHaveBeenCalledWith("t1");
+  expect(mockRemove).toHaveBeenCalledWith("trail-1");
 });
 
 it("shows only the spinner while loading", async () => {
   mockFavoritesQuery = { isLoading: true, isError: false };
   await renderWithProviders(<FavoritesScreen />);
 
-  expect(screen.queryByTestId("collection")).toBeNull();
+  expect(screen.getByRole("progressbar", { name: "Laddar" })).toBeOnTheScreen();
+  expect(screen.queryByText("Mina favoriter")).not.toBeOnTheScreen();
 });
 
 it("lets the user retry loading the favourites after a failure", async () => {
@@ -74,16 +72,16 @@ it("lets the user retry loading the favourites after a failure", async () => {
   mockFavoritesQuery = { isLoading: false, isError: true, error: new Error("nätverket"), refetch };
   await renderWithProviders(<FavoritesScreen />);
 
-  await fireEvent.press(screen.getByText("Försök igen"));
+  await user.press(screen.getByText("Försök igen"));
 
   expect(refetch).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId("collection")).toBeNull();
+  expect(screen.queryByText("Mina favoriter")).not.toBeOnTheScreen();
 });
 
 it("keeps the favourites on screen when a later refetch fails", async () => {
-  mockFavoritesQuery = { data: [{}, {}], isLoading: false, isError: true, error: new Error("nätverket") };
+  mockFavoritesQuery = { data: [savedTrail()], isLoading: false, isError: true, error: new Error("nätverket") };
   await renderWithProviders(<FavoritesScreen />);
 
-  expect(screen.getByTestId("collection")).toHaveTextContent("Mina favoriter: 2");
-  expect(screen.queryByText("Försök igen")).toBeNull();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
 });

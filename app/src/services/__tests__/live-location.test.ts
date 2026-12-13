@@ -35,10 +35,6 @@ function nativeModule(available = true) {
   };
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 describe("on iOS with the native module", () => {
   it("passes every call through to it", async () => {
     const native = nativeModule();
@@ -49,7 +45,7 @@ describe("on iOS with the native module", () => {
     expect(live.isLiveLocationAvailable()).toBe(true);
     await live.startLiveLocation();
     await live.stopLiveLocation();
-    expect(await live.drainLiveLocation()).toEqual([FIX]);
+    await expect(live.drainLiveLocation()).resolves.toEqual([FIX]);
     expect(live.addLiveLocationListener(listener)).not.toBeNull();
 
     expect(requireNativeModule).toHaveBeenCalledWith("ExpoLiveLocation");
@@ -74,7 +70,7 @@ describe("falling back to expo-location", () => {
 
     expect(live.isLiveLocationAvailable()).toBe(false);
     await expect(live.startLiveLocation()).resolves.toBeUndefined();
-    expect(await live.drainLiveLocation()).toEqual([]);
+    await expect(live.drainLiveLocation()).resolves.toEqual([]);
     expect(live.addLiveLocationListener(jest.fn())).toBeNull();
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("Native live-location module failed to load"),
@@ -87,7 +83,7 @@ describe("falling back to expo-location", () => {
 
     expect(live.isLiveLocationAvailable()).toBe(false);
     await expect(live.stopLiveLocation()).resolves.toBeUndefined();
-    expect(await live.drainLiveLocation()).toEqual([]);
+    await expect(live.drainLiveLocation()).resolves.toEqual([]);
     expect(live.addLiveLocationListener(jest.fn())).toBeNull();
     expect(requireNativeModule).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();

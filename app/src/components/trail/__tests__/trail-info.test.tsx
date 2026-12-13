@@ -9,11 +9,12 @@ import TrailInfo from "@/components/trail/trail-info";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { Trail } from "@/data/types";
 import { getByType } from "@/test/composites";
-import { flushUntilGone, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import { StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 type Theme = typeof AppDefaultTheme | typeof AppDarkTheme;
 
@@ -40,34 +41,34 @@ describe("what the panel states about the trail", () => {
     await show();
 
     for (const label of ["Information", "Markering", "Längd", "Svårighetsgrad", "Tillgänglighet", "Variation"]) {
-      expect(screen.getByText(label)).toBeTruthy();
+      expect(screen.getByText(label)).toBeOnTheScreen();
     }
   });
 
   it("shows the trail's own marking and variation text", async () => {
     await show();
 
-    expect(screen.getByText("Blå")).toBeTruthy();
-    expect(screen.getByText("Kuperad terräng med rötter")).toBeTruthy();
+    expect(screen.getByText("Blå")).toBeOnTheScreen();
+    expect(screen.getByText("Kuperad terräng med rötter")).toBeOnTheScreen();
   });
 
   it("leaves out the variation row when the trail has none", async () => {
     await show({ accessibilityInfo: "" });
 
-    expect(screen.queryByText("Variation")).toBeNull();
+    expect(screen.queryByText("Variation")).not.toBeOnTheScreen();
   });
 
   it("calls a trail without a marking unmarked instead of leaving the value blank", async () => {
     await show({ trailSymbol: "" });
 
-    expect(screen.getByText("Omarkerad")).toBeTruthy();
+    expect(screen.getByText("Omarkerad")).toBeOnTheScreen();
   });
 
   // The API sends a number; the unit belongs to the screen, not to the data.
   it("gives the length its unit", async () => {
     await show();
 
-    expect(screen.getByText("8.5 km")).toBeTruthy();
+    expect(screen.getByText("8.5 km")).toBeOnTheScreen();
   });
 
   it.each([
@@ -78,14 +79,14 @@ describe("what the panel states about the trail", () => {
   ])("spells classification %i out as %s", async (classification, expected) => {
     await show({ classification });
 
-    expect(screen.getByText(expected)).toBeTruthy();
+    expect(screen.getByText(expected)).toBeOnTheScreen();
   });
 
   // Anything the import has not classified must read as unknown rather than as easy.
   it("treats an unexpected classification as unclassified", async () => {
     await show({ classification: 9 });
 
-    expect(screen.getByText("Inte klassificerad")).toBeTruthy();
+    expect(screen.getByText("Inte klassificerad")).toBeOnTheScreen();
   });
 
   it.each([
@@ -94,7 +95,7 @@ describe("what the panel states about the trail", () => {
   ])("says %s accessibility as %s", async (accessibility, expected) => {
     await show({ accessibility });
 
-    expect(screen.getByText(expected)).toBeTruthy();
+    expect(screen.getByText(expected)).toBeOnTheScreen();
   });
 });
 
@@ -102,42 +103,39 @@ describe("the explanations behind the info icons", () => {
   it("keeps them all closed until asked for", async () => {
     await show({ trailSymbolImage: SYMBOL_URL });
 
-    expect(screen.queryByText("Svårighetsgrader")).toBeNull();
-    expect(screen.queryByTestId("difficulty-info-card")).toBeNull();
-    expect(screen.queryByTestId("accessibility-info-card")).toBeNull();
-    expect(screen.queryByTestId("symbol-info-image-frame")).toBeNull();
+    expect(screen.queryByText("Svårighetsgrader")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("difficulty-info-card")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("accessibility-info-card")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("symbol-info-image-frame")).not.toBeOnTheScreen();
   });
 
   it("opens the difficulty explanation", async () => {
     await show();
 
-    await fireEvent.press(screen.getByTestId("trail-info-difficulty-help"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Svårighetsgrader" }));
 
-    expect(screen.getByText("Svårighetsgrader")).toBeTruthy();
+    expect(screen.getByText("Svårighetsgrader")).toBeOnTheScreen();
   });
 
   it("offers no symbol explanation for a trail with no symbol image", async () => {
     await show();
 
-    expect(screen.queryByTestId("trail-info-symbol-help")).toBeNull();
+    expect(screen.queryByTestId("trail-info-symbol-help")).not.toBeOnTheScreen();
   });
 
   it("opens the symbol explanation", async () => {
     await show({ trailSymbolImage: SYMBOL_URL });
 
-    await fireEvent.press(screen.getByTestId("trail-info-symbol-help"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ledmarkering" }));
 
-    expect(screen.getByText("Ledmarkering")).toBeTruthy();
+    expect(screen.getByText("Ledmarkering")).toBeOnTheScreen();
     expect(getByType(Image).props.source).toBe(SYMBOL_URL);
   });
 
   it("opens the accessibility explanation", async () => {
     await show();
 
-    await fireEvent.press(screen.getByTestId("trail-info-accessibility-help"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Tillgänglighet" }));
 
     expect(screen.getAllByTestId("accessibility-info-card")).toHaveLength(2);
   });
@@ -146,29 +144,24 @@ describe("the explanations behind the info icons", () => {
   it("opens only the one that was asked for", async () => {
     await show();
 
-    await fireEvent.press(screen.getByTestId("trail-info-difficulty-help"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Svårighetsgrader" }));
 
-    expect(screen.queryByTestId("accessibility-info-card")).toBeNull();
+    expect(screen.queryByTestId("accessibility-info-card")).not.toBeOnTheScreen();
   });
 
   it("closes the difficulty explanation again", async () => {
     await show();
 
-    await fireEvent.press(screen.getByTestId("trail-info-difficulty-help"));
-    await settle();
-    await fireEvent.press(screen.getByTestId("difficulty-info-close"));
-    await flushUntilGone(() => screen.queryByText("Svårighetsgrader"));
-
-    expect(screen.queryByText("Svårighetsgrader")).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Svårighetsgrader" }));
+    await user.press(screen.getByRole("button", { name: "Stäng" }));
+    await waitFor(() => expect(screen.queryByText("Svårighetsgrader")).not.toBeOnTheScreen());
   });
 
   // The trail's own level is what the explanation is opened to check.
   it("marks the trail's own level in the explanation it opens", async () => {
     await show({ classification: 3 });
 
-    await fireEvent.press(screen.getByTestId("trail-info-difficulty-help"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Svårighetsgrader" }));
 
     const cards = screen.getAllByTestId("difficulty-info-card");
     const highlighted = cards.filter(

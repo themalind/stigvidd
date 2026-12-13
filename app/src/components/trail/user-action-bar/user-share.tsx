@@ -29,7 +29,11 @@ export default function UserShare({ trail }: Props) {
 
   return (
     <View style={s.container}>
-      <Pressable onPress={share} style={({ pressed }) => [s.touchable, pressed && { opacity: 0.7 }]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={share}
+        style={({ pressed }) => [s.touchable, pressed && { opacity: 0.7 }]}
+      >
         <MaterialIcons name="share" size={30} color={theme.colors.onSurface} />
         <Text style={[s.text, { color: theme.colors.onSurface }]}>{t("userActions.share")}</Text>
       </Pressable>

@@ -21,7 +21,7 @@ export default function LinkSection({ links }: Props) {
       {links.map((link, index) => (
         <View key={link.identifier}>
           {index > 0 && <Divider />}
-          <Pressable style={s.linkContainer} onPress={() => Linking.openURL(link.link)}>
+          <Pressable accessibilityRole="link" style={s.linkContainer} onPress={() => Linking.openURL(link.link)}>
             <View
               style={[
                 s.iconBox,

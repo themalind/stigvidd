@@ -64,6 +64,7 @@ export default function AreaFilterBar({ filters, municipalities, hasPosition, on
           <Menu
             visible={menuOpen}
             onDismiss={() => setMenuOpen(false)}
+            overlayAccessibilityLabel={t("common.closeMenu")}
             anchorPosition="bottom"
             anchor={
               <Pressable

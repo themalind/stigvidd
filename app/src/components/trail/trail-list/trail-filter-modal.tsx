@@ -84,6 +84,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
     <FilterSheet visible={visible} title={title ?? t("filter.title")} onClear={onClearFilters} onClose={onClose}>
       <FilterSection title={t("filter.city")}>
         <SelectInput
+          title={t("filter.city")}
           selectedValue={filters.city || ""}
           onValueChange={(value) => onUpdateFilter("city", value === "" ? undefined : value)}
           options={cityOptions}
@@ -92,6 +93,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
 
       <FilterSection title={t("filter.accessibility")}>
         <OptionGroup
+          title={t("filter.accessibility")}
           options={[
             { value: undefined, label: t("filter.all"), testID: "filter-accessibility-all" },
             {
@@ -109,6 +111,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
       {hasLocation && (
         <FilterSection title={t("filter.nearMe")}>
           <OptionGroup
+            title={t("filter.nearMe")}
             options={[
               { value: false, label: t("filter.all"), testID: "filter-nearme-all" },
               { value: true, label: t("filter.nearMe"), testID: "filter-nearme-on" },
@@ -131,6 +134,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
 
       <FilterSection title={t("filter.difficulty")}>
         <SelectInput
+          title={t("filter.difficulty")}
           selectedValue={filters.classification !== undefined ? String(filters.classification) : ""}
           onValueChange={(value) => onUpdateFilter("classification", value === "" ? undefined : Number(value))}
           options={classificationOptions}
@@ -139,6 +143,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
 
       <FilterSection title={t("filter.rating")}>
         <OptionGroup
+          title={t("filter.rating")}
           options={RATING_STEPS.map((step) => ({
             value: step,
             label: step === undefined ? t("filter.all") : `${formatRating(step)}+`,
@@ -164,6 +169,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
       {showSort && (
         <FilterSection title={t("filter.sortBy")}>
           <SelectInput
+            title={t("filter.sortBy")}
             selectedValue={sortBy}
             onValueChange={(v) => onUpdateSort(v as SortOption)}
             options={sortOptions}

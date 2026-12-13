@@ -146,7 +146,7 @@ export default function TrailsScreen() {
             <View style={s.filterContainer}>
               <Text style={s.resultText}>{t("trailList.showing", { count: totalCount, shown: filteredCount })}</Text>
               {Object.values(filters).some((v) => v !== undefined) || searchQuery ? (
-                <Pressable testID="trails-clear-filters" onPress={clearFilters}>
+                <Pressable testID="trails-clear-filters" accessibilityRole="button" onPress={clearFilters}>
                   <Text style={[s.clearFilters, { color: theme.colors.tertiary }]}>{t("trailList.clearFilters")}</Text>
                 </Pressable>
               ) : null}

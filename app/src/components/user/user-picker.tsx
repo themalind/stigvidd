@@ -150,6 +150,7 @@ export default function UserPicker({
             value={search}
             onChangeText={setSearch}
             placeholder={t("friends.search")}
+            accessibilityLabel={t("friends.search")}
             left={<TextInput.Icon icon="magnify" />}
             autoCapitalize="none"
             autoCorrect={false}
@@ -160,6 +161,7 @@ export default function UserPicker({
                 <Chip
                   key={nickName}
                   testID={`user-picker-chip-${nickName}`}
+                  closeIconAccessibilityLabel={t("common.removeName", { name: nickName })}
                   onClose={() => toggle(nickName)}
                   style={{ borderRadius: BORDER_RADIUS }}
                 >

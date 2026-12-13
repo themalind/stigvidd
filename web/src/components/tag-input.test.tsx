@@ -60,46 +60,52 @@ describe("reading the stored value", () => {
 
 describe("adding a tag", () => {
   it("writes the value back as a JSON array", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest"]');
 
-    await userEvent.type(field(), "lake{Enter}");
+    await user.type(field(), "lake{Enter}");
 
     expect(onChange).toHaveBeenCalledWith('["forest","lake"]');
   });
 
   it("starts an array from an empty value", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags("");
 
-    await userEvent.type(field(), "forest{Enter}");
+    await user.type(field(), "forest{Enter}");
 
     expect(onChange).toHaveBeenCalledWith('["forest"]');
   });
 
   it("normalises a comma-separated value into JSON on the first edit", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags("forest, lake");
 
-    await userEvent.type(field(), "ridge{Enter}");
+    await user.type(field(), "ridge{Enter}");
 
     expect(onChange).toHaveBeenCalledWith('["forest","lake","ridge"]');
   });
 
   it("refuses a duplicate", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest"]');
 
-    await userEvent.type(field(), "forest{Enter}");
+    await user.type(field(), "forest{Enter}");
 
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it("refuses whitespace on its own", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest"]');
 
-    await userEvent.type(field(), "   {Enter}");
+    await user.type(field(), "   {Enter}");
 
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not submit the surrounding form", async () => {
+    const user = userEvent.setup();
     const submit = vi.fn((e: React.SubmitEvent) => e.preventDefault());
     render(
       <form onSubmit={submit}>
@@ -107,15 +113,16 @@ describe("adding a tag", () => {
       </form>,
     );
 
-    await userEvent.type(field(), "forest{Enter}");
+    await user.type(field(), "forest{Enter}");
 
     expect(submit).not.toHaveBeenCalled();
   });
 
   it("clears the field so the next tag can be typed straight away", async () => {
+    const user = userEvent.setup();
     renderTags("");
 
-    await userEvent.type(field(), "forest{Enter}");
+    await user.type(field(), "forest{Enter}");
 
     expect(field()).toHaveValue("");
   });
@@ -123,17 +130,19 @@ describe("adding a tag", () => {
 
 describe("removing a tag", () => {
   it("writes back the remaining ones", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest","lake"]');
 
-    await userEvent.click(remove("forest"));
+    await user.click(remove("forest"));
 
     expect(onChange).toHaveBeenCalledWith('["lake"]');
   });
 
   it("writes an empty array when the last one goes", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest"]');
 
-    await userEvent.click(remove("forest"));
+    await user.click(remove("forest"));
 
     expect(onChange).toHaveBeenCalledWith("[]");
   });
@@ -143,28 +152,31 @@ describe("a tag that was typed but not entered", () => {
   // Save is a click, which blurs the field first. Before this the half-typed
   // tag went nowhere and the save looked like it had simply lost it.
   it("is kept when the field loses focus", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest"]');
 
-    await userEvent.type(field(), "lake");
-    await userEvent.tab();
+    await user.type(field(), "lake");
+    await user.tab();
 
     expect(onChange).toHaveBeenCalledWith('["forest","lake"]');
   });
 
   it("leaves the value alone when the field is empty", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest"]');
 
-    await userEvent.click(field());
-    await userEvent.tab();
+    await user.click(field());
+    await user.tab();
 
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it("is not added twice when Enter is pressed first", async () => {
+    const user = userEvent.setup();
     const { onChange } = renderTags('["forest"]');
 
-    await userEvent.type(field(), "lake{Enter}");
-    await userEvent.tab();
+    await user.type(field(), "lake{Enter}");
+    await user.tab();
 
     expect(onChange).toHaveBeenCalledTimes(1);
   });

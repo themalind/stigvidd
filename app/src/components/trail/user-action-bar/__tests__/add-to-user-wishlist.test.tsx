@@ -8,9 +8,10 @@
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import AddToUserWishlist from "@/components/trail/user-action-bar/add-to-user-wishlist";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const TRAIL_ID = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
 
@@ -35,7 +36,6 @@ jest.mock("@/atoms/user-atoms", () => {
 });
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockWishlist = [];
   mockAddPending = false;
@@ -43,34 +43,33 @@ beforeEach(() => {
 });
 
 async function press() {
-  await fireEvent.press(screen.getByText("Vill gå"));
+  await user.press(screen.getByText("Vill gå"));
 }
 
 describe("AddToUserWishlist", () => {
   it("shows a plus when the trail is not on the list", async () => {
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
-    expect(screen.getByTestId("icon-add")).toBeTruthy();
+    expect(screen.getByTestId("icon-add")).toBeOnTheScreen();
   });
 
   it("shows a check when the trail is on the list", async () => {
     mockWishlist = [{ identifier: TRAIL_ID }];
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
-    expect(screen.getByTestId("icon-check")).toBeTruthy();
+    expect(screen.getByTestId("icon-check")).toBeOnTheScreen();
   });
 
   it("ignores an entry belonging to another trail", async () => {
     mockWishlist = [{ identifier: "another-trail" }];
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
-    expect(screen.getByTestId("icon-add")).toBeTruthy();
+    expect(screen.getByTestId("icon-add")).toBeOnTheScreen();
   });
 
   it("asks a signed-out user to sign in instead of mutating", async () => {
     mockIsAuthenticated = false;
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
     await press();
-    await settle();
 
-    expect(screen.getByText("Du behöver vara inloggad för att spara promenader.")).toBeTruthy();
+    expect(screen.getByText("Du behöver vara inloggad för att spara promenader.")).toBeOnTheScreen();
     expect(mockAdd).not.toHaveBeenCalled();
     expect(mockRemove).not.toHaveBeenCalled();
   });
@@ -78,7 +77,6 @@ describe("AddToUserWishlist", () => {
   it("adds the trail when it is not listed yet", async () => {
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
     await press();
-    await settle();
 
     expect(mockAdd).toHaveBeenCalledWith(TRAIL_ID, expect.objectContaining({ onError: expect.any(Function) }));
     expect(mockRemove).not.toHaveBeenCalled();
@@ -89,7 +87,6 @@ describe("AddToUserWishlist", () => {
     mockWishlist = [{ identifier: TRAIL_ID }];
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
     await press();
-    await settle();
 
     expect(mockRemove).toHaveBeenCalledWith(TRAIL_ID);
     expect(mockAdd).not.toHaveBeenCalled();
@@ -99,7 +96,6 @@ describe("AddToUserWishlist", () => {
     mockAddPending = true;
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
     await press();
-    await settle();
 
     expect(mockAdd).not.toHaveBeenCalled();
   });
@@ -109,7 +105,6 @@ describe("AddToUserWishlist", () => {
     mockWishlist = [{ identifier: TRAIL_ID }];
     await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
     await press();
-    await settle();
 
     expect(mockRemove).not.toHaveBeenCalled();
   });
@@ -118,7 +113,6 @@ describe("AddToUserWishlist", () => {
     async function failWith(error: unknown) {
       const { store } = await renderWithProviders(<AddToUserWishlist trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
       const { onError } = mockAdd.mock.calls[0][1] as { onError: (e: unknown) => void };
       await act(async () => onError(error));

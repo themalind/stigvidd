@@ -7,7 +7,9 @@
 
 import CountedTextInput from "@/components/form/counted-text-input";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 it("counts the value against maxLength under the input's testID", async () => {
   await renderWithProviders(<CountedTextInput testID="note" value="hej" maxLength={300} />);
@@ -17,10 +19,12 @@ it("counts the value against maxLength under the input's testID", async () => {
 
 it("passes props through to the input", async () => {
   const onChangeText = jest.fn();
-  await renderWithProviders(<CountedTextInput testID="note" value="" maxLength={300} onChangeText={onChangeText} />);
+  await renderWithProviders(
+    <CountedTextInput testID="note" label="Anteckning" value="" maxLength={300} onChangeText={onChangeText} />,
+  );
 
-  await fireEvent.changeText(screen.getByTestId("note"), "ny text");
+  await user.paste(screen.getByLabelText("Anteckning"), "ny text");
 
   expect(onChangeText).toHaveBeenCalledWith("ny text");
-  expect(screen.getByTestId("note")).toHaveProp("maxLength", 300);
+  expect(screen.getByLabelText("Anteckning")).toHaveProp("maxLength", 300);
 });

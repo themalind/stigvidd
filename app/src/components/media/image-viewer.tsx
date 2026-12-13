@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Modal from "@/components/dialog/modal";
 import { ZOOM_TYPE, Zoomable } from "@likashefqet/react-native-image-zoom";
 import { Image } from "expo-image";
 import { StatusBar } from "expo-status-bar";
@@ -19,7 +20,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Icon, Modal, Portal, useTheme } from "react-native-paper";
+import { Icon, Portal, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export interface ViewerImage {

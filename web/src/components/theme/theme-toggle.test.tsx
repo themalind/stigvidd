@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { stubMatchMedia } from "@/testing/match-media";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,15 +10,7 @@ import { ThemeToggle } from "./theme-toggle";
 import useTheme from "./use-theme";
 
 function prefersDark(dark: boolean) {
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn((query: string) => ({
-      matches: dark,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  );
+  stubMatchMedia(dark);
 }
 
 beforeEach(() => {
@@ -38,6 +31,7 @@ describe("ThemeToggle", () => {
   });
 
   it("switches the page between light and dark", async () => {
+    const user = userEvent.setup();
     prefersDark(false);
     render(
       <ThemeProvider>
@@ -45,12 +39,12 @@ describe("ThemeToggle", () => {
       </ThemeProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Switch to dark mode" }));
+    await user.click(screen.getByRole("button", { name: "Switch to dark mode" }));
 
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement).not.toHaveClass("light");
 
-    await userEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
+    await user.click(screen.getByRole("button", { name: "Switch to light mode" }));
 
     expect(document.documentElement).toHaveClass("light");
   });

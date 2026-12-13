@@ -5,11 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Modal from "@/components/dialog/modal";
+import CloseButton from "@/components/display/close-button";
 import FriendPicker from "@/components/shared-hike/friend-picker";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useTranslation } from "react-i18next";
-import { Dimensions, Pressable, StyleSheet, View } from "react-native";
-import { Divider, Icon, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { Dimensions, StyleSheet, View } from "react-native";
+import { Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
 
 const HEIGHT = Dimensions.get("screen").height;
 
@@ -34,9 +36,7 @@ export default function ReshareHikeModal({ visible, onDismiss, onShare, isPendin
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
               {t("hike.shareWithFriend")}
             </Text>
-            <Pressable hitSlop={12} onPress={onDismiss}>
-              <Icon size={24} source="close" color={theme.colors.onSurface} />
-            </Pressable>
+            <CloseButton onPress={onDismiss} />
           </View>
           <Divider />
           <FriendPicker enabled={visible} onShare={onShare} isPending={isPending} excludeNickNames={excludeNickNames} />

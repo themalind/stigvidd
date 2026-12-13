@@ -8,29 +8,24 @@
 import { loadBasemap, saveBasemap } from "@/atoms/basemap-atom";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-beforeEach(async () => {
-  jest.clearAllMocks();
-  await AsyncStorage.clear();
-});
-
 it("starts on the outdoor map when nothing is stored", async () => {
-  expect(await loadBasemap()).toBe("outdoor");
+  await expect(loadBasemap()).resolves.toBe("outdoor");
 });
 
 it("restores a stored satellite choice", async () => {
   await saveBasemap("satellite");
 
-  expect(await loadBasemap()).toBe("satellite");
+  await expect(loadBasemap()).resolves.toBe("satellite");
 });
 
 it("falls back to outdoor for an unknown stored value", async () => {
   await AsyncStorage.setItem("my-basemap", "terrain");
 
-  expect(await loadBasemap()).toBe("outdoor");
+  await expect(loadBasemap()).resolves.toBe("outdoor");
 });
 
 it("falls back to outdoor when storage cannot be read", async () => {
   jest.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error("disk"));
 
-  expect(await loadBasemap()).toBe("outdoor");
+  await expect(loadBasemap()).resolves.toBe("outdoor");
 });

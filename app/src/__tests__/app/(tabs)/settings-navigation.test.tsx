@@ -5,15 +5,20 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
+import { page } from "@/test/page";
+import { userEvent } from "@testing-library/react-native";
 import SettingsDrawer from "@/components/settings/drawer";
 import "@/i18n";
 import { router, Stack } from "expo-router";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { act, renderRouter, screen } from "expo-router/testing-library";
 import { useState } from "react";
 import { Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import TabsLayout from "@/app/(tabs)/_layout";
 import SettingsLayout from "@/app/(tabs)/(settings)/_layout";
+
+const user = userEvent.setup();
 
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: false, logout: jest.fn() }),
@@ -34,12 +39,6 @@ jest.mock("@/atoms/event-atoms", () => {
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 const VISIBLE_TABS = 5;
 const SETTINGS_SCREENS = ["theme", "privacy", "about"];
-
-function page(label: string) {
-  return function Page() {
-    return <Text>{label}</Text>;
-  };
-}
 
 function plainStack() {
   return <Stack screenOptions={{ headerShown: false }} />;
@@ -74,13 +73,13 @@ async function renderTabs() {
     },
     { initialUrl: "/" },
   );
-  await act(async () => {});
+  await settle();
   return app;
 }
 
 async function pressRow(label: string) {
-  await fireEvent.press(screen.getByText(label));
-  await act(async () => {});
+  await user.press(screen.getByText(label));
+  await settle();
 }
 
 const ROWS: [string, string][] = [
@@ -97,7 +96,7 @@ describe.each(ROWS)("the drawer's %s row", (label, screenName) => {
     await pressRow(label);
 
     expect(app.getPathname()).toBe(`/${screenName}`);
-    expect(screen.getByText(screenName)).toBeTruthy();
+    expect(screen.getByText(screenName)).toBeOnTheScreen();
     expect(screen.getAllByRole("button")).toHaveLength(VISIBLE_TABS);
   });
 

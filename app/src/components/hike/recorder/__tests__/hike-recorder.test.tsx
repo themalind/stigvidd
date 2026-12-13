@@ -5,14 +5,19 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
+import { position } from "@/test/location";
+import { LocationObject, getCurrentPositionAsync, getLastKnownPositionAsync } from "expo-location";
 import HikeRecorder from "@/components/hike/recorder/hike-recorder";
 import { START_COORDINATE_BORAS } from "@/constants/constants";
 import { LocationData, Segment } from "@/data/types";
 import { defined } from "@/test/defined";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { cameraHandles, resetMapHandles } from "@/test/maplibre";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockStart = jest.fn();
 const mockStop = jest.fn();
@@ -20,8 +25,8 @@ const mockReset = jest.fn();
 const mockGetActiveTime = jest.fn();
 const mockShouldShowInfo = jest.fn();
 const mockDismissInfo = jest.fn();
-const mockLastKnown = jest.fn();
-const mockCurrentPosition = jest.fn();
+const mockLastKnown = jest.mocked(getLastKnownPositionAsync);
+const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
 
 let mockTracking: ReturnType<typeof trackingState>;
 
@@ -36,13 +41,9 @@ jest.mock("@/services/location-task", () => ({
   MAX_HOURS: 12,
 }));
 
-jest.mock("expo-location", () => ({
-  getLastKnownPositionAsync: () => mockLastKnown(),
-  getCurrentPositionAsync: (...args: unknown[]) => mockCurrentPosition(...args),
-  Accuracy: { Balanced: 3 },
-}));
+jest.mock("expo-location");
 
-jest.mock("@/api/hikes", () => ({ createHike: jest.fn() }));
+jest.mock("@/api/hikes");
 
 jest.mock("@/atoms/user-atoms", () => {
   const { atom } = jest.requireActual("jotai");
@@ -79,7 +80,7 @@ function trackingState({
 // The map only mounts once a centre is known, which arrives from a promise.
 async function show() {
   const rendered = await renderWithProviders(<HikeRecorder />);
-  await flushUntil(() => screen.queryByTestId("maplibre-Map"));
+  await screen.findByTestId("maplibre-Map");
   return rendered;
 }
 
@@ -97,45 +98,43 @@ function routePositions() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   resetMapHandles();
   mockTracking = trackingState();
   mockGetActiveTime.mockReturnValue(0);
   mockShouldShowInfo.mockResolvedValue(false);
-  mockLastKnown.mockResolvedValue({ coords: { latitude: 57.72, longitude: 12.94 } });
-  mockCurrentPosition.mockResolvedValue({ coords: { latitude: 57.73, longitude: 12.95 } });
+  mockLastKnown.mockResolvedValue(position(57.72, 12.94));
+  mockCurrentPosition.mockResolvedValue(position(57.73, 12.95));
 });
 
-// One button per state: nothing recorded, recording, and paused with something to keep. "Save"
-// mid-recording or "start" over a paused walk is how a recording gets lost.
+// One button per state: nothing recorded, recording, and paused with something to keep. "Save" keep-comment: why one button
+// mid-recording or "start" over a paused walk is how a recording gets lost. keep-comment: why one button
 it("offers only what the current state allows", async () => {
   const { rerender } = await show();
-  expect(screen.getByText("Starta vandring")).toBeTruthy();
-  expect(screen.queryByText("Pausa")).toBeNull();
-  expect(screen.queryByText("Spara")).toBeNull();
+  expect(screen.getByText("Starta vandring")).toBeOnTheScreen();
+  expect(screen.queryByText("Pausa")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Spara")).not.toBeOnTheScreen();
 
   mockTracking = trackingState({ isTracking: true, currentSegment: segment([point(0, 1_000)]) });
   await rerender(<HikeRecorder />);
-  expect(screen.getByText("Pausa")).toBeTruthy();
-  expect(screen.queryByText("Starta vandring")).toBeNull();
-  expect(screen.queryByText("Spara")).toBeNull();
+  expect(screen.getByText("Pausa")).toBeOnTheScreen();
+  expect(screen.queryByText("Starta vandring")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Spara")).not.toBeOnTheScreen();
 
   mockTracking = trackingState({ segments: [segment([point(0, 1_000), point(1, 2_000)])] });
   await rerender(<HikeRecorder />);
-  expect(screen.getByText("Nollställ")).toBeTruthy();
-  expect(screen.getByText("Spara")).toBeTruthy();
-  expect(screen.getByText("Återuppta")).toBeTruthy();
-  expect(screen.queryByText("Starta vandring")).toBeNull();
+  expect(screen.getByText("Nollställ")).toBeOnTheScreen();
+  expect(screen.getByText("Spara")).toBeOnTheScreen();
+  expect(screen.getByText("Återuppta")).toBeOnTheScreen();
+  expect(screen.queryByText("Starta vandring")).not.toBeOnTheScreen();
 });
 
 it("starts recording straight away once the info has been dismissed for good", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("Starta vandring"));
-  await settle();
+  await user.press(screen.getByText("Starta vandring"));
 
   expect(mockStart).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText("Innan du börjar")).toBeNull();
+  expect(screen.queryByText("Innan du börjar")).not.toBeOnTheScreen();
 });
 
 // The first start explains that recording continues in the background, and nothing starts behind it.
@@ -143,23 +142,20 @@ it("gates the first start behind the info dialog", async () => {
   mockShouldShowInfo.mockResolvedValue(true);
   await show();
 
-  await fireEvent.press(screen.getByText("Starta vandring"));
-  await settle();
+  await user.press(screen.getByText("Starta vandring"));
 
   expect(mockStart).not.toHaveBeenCalled();
-  expect(screen.getByText("Innan du börjar")).toBeTruthy();
+  expect(screen.getByText("Innan du börjar")).toBeOnTheScreen();
 });
 
 it("starts from the dialog, and remembers the choice not to see it again", async () => {
   mockShouldShowInfo.mockResolvedValue(true);
   await show();
 
-  await fireEvent.press(screen.getByText("Starta vandring"));
-  await settle();
-  await fireEvent.press(screen.getByText("Visa inte detta igen"));
+  await user.press(screen.getByText("Starta vandring"));
+  await user.press(screen.getByText("Visa inte detta igen"));
   // The dialog's own start button, not the one behind it.
-  await fireEvent.press(defined(screen.getAllByText("Starta vandring")[1], "second Starta vandring"));
-  await settle();
+  await user.press(defined(screen.getAllByText("Starta vandring")[1], "second Starta vandring"));
 
   expect(mockDismissInfo).toHaveBeenCalledTimes(1);
   expect(mockStart).toHaveBeenCalledTimes(1);
@@ -169,10 +165,8 @@ it("keeps the info dialog's choice out of it when the box is left unticked", asy
   mockShouldShowInfo.mockResolvedValue(true);
   await show();
 
-  await fireEvent.press(screen.getByText("Starta vandring"));
-  await settle();
-  await fireEvent.press(defined(screen.getAllByText("Starta vandring")[1], "second Starta vandring"));
-  await settle();
+  await user.press(screen.getByText("Starta vandring"));
+  await user.press(defined(screen.getAllByText("Starta vandring")[1], "second Starta vandring"));
 
   expect(mockDismissInfo).not.toHaveBeenCalled();
   expect(mockStart).toHaveBeenCalledTimes(1);
@@ -183,15 +177,15 @@ it("throws the recording away only after it has been confirmed", async () => {
   mockTracking = trackingState({ segments: [segment([point(0, 1_000), point(1, 2_000)])] });
   await show();
 
-  await fireEvent.press(screen.getByText("Nollställ"));
+  await user.press(screen.getByText("Nollställ"));
   expect(mockReset).not.toHaveBeenCalled();
-  expect(screen.getByText("Vill du verkligen avbryta den pågående promenaden?")).toBeTruthy();
+  expect(screen.getByText("Vill du verkligen avbryta den pågående promenaden?")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Nej"));
+  await user.press(screen.getByText("Nej"));
   expect(mockReset).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByText("Nollställ"));
-  await fireEvent.press(screen.getByText("Ja"));
+  await user.press(screen.getByText("Nollställ"));
+  await user.press(screen.getByText("Ja"));
   expect(mockReset).toHaveBeenCalledTimes(1);
 });
 
@@ -289,8 +283,9 @@ it("centres on Borås when reading the last known position fails", async () => {
 it("refines the centre with a precise fix, unless the walk is already under way", async () => {
   await show();
   await fireEvent(screen.getByTestId("maplibre-Map"), "didFinishLoadingMap");
-  await settle();
-  expect(camera().easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [12.95, 57.73], zoom: 16 }));
+  await waitFor(() =>
+    expect(camera().easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [12.95, 57.73], zoom: 16 })),
+  );
 
   resetMapHandles();
   mockTracking = trackingState({ isTracking: true, currentSegment: segment([point(0, 1_000), point(1, 2_000)]) });
@@ -304,24 +299,20 @@ it("shows the distance in kilometres, to two decimals", async () => {
   mockTracking = trackingState({ totalDistance: 4237 });
   await show();
 
-  expect(screen.getByText("4.24 km")).toBeTruthy();
+  expect(screen.getByText("4.24 km")).toBeOnTheScreen();
 });
 
 // The stopwatch is wall clock, not GPS span, and the interval only runs while recording.
 it("leaves the camera on the route when a slow precise fix arrives after the walk has begun", async () => {
-  let resolveFix: (position: { coords: { latitude: number; longitude: number } }) => void = () => {};
-  mockCurrentPosition.mockReturnValue(
-    new Promise((resolve) => {
-      resolveFix = resolve;
-    }),
-  );
+  const slowFix = deferred<LocationObject>();
+  mockCurrentPosition.mockReturnValue(slowFix.promise);
   const { rerender } = await show();
   await fireEvent(screen.getByTestId("maplibre-Map"), "didFinishLoadingMap");
 
   mockTracking = trackingState({ isTracking: true, currentSegment: segment([point(0, 1_000)]) });
   await rerender(<HikeRecorder />);
   await act(async () => {
-    resolveFix({ coords: { latitude: 57.73, longitude: 12.95 } });
+    slowFix.resolve(position(57.73, 12.95));
   });
   await settle();
 
@@ -338,34 +329,29 @@ it("reads the time from the tracker's latest getActiveTime", async () => {
   };
   await rerender(<HikeRecorder />);
 
-  expect(screen.getByText("00:00:07")).toBeTruthy();
+  expect(screen.getByText("00:00:07")).toBeOnTheScreen();
 });
 
 it("ticks the timer once a second while recording, and stops when it does", async () => {
   jest.useFakeTimers();
-  try {
-    mockGetActiveTime.mockReturnValue(0);
-    mockTracking = trackingState({ isTracking: true, currentSegment: segment([point(0, 1_000)]) });
-    const rendered = await renderWithProviders(<HikeRecorder />);
-    await act(async () => {});
-    expect(screen.getByText("00:00:00")).toBeTruthy();
+  mockGetActiveTime.mockReturnValue(0);
+  mockTracking = trackingState({ isTracking: true, currentSegment: segment([point(0, 1_000)]) });
+  const rendered = await renderWithProviders(<HikeRecorder />);
+  expect(screen.getByText("00:00:00")).toBeOnTheScreen();
 
-    mockGetActiveTime.mockReturnValue(1_000);
-    await act(() => jest.advanceTimersByTime(1000));
-    expect(screen.getByText("00:00:01")).toBeTruthy();
-    // Read at the tick's time, so a memoized render cannot show a stale reading.
-    expect(mockGetActiveTime).toHaveBeenLastCalledWith(Date.now());
+  mockGetActiveTime.mockReturnValue(1_000);
+  await act(() => jest.advanceTimersByTime(1000));
+  expect(screen.getByText("00:00:01")).toBeOnTheScreen();
+  // Read at the tick's time, so a memoized render cannot show a stale reading.
+  expect(mockGetActiveTime).toHaveBeenLastCalledWith(Date.now());
 
-    mockTracking = trackingState({ segments: [segment([point(0, 1_000), point(1, 2_000)])] });
-    mockGetActiveTime.mockReturnValue(2_000);
-    await rendered.rerender(<HikeRecorder />);
-    expect(screen.getByText("00:00:02")).toBeTruthy();
+  mockTracking = trackingState({ segments: [segment([point(0, 1_000), point(1, 2_000)])] });
+  mockGetActiveTime.mockReturnValue(2_000);
+  await rendered.rerender(<HikeRecorder />);
+  expect(screen.getByText("00:00:02")).toBeOnTheScreen();
 
-    // Paused: the interval is gone, so a later reading changes nothing on screen.
-    mockGetActiveTime.mockReturnValue(9_000);
-    await act(() => jest.advanceTimersByTime(5000));
-    expect(screen.getByText("00:00:02")).toBeTruthy();
-  } finally {
-    jest.useRealTimers();
-  }
+  // Paused: the interval is gone, so a later reading changes nothing on screen.
+  mockGetActiveTime.mockReturnValue(9_000);
+  await act(() => jest.advanceTimersByTime(5000));
+  expect(screen.getByText("00:00:02")).toBeOnTheScreen();
 });

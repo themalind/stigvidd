@@ -5,6 +5,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { savedTrail } from "@/test/fixtures/trail";
+import { deferred } from "@/test/deferred";
+import { addToUserFavorite, addToUserWishlist, removeUserFavorite, removeUserWishlist } from "@/api/users";
 import { userAtom } from "@/atoms/auth-atoms";
 import {
   addToFavoritesAtom,
@@ -13,26 +16,17 @@ import {
   removeFromWishlistAtom,
 } from "@/atoms/user-atoms";
 import { AuthUser, UserFavoritesTrail } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { QueryClient } from "@tanstack/react-query";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 import { Atom, useAtom } from "jotai";
 
-const mockAddFavorite = jest.fn();
-const mockRemoveFavorite = jest.fn();
-const mockAddWishlist = jest.fn();
-const mockRemoveWishlist = jest.fn();
+const mockAddFavorite = jest.mocked(addToUserFavorite);
+const mockRemoveFavorite = jest.mocked(removeUserFavorite);
+const mockAddWishlist = jest.mocked(addToUserWishlist);
+const mockRemoveWishlist = jest.mocked(removeUserWishlist);
 
-jest.mock("@/api/users", () => ({
-  getStigViddUser: jest.fn(),
-  getUserFavorites: jest.fn(),
-  getUserWishlist: jest.fn(),
-  addToUserFavorite: (...args: unknown[]) => mockAddFavorite(...args),
-  removeUserFavorite: (...args: unknown[]) => mockRemoveFavorite(...args),
-  addToUserWishlist: (...args: unknown[]) => mockAddWishlist(...args),
-  removeUserWishlist: (...args: unknown[]) => mockRemoveWishlist(...args),
-}));
+jest.mock("@/api/users");
 
 const USER = { id: "u1" } as AuthUser;
 const TRAIL = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
@@ -61,12 +55,18 @@ async function renderMutation(mutationAtom: Atom<unknown>, cache: [unknown[], un
     ...rendered,
     run: (id: string) => act(() => mutation.mutate(id)),
     // A terminal status: the mutation has not started on the first tick, so it is not pending yet.
-    settled: () => flushUntil(() => mutation.isError || mutation.isSuccess),
+    settled: () => waitFor(() => expect(mutation.isError || mutation.isSuccess).toBeTruthy()),
   };
 }
 
+// The request goes out once the optimistic write to the list is done, so the list can be read after it.
+function requestSent() {
+  const endpoints = [mockAddFavorite, mockRemoveFavorite, mockAddWishlist, mockRemoveWishlist];
+  return waitFor(() => expect(endpoints.flatMap((endpoint) => endpoint.mock.calls)).toHaveLength(1));
+}
+
 function list(...identifiers: string[]) {
-  return identifiers.map((identifier) => ({ identifier }) as UserFavoritesTrail);
+  return identifiers.map((identifier) => savedTrail({ identifier }));
 }
 
 function favorites(queryClient: QueryClient, uid = "u1") {
@@ -77,22 +77,10 @@ function wishlist(queryClient: QueryClient, uid = "u1") {
   return queryClient.getQueryData<UserFavoritesTrail[]>(["userWishlist", uid]);
 }
 
-// Keeps the request in flight so the optimistic state can be observed before it resolves.
-function pending() {
-  let settle!: (value?: unknown) => void;
-  let fail!: (error: unknown) => void;
-  const promise = new Promise((resolve, reject) => {
-    settle = resolve;
-    fail = reject;
-  });
-  return { promise, settle, fail };
-}
-
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockAddFavorite.mockResolvedValue(undefined);
+  mockAddFavorite.mockResolvedValue(savedTrail({ identifier: TRAIL }));
   mockRemoveFavorite.mockResolvedValue(undefined);
-  mockAddWishlist.mockResolvedValue(undefined);
+  mockAddWishlist.mockResolvedValue(savedTrail({ identifier: TRAIL }));
   mockRemoveWishlist.mockResolvedValue(undefined);
 });
 
@@ -100,46 +88,46 @@ describe("addToFavoritesAtom", () => {
   it("calls the endpoint with the trail identifier", async () => {
     const { run } = await renderMutation(addToFavoritesAtom, [[["userFavorites", "u1"], list()]]);
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(mockAddFavorite).toHaveBeenCalledWith(TRAIL);
   });
 
   it("shows the trail as a favourite before the request finishes", async () => {
-    const inFlight = pending();
+    const inFlight = deferred<UserFavoritesTrail>();
     mockAddFavorite.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(addToFavoritesAtom, [[["userFavorites", "u1"], list(OTHER)]]);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
-    expect(favorites(queryClient)).toEqual(list(OTHER, TRAIL));
-    await act(async () => inFlight.settle());
+    expect(favorites(queryClient)).toEqual([...list(OTHER), { identifier: TRAIL }]);
+    await act(async () => inFlight.resolve(savedTrail({ identifier: TRAIL })));
   });
 
   it("does not list the same trail twice", async () => {
-    const inFlight = pending();
+    const inFlight = deferred<UserFavoritesTrail>();
     mockAddFavorite.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(addToFavoritesAtom, [[["userFavorites", "u1"], list(TRAIL)]]);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(favorites(queryClient)).toEqual(list(TRAIL));
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve(savedTrail({ identifier: TRAIL })));
   });
 
   // Writing into a cache the list query has never filled would invent a list of one.
   it("leaves an unfetched list alone", async () => {
-    const inFlight = pending();
+    const inFlight = deferred<UserFavoritesTrail>();
     mockAddFavorite.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(addToFavoritesAtom);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(favorites(queryClient)).toBeUndefined();
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve(savedTrail({ identifier: TRAIL })));
   });
 
   it("puts the old list back when the request fails", async () => {
@@ -155,17 +143,17 @@ describe("addToFavoritesAtom", () => {
   });
 
   it("refetches the list once the request settles", async () => {
-    const { run, queryClient } = await renderMutation(addToFavoritesAtom, [[["userFavorites", "u1"], list()]]);
+    const { run, queryClient, settled } = await renderMutation(addToFavoritesAtom, [[["userFavorites", "u1"], list()]]);
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
 
     await run(TRAIL);
-    await settle();
+    await settled();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userFavorites", "u1"] });
   });
 
   it("touches only the signed-in user's list", async () => {
-    const inFlight = pending();
+    const inFlight = deferred<UserFavoritesTrail>();
     mockAddFavorite.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(addToFavoritesAtom, [
       [["userFavorites", "u1"], list()],
@@ -173,10 +161,10 @@ describe("addToFavoritesAtom", () => {
     ]);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(favorites(queryClient, "u2")).toEqual(list(OTHER));
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve(savedTrail({ identifier: TRAIL })));
   });
 });
 
@@ -184,45 +172,45 @@ describe("addToWishlistAtom", () => {
   it("calls the endpoint with the trail identifier", async () => {
     const { run } = await renderMutation(addToWishlistAtom, [[["userWishlist", "u1"], list()]]);
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(mockAddWishlist).toHaveBeenCalledWith(TRAIL);
   });
 
   it("shows the trail on the list before the request finishes", async () => {
-    const inFlight = pending();
+    const inFlight = deferred<UserFavoritesTrail>();
     mockAddWishlist.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(addToWishlistAtom, [[["userWishlist", "u1"], list(OTHER)]]);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
-    expect(wishlist(queryClient)).toEqual(list(OTHER, TRAIL));
-    await act(async () => inFlight.settle());
+    expect(wishlist(queryClient)).toEqual([...list(OTHER), { identifier: TRAIL }]);
+    await act(async () => inFlight.resolve(savedTrail({ identifier: TRAIL })));
   });
 
   it("does not list the same trail twice", async () => {
-    const inFlight = pending();
+    const inFlight = deferred<UserFavoritesTrail>();
     mockAddWishlist.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(addToWishlistAtom, [[["userWishlist", "u1"], list(TRAIL)]]);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(wishlist(queryClient)).toEqual(list(TRAIL));
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve(savedTrail({ identifier: TRAIL })));
   });
 
   it("leaves an unfetched list alone", async () => {
-    const inFlight = pending();
+    const inFlight = deferred<UserFavoritesTrail>();
     mockAddWishlist.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(addToWishlistAtom);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(wishlist(queryClient)).toBeUndefined();
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve(savedTrail({ identifier: TRAIL })));
   });
 
   it("puts the old list back when the request fails", async () => {
@@ -238,11 +226,11 @@ describe("addToWishlistAtom", () => {
   });
 
   it("refetches the list once the request settles", async () => {
-    const { run, queryClient } = await renderMutation(addToWishlistAtom, [[["userWishlist", "u1"], list()]]);
+    const { run, queryClient, settled } = await renderMutation(addToWishlistAtom, [[["userWishlist", "u1"], list()]]);
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
 
     await run(TRAIL);
-    await settle();
+    await settled();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userWishlist", "u1"] });
   });
@@ -252,37 +240,37 @@ describe("removeFromFavoritesAtom", () => {
   it("calls the endpoint with the trail identifier", async () => {
     const { run } = await renderMutation(removeFromFavoritesAtom, [[["userFavorites", "u1"], list(TRAIL)]]);
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(mockRemoveFavorite).toHaveBeenCalledWith(TRAIL);
   });
 
   it("drops the trail before the request finishes", async () => {
-    const inFlight = pending();
+    const inFlight = deferred();
     mockRemoveFavorite.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(removeFromFavoritesAtom, [
       [["userFavorites", "u1"], list(OTHER, TRAIL)],
     ]);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(favorites(queryClient)).toEqual(list(OTHER));
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve());
   });
 
   it("leaves the other trails on the list", async () => {
-    const inFlight = pending();
+    const inFlight = deferred();
     mockRemoveFavorite.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(removeFromFavoritesAtom, [
       [["userFavorites", "u1"], list(OTHER, TRAIL)],
     ]);
 
     await run(OTHER);
-    await settle();
+    await requestSent();
 
     expect(favorites(queryClient)).toEqual(list(TRAIL));
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve());
   });
 
   it("puts the removed trail back when the request fails", async () => {
@@ -298,13 +286,13 @@ describe("removeFromFavoritesAtom", () => {
   });
 
   it("refetches the list once the request settles", async () => {
-    const { run, queryClient } = await renderMutation(removeFromFavoritesAtom, [
+    const { run, queryClient, settled } = await renderMutation(removeFromFavoritesAtom, [
       [["userFavorites", "u1"], list(TRAIL)],
     ]);
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
 
     await run(TRAIL);
-    await settle();
+    await settled();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userFavorites", "u1"] });
   });
@@ -314,23 +302,23 @@ describe("removeFromWishlistAtom", () => {
   it("calls the endpoint with the trail identifier", async () => {
     const { run } = await renderMutation(removeFromWishlistAtom, [[["userWishlist", "u1"], list(TRAIL)]]);
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(mockRemoveWishlist).toHaveBeenCalledWith(TRAIL);
   });
 
   it("drops the trail before the request finishes", async () => {
-    const inFlight = pending();
+    const inFlight = deferred();
     mockRemoveWishlist.mockReturnValue(inFlight.promise);
     const { run, queryClient } = await renderMutation(removeFromWishlistAtom, [
       [["userWishlist", "u1"], list(OTHER, TRAIL)],
     ]);
 
     await run(TRAIL);
-    await settle();
+    await requestSent();
 
     expect(wishlist(queryClient)).toEqual(list(OTHER));
-    await act(async () => inFlight.settle());
+    await act(async () => inFlight.resolve());
   });
 
   it("puts the removed trail back when the request fails", async () => {
@@ -346,11 +334,13 @@ describe("removeFromWishlistAtom", () => {
   });
 
   it("refetches the list once the request settles", async () => {
-    const { run, queryClient } = await renderMutation(removeFromWishlistAtom, [[["userWishlist", "u1"], list(TRAIL)]]);
+    const { run, queryClient, settled } = await renderMutation(removeFromWishlistAtom, [
+      [["userWishlist", "u1"], list(TRAIL)],
+    ]);
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
 
     await run(TRAIL);
-    await settle();
+    await settled();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userWishlist", "u1"] });
   });

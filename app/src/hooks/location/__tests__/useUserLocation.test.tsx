@@ -8,28 +8,20 @@
 // Every test here holds the permission granted, so the once-per-launch prompt guard is never
 // reached; useUserLocation-permission.test.tsx owns that.
 
+import { permission, position } from "@/test/location";
+import { getCurrentPositionAsync, getForegroundPermissionsAsync, getLastKnownPositionAsync } from "expo-location";
+import { waitFor } from "@testing-library/react-native";
 import { START_COORDINATE_BORAS } from "@/constants/constants";
 import { USER_LOCATION_KEY, useRealUserLocation, useUserLocation } from "@/hooks/location/useUserLocation";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { staleTimeOf } from "@/test/query";
 import { renderWithProviders } from "@/test/render";
 
-const mockGetPermissions = jest.fn();
-const mockRequestPermissions = jest.fn();
-const mockLastKnown = jest.fn();
-const mockCurrentPosition = jest.fn();
+const mockGetPermissions = jest.mocked(getForegroundPermissionsAsync);
+const mockLastKnown = jest.mocked(getLastKnownPositionAsync);
+const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
 
-jest.mock("expo-location", () => ({
-  getForegroundPermissionsAsync: (...args: unknown[]) => mockGetPermissions(...args),
-  requestForegroundPermissionsAsync: (...args: unknown[]) => mockRequestPermissions(...args),
-  getLastKnownPositionAsync: (...args: unknown[]) => mockLastKnown(...args),
-  getCurrentPositionAsync: (...args: unknown[]) => mockCurrentPosition(...args),
-  Accuracy: { Balanced: 3, High: 4, BestForNavigation: 6 },
-}));
-
-function position(latitude: number, longitude: number) {
-  return { coords: { latitude, longitude, accuracy: 12 }, timestamp: 0 };
-}
+jest.mock("expo-location");
 
 const LAST_KNOWN = position(57.5, 12.5);
 const PRECISE = position(57.6, 12.6);
@@ -49,13 +41,12 @@ async function renderHook() {
     ...rendered,
     query: () => query,
     real: () => real,
-    settled: () => flushUntil(() => query.isSuccess || query.isError),
+    settled: () => waitFor(() => expect(query.isSuccess || query.isError).toBeTruthy()),
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: true });
+  mockGetPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: true }));
   mockLastKnown.mockResolvedValue(LAST_KNOWN);
   mockCurrentPosition.mockResolvedValue(PRECISE);
 });
@@ -77,7 +68,7 @@ describe("with a cached fix available", () => {
     mockCurrentPosition.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(PRECISE), 0)));
     const harness = await renderHook();
     await harness.settled();
-    await flushUntil(() => harness.query().data?.latitude === 57.6);
+    await waitFor(() => expect(harness.query().data?.latitude).toBe(57.6));
 
     expect(harness.query().data).toEqual({ latitude: 57.6, longitude: 12.6, isFallback: false });
     expect(mockCurrentPosition).toHaveBeenCalledWith({ accuracy: 3 });
@@ -97,7 +88,7 @@ describe("with a cached fix available", () => {
     );
     const harness = await renderHook();
     await harness.settled();
-    await flushUntil(() => refineSettled);
+    await waitFor(() => expect(refineSettled).toBeTruthy());
     await settle();
     await settle();
 
@@ -142,7 +133,7 @@ describe("how long an answer keeps", () => {
   // The fallback records only that we could not ask, so the next foreground return has to
   // retry it — that is how a permission granted in Settings ever reaches the app.
   it("holds the Borås fallback for no time at all", async () => {
-    mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: false });
+    mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: false }));
     const harness = await renderHook();
     await harness.settled();
 
@@ -160,7 +151,7 @@ describe("useRealUserLocation", () => {
 
   // Presenting Borås as "you" would put a plausible-looking wrong distance on every card.
   it("hands back nothing when all we have is the fallback", async () => {
-    mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: false });
+    mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: false }));
     const harness = await renderHook();
     await harness.settled();
 

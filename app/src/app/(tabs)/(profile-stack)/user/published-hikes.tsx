@@ -74,6 +74,7 @@ function SubmissionRow({ submission, coordinates, onWithdraw }: RowProps) {
   return (
     <Pressable
       testID={`submission-${submission.identifier}`}
+      accessibilityRole="button"
       disabled={!published}
       onPress={openTrail}
       style={[s.card, { backgroundColor: theme.colors.surface }]}

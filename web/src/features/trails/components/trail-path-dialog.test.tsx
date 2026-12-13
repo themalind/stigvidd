@@ -1,21 +1,15 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/api/mutator";
 import { renderWithProviders } from "@/testing/render";
 import type { Jump, LngLat } from "@/utils/geometry-edit";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
 const drawn = vi.hoisted(() => ({ path: null as LngLat[] | null, gaps: null as Jump[] | null }));
 vi.mock("./trail-path-map", () => ({
@@ -39,20 +33,23 @@ const path: LngLat[] = [
   [12.94, 57.732],
 ];
 
-const open = () => userEvent.click(screen.getByRole("button", { name: "Show trail on map" }));
+const open = () => {
+  const user = userEvent.setup();
+  return user.click(screen.getByRole("button", { name: "Show trail on map" }));
+};
 
 beforeEach(() => {
-  api.mock.reset();
+  api.reset();
   drawn.path = null;
   drawn.gaps = null;
-  api.mock.on("GET", PATH, () => ({ coordinates: path }));
+  api.on("GET", PATH, () => ({ coordinates: path }));
 });
 
 describe("TrailPathDialog", () => {
   it("fetches nothing until it is opened", () => {
     renderWithProviders(<TrailPathDialog data={trail} />);
 
-    expect(api.mock.calls).toHaveLength(0);
+    expect(api.calls).toHaveLength(0);
   });
 
   it("fetches the trail's path when opened and draws it", async () => {
@@ -64,7 +61,7 @@ describe("TrailPathDialog", () => {
   });
 
   it("drops a coordinate that is not a longitude/latitude pair", async () => {
-    api.mock.on("GET", PATH, () => ({ coordinates: [...path, [12.94]] }));
+    api.on("GET", PATH, () => ({ coordinates: [...path, [12.94]] }));
 
     renderWithProviders(<TrailPathDialog data={trail} />);
     await open();
@@ -85,7 +82,7 @@ describe("TrailPathDialog", () => {
   });
 
   it("says there is nothing to draw for a trail without a line", async () => {
-    api.mock.on("GET", PATH, () => ({ coordinates: [] }));
+    api.on("GET", PATH, () => ({ coordinates: [] }));
 
     renderWithProviders(<TrailPathDialog data={trail} />);
     await open();
@@ -95,7 +92,8 @@ describe("TrailPathDialog", () => {
   });
 
   it("reports a failed load instead of an empty map, and can try again", async () => {
-    api.mock.on("GET", PATH, () => {
+    const user = userEvent.setup();
+    api.on("GET", PATH, () => {
       throw new ApiError("Not found", 404);
     });
 
@@ -104,9 +102,9 @@ describe("TrailPathDialog", () => {
 
     expect(await screen.findByText("The coordinates could not be loaded.")).toBeVisible();
 
-    api.mock.on("GET", PATH, () => ({ coordinates: path }));
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    api.on("GET", PATH, () => ({ coordinates: path }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    await waitFor(() => expect(screen.getByTestId("trail-path-map")).toBeInTheDocument());
+    expect(await screen.findByTestId("trail-path-map")).toBeInTheDocument();
   });
 });

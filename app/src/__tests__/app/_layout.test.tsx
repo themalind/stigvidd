@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { track } from "@/services/analytics";
+import { setPlatform } from "@/test/platform";
 import { userThemeAtom } from "@/atoms/user-theme-atom";
 import { basemapAtom, saveBasemap } from "@/atoms/basemap-atom";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
@@ -19,14 +21,14 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { getDefaultStore } from "jotai";
 import { queryClientAtom } from "jotai-tanstack-query";
-import { AppState, AppStateStatus, Platform, View } from "react-native";
+import { AppState, AppStateStatus, View } from "react-native";
 import { Modal, Portal, Text } from "react-native-paper";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import RootErrorBoundary from "@/components/status/root-error-boundary";
 import RootLayout, { ErrorBoundary } from "@/app/_layout";
 
 const mockLogWarn = jest.fn();
-const mockTrack = jest.fn();
+const mockTrack = jest.mocked(track);
 const mockInitAuth = jest.fn();
 const mockRegisterPush = jest.fn();
 const mockLoadUserTheme = jest.fn();
@@ -140,10 +142,10 @@ jest.mock("@/services/logger", () => ({
   },
 }));
 
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+jest.mock("@/services/analytics");
 
 // Registers a background task with TaskManager at import; nothing here needs it.
-jest.mock("@/services/location-task", () => ({}));
+jest.mock("@/services/location-task");
 
 jest.mock("@/atoms/user-theme-atom", () => ({
   ...jest.requireActual("@/atoms/user-theme-atom"),
@@ -200,8 +202,6 @@ async function rerender(theme: ThemeChoice = "bivack") {
 }
 
 beforeEach(async () => {
-  jest.clearAllMocks();
-  await AsyncStorage.clear();
   mockAuth = { user: null, isLoading: false };
   mockFontsLoaded = true;
   mockFontError = null;
@@ -214,7 +214,7 @@ beforeEach(async () => {
   mockRegisterPush.mockResolvedValue(undefined);
   store.set(userThemeAtom, "auto");
   store.set(snackbarAtom, { visible: false, message: "", type: "success" });
-  jest.spyOn(QueryClient.prototype, "invalidateQueries").mockReturnValue(Promise.resolve());
+  jest.spyOn(QueryClient.prototype, "invalidateQueries").mockResolvedValue(undefined);
   appStateChanged = undefined;
   jest
     .spyOn(AppState, "addEventListener")
@@ -225,9 +225,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  jest.restoreAllMocks();
   if (realGetItem) storageGetItem.mockImplementation(realGetItem);
-  Platform.OS = "ios";
   focusManager.setFocused(undefined);
 });
 
@@ -256,14 +254,14 @@ it("shows the navigator when the font fails to load", async () => {
   mockFontError = new Error("font missing");
   await show();
 
-  expect(screen.getByTestId("root-stack")).toBeTruthy();
+  expect(screen.getByTestId("root-stack")).toBeOnTheScreen();
 });
 
 it("shows the navigator once the session and the font are both in", async () => {
   await show();
 
-  expect(screen.getByTestId("root-stack")).toBeTruthy();
-  expect(screen.getByTestId("root-container")).toBeTruthy();
+  expect(screen.getByTestId("root-stack")).toBeOnTheScreen();
+  expect(screen.getByTestId("root-container")).toBeOnTheScreen();
 });
 
 // The restore starts outside the gate above, which would otherwise wait for something never begun.
@@ -315,7 +313,7 @@ it("gives iOS screens the theme's status bar style, not the system's", async () 
 });
 
 it("leaves Android's status bar to StatusBar", async () => {
-  Platform.OS = "android";
+  setPlatform("android");
   await show();
   await rerender("bivack");
 
@@ -335,7 +333,7 @@ it("dresses the app in a picked theme beyond light and dark", async () => {
 
 // Android's navigation bar is the one part of the chrome the theme cannot reach through React.
 it("tells Android's navigation bar which theme it is on", async () => {
-  Platform.OS = "android";
+  setPlatform("android");
   await show();
   await rerender("bivack");
 
@@ -353,7 +351,6 @@ it("leaves the navigation bar alone on iOS, which has none", async () => {
 it("restores the stored theme at startup", async () => {
   mockLoadUserTheme.mockResolvedValue("bivack");
   await show();
-  await settle();
 
   expect(store.get(userThemeAtom)).toBe("bivack");
   expect(screen.getByTestId("root-container")).toHaveStyle({ backgroundColor: AppDarkTheme.colors.background });
@@ -363,7 +360,6 @@ it("restores the stored basemap at startup", async () => {
   store.set(basemapAtom, "outdoor");
   await saveBasemap("satellite");
   await show();
-  await settle();
 
   expect(store.get(basemapAtom)).toBe("satellite");
 });
@@ -378,12 +374,12 @@ it("draws nothing until the stored basemap is restored", async () => {
   );
   await show();
 
-  expect(screen.queryByTestId("root-container")).toBeNull();
+  expect(screen.queryByTestId("root-container")).not.toBeOnTheScreen();
 
   await act(async () => restore("satellite"));
 
   expect(store.get(basemapAtom)).toBe("satellite");
-  expect(screen.getByTestId("root-container")).toBeTruthy();
+  expect(screen.getByTestId("root-container")).toBeOnTheScreen();
 });
 
 it("draws nothing until the stored theme is restored", async () => {
@@ -396,7 +392,7 @@ it("draws nothing until the stored theme is restored", async () => {
   );
   await show();
 
-  expect(screen.queryByTestId("root-container")).toBeNull();
+  expect(screen.queryByTestId("root-container")).not.toBeOnTheScreen();
 
   await act(async () => restore("bivack"));
 
@@ -412,7 +408,6 @@ it("hands the app's query client to the atoms", async () => {
   });
 
   await show();
-  await settle();
 
   expect(mounted).toHaveLength(1);
   expect(store.get(queryClientAtom)).toBe(mounted[0]);
@@ -421,7 +416,6 @@ it("hands the app's query client to the atoms", async () => {
 // A new client per render would empty the cache under every screen that reads it.
 it("keeps one query client for the app's lifetime", async () => {
   await show();
-  await settle();
   const first = store.get(queryClientAtom);
 
   await rerender();
@@ -431,7 +425,6 @@ it("keeps one query client for the app's lifetime", async () => {
 
 it("prepares the language, the map style and the tile cache at startup", async () => {
   await show();
-  await settle();
 
   expect(mockLoadStoredLanguage).toHaveBeenCalledTimes(1);
   expect(mockPruneTrailCardCache).toHaveBeenCalledTimes(1);
@@ -442,7 +435,6 @@ it("prepares the language, the map style and the tile cache at startup", async (
 it("logs a stored language it cannot read", async () => {
   mockLoadStoredLanguage.mockRejectedValue(new Error("storage unavailable"));
   await show();
-  await settle();
 
   expect(mockLogWarn).toHaveBeenCalledWith("Loading the stored language failed", {
     errorMessage: "Error: storage unavailable",
@@ -452,7 +444,6 @@ it("logs a stored language it cannot read", async () => {
 // Re-running these on every render would re-open the tile database mid-session.
 it("prepares them once, however often the app re-renders", async () => {
   await show();
-  await settle();
   await rerender();
   await rerender("petroleum");
 
@@ -463,7 +454,6 @@ it("prepares them once, however often the app re-renders", async () => {
 // A push token belongs to an account, so registration waits for sign-in.
 it("waits for a signed-in user before it registers for push", async () => {
   await show();
-  await settle();
 
   expect(mockRegisterPush).not.toHaveBeenCalled();
 
@@ -478,7 +468,6 @@ it("logs a failed push registration rather than crashing on it", async () => {
   mockRegisterPush.mockRejectedValue(new Error("no token"));
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   expect(mockLogError).toHaveBeenCalledWith(
     "Push notification registration failed",
@@ -489,7 +478,6 @@ it("logs a failed push registration rather than crashing on it", async () => {
 // A notification arriving while the app is open refreshes the list it is about, and moves no one.
 it("refreshes the lists a notification arriving in the foreground is about", async () => {
   await show();
-  await settle();
 
   await act(() => mockReceived?.({ request: { content: { data: { type: "friend_request" } } } }));
 
@@ -499,7 +487,6 @@ it("refreshes the lists a notification arriving in the foreground is about", asy
 
 it("ignores a foreground notification of a type it knows nothing about", async () => {
   await show();
-  await settle();
 
   await act(() => mockReceived?.({ request: { content: { data: { type: "kaffepaus" } } } }));
   await act(() => mockReceived?.({ request: { content: {} } }));
@@ -510,7 +497,6 @@ it("ignores a foreground notification of a type it knows nothing about", async (
 // The listener outlives the component otherwise, and a second mount would refresh twice.
 it("stops listening when the app's root goes away", async () => {
   await show();
-  await settle();
 
   await screen.unmount();
 
@@ -521,7 +507,6 @@ it("opens the screen a tapped notification points at, and refreshes it", async (
   tap("hike_share");
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/shared-hikes", ANCHORED);
   expect(QueryClient.prototype.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["shared-hikes"] });
@@ -542,7 +527,6 @@ it("opens a board post with its event beneath the board", async () => {
   tapBoardPost("ev1");
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   expect(mockNavigate.mock.calls).toEqual([["/(tabs)/events/event/ev1", ANCHORED]]);
   await waitFor(() => expect(mockNavigate).toHaveBeenCalledTimes(2), { timeout: 8000 });
@@ -555,7 +539,6 @@ it("adds no event above a board that is already open on the post's event", async
   tapBoardPost("ev1");
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   expect(mockNavigate.mock.calls).toEqual([["/(tabs)/events/board/ev1", ANCHORED]]);
 });
@@ -564,7 +547,6 @@ it("adds no event above a board that is already open on the post's event", async
 it("holds a tap until the session is back", async () => {
   tap("friend_request");
   await show();
-  await settle();
 
   expect(mockNavigate).not.toHaveBeenCalled();
 
@@ -579,7 +561,6 @@ it("acts on the same tap only once", async () => {
   tap("friend_request");
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   expect(mockNavigate).toHaveBeenCalledTimes(1);
 
@@ -595,11 +576,9 @@ it("does not act again on the tap Android hands back when it relaunches a killed
   tap("hike_share");
   mockAuth = { user: USER, isLoading: false };
   const first = await show();
-  await settle();
   await first.unmount();
 
   await show();
-  await settle();
 
   expect(mockNavigate).toHaveBeenCalledTimes(1);
 });
@@ -608,17 +587,14 @@ it("does not act again on an older tap Android hands back after a newer one was 
   tap("hike_share");
   mockAuth = { user: USER, isLoading: false };
   const first = await show();
-  await settle();
   await first.unmount();
 
   tap("friend_request", "notif-2");
   const second = await show();
-  await settle();
   await second.unmount();
 
   tap("hike_share");
   await show();
-  await settle();
 
   expect(mockNavigate).toHaveBeenCalledTimes(2);
 });
@@ -627,12 +603,10 @@ it("still acts on a new tap after a restart", async () => {
   tap("hike_share");
   mockAuth = { user: USER, isLoading: false };
   const first = await show();
-  await settle();
   await first.unmount();
 
   tap("friend_request", "notif-2");
   await show();
-  await settle();
 
   expect(mockNavigate).toHaveBeenLastCalledWith("/(tabs)/(profile-stack)/user/friends", ANCHORED);
 });
@@ -701,11 +675,9 @@ it("opens a tap again on the next launch when navigating to it failed", async ()
   tap("hike_share");
   mockAuth = { user: USER, isLoading: false };
   const first = await show();
-  await settle();
   await first.unmount();
 
   await show();
-  await settle();
 
   expect(mockNavigate).toHaveBeenCalledTimes(2);
   expect(mockNavigate).toHaveBeenLastCalledWith("/(tabs)/(profile-stack)/user/shared-hikes", ANCHORED);
@@ -718,7 +690,6 @@ it("still opens a tap once, and only once, when storage is broken", async () => 
   tap("hike_share");
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   mockAuth = { user: { ...USER }, isLoading: false };
   await rerender();
@@ -734,7 +705,6 @@ it("logs a tap it could not navigate to rather than losing it silently", async (
   tap("hike_share");
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   expect(mockLogError).toHaveBeenCalledWith("Notification navigation failed", {
     type: "hike_share",
@@ -746,7 +716,6 @@ it("stays put for a tap that carries no type, and for one it cannot place", asyn
   tap(undefined);
   mockAuth = { user: USER, isLoading: false };
   await show();
-  await settle();
 
   expect(mockNavigate).not.toHaveBeenCalled();
 
@@ -770,13 +739,12 @@ it("gives the tab navigator no header of its own", async () => {
 // Every screen raises the snackbar through an atom, so it is mounted once at the root, above the navigator.
 it("carries the snackbar above the whole app", async () => {
   await show();
-  await settle();
 
   await act(async () => {
     store.set(snackbarAtom, { visible: true, message: "Sparat", type: "success" });
   });
 
-  expect(screen.getByText("Sparat")).toBeTruthy();
+  expect(screen.getByText("Sparat")).toBeOnTheScreen();
 });
 
 // React Native draws later siblings over earlier ones, so among views that do not contain each
@@ -807,7 +775,6 @@ it("draws the snackbar over a modal that is open on the screen", async () => {
     </Portal>
   );
   await show();
-  await settle();
 
   await act(async () => {
     store.set(snackbarAtom, { visible: true, message: "Rapporten är skickad", type: "success" });

@@ -8,7 +8,9 @@
 import SegmentedControl from "@/components/form/segmented-control";
 import { AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const OPTIONS = [
   { value: "a", label: "Alfa" },
@@ -43,7 +45,7 @@ it("keeps a label on one line, shrinking it to fit its segment", async () => {
 it("reports the pressed segment's value", async () => {
   const onChange = await show("a");
 
-  await fireEvent.press(screen.getByTestId("seg-b"));
+  await user.press(screen.getByRole("tab", { name: "Beta" }));
 
   expect(onChange).toHaveBeenCalledWith("b");
 });
@@ -61,9 +63,9 @@ it("shows a segment's badge only when it counts something", async () => {
     />,
   );
 
-  expect(screen.queryByTestId("seg-a-badge")).toBeNull();
+  expect(screen.queryByTestId("seg-a-badge")).not.toBeOnTheScreen();
   expect(screen.getByTestId("seg-b-badge")).toHaveTextContent("3");
-  expect(screen.getByLabelText("3 nya")).toBeTruthy();
+  expect(screen.getByLabelText("3 nya")).toBeOnTheScreen();
 });
 
 it("draws the badge large enough to read, orange with bold white digits", async () => {

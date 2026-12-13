@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trail as baseTrail } from "@/test/fixtures/trail";
 import { BORDER_RADIUS } from "@/constants/constants";
 import UserBar from "@/components/trail/user-action-bar/user-bar";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
@@ -33,8 +34,8 @@ jest.mock("@/components/trail/user-action-bar/user-rating", () => mockStub("rati
 jest.mock("@/components/trail/user-action-bar/user-report-issue", () => mockStub("report", "trailIdentifier"));
 jest.mock("@/components/trail/user-action-bar/add-user-favorite", () => mockStub("favorite", "trailIdentifier"));
 
-function trail(): Trail {
-  return { identifier: TRAIL_ID, name: "Kronängsleden", trailLength: 4.2 } as Trail;
+function trail() {
+  return baseTrail({ identifier: TRAIL_ID, name: "Kronängsleden", trailLength: 4.2 });
 }
 
 describe("UserBar", () => {
@@ -42,7 +43,7 @@ describe("UserBar", () => {
     await renderWithProviders(<UserBar trail={trail()} />);
 
     for (const name of ["wishlist", "share", "rating", "report", "favorite"]) {
-      expect(screen.getByTestId(`action-${name}`)).toBeTruthy();
+      expect(screen.getByTestId(`action-${name}`)).toBeOnTheScreen();
     }
   });
 

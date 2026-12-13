@@ -11,13 +11,15 @@ import { showSuccessAtom } from "@/atoms/snackbar-atoms";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { zodResolver } from "@hookform/resolvers/zod";
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
+import CloseButton from "@/components/display/close-button";
 import { useSetAtom } from "jotai";
 import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Dimensions, Pressable, StyleSheet, View } from "react-native";
-import { Button, Icon, Modal, Portal, Text, TextInput, useTheme } from "react-native-paper";
+import { Dimensions, StyleSheet, View } from "react-native";
+import { Button, Portal, Text, TextInput, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 interface Props {
@@ -71,9 +73,7 @@ export default function ResetPasswordModal({ visible, onDismiss }: Props) {
         <View style={{ gap: 20, padding: 20 }}>
           <View testID="reset-password-title-row" style={s.titleDismissView}>
             <Text style={s.textTitle}>{t("auth.resetPassword")} </Text>
-            <Pressable testID="reset-password-close" hitSlop={12} onPress={onDismiss}>
-              <Icon source="close" size={24} />
-            </Pressable>
+            <CloseButton testID="reset-password-close" onPress={onDismiss} />
           </View>
           <View style={s.textInputContainer}>
             <Controller
@@ -87,6 +87,7 @@ export default function ResetPasswordModal({ visible, onDismiss }: Props) {
                   onChangeText={onChange}
                   value={value}
                   label={t("auth.enterEmail")}
+                  accessibilityLabel={t("auth.enterEmail")}
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"

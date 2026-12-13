@@ -5,23 +5,25 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
+import { userPasswordReset } from "@/api/auth";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import ResetPasswordModal from "@/components/auth/reset-password-modal";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { getByType } from "@/test/composites";
-import { flushUntil, pressWhileHeld, settle } from "@/test/flush";
+import { pressWhileHeld, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { SCRIM_COLOR } from "@/components/dialog/modal-scrim";
 import { Dimensions, StyleSheet } from "react-native";
 import { Button } from "react-native-paper";
 
-const mockPasswordReset = jest.fn();
+const user = userEvent.setup();
 
-jest.mock("@/api/auth", () => ({
-  userPasswordReset: (...args: unknown[]) => mockPasswordReset(...args),
-}));
+const mockPasswordReset = jest.mocked(userPasswordReset);
+
+jest.mock("@/api/auth");
 
 const WIDTH = Dimensions.get("screen").width;
 const EMAIL = "vandrare@stigvidd.se";
@@ -36,40 +38,37 @@ function show(visible = true, theme: typeof AppDefaultTheme | typeof AppDarkThem
 }
 
 async function type(email: string) {
-  await fireEvent.changeText(screen.getByTestId("reset-password-email"), email);
+  await user.type(screen.getByLabelText("Ange e-post"), email);
 }
 
 async function send() {
-  await fireEvent.press(screen.getByText("Skicka"));
-  await settle();
+  await user.press(screen.getByText("Skicka"));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockPasswordReset.mockResolvedValue({ success: true, error: null });
 });
 
 it("asks for an address, and says where the mail will turn up", async () => {
   await show();
 
-  expect(screen.getByText(TITLE)).toBeTruthy();
-  expect(screen.getByTestId("reset-password-email")).toBeTruthy();
-  expect(screen.getByText("Skicka")).toBeTruthy();
-  expect(screen.getByText("Får du inget mail? Kika i din skräppost!")).toBeTruthy();
+  expect(screen.getByText(TITLE)).toBeOnTheScreen();
+  expect(screen.getByTestId("reset-password-email")).toBeOnTheScreen();
+  expect(screen.getByText("Skicka")).toBeOnTheScreen();
+  expect(screen.getByText("Får du inget mail? Kika i din skräppost!")).toBeOnTheScreen();
 });
 
 it("stays out of sight until it is opened", async () => {
   await show(false);
 
-  expect(screen.queryByText(TITLE)).toBeNull();
-  expect(screen.queryByTestId("modal-scrim", { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByText(TITLE)).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("modal-scrim", { includeHiddenElements: true })).not.toBeOnTheScreen();
 });
 
 it("closes without sending anything when the close icon is pressed", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("reset-password-close"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng" }));
 
   expect(onDismiss).toHaveBeenCalled();
   expect(mockPasswordReset).not.toHaveBeenCalled();
@@ -79,9 +78,7 @@ it("refuses an empty submission, and mails nobody", async () => {
   await show();
 
   await send();
-  await flushUntil(() => screen.queryByText("Du måste ange en e-post"));
-
-  expect(screen.getByText("Du måste ange en e-post")).toBeTruthy();
+  expect(await screen.findByText("Du måste ange en e-post")).toBeOnTheScreen();
   expect(mockPasswordReset).not.toHaveBeenCalled();
 });
 
@@ -91,9 +88,7 @@ it("refuses an address that is not one", async () => {
 
   await type("vandrare@");
   await send();
-  await flushUntil(() => screen.queryByText("Ange en giltig e-post"));
-
-  expect(screen.getByText("Ange en giltig e-post")).toBeTruthy();
+  expect(await screen.findByText("Ange en giltig e-post")).toBeOnTheScreen();
   expect(mockPasswordReset).not.toHaveBeenCalled();
 });
 
@@ -102,7 +97,7 @@ it("marks the field itself, not only the message, when the address is refused", 
 
   await type("vandrare@");
   await send();
-  await flushUntil(() => screen.queryByText("Ange en giltig e-post"));
+  await screen.findByText("Ange en giltig e-post");
 
   // The error prop never reaches the native input; Paper paints the label and underline instead.
   for (const label of screen.getAllByText("Ange e-post")) {
@@ -145,10 +140,8 @@ it("keeps the form open and says so when the request fails", async () => {
 
   await type(EMAIL);
   await send();
-  await flushUntil(() => screen.queryByText(FAILURE));
-
-  expect(screen.getByText(FAILURE)).toBeTruthy();
-  expect(screen.getByTestId("reset-password-email")).toBeTruthy();
+  expect(await screen.findByText(FAILURE)).toBeOnTheScreen();
+  expect(screen.getByTestId("reset-password-email")).toBeOnTheScreen();
   expect(onDismiss).not.toHaveBeenCalled();
   expect(store.get(snackbarAtom)).toMatchObject({ visible: false });
 });
@@ -159,32 +152,29 @@ it("clears the previous failure when the form is submitted again", async () => {
 
   await type(EMAIL);
   await send();
-  await flushUntil(() => screen.queryByText(FAILURE));
+  await screen.findByText(FAILURE);
 
   mockPasswordReset.mockReturnValue(new Promise(() => {}));
   await pressWhileHeld(screen.getByText("Skicka"));
 
-  expect(screen.queryByText(FAILURE)).toBeNull();
+  expect(screen.queryByText(FAILURE)).not.toBeOnTheScreen();
 });
 
 // Sending takes a round trip, and a second press would ask for a second mail.
 it("says it is working, and takes no second press, while the mail is being sent", async () => {
-  let release: (result: unknown) => void = () => {};
-  mockPasswordReset.mockReturnValue(new Promise((resolve) => (release = resolve)));
+  const sending = deferred<Awaited<ReturnType<typeof mockPasswordReset>>>();
+  mockPasswordReset.mockReturnValue(sending.promise);
   await show();
 
   await type(EMAIL);
   await pressWhileHeld(screen.getByText("Skicka"));
-  await flushUntil(() => screen.queryByText("Skickar..."));
-
-  expect(screen.getByText("Skickar...")).toBeTruthy();
-  expect(screen.queryByText("Skicka")).toBeNull();
-  await fireEvent.press(screen.getByText("Skickar..."));
-  await settle();
+  expect(await screen.findByText("Skickar...")).toBeOnTheScreen();
+  expect(screen.queryByText("Skicka")).not.toBeOnTheScreen();
+  await user.press(screen.getByText("Skickar..."));
 
   expect(mockPasswordReset).toHaveBeenCalledTimes(1);
 
-  release({ success: true, error: null });
+  sending.resolve({ success: true, error: null });
   await settle();
 });
 
@@ -253,7 +243,7 @@ it("pins the validation message to the width of the field above it", async () =>
   await show();
 
   await send();
-  await flushUntil(() => screen.queryByTestId("reset-password-email-error"));
+  await screen.findByTestId("reset-password-email-error");
 
   expect(screen.getByTestId("reset-password-email-error")).toHaveStyle({ width: WIDTH * 0.65 });
 });
@@ -262,7 +252,7 @@ it("paints the validation message in the theme's error colours", async () => {
   await show(true, AppDarkTheme);
 
   await send();
-  await flushUntil(() => screen.queryByText("Du måste ange en e-post"));
+  await screen.findByText("Du måste ange en e-post");
 
   expect(screen.getByText("Du måste ange en e-post")).toHaveStyle({
     color: AppDarkTheme.colors.onErrorContainer,
@@ -278,7 +268,7 @@ it("paints the failed request in the theme's error colour", async () => {
 
   await type(EMAIL);
   await send();
-  await flushUntil(() => screen.queryByText(FAILURE));
+  await screen.findByText(FAILURE);
 
   expect(screen.getByText(FAILURE)).toHaveStyle({ color: AppDefaultTheme.colors.error, fontSize: 15 });
 });

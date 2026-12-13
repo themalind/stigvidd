@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { pruneTrailCardCache, useTrailCard, useTrailCards } from "../useTrailCard";
@@ -20,17 +21,14 @@ jest.mock("@react-native-async-storage/async-storage", () => ({
   multiRemove: jest.fn(() => Promise.resolve()),
 }));
 
-jest.mock("@/api/trails", () => ({
-  getTrailCard: jest.fn(),
-  getTrailCards: jest.fn(),
-}));
+jest.mock("@/api/trails");
 
-const mockGetItem = AsyncStorage.getItem as jest.Mock;
-const mockSetItem = AsyncStorage.setItem as jest.Mock;
-const mockGetAllKeys = AsyncStorage.getAllKeys as jest.Mock;
-const mockMultiRemove = AsyncStorage.multiRemove as jest.Mock;
-const mockGetTrailCard = getTrailCard as jest.Mock;
-const mockGetTrailCards = getTrailCards as jest.Mock;
+const mockGetItem = jest.mocked(AsyncStorage.getItem);
+const mockSetItem = jest.mocked(AsyncStorage.setItem);
+const mockGetAllKeys = jest.mocked(AsyncStorage.getAllKeys);
+const mockMultiRemove = jest.mocked(AsyncStorage.multiRemove);
+const mockGetTrailCard = jest.mocked(getTrailCard);
+const mockGetTrailCards = jest.mocked(getTrailCards);
 
 const CACHE_PREFIX = "@stigvidd_trail_card";
 const HOUR_MS = 60 * 60 * 1000;
@@ -54,10 +52,6 @@ function makeCard(identifier: string): TrailCard {
     averageRating: 4.2,
   };
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 describe("useTrailCard", () => {
   it("returns null card and no loading when identifier is null", async () => {
@@ -114,19 +108,16 @@ describe("useTrailCard", () => {
   });
 
   it("shows loading indicator while network fetch is in flight", async () => {
-    let resolveCard!: (c: TrailCard) => void;
-    const cardPromise = new Promise<TrailCard>((resolve) => {
-      resolveCard = resolve;
-    });
+    const response = deferred<TrailCard>();
     mockGetItem.mockResolvedValue(null);
-    mockGetTrailCard.mockReturnValue(cardPromise);
+    mockGetTrailCard.mockReturnValue(response.promise);
 
     const { result } = await renderHook(() => useTrailCard("trail-1"));
 
     // After AsyncStorage.getItem resolves with null, the hook sets isLoading=true
     await waitFor(() => expect(result.current.isLoading).toBe(true));
 
-    resolveCard(makeCard("trail-1"));
+    response.resolve(makeCard("trail-1"));
 
     await waitFor(() => {
       expect(result.current.card).toEqual(makeCard("trail-1"));

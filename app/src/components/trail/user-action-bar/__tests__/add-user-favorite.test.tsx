@@ -8,9 +8,10 @@
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import AddToUserFavorite from "@/components/trail/user-action-bar/add-user-favorite";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const TRAIL_ID = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
 
@@ -37,7 +38,6 @@ jest.mock("@/atoms/user-atoms", () => {
 });
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockFavorites = [];
   mockAddPending = false;
@@ -46,25 +46,25 @@ beforeEach(() => {
 
 // The button's press target is the label; the icon next to it carries the state.
 async function press() {
-  await fireEvent.press(screen.getByText("Favorit"));
+  await user.press(screen.getByText("Favorit"));
 }
 
 describe("AddToUserFavorite", () => {
   it("shows an outlined heart when the trail is not a favourite", async () => {
     await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
-    expect(screen.getByTestId("icon-favorite-border")).toBeTruthy();
+    expect(screen.getByTestId("icon-favorite-border")).toBeOnTheScreen();
   });
 
   it("shows a filled heart when the trail is already a favourite", async () => {
     mockFavorites = [{ identifier: TRAIL_ID }];
     await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
-    expect(screen.getByTestId("icon-favorite")).toBeTruthy();
+    expect(screen.getByTestId("icon-favorite")).toBeOnTheScreen();
   });
 
   it("ignores a favourite belonging to another trail", async () => {
     mockFavorites = [{ identifier: "another-trail" }];
     await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
-    expect(screen.getByTestId("icon-favorite-border")).toBeTruthy();
+    expect(screen.getByTestId("icon-favorite-border")).toBeOnTheScreen();
   });
 
   describe("when signed out", () => {
@@ -75,16 +75,15 @@ describe("AddToUserFavorite", () => {
     it("asks the user to sign in instead of mutating", async () => {
       await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
-      expect(screen.getByText("Du behöver vara inloggad för att lägga till i favoriter.")).toBeTruthy();
+      expect(screen.getByText("Du behöver vara inloggad för att lägga till i favoriter.")).toBeOnTheScreen();
       expect(mockAdd).not.toHaveBeenCalled();
       expect(mockRemove).not.toHaveBeenCalled();
     });
 
     it("shows no dialog until the button is pressed", async () => {
       await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
-      expect(screen.queryByText("Du behöver vara inloggad för att lägga till i favoriter.")).toBeNull();
+      expect(screen.queryByText("Du behöver vara inloggad för att lägga till i favoriter.")).not.toBeOnTheScreen();
     });
   });
 
@@ -92,7 +91,6 @@ describe("AddToUserFavorite", () => {
     it("adds the trail when it is not a favourite yet", async () => {
       await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
       expect(mockAdd).toHaveBeenCalledWith(TRAIL_ID, expect.objectContaining({ onError: expect.any(Function) }));
       expect(mockRemove).not.toHaveBeenCalled();
@@ -102,7 +100,6 @@ describe("AddToUserFavorite", () => {
       mockFavorites = [{ identifier: TRAIL_ID }];
       await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
       expect(mockRemove).toHaveBeenCalledWith(TRAIL_ID, expect.objectContaining({ onError: expect.any(Function) }));
       expect(mockAdd).not.toHaveBeenCalled();
@@ -111,9 +108,8 @@ describe("AddToUserFavorite", () => {
     it("does not open the sign-in dialog", async () => {
       await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
-      expect(screen.queryByText("Du behöver vara inloggad för att lägga till i favoriter.")).toBeNull();
+      expect(screen.queryByText("Du behöver vara inloggad för att lägga till i favoriter.")).not.toBeOnTheScreen();
     });
   });
 
@@ -122,7 +118,6 @@ describe("AddToUserFavorite", () => {
       mockAddPending = true;
       await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
       expect(mockAdd).not.toHaveBeenCalled();
     });
@@ -132,7 +127,6 @@ describe("AddToUserFavorite", () => {
       mockFavorites = [{ identifier: TRAIL_ID }];
       await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
       expect(mockRemove).not.toHaveBeenCalled();
     });
@@ -142,7 +136,6 @@ describe("AddToUserFavorite", () => {
     async function failWith(error: unknown) {
       const { store } = await renderWithProviders(<AddToUserFavorite trailIdentifier={TRAIL_ID} />);
       await press();
-      await settle();
 
       const { onError } = mockAdd.mock.calls[0][1] as { onError: (e: unknown) => void };
       await act(async () => onError(error));

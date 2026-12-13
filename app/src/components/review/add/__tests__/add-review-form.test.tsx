@@ -9,11 +9,12 @@ import AddReviewForm from "@/components/review/add/add-review-form";
 import type { FormImage } from "@/utils/image/form-images";
 import { Review } from "@/data/types";
 import { getByType } from "@/test/composites";
-import { settle } from "@/test/flush";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import StarRating from "react-native-star-rating-widget";
+
+const user = userEvent.setup();
 
 const mockMutate = jest.fn();
 const mockUpdate = jest.fn();
@@ -109,16 +110,14 @@ function currentRating() {
 }
 
 async function writeReview(text: string) {
-  await fireEvent.changeText(screen.getByTestId("review-text"), text);
+  await user.paste(screen.getByLabelText("Recension"), text);
 }
 
 async function submit() {
-  await fireEvent.press(screen.getByText("Spara"));
-  await settle();
+  await user.press(screen.getByText("Spara"));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsPending = false;
 });
 
@@ -150,7 +149,7 @@ it("sends an empty review rather than nothing at all", async () => {
 it("carries the images the picker handed back", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("pick-images"));
+  await user.press(screen.getByText("pick-images"));
   await setRating(3);
   await submit();
 
@@ -167,7 +166,7 @@ it("refuses a review longer than the column it is stored in", async () => {
   await writeReview("x".repeat(501));
   await submit();
 
-  expect(screen.getByText("Recensionen är för lång. Max 500 tecken")).toBeTruthy();
+  expect(screen.getByText("Recensionen är för lång. Max 500 tecken")).toBeOnTheScreen();
   expect(mockMutate).not.toHaveBeenCalled();
 });
 
@@ -175,9 +174,8 @@ it("says it is working, and takes no second submit while it is", async () => {
   mockIsPending = true;
   await show();
 
-  expect(screen.getByText("Sparar...")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Sparar..."));
-  await settle();
+  expect(screen.getByText("Sparar...")).toBeOnTheScreen();
+  await user.press(screen.getByText("Sparar..."));
 
   expect(mockMutate).not.toHaveBeenCalled();
 });
@@ -193,10 +191,10 @@ it("opens each help dialog on its own", async () => {
   ];
   expect(helpButtons).toHaveLength(3);
 
-  await fireEvent.press(defined(helpButtons[0], "first help button"));
-  expect(screen.getByText("Sätt ett betyg ⭐️⭐️")).toBeTruthy();
-  expect(screen.queryByText("Lägg till bilder")).toBeNull();
-  expect(screen.queryByText("Skriv något")).toBeNull();
+  await user.press(defined(helpButtons[0], "first help button"));
+  expect(screen.getByText("Sätt ett betyg ⭐️⭐️")).toBeOnTheScreen();
+  expect(screen.queryByText("Lägg till bilder")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Skriv något")).not.toBeOnTheScreen();
 });
 
 // keep-comment: the form opens on no stars, so the required-rating rule is reachable and nothing is sent as a 1
@@ -212,7 +210,7 @@ it("refuses a review with no rating, and sends nothing", async () => {
   await writeReview("Fin stig, lite blöt i mitten.");
   await submit();
 
-  expect(screen.getByText("Sätt ett betyg")).toBeTruthy();
+  expect(screen.getByText("Sätt ett betyg")).toBeOnTheScreen();
   expect(mockMutate).not.toHaveBeenCalled();
 });
 
@@ -224,7 +222,7 @@ it("sends the review once a rating has been picked", async () => {
   await setRating(2);
   await submit();
 
-  expect(screen.queryByText("Sätt ett betyg")).toBeNull();
+  expect(screen.queryByText("Sätt ett betyg")).not.toBeOnTheScreen();
   expect(mockMutate).toHaveBeenCalledTimes(1);
   expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ rating: 2 }));
 });
@@ -242,7 +240,7 @@ it("sends five stars when the drag overshoots the last star", async () => {
   await setRating(7);
   await submit();
 
-  expect(screen.queryByText("Sätt ett betyg")).toBeNull();
+  expect(screen.queryByText("Sätt ett betyg")).not.toBeOnTheScreen();
   expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ rating: 5 }));
 });
 
@@ -252,7 +250,7 @@ it("refuses a rating below one star", async () => {
   await setRating(0.5);
   await submit();
 
-  expect(screen.getByText("Sätt ett betyg")).toBeTruthy();
+  expect(screen.getByText("Sätt ett betyg")).toBeOnTheScreen();
   expect(mockMutate).not.toHaveBeenCalled();
 });
 
@@ -264,7 +262,7 @@ describe("editing a review", () => {
     expect(screen.getByTestId("review-text").props.value).toBe("Fin led");
     expect(
       screen.getByText("holding https://media.stigvidd.se/reviews/1.jpg,https://media.stigvidd.se/reviews/2.jpg"),
-    ).toBeTruthy();
+    ).toBeOnTheScreen();
   });
 
   it("saves the changes over the review instead of creating a new one", async () => {
@@ -287,7 +285,7 @@ describe("editing a review", () => {
   it("sends the stored images taken out, by identifier", async () => {
     await showEditing();
 
-    await fireEvent.press(screen.getByText("drop-first-image"));
+    await user.press(screen.getByText("drop-first-image"));
     await submit();
 
     expect(mockUpdate).toHaveBeenCalledWith(
@@ -298,7 +296,7 @@ describe("editing a review", () => {
   it("uploads only the newly picked images, not the stored ones", async () => {
     await showEditing();
 
-    await fireEvent.press(screen.getByText("pick-images"));
+    await user.press(screen.getByText("pick-images"));
     await submit();
 
     expect(mockUpdate).toHaveBeenCalledWith(
@@ -322,16 +320,14 @@ describe("editing a review", () => {
     await showEditing({ ...STORED_REVIEW, trailReview: undefined, reviewImages: undefined });
 
     expect(screen.getByTestId("review-text").props.value).toBeUndefined();
-    expect(screen.getByText("holding")).toBeTruthy();
+    expect(screen.getByText("holding")).toBeOnTheScreen();
   });
 
   it("deletes the review once the user confirms, and closes the form", async () => {
     await showEditing();
 
-    await fireEvent.press(screen.getByTestId("delete-own-review"));
-    await settle();
-    await fireEvent.press(screen.getByTestId("review-delete-dialog-confirm"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort recension" }));
+    await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
     expect(mockDelete).toHaveBeenCalledWith({ reviewIdentifier: "r1", trailIdentifier: TRAIL_ID });
     expect(onSuccess).toHaveBeenCalledTimes(1);
@@ -340,10 +336,8 @@ describe("editing a review", () => {
   it("keeps the review when the user cancels the delete", async () => {
     await showEditing();
 
-    await fireEvent.press(screen.getByTestId("delete-own-review"));
-    await settle();
-    await fireEvent.press(screen.getByTestId("review-delete-dialog-cancel"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort recension" }));
+    await user.press(screen.getByRole("button", { name: "Avbryt" }));
 
     expect(mockDelete).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
@@ -353,5 +347,5 @@ describe("editing a review", () => {
 it("offers no delete on a review that does not exist yet", async () => {
   await show();
 
-  expect(screen.queryByTestId("delete-own-review")).toBeNull();
+  expect(screen.queryByTestId("delete-own-review")).not.toBeOnTheScreen();
 });

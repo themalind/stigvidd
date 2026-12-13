@@ -50,9 +50,9 @@ it("keeps the text readable and the example quieter than it", async () => {
 it("leaves out what it is not given", async () => {
   await section({ text: undefined, example: undefined });
 
-  expect(screen.getByText("Namn")).toBeTruthy();
-  expect(screen.queryByText("Ett kort namn.")).toBeNull();
-  expect(screen.queryByText("T.ex. Runt Ballasjön")).toBeNull();
+  expect(screen.getByText("Namn")).toBeOnTheScreen();
+  expect(screen.queryByText("Ett kort namn.")).not.toBeOnTheScreen();
+  expect(screen.queryByText("T.ex. Runt Ballasjön")).not.toBeOnTheScreen();
 });
 
 it("is a card with the shared radius", async () => {
@@ -95,7 +95,7 @@ it("lists items behind their own icon", async () => {
 
   const check = screen.getByTestId("icon-check", { includeHiddenElements: true });
   expect(check.props.color).toBe("rgb(1, 2, 3)");
-  expect(screen.getByText("Bilder tagna i dagsljus")).toBeTruthy();
+  expect(screen.getByText("Bilder tagna i dagsljus")).toBeOnTheScreen();
 });
 
 it("sets body text a size up from the cards, in the quieter colour", async () => {

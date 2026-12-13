@@ -5,17 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deleteReview } from "@/api/reviews";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { useDeleteReview } from "@/hooks/review/useDeleteReview";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockDeleteReview = jest.fn();
+const mockDeleteReview = jest.mocked(deleteReview);
 
-jest.mock("@/api/reviews", () => ({
-  deleteReview: (...args: unknown[]) => mockDeleteReview(...args),
-}));
+jest.mock("@/api/reviews");
 
 const TRAIL = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
 const REVIEW = "b7e1a3d2-8c44-4a1f-9f21-5c6d7e8f9a01";
@@ -42,14 +40,13 @@ async function render() {
     ...rendered,
     run: async () => {
       await act(() => hook.mutate({ reviewIdentifier: REVIEW, trailIdentifier: TRAIL }));
-      await flushUntil(() => hook.isError || hook.isSuccess);
+      await waitFor(() => expect(hook.isError || hook.isSuccess).toBeTruthy());
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockDeleteReview.mockResolvedValue(undefined);
 });
 

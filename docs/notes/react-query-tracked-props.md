@@ -31,7 +31,7 @@ Two things make this read as something else entirely.
 **Reading nothing is safe; reading one field is not.** The guard above is
 `!notifyOnChangePropsValue && !trackedProps.size` — an observer that has tracked *nothing* is
 notified about *everything*. So a bare `function Probe() { result = useThing(); return null; }`
-works. Add a `flushUntil(() => result.isSuccess)` helper and it stops working, because
+works. Add a `waitFor(() => expect(result.isSuccess).toBe(true))` and it stops working, because
 `isSuccess` is now the only tracked field and a data-only change no longer notifies. The
 probe got **more** fragile by being waited on more carefully.
 

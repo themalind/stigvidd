@@ -7,7 +7,7 @@
 
 import Map, { MAP_FADE_MS, MAP_REVEAL_FALLBACK_MS } from "@/components/map/map";
 import { SCREEN_PADDING } from "@/constants/constants";
-import { act, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Animated, StyleSheet } from "react-native";
 
 function map() {
@@ -59,11 +59,6 @@ describe("loading cover", () => {
     timing = jest.spyOn(Animated, "timing");
   });
 
-  afterEach(() => {
-    timing.mockRestore();
-    jest.useRealTimers();
-  });
-
   async function advance(ms: number) {
     await act(async () => {
       jest.advanceTimersByTime(ms);
@@ -79,10 +74,8 @@ describe("loading cover", () => {
     expect(StyleSheet.flatten(screen.getByTestId("map-loading-cover").props.style).opacity).toBe(1);
     expect(fadeOuts()).toHaveLength(0);
 
-    await act(async () => {
-      map().props.onDidFinishRenderingMapFully();
-      map().props.onDidFinishRenderingMapFully();
-    });
+    await fireEvent(map(), "didFinishRenderingMapFully");
+    await fireEvent(map(), "didFinishRenderingMapFully");
     await advance(MAP_REVEAL_FALLBACK_MS);
 
     expect(fadeOuts()).toHaveLength(1);
@@ -92,9 +85,7 @@ describe("loading cover", () => {
   it("shows the map when it fails to load", async () => {
     await render(<Map />);
 
-    await act(async () => {
-      map().props.onDidFailLoadingMap();
-    });
+    await fireEvent(map(), "didFailLoadingMap");
 
     expect(fadeOuts()).toHaveLength(1);
   });
@@ -113,9 +104,7 @@ describe("loading cover", () => {
     const onRendered = jest.fn();
     await render(<Map onDidFinishRenderingMapFully={onRendered} />);
 
-    await act(async () => {
-      map().props.onDidFinishRenderingMapFully("rendered");
-    });
+    await fireEvent(map(), "didFinishRenderingMapFully", "rendered");
 
     expect(fadeOuts()).toHaveLength(1);
     expect(onRendered).toHaveBeenCalledWith("rendered");
@@ -125,9 +114,7 @@ describe("loading cover", () => {
     const onFailed = jest.fn();
     await render(<Map onDidFailLoadingMap={onFailed} />);
 
-    await act(async () => {
-      map().props.onDidFailLoadingMap("failed");
-    });
+    await fireEvent(map(), "didFailLoadingMap", "failed");
 
     expect(fadeOuts()).toHaveLength(1);
     expect(onFailed).toHaveBeenCalledWith("failed");
@@ -136,15 +123,11 @@ describe("loading cover", () => {
   it("waits for a render after the content arrives, so the camera's jump to it stays behind the cover", async () => {
     const { rerender } = await render(<Map contentReady={false} />);
 
-    await act(async () => {
-      map().props.onDidFinishRenderingMapFully();
-    });
+    await fireEvent(map(), "didFinishRenderingMapFully");
     expect(fadeOuts()).toHaveLength(0);
 
     await rerender(<Map contentReady />);
-    await act(async () => {
-      map().props.onDidFinishRenderingMapFully();
-    });
+    await fireEvent(map(), "didFinishRenderingMapFully");
 
     expect(fadeOuts()).toHaveLength(1);
   });
@@ -159,24 +142,22 @@ describe("loading cover", () => {
 
   it("shows a spinner while covered and removes it once the map has rendered", async () => {
     await render(<Map />);
-    expect(screen.getByTestId("map-loading-spinner")).toBeTruthy();
+    expect(screen.getByTestId("map-loading-spinner")).toBeOnTheScreen();
 
-    await act(async () => {
-      map().props.onDidFinishRenderingMapFully();
-    });
+    await fireEvent(map(), "didFinishRenderingMapFully");
 
-    expect(screen.queryByTestId("map-loading-spinner")).toBeNull();
+    expect(screen.queryByTestId("map-loading-spinner")).not.toBeOnTheScreen();
   });
 
   it("keeps the spinner while the content is still loading after the fallback reveal", async () => {
     const { rerender } = await render(<Map contentReady={false} />);
 
     await advance(MAP_REVEAL_FALLBACK_MS);
-    expect(screen.getByTestId("map-loading-spinner")).toBeTruthy();
+    expect(screen.getByTestId("map-loading-spinner")).toBeOnTheScreen();
 
     await rerender(<Map contentReady />);
 
-    expect(screen.queryByTestId("map-loading-spinner")).toBeNull();
+    expect(screen.queryByTestId("map-loading-spinner")).not.toBeOnTheScreen();
   });
 
   it("lets touches through to the map", async () => {

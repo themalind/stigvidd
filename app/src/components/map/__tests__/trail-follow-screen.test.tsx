@@ -5,21 +5,20 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trailObstacle } from "@/test/fixtures/trail";
+import { getTrailObstaclesByTrailIdentifier } from "@/api/trail-obstacles";
+import { getCoordinatesByTrailIdentifier } from "@/api/trails";
+import { drainTimers } from "@/test/flush";
 import TrailFollowScreen from "@/components/map/trail-follow-screen";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act, screen } from "@testing-library/react-native";
+import { act, screen, waitFor } from "@testing-library/react-native";
 
-const mockGetCoordinates = jest.fn();
-const mockGetObstacles = jest.fn();
+const mockGetCoordinates = jest.mocked(getCoordinatesByTrailIdentifier);
+const mockGetObstacles = jest.mocked(getTrailObstaclesByTrailIdentifier);
 
-jest.mock("@/api/trails", () => ({
-  getCoordinatesByTrailIdentifier: (...args: unknown[]) => mockGetCoordinates(...args),
-}));
+jest.mock("@/api/trails");
 
-jest.mock("@/api/trail-obstacles", () => ({
-  getTrailObstaclesByTrailIdentifier: (...args: unknown[]) => mockGetObstacles(...args),
-}));
+jest.mock("@/api/trail-obstacles");
 
 jest.mock("@/hooks/trail/useTrailCard", () => ({
   useTrailCard: () => ({ card: { name: "Kvarnstigen" }, isLoading: false }),
@@ -67,7 +66,6 @@ function view() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockGetObstacles.mockResolvedValue([]);
 });
 
@@ -75,7 +73,7 @@ it("says the map data could not be loaded when the route request fails", async (
   mockGetCoordinates.mockRejectedValue(new Error("nätverket"));
 
   await renderWithProviders(<TrailFollowScreen />);
-  await flushUntil(() => view().startsWith("0|idle"));
+  await waitFor(() => expect(view().startsWith("0|idle")).toBeTruthy());
 
   expect(view()).toBe("0|idle|Kunde inte ladda kartdata");
 });
@@ -84,7 +82,7 @@ it("says the map data could not be loaded when the route has nothing to draw", a
   mockGetCoordinates.mockResolvedValue({ coordinates: "[]" });
 
   await renderWithProviders(<TrailFollowScreen />);
-  await flushUntil(() => view().startsWith("0|idle"));
+  await waitFor(() => expect(view().startsWith("0|idle")).toBeTruthy());
 
   expect(view()).toBe("0|idle|Kunde inte ladda kartdata");
 });
@@ -98,7 +96,7 @@ it("draws the route without a message when it loads", async () => {
   });
 
   await renderWithProviders(<TrailFollowScreen />);
-  await flushUntil(() => view().includes("idle"));
+  await waitFor(() => expect(view().includes("idle")).toBeTruthy());
 
   expect(view()).toBe("2|idle|");
 });
@@ -111,13 +109,13 @@ it("keeps the route without a message when a later refetch fails", async () => {
     ]),
   });
   const { queryClient } = await renderWithProviders(<TrailFollowScreen />);
-  await flushUntil(() => view() === "2|idle|");
+  await waitFor(() => expect(view()).toBe("2|idle|"));
   mockGetCoordinates.mockRejectedValue(new TypeError("Network request failed"));
   await act(async () => {
     await queryClient.refetchQueries();
   });
   // Gives an error screen every tick it would need to replace the content. keep-comment: react-query notifies on a timer
-  await flushUntil(() => view().endsWith("kartdata"));
+  await drainTimers();
 
   expect(view()).toBe("2|idle|");
 });
@@ -128,10 +126,10 @@ function shownObstacles() {
 
 it("hands this trail's obstacles to the map", async () => {
   mockGetCoordinates.mockResolvedValue({ coordinates: "[]" });
-  mockGetObstacles.mockResolvedValue([{ identifier: "o1" }, { identifier: "o2" }]);
+  mockGetObstacles.mockResolvedValue([trailObstacle({ identifier: "o1" }), trailObstacle({ identifier: "o2" })]);
 
   await renderWithProviders(<TrailFollowScreen />);
-  await flushUntil(() => shownObstacles().endsWith("o1,o2"));
+  await waitFor(() => expect(shownObstacles().endsWith("o1,o2")).toBeTruthy());
 
   expect(mockGetObstacles).toHaveBeenCalledWith("trail-1");
   expect(shownObstacles()).toBe("trail-1:o1,o2");
@@ -147,7 +145,7 @@ it("draws the route while the obstacles are still loading", async () => {
   mockGetObstacles.mockReturnValue(new Promise(() => {}));
 
   await renderWithProviders(<TrailFollowScreen />);
-  await flushUntil(() => view() === "2|idle|");
+  await waitFor(() => expect(view()).toBe("2|idle|"));
 
   expect(shownObstacles()).toBe("trail-1:");
 });

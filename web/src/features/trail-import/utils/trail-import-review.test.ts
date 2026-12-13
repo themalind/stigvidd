@@ -217,7 +217,7 @@ describe("collectAllMatching", () => {
 
     const outcome = await collectAllMatching(fetchPage, 2);
 
-    expect(outcome).not.toHaveProperty("checked");
+    expect("checked" in outcome).toBe(false);
   });
 
   it("completes on the last allowed page rather than calling that giving up", async () => {

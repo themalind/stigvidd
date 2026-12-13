@@ -5,28 +5,28 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trail, trailObstacle } from "@/test/fixtures/trail";
+import { getTrailObstaclesByTrailIdentifier } from "@/api/trail-obstacles";
+import { getCoordinatesByTrailIdentifier, getTrailByIdentifier } from "@/api/trails";
 import TrailDetailsScreen from "@/components/trail/trail-details-screen";
-import { Trail } from "@/data/types";
-import { flushUntil, flushUntilGone, settle } from "@/test/flush";
+import { TrailObstacle } from "@/data/types";
+import { drainTimers, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { defined } from "@/test/defined";
-import { act, fireEvent, screen, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { ScrollView } from "react-native";
 
-const mockGetTrail = jest.fn();
-const mockGetObstacles = jest.fn();
-const mockGetCoordinates = jest.fn();
+const user = userEvent.setup();
+
+const mockGetTrail = jest.mocked(getTrailByIdentifier);
+const mockGetObstacles = jest.mocked(getTrailObstaclesByTrailIdentifier);
+const mockGetCoordinates = jest.mocked(getCoordinatesByTrailIdentifier);
 const mockNavigate = jest.fn();
 
-jest.mock("@/api/trails", () => ({
-  getTrailByIdentifier: (...args: unknown[]) => mockGetTrail(...args),
-  getCoordinatesByTrailIdentifier: (...args: unknown[]) => mockGetCoordinates(...args),
-}));
+jest.mock("@/api/trails");
 
-jest.mock("@/api/trail-obstacles", () => ({
-  getTrailObstaclesByTrailIdentifier: (...args: unknown[]) => mockGetObstacles(...args),
-}));
+jest.mock("@/api/trail-obstacles");
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ identifier: "trail-1" }),
@@ -66,19 +66,6 @@ jest.mock("@/components/review/trail-reviews-container", () => {
   };
 });
 
-function trail(overrides: Partial<Trail> = {}): Trail {
-  return {
-    identifier: "trail-1",
-    name: "Kvarnstigen",
-    trailLength: 4.2,
-    city: "Borås",
-    classification: 2,
-    description: "En stig längs ån.",
-    trailImagesResponse: [],
-    ...overrides,
-  } as Trail;
-}
-
 const COORDINATES = JSON.stringify([
   { latitude: 57.72, longitude: 12.94 },
   { latitude: 57.73, longitude: 12.95 },
@@ -88,23 +75,14 @@ async function show() {
   const rendered = await renderWithProviders(
     <TrailDetailsScreen followRoute="/(tabs)/(map)/follow/[identifier]" guideRoute="/(tabs)/(map)/guide" />,
   );
-  await flushUntil(() => screen.queryByText("Kvarnstigen"));
+  await screen.findByText("Kvarnstigen");
   return rendered;
 }
 
-// keep-comment: guardedNavigate keeps the last navigation in module state, so the clock must keep rising across tests
-let clock = 6_000_000;
-
 beforeEach(() => {
-  jest.clearAllMocks();
   mockGetTrail.mockResolvedValue(trail());
   mockGetObstacles.mockResolvedValue([]);
   mockGetCoordinates.mockResolvedValue({ coordinates: COORDINATES });
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("waits for the trail before drawing anything else", async () => {
@@ -113,8 +91,8 @@ it("waits for the trail before drawing anything else", async () => {
     <TrailDetailsScreen followRoute="/(tabs)/(map)/follow/[identifier]" guideRoute="/(tabs)/(map)/guide" />,
   );
 
-  expect(screen.queryByText("Kvarnstigen")).toBeNull();
-  expect(screen.queryByTestId("back-to-top")).toBeNull();
+  expect(screen.queryByText("Kvarnstigen")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
 });
 
 it("offers a retry instead of a half-empty page when the trail cannot be fetched", async () => {
@@ -122,44 +100,43 @@ it("offers a retry instead of a half-empty page when the trail cannot be fetched
   await renderWithProviders(
     <TrailDetailsScreen followRoute="/(tabs)/(map)/follow/[identifier]" guideRoute="/(tabs)/(map)/guide" />,
   );
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
-  expect(screen.queryByText("Kvarnstigen")).toBeNull();
+  expect(screen.queryByText("Kvarnstigen")).not.toBeOnTheScreen();
   const retry = screen.getByText("Försök igen");
   expect(retry).toBeTruthy();
 
   mockGetTrail.mockResolvedValue(trail());
-  await fireEvent.press(retry);
-  await flushUntil(() => screen.queryByText("Kvarnstigen"));
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
+  await user.press(retry);
+  expect(await screen.findByText("Kvarnstigen")).toBeOnTheScreen();
 });
 
 it("uses the shared header, with the trail as title and its city below", async () => {
   await show();
 
   expect(screen.getByTestId("trail-details-header")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
-  expect(within(screen.getByTestId("trail-details-header-bar")).getByTestId("back-button")).toBeTruthy();
-  expect(screen.getByRole("header", { name: "Kvarnstigen" })).toBeTruthy();
-  expect(within(screen.getByTestId("trail-details-header-subtitle")).getByText("Borås")).toBeTruthy();
+  expect(within(screen.getByTestId("trail-details-header-bar")).getByTestId("back-button")).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Kvarnstigen" })).toBeOnTheScreen();
+  expect(within(screen.getByTestId("trail-details-header-subtitle")).getByText("Borås")).toBeOnTheScreen();
 });
 
 it.each(["", "   "])("leaves the city line out when the trail has no city (%j)", async (city) => {
   mockGetTrail.mockResolvedValue(trail({ city }));
   await show();
 
-  expect(screen.queryByTestId("trail-details-header-subtitle")).toBeNull();
+  expect(screen.queryByTestId("trail-details-header-subtitle")).not.toBeOnTheScreen();
 });
 
 it("shows the trail once it arrives", async () => {
   await show();
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
 });
 
 it("offers a way back to the top once the page has been scrolled down", async () => {
   const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
   await show();
-  expect(screen.queryByTestId("back-to-top")).toBeNull();
+  expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
 
   await fireEvent.scroll(screen.getByTestId("trail-details-scroll"), {
     nativeEvent: {
@@ -168,7 +145,7 @@ it("offers a way back to the top once the page has been scrolled down", async ()
       layoutMeasurement: { height: 800, width: 390 },
     },
   });
-  await fireEvent.press(screen.getByTestId("back-to-top"));
+  await user.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
 
   expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
 });
@@ -198,15 +175,15 @@ it("holds a skeleton where the map goes until the route is in", async () => {
   await show();
   await settle();
 
-  expect(screen.getByText("Laddar karta...")).toBeTruthy();
-  expect(screen.queryByText("trail-map")).toBeNull();
+  expect(screen.getByText("Laddar karta...")).toBeOnTheScreen();
+  expect(screen.queryByText("trail-map")).not.toBeOnTheScreen();
 });
 
 it("draws the map once the route is in, and opens the follow view in this stack", async () => {
   await show();
-  await flushUntil(() => screen.queryByText("trail-map"));
+  await screen.findByText("trail-map");
 
-  await fireEvent.press(screen.getByText("trail-map"));
+  await user.press(screen.getByText("trail-map"));
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(map)/follow/[identifier]",
@@ -226,70 +203,60 @@ it("opens the nature guide in this stack", async () => {
 // The warning is the only sign a trail is blocked, and it stays away when nothing is reported.
 it("warns about obstacles only when there are some, and opens them", async () => {
   const { unmount } = await show();
-  expect(screen.queryByText(/hinder/i)).toBeNull();
+  expect(screen.queryByText(/hinder/i)).not.toBeOnTheScreen();
   await unmount();
 
-  mockGetObstacles.mockResolvedValue([{ identifier: "o1", issueType: "FallenTree", description: "Träd över stigen" }]);
+  mockGetObstacles.mockResolvedValue([trailObstacle()]);
   await show();
-  await flushUntil(() => screen.queryByText(/hinder/i));
-
-  expect(screen.getByText(/hinder/i)).toBeTruthy();
+  expect(await screen.findByText(/hinder/i)).toBeOnTheScreen();
 });
 
 it("explains the solved count once, above the obstacle list, not on every obstacle", async () => {
-  mockGetObstacles.mockResolvedValue([
-    { identifier: "o1", issueType: "Mud", description: "Lerigt vid bron", createdAt: "2026-11-14T10:00:00Z" },
-  ]);
+  mockGetObstacles.mockResolvedValue([trailObstacle()]);
   await show();
-  await flushUntil(() => screen.queryByText("Hinder rapporterade längs promenaden!"));
+  await screen.findByText("Hinder rapporterade längs promenaden!");
 
-  await fireEvent.press(screen.getByText("Hinder rapporterade längs promenaden!"));
+  await user.press(screen.getByText("Hinder rapporterade längs promenaden!"));
 
-  expect(screen.getByText(/3 bekräftelser eller 30 dagar/)).toBeTruthy();
-  expect(screen.getByText("Inte kvar?")).toBeTruthy();
-  expect(screen.queryByLabelText("Är hindret inte kvar?")).toBeNull();
+  expect(screen.getByText(/3 bekräftelser eller 30 dagar/)).toBeOnTheScreen();
+  expect(screen.getByText("Inte kvar?")).toBeOnTheScreen();
+  expect(screen.queryByLabelText("Är hindret inte kvar?")).not.toBeOnTheScreen();
 });
 
 // keep-comment: deleting the last obstacle, or its third solved vote, refetches an empty list under the open modal
 it("closes the obstacle list once its last obstacle is gone, and keeps it closed when another is reported", async () => {
   const banner = "Hinder rapporterade längs promenaden!";
-  const obstacle = (identifier: string) => ({
-    identifier,
-    issueType: "Mud",
-    description: "Lerigt vid bron",
-    createdAt: "2026-11-14T10:00:00Z",
-  });
-  mockGetObstacles.mockResolvedValue([obstacle("o1")]);
+  mockGetObstacles.mockResolvedValue([trailObstacle({ identifier: "o1" })]);
   const { queryClient } = await show();
-  const refetchObstacles = async (obstacles: unknown[]) => {
+  const refetchObstacles = async (obstacles: TrailObstacle[]) => {
     mockGetObstacles.mockResolvedValue(obstacles);
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: ["obstacles"] });
     });
   };
-  await flushUntil(() => screen.queryByText(banner));
-  await fireEvent.press(screen.getByText(banner));
-  expect(screen.getByText("Rapporterade hinder")).toBeTruthy();
+  await screen.findByText(banner);
+  await user.press(screen.getByText(banner));
+  expect(screen.getByText("Rapporterade hinder")).toBeOnTheScreen();
 
   await refetchObstacles([]);
-  await flushUntilGone(() => screen.queryByText("Rapporterade hinder"));
-  expect(screen.queryByText(banner)).toBeNull();
+  await waitFor(() => expect(screen.queryByText("Rapporterade hinder")).not.toBeOnTheScreen());
+  expect(screen.queryByText(banner)).not.toBeOnTheScreen();
 
-  await refetchObstacles([obstacle("o2")]);
-  await flushUntil(() => screen.queryByText(banner));
-  expect(screen.queryByText("Rapporterade hinder")).toBeNull();
+  await refetchObstacles([trailObstacle({ identifier: "o2" })]);
+  await screen.findByText(banner);
+  expect(screen.queryByText("Rapporterade hinder")).not.toBeOnTheScreen();
 });
 
 // The rating row follows what the reviews container reports, so it waits for something to count.
 it("shows the rating row only once reviews have been counted", async () => {
   await show();
-  expect(screen.queryByText("Läs recensioner")).toBeNull();
+  expect(screen.queryByText("Läs recensioner")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("reviews-loaded"));
+  await user.press(screen.getByText("reviews-loaded"));
 
-  expect(screen.getByText("Läs recensioner")).toBeTruthy();
-  // The count is a sibling string inside the same Text as the label.
-  expect(screen.getByText(/(3)/)).toBeTruthy();
+  expect(screen.getByText("Läs recensioner")).toBeOnTheScreen();
+  // The count is a sibling string inside the same Text as the label. keep-comment: why a regex
+  expect(screen.getByText(/(3)/)).toBeOnTheScreen();
 });
 
 it("keeps the trail on screen when a later refetch fails", async () => {
@@ -299,8 +266,8 @@ it("keeps the trail on screen when a later refetch fails", async () => {
     await queryClient.refetchQueries();
   });
   // Gives an error screen every tick it would need to replace the content. keep-comment: react-query notifies on a timer
-  await flushUntil(() => screen.queryByText("Försök igen") ?? screen.queryByText("Något gick fel"));
+  await drainTimers();
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.queryByText("Försök igen")).toBeNull();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
 });

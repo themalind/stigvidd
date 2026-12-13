@@ -5,9 +5,12 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { savedTrail } from "@/test/fixtures/trail";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import WishlistScreen from "@/app/(tabs)/(profile-stack)/user/wishlist";
+
+const user = userEvent.setup();
 
 let mockWishlistQuery: {
   data?: unknown[];
@@ -16,29 +19,37 @@ let mockWishlistQuery: {
   error?: unknown;
   refetch?: () => void;
 };
+const mockRemove = jest.fn();
 
 jest.mock("@/atoms/user-atoms", () => {
   const { atom } = jest.requireActual("jotai");
   return {
     userWishlistAtom: atom(() => mockWishlistQuery),
-    removeFromWishlistAtom: atom(() => ({ mutate: jest.fn() })),
+    removeFromWishlistAtom: atom(() => ({ mutate: mockRemove })),
   };
 });
 
 jest.mock("@/components/auth/auth-provider", () => ({ useAuth: () => ({ isAuthenticated: true, logout: jest.fn() }) }));
 
-jest.mock("@/components/user/user-trail-collection", () => {
-  const { Text } = jest.requireActual("react-native");
-  const ReactActual = jest.requireActual("react");
-  return {
-    __esModule: true,
-    default: ({ trails }: { trails: unknown[] }) =>
-      ReactActual.createElement(Text, { testID: "collection" }, String(trails.length)),
-  };
-});
+jest.mock("@/hooks/location/useUserLocation", () => ({ useRealUserLocation: () => null }));
 
 beforeEach(() => {
-  mockWishlistQuery = { data: [], isLoading: false, isError: false };
+  mockWishlistQuery = { data: [savedTrail()], isLoading: false, isError: false };
+});
+
+it("shows the wishlist under its own title", async () => {
+  await renderWithProviders(<WishlistScreen />);
+
+  expect(screen.getByText("Vill gå")).toBeOnTheScreen();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+});
+
+it("removes a trail from the wishlist, not from another list", async () => {
+  await renderWithProviders(<WishlistScreen />);
+
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
+
+  expect(mockRemove).toHaveBeenCalledWith("trail-1");
 });
 
 it("lets the user retry loading the wishlist after a failure", async () => {
@@ -46,16 +57,16 @@ it("lets the user retry loading the wishlist after a failure", async () => {
   mockWishlistQuery = { isLoading: false, isError: true, error: new Error("nätverket"), refetch };
   await renderWithProviders(<WishlistScreen />);
 
-  await fireEvent.press(screen.getByText("Försök igen"));
+  await user.press(screen.getByText("Försök igen"));
 
   expect(refetch).toHaveBeenCalledTimes(1);
-  expect(screen.queryByTestId("collection")).toBeNull();
+  expect(screen.queryByText("Vill gå")).not.toBeOnTheScreen();
 });
 
 it("keeps the wishlist on screen when a later refetch fails", async () => {
-  mockWishlistQuery = { data: [{}, {}], isLoading: false, isError: true, error: new Error("nätverket") };
+  mockWishlistQuery = { data: [savedTrail()], isLoading: false, isError: true, error: new Error("nätverket") };
   await renderWithProviders(<WishlistScreen />);
 
-  expect(screen.getByTestId("collection")).toHaveTextContent("2");
-  expect(screen.queryByText("Försök igen")).toBeNull();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
 });

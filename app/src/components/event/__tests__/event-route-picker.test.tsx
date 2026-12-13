@@ -5,20 +5,23 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trailShortInfo } from "@/test/fixtures/trail";
+import { hike as baseHike } from "@/test/fixtures/hike";
+import { getAllHikesByUserId } from "@/api/hikes";
+import { getAllTrails } from "@/api/trails";
 import EventRoutePicker from "@/components/event/event-route-picker";
 import { lengthOfPath } from "@/components/map/route-trimmer";
 import { Hike } from "@/data/types";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
-const mockGetAllTrails = jest.fn();
-const mockGetHikes = jest.fn();
+const user = userEvent.setup();
 
-jest.mock("@/api/trails", () => ({ getAllTrails: () => mockGetAllTrails() }));
-jest.mock("@/api/hikes", () => ({
-  getAllHikesByUserId: (...args: unknown[]) => mockGetHikes(...args),
-}));
+const mockGetAllTrails = jest.mocked(getAllTrails);
+const mockGetHikes = jest.mocked(getAllHikesByUserId);
+
+jest.mock("@/api/trails");
+jest.mock("@/api/hikes");
 
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: true, logout: jest.fn() }),
@@ -30,8 +33,22 @@ jest.mock("@/atoms/user-atoms", () => {
 });
 
 const TRAILS = [
-  { identifier: "t1", name: "Rya åsar", trailLength: 4.5, city: "Borås", accessibility: false, classification: 1 },
-  { identifier: "t2", name: "Kypesjön runt", trailLength: 7, city: "Borås", accessibility: false, classification: 2 },
+  trailShortInfo({
+    identifier: "t1",
+    name: "Rya åsar",
+    trailLength: 4.5,
+    city: "Borås",
+    accessibility: false,
+    classification: 1,
+  }),
+  trailShortInfo({
+    identifier: "t2",
+    name: "Kypesjön runt",
+    trailLength: 7,
+    city: "Borås",
+    accessibility: false,
+    classification: 2,
+  }),
 ];
 
 const PATH = [
@@ -40,8 +57,8 @@ const PATH = [
   { latitude: 57.722, longitude: 12.942 },
 ];
 
-function hike(overrides: Partial<Hike> = {}): Hike {
-  return {
+function hike(overrides: Partial<Hike> = {}) {
+  return baseHike({
     identifier: "h1",
     name: "Kvällspromenad",
     hikeLength: 2.1,
@@ -51,7 +68,7 @@ function hike(overrides: Partial<Hike> = {}): Hike {
     createdAt: "2026-10-01T10:00:00Z",
     images: [],
     ...overrides,
-  };
+  });
 }
 
 const onPick = jest.fn();
@@ -63,11 +80,10 @@ async function show() {
 
 async function showHikes() {
   await show();
-  await fireEvent.press(screen.getByTestId("event-route-source-hike"));
+  await user.press(screen.getByRole("tab", { name: "Mina hikes" }));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockGetAllTrails.mockResolvedValue(TRAILS);
   mockGetHikes.mockResolvedValue([]);
 });
@@ -75,42 +91,36 @@ beforeEach(() => {
 describe("trails", () => {
   it("picks a trail with its length in metres", async () => {
     await show();
-    await flushUntil(() => screen.queryByTestId("event-route-trail-t1") !== null);
+    await screen.findByTestId("event-route-trail-t1");
 
-    await fireEvent.press(screen.getByTestId("event-route-trail-t1"));
+    await user.press(screen.getByRole("button", { name: "Rya åsar Borås · 4,5 km" }));
 
     expect(onPick).toHaveBeenCalledWith({ kind: "trail", identifier: "t1", name: "Rya åsar", lengthMeters: 4500 });
   });
 
   it("narrows the list to what is searched for", async () => {
     await show();
-    await flushUntil(() => screen.queryByTestId("event-route-trail-t2") !== null);
+    await screen.findByTestId("event-route-trail-t2");
 
-    await fireEvent.changeText(screen.getByTestId("event-route-search"), "Kype");
-    await flushUntil(() => screen.queryByTestId("event-route-trail-t1") === null);
-
-    expect(screen.queryByTestId("event-route-trail-t1")).toBeNull();
-    expect(screen.queryByTestId("event-route-trail-t2")).not.toBeNull();
+    await user.type(screen.getByLabelText("Sök led"), "Kype");
+    await waitFor(() => expect(screen.queryByTestId("event-route-trail-t1")).not.toBeOnTheScreen());
+    expect(screen.getByTestId("event-route-trail-t2")).toBeOnTheScreen();
   });
 
   it("says so when no trail matches", async () => {
     await show();
-    await flushUntil(() => screen.queryByTestId("event-route-trail-t1") !== null);
+    await screen.findByTestId("event-route-trail-t1");
 
-    await fireEvent.changeText(screen.getByTestId("event-route-search"), "finns inte");
+    await user.type(screen.getByLabelText("Sök led"), "finns inte");
 
-    await flushUntil(() => screen.queryByText("Inga leder matchar.") !== null);
-
-    expect(screen.queryByText("Inga leder matchar.")).not.toBeNull();
+    expect(await screen.findByText("Inga leder matchar.")).toBeOnTheScreen();
   });
 
   it("says the trails could not be fetched", async () => {
     mockGetAllTrails.mockRejectedValue(new Error("offline"));
     await show();
 
-    await flushUntil(() => screen.queryByText("Kunde inte hämta lederna.") !== null);
-
-    expect(screen.queryByText("Kunde inte hämta lederna.")).not.toBeNull();
+    expect(await screen.findByText("Kunde inte hämta lederna.")).toBeOnTheScreen();
   });
 });
 
@@ -118,40 +128,36 @@ describe("own hikes", () => {
   it("lists only hikes that have a route", async () => {
     mockGetHikes.mockResolvedValue([hike(), hike({ identifier: "h2", name: "Utan rutt", coordinates: undefined })]);
     await showHikes();
-    await flushUntil(() => screen.queryByTestId("event-route-hike-h1") !== null);
+    await screen.findByTestId("event-route-hike-h1");
 
     expect(mockGetHikes).toHaveBeenCalledWith("me");
-    expect(screen.queryByTestId("event-route-hike-h1")).not.toBeNull();
-    expect(screen.queryByTestId("event-route-hike-h2")).toBeNull();
+    expect(screen.getByTestId("event-route-hike-h1")).toBeOnTheScreen();
+    expect(screen.queryByTestId("event-route-hike-h2")).not.toBeOnTheScreen();
   });
 
   it("says so when there is no hike with a route", async () => {
     mockGetHikes.mockResolvedValue([hike({ coordinates: undefined })]);
     await showHikes();
 
-    await flushUntil(() => screen.queryByText("Du har inga sparade hikes med en rutt.") !== null);
-
-    expect(screen.queryByText("Du har inga sparade hikes med en rutt.")).not.toBeNull();
+    expect(await screen.findByText("Du har inga sparade hikes med en rutt.")).toBeOnTheScreen();
   });
 
   it("says the hikes could not be fetched", async () => {
     mockGetHikes.mockRejectedValue(new Error("offline"));
     await showHikes();
 
-    await flushUntil(() => screen.queryByText("Kunde inte hämta dina hikes.") !== null);
-
-    expect(screen.queryByText("Kunde inte hämta dina hikes.")).not.toBeNull();
+    expect(await screen.findByText("Kunde inte hämta dina hikes.")).toBeOnTheScreen();
   });
 
   it("trims a hike before it is used, and uses the whole route by default", async () => {
     mockGetHikes.mockResolvedValue([hike()]);
     await showHikes();
-    await flushUntil(() => screen.queryByTestId("event-route-hike-h1") !== null);
+    await screen.findByTestId("event-route-hike-h1");
 
-    await fireEvent.press(screen.getByTestId("event-route-hike-h1"));
+    await user.press(screen.getByRole("button", { name: "Kvällspromenad 2,1 km" }));
     expect(onPick).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByTestId("event-trim-use"));
+    await user.press(screen.getByRole("button", { name: "Använd rutten" }));
 
     expect(onPick).toHaveBeenCalledWith({
       kind: "hike",
@@ -166,13 +172,12 @@ describe("own hikes", () => {
   it("goes back from trimming to the list", async () => {
     mockGetHikes.mockResolvedValue([hike()]);
     await showHikes();
-    await flushUntil(() => screen.queryByTestId("event-route-hike-h1") !== null);
-    await fireEvent.press(screen.getByTestId("event-route-hike-h1"));
+    await screen.findByTestId("event-route-hike-h1");
+    await user.press(screen.getByRole("button", { name: "Kvällspromenad 2,1 km" }));
 
-    await fireEvent.press(screen.getByText("Gå tillbaka"));
+    await user.press(screen.getByText("Gå tillbaka"));
 
-    await flushUntil(() => screen.queryByTestId("event-route-hike-h1") !== null);
-    expect(screen.queryByTestId("event-route-hike-h1")).not.toBeNull();
-    expect(screen.queryByTestId("event-trim-use")).toBeNull();
+    expect(await screen.findByTestId("event-route-hike-h1")).toBeOnTheScreen();
+    expect(screen.queryByTestId("event-trim-use")).not.toBeOnTheScreen();
   });
 });

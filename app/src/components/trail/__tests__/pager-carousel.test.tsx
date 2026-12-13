@@ -11,12 +11,13 @@ import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
 import { TrailOverview } from "@/data/types";
 import { getAllByType } from "@/test/composites";
-import { settle } from "@/test/flush";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
 import { Image as ExpoImage } from "expo-image";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 
@@ -28,8 +29,6 @@ jest.mock("expo-router", () => ({
 const WINDOW_WIDTH = Dimensions.get("window").width;
 const PADDING = 24;
 const PAGE = WINDOW_WIDTH - PADDING;
-
-let clock = 3_000_000;
 
 function trail(overrides: Partial<TrailOverview> = {}): TrailOverview {
   return {
@@ -63,23 +62,13 @@ function dotColour(index: number) {
   return StyleSheet.flatten(screen.getByTestId(`carousel-dot-${index}`).props.style).backgroundColor;
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  // guardedNavigate debounces on module state for 500 ms across the whole file.
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
-});
-
 it("shows each trail with its length", async () => {
   await show();
 
-  expect(screen.getByText("Skogsleden")).toBeTruthy();
-  expect(screen.getByText("4.2 km")).toBeTruthy();
-  expect(screen.getByText("Sjöleden")).toBeTruthy();
-  expect(screen.getByText("7.5 km")).toBeTruthy();
+  expect(screen.getByText("Skogsleden")).toBeOnTheScreen();
+  expect(screen.getByText("4.2 km")).toBeOnTheScreen();
+  expect(screen.getByText("Sjöleden")).toBeOnTheScreen();
+  expect(screen.getByText("7.5 km")).toBeOnTheScreen();
 });
 
 // The dots are the only thing that says how many trails there are to swipe through.
@@ -95,7 +84,6 @@ it("follows a swipe with the dots", async () => {
   await show();
 
   await swipeTo(2);
-  await settle();
 
   expect(dotColour(2)).toBe(AppDefaultTheme.colors.primary);
   expect(dotColour(0)).toBe(AppDefaultTheme.colors.outlineVariant);
@@ -105,7 +93,7 @@ it("follows a swipe with the dots", async () => {
 it("hides the back arrow on the first page", async () => {
   await show();
 
-  expect(screen.queryByTestId("carousel-prev")).toBeNull();
+  expect(screen.queryByTestId("carousel-prev")).not.toBeOnTheScreen();
   expect(screen.getByTestId("carousel-next").props.accessibilityState).toMatchObject({ disabled: false });
 });
 
@@ -113,24 +101,22 @@ it("shows the back arrow once there is something to go back to", async () => {
   await show();
 
   await swipeTo(1);
-  await settle();
 
-  expect(screen.getByTestId("carousel-prev")).toBeTruthy();
+  expect(screen.getByTestId("carousel-prev")).toBeOnTheScreen();
 });
 
 it("offers no arrows at all for a single trail", async () => {
   await show([trail()]);
 
-  expect(screen.queryByTestId("carousel-next")).toBeNull();
-  expect(screen.queryByTestId("carousel-prev")).toBeNull();
+  expect(screen.queryByTestId("carousel-next")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("carousel-prev")).not.toBeOnTheScreen();
   expect(screen.getAllByTestId(/carousel-dot-/)).toHaveLength(1);
 });
 
 it("steps forward on the arrow", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("carousel-next"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Nästa" }));
 
   expect(dotColour(1)).toBe(AppDefaultTheme.colors.primary);
 });
@@ -138,10 +124,8 @@ it("steps forward on the arrow", async () => {
 it("steps back again", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("carousel-next"));
-  await settle();
-  await fireEvent.press(screen.getByTestId("carousel-prev"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Nästa" }));
+  await user.press(screen.getByRole("button", { name: "Föregående" }));
 
   expect(dotColour(0)).toBe(AppDefaultTheme.colors.primary);
 });
@@ -151,14 +135,12 @@ it("dims the forward arrow on the last page and stops there", async () => {
   await show();
 
   await swipeTo(2);
-  await settle();
 
   const next = screen.getByTestId("carousel-next");
   expect(next).toHaveStyle({ opacity: 0.4, backgroundColor: "rgba(0,0,0,0.15)" });
   // goTo clamps as well, and a screen reader is told the arrow is disabled rather than left to announce it.
   expect(next.props.accessibilityState).toMatchObject({ disabled: true });
-  await fireEvent.press(next);
-  await settle();
+  await user.press(next);
 
   expect(dotColour(2)).toBe(AppDefaultTheme.colors.primary);
 });
@@ -166,7 +148,7 @@ it("dims the forward arrow on the last page and stops there", async () => {
 it("opens the trail that was pressed", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("Sjöleden"));
+  await user.press(screen.getByText("Sjöleden"));
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(home)/trail/[identifier]",
@@ -179,7 +161,7 @@ it("leaves the press to its host when it was given one", async () => {
   const onItemPress = jest.fn();
   await show(THREE, onItemPress);
 
-  await fireEvent.press(screen.getByText("Skogsleden"));
+  await user.press(screen.getByText("Skogsleden"));
 
   expect(onItemPress).toHaveBeenCalledWith(expect.objectContaining({ identifier: "trail-1" }));
   expect(mockNavigate).not.toHaveBeenCalled();
@@ -213,12 +195,12 @@ it("labels a mock photograph, and leaves a real one alone", async () => {
     nativeEvent: { layout: { width: 300, height: 180 } },
   });
 
-  expect(screen.getByText("Exempelbild")).toBeTruthy();
+  expect(screen.getByText("Exempelbild")).toBeOnTheScreen();
 
   await screen.unmount();
   await show([trail({ trailImagesResponse: [{ identifier: "img-1", imageUrl: "https://stigvidd.se/riktig.jpg" }] })]);
 
-  expect(screen.queryByText("Exempelbild")).toBeNull();
+  expect(screen.queryByText("Exempelbild")).not.toBeOnTheScreen();
 });
 
 it("sizes each page to the window, and the picture to the page", async () => {

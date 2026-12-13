@@ -106,12 +106,19 @@ export default function ReviewSection({ reviews, onEditOwn }: ReviewProps) {
                   </Pressable>
                 )}
                 {!!review.userIdentifier && user?.identifier !== review.userIdentifier && (
-                  <Pressable testID="report-review-button" onPress={() => handleReportReview(review)}>
+                  <Pressable
+                    testID="report-review-button"
+                    accessibilityRole="button"
+                    accessibilityLabel={t("report.reviewAction")}
+                    onPress={() => handleReportReview(review)}
+                  >
                     <List.Icon color={theme.colors.outline} icon="alert-circle" />
                   </Pressable>
                 )}
                 {!!review.userIdentifier && user?.identifier === review.userIdentifier && (
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("review.deleteTitle")}
                     disabled={deleteMutation.isPending}
                     onPress={() => handleDelete(review.identifier, review.trailIdentifier)}
                   >

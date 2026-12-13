@@ -7,8 +7,10 @@
 
 import { ApiError } from "@/api/core/api-error";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import RegisterScreen from "@/app/(tabs)/(profile-stack)/register";
+
+const user = userEvent.setup();
 
 const mockRegister = jest.fn();
 const mockReplace = jest.fn();
@@ -23,24 +25,20 @@ jest.mock("expo-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 async function fillForm({
   nickName = "stigvandraren",
   email = "vandrare@example.com",
   password = "hemligt123",
   confirmPassword = "hemligt123",
 } = {}) {
-  await fireEvent.changeText(screen.getByTestId("register-nickname"), nickName);
-  await fireEvent.changeText(screen.getByTestId("register-email"), email);
-  await fireEvent.changeText(screen.getByTestId("register-password"), password);
-  await fireEvent.changeText(screen.getByTestId("register-confirm-password"), confirmPassword);
+  await user.type(screen.getByLabelText("Smeknamn"), nickName);
+  await user.type(screen.getByLabelText("Epost"), email);
+  await user.type(screen.getByLabelText("Lösenord"), password);
+  await user.type(screen.getByLabelText("Upprepa Lösenord"), confirmPassword);
 }
 
 async function submit() {
-  await fireEvent.press(screen.getByTestId("register-submit"));
+  await user.press(screen.getByRole("button", { name: "Skapa konto" }));
 }
 
 // Each assertion names the container: a message rendered under the wrong field is still on screen.
@@ -49,7 +47,7 @@ async function errorUnder(field: "nickname" | "email" | "password" | "confirm-pa
 }
 
 function noErrorUnder(field: "nickname" | "email" | "password" | "confirm-password") {
-  expect(screen.queryByTestId(`register-${field}-error`)).toBeNull();
+  expect(screen.queryByTestId(`register-${field}-error`)).not.toBeOnTheScreen();
 }
 
 describe("validation errors", () => {
@@ -58,7 +56,7 @@ describe("validation errors", () => {
 
     await submit();
 
-    expect(await errorUnder("nickname")).toHaveTextContent("Ange ett användarnamn");
+    await expect(errorUnder("nickname")).resolves.toHaveTextContent("Ange ett användarnamn");
     expect(screen.getByTestId("register-email-error")).toHaveTextContent("Du måste ange en e-post");
     expect(screen.getByTestId("register-password-error")).toHaveTextContent("Ange ett lösenord");
     expect(mockRegister).not.toHaveBeenCalled();
@@ -70,7 +68,7 @@ describe("validation errors", () => {
     await fillForm({ email: "vandrare@" });
     await submit();
 
-    expect(await errorUnder("email")).toHaveTextContent("Ange en giltig e-post");
+    await expect(errorUnder("email")).resolves.toHaveTextContent("Ange en giltig e-post");
     noErrorUnder("nickname");
     expect(mockRegister).not.toHaveBeenCalled();
   });
@@ -81,7 +79,7 @@ describe("validation errors", () => {
     await fillForm({ nickName: "B" });
     await submit();
 
-    expect(await errorUnder("nickname")).toHaveTextContent("Namn för kort. Minst 2 tecken");
+    await expect(errorUnder("nickname")).resolves.toHaveTextContent("Namn för kort. Minst 2 tecken");
     expect(mockRegister).not.toHaveBeenCalled();
   });
 
@@ -91,7 +89,7 @@ describe("validation errors", () => {
     await fillForm({ nickName: "stig vandraren!" });
     await submit();
 
-    expect(await errorUnder("nickname")).toHaveTextContent("Endast a–ö, 0–9, _ och - är tillåtna");
+    await expect(errorUnder("nickname")).resolves.toHaveTextContent("Endast a–ö, 0–9, _ och - är tillåtna");
     noErrorUnder("email");
   });
 
@@ -136,7 +134,7 @@ describe("validation errors", () => {
     await fillForm({ password: "hemligt123", confirmPassword: "hemligt124" });
     await submit();
 
-    expect(await errorUnder("confirm-password")).toHaveTextContent("Lösenorden matchar inte");
+    await expect(errorUnder("confirm-password")).resolves.toHaveTextContent("Lösenorden matchar inte");
     noErrorUnder("password");
   });
 
@@ -166,9 +164,9 @@ describe("conflicts reported by the backend", () => {
     await fillForm();
     await submit();
 
-    expect(await errorUnder("nickname")).toHaveTextContent("Smeknamnet upptaget!");
+    await expect(errorUnder("nickname")).resolves.toHaveTextContent("Smeknamnet upptaget!");
     noErrorUnder("email");
-    expect(screen.queryByText("Ett oväntat fel inträffade")).toBeNull();
+    expect(screen.queryByText("Ett oväntat fel inträffade")).not.toBeOnTheScreen();
   });
 
   it("puts a taken email on the email field", async () => {
@@ -178,7 +176,7 @@ describe("conflicts reported by the backend", () => {
     await fillForm();
     await submit();
 
-    expect(await errorUnder("email")).toHaveTextContent("E-postadressen är redan registrerad!");
+    await expect(errorUnder("email")).resolves.toHaveTextContent("E-postadressen är redan registrerad!");
     noErrorUnder("nickname");
   });
 
@@ -196,7 +194,7 @@ describe("conflicts reported by the backend", () => {
         params: { email: "vandrare@example.com" },
       }),
     );
-    expect(screen.queryByText("Ett oväntat fel inträffade")).toBeNull();
+    expect(screen.queryByText("Ett oväntat fel inträffade")).not.toBeOnTheScreen();
   });
 
   it("falls back to the generic message for an error it cannot place", async () => {
@@ -206,7 +204,7 @@ describe("conflicts reported by the backend", () => {
     await fillForm();
     await submit();
 
-    expect(await screen.findByText("Ett oväntat fel inträffade")).toBeTruthy();
+    await expect(screen.findByText("Ett oväntat fel inträffade")).resolves.toBeTruthy();
     noErrorUnder("nickname");
     noErrorUnder("email");
     // A registration that failed leaves nothing to verify, so nobody is sent onward.

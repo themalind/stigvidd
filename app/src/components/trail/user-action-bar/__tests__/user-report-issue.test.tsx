@@ -6,9 +6,10 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import UserReportIssue from "@/components/trail/user-action-bar/user-report-issue";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const TRAIL_ID = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
 
@@ -45,7 +46,6 @@ jest.mock("@/components/trail/obstacle/trail-obstacle-form", () => {
 });
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockUser = {};
 });
@@ -54,19 +54,18 @@ describe("UserReportIssue", () => {
   it("offers to report an issue", async () => {
     await renderWithProviders(<UserReportIssue trailIdentifier={TRAIL_ID} />);
 
-    expect(screen.getByText("Rapportera")).toBeTruthy();
-    expect(screen.getByTestId("icon-warning-amber")).toBeTruthy();
+    expect(screen.getByText("Rapportera")).toBeOnTheScreen();
+    expect(screen.getByTestId("icon-warning-amber")).toBeOnTheScreen();
   });
 
   it("keeps the form closed until pressed", async () => {
     await renderWithProviders(<UserReportIssue trailIdentifier={TRAIL_ID} />);
-    expect(screen.queryByTestId("obstacle-form")).toBeNull();
+    expect(screen.queryByTestId("obstacle-form")).not.toBeOnTheScreen();
   });
 
   it("opens the form for the trail it belongs to", async () => {
     await renderWithProviders(<UserReportIssue trailIdentifier={TRAIL_ID} />);
-    await fireEvent.press(screen.getByText("Rapportera"));
-    await settle();
+    await user.press(screen.getByText("Rapportera"));
 
     expect(screen.getByTestId("obstacle-form")).toHaveTextContent(TRAIL_ID);
   });
@@ -74,44 +73,37 @@ describe("UserReportIssue", () => {
   it("asks a signed-out user to sign in instead of opening the form", async () => {
     mockIsAuthenticated = false;
     await renderWithProviders(<UserReportIssue trailIdentifier={TRAIL_ID} />);
-    await fireEvent.press(screen.getByText("Rapportera"));
-    await settle();
+    await user.press(screen.getByText("Rapportera"));
 
-    expect(screen.getByText("Du behöver vara inloggad för att rapportera en händelse.")).toBeTruthy();
-    expect(screen.queryByTestId("obstacle-form")).toBeNull();
+    expect(screen.getByText("Du behöver vara inloggad för att rapportera en händelse.")).toBeOnTheScreen();
+    expect(screen.queryByTestId("obstacle-form")).not.toBeOnTheScreen();
   });
 
   // A ban leaves the screen alone, so the button names the ban rather than the login screen.
   it("tells a banned user why, instead of opening the form", async () => {
     mockUser = { bannedAt: "2026-03-04T10:00:00Z" };
     await renderWithProviders(<UserReportIssue trailIdentifier={TRAIL_ID} />);
-    await fireEvent.press(screen.getByText("Rapportera"));
-    await settle();
+    await user.press(screen.getByText("Rapportera"));
 
-    expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
-    expect(screen.queryByTestId("obstacle-form")).toBeNull();
+    expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+    expect(screen.queryByTestId("obstacle-form")).not.toBeOnTheScreen();
   });
 
   it("closes the form when it reports itself done", async () => {
     await renderWithProviders(<UserReportIssue trailIdentifier={TRAIL_ID} />);
-    await fireEvent.press(screen.getByText("Rapportera"));
-    await settle();
+    await user.press(screen.getByText("Rapportera"));
 
-    await fireEvent.press(screen.getByTestId("obstacle-form"));
-    await settle();
+    await user.press(screen.getByTestId("obstacle-form"));
 
-    expect(screen.queryByTestId("obstacle-form")).toBeNull();
+    expect(screen.queryByTestId("obstacle-form")).not.toBeOnTheScreen();
   });
 
   it("can be opened again after closing", async () => {
     await renderWithProviders(<UserReportIssue trailIdentifier={TRAIL_ID} />);
-    await fireEvent.press(screen.getByText("Rapportera"));
-    await settle();
-    await fireEvent.press(screen.getByTestId("obstacle-form"));
-    await settle();
-    await fireEvent.press(screen.getByText("Rapportera"));
-    await settle();
+    await user.press(screen.getByText("Rapportera"));
+    await user.press(screen.getByTestId("obstacle-form"));
+    await user.press(screen.getByText("Rapportera"));
 
-    expect(screen.getByTestId("obstacle-form")).toBeTruthy();
+    expect(screen.getByTestId("obstacle-form")).toBeOnTheScreen();
   });
 });

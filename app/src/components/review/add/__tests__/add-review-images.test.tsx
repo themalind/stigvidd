@@ -5,30 +5,28 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { mediaPermission, pickedAssets } from "@/test/image-picker";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import type { FormImage } from "@/utils/image/form-images";
 import AddReviewImages from "@/components/review/add/add-review-images";
 import { getAllByType } from "@/test/composites";
-import { settle } from "@/test/flush";
 import { getDialog, hideDialog } from "@/services/dialog";
-import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
 import { resizeImage } from "@/utils/image/resize-image";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 
-// keep-comment: the picker dialog and the resizer are the platform's; the component owns what it does with their answers
-jest.mock("expo-image-picker", () => ({
-  requestMediaLibraryPermissionsAsync: jest.fn(),
-  launchImageLibraryAsync: jest.fn(),
-}));
-jest.mock("@/utils/image/resize-image", () => ({ resizeImage: jest.fn() }));
+const user = userEvent.setup();
 
-const requestPermission = ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock;
-const launchLibrary = ImagePicker.launchImageLibraryAsync as jest.Mock;
-const resize = resizeImage as jest.Mock;
+// keep-comment: the picker dialog and the resizer are the platform's; the component owns what it does with their answers
+jest.mock("expo-image-picker");
+jest.mock("@/utils/image/resize-image");
+
+const requestPermission = jest.mocked(ImagePicker.requestMediaLibraryPermissionsAsync);
+const launchLibrary = jest.mocked(ImagePicker.launchImageLibraryAsync);
+const resize = jest.mocked(resizeImage);
 
 const onChange = jest.fn();
 
@@ -51,8 +49,7 @@ function picked(uri: string) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  requestPermission.mockResolvedValue({ granted: true });
+  requestPermission.mockResolvedValue(mediaPermission(true));
   resize.mockImplementation(async (uri: string) => uri.replace(".jpg", "-liten.jpg"));
 });
 
@@ -65,13 +62,12 @@ function show() {
 }
 
 function addButton() {
-  return screen.queryByTestId("image-strip-add") ?? screen.getByTestId("image-strip-empty");
+  return screen.getByRole("button", { name: /^Lägg till/ });
 }
 
-async function pickAssets(assets: Record<string, unknown>[]) {
-  launchLibrary.mockResolvedValueOnce({ canceled: false, assets });
-  await fireEvent.press(addButton());
-  await settle();
+async function pickAssets(assets: Parameters<typeof pickedAssets>) {
+  launchLibrary.mockResolvedValueOnce(pickedAssets(...assets));
+  await user.press(addButton());
 }
 
 async function pick(name: string) {
@@ -82,16 +78,15 @@ function sources() {
   return getAllByType(Image).map((image) => image.props.source.uri);
 }
 
-async function remove(index: number) {
-  await fireEvent.press(defined(screen.getAllByTestId("image-strip-remove")[index], `cross ${index}`));
-  await settle();
+async function remove(position: number) {
+  await user.press(screen.getByRole("button", { name: new RegExp(`^Ta bort bild ${position} av`) }));
 }
 
 it("starts with only the invitation to add photos", async () => {
   await show();
 
-  expect(screen.getByTestId("image-strip-empty")).toBeTruthy();
-  expect(screen.getByText("Upp till 3 bilder")).toBeTruthy();
+  expect(screen.getByTestId("image-strip-empty")).toBeOnTheScreen();
+  expect(screen.getByText("Upp till 3 bilder")).toBeOnTheScreen();
   expect(screen.queryAllByTestId("image-strip-item")).toHaveLength(0);
 });
 
@@ -156,11 +151,10 @@ it("keeps the pictures in the order they were picked", async () => {
 });
 
 it("asks for the library before opening it, and gives up when it is refused", async () => {
-  requestPermission.mockResolvedValue({ granted: false });
+  requestPermission.mockResolvedValue(mediaPermission(false));
   await show();
 
-  await fireEvent.press(addButton());
-  await settle();
+  await user.press(addButton());
 
   expect(getDialog()).toMatchObject({ title: "Tillgång krävs", message: "Tillgång till mediabiblioteket krävs." });
   expect(launchLibrary).not.toHaveBeenCalled();
@@ -171,8 +165,7 @@ it("does nothing when the picker is closed without a picture", async () => {
   const { store } = await show();
   launchLibrary.mockResolvedValueOnce({ canceled: true, assets: null });
 
-  await fireEvent.press(addButton());
-  await settle();
+  await user.press(addButton());
 
   expect(resize).not.toHaveBeenCalled();
   expect(onChange).not.toHaveBeenCalled();
@@ -208,8 +201,7 @@ it("says so when the picker itself fails", async () => {
   const { store } = await show();
   launchLibrary.mockRejectedValueOnce(new Error("no library"));
 
-  await fireEvent.press(addButton());
-  await settle();
+  await user.press(addButton());
 
   expect(store.get(snackbarAtom)).toMatchObject({ visible: true, message: "Kunde inte spara bilder" });
   expect(screen.queryAllByTestId("image-strip-item")).toHaveLength(0);
@@ -221,7 +213,7 @@ it("removes the picture whose cross is pressed, and only that one, without askin
   await pick("tva");
   await pick("tre");
 
-  await remove(1);
+  await remove(2);
 
   expect(sources()).toEqual(["file:///dcim/ett-liten.jpg", "file:///dcim/tre-liten.jpg"]);
   expect(onChange).toHaveBeenLastCalledWith([
@@ -235,7 +227,7 @@ it("removes only the pressed copy when the same photo was picked twice", async (
   await pick("samma");
   await pick("samma");
 
-  await remove(0);
+  await remove(1);
 
   expect(sources()).toEqual(["file:///dcim/samma-liten.jpg"]);
 });
@@ -244,14 +236,14 @@ it("stops offering the picker at three pictures, and offers it again after a rem
   await show();
   await pick("ett");
   await pick("tva");
-  expect(screen.getByTestId("image-strip-add")).toBeTruthy();
+  expect(screen.getByTestId("image-strip-add")).toBeOnTheScreen();
 
   await pick("tre");
-  expect(screen.queryByTestId("image-strip-add")).toBeNull();
+  expect(screen.queryByTestId("image-strip-add")).not.toBeOnTheScreen();
   expect(screen.getByTestId("image-strip-count")).toHaveTextContent("3/3");
 
-  await remove(0);
-  expect(screen.getByTestId("image-strip-add")).toBeTruthy();
+  await remove(1);
+  expect(screen.getByTestId("image-strip-add")).toBeOnTheScreen();
 });
 
 it("opens a tapped picture full screen", async () => {
@@ -259,8 +251,7 @@ it("opens a tapped picture full screen", async () => {
   await pick("ett");
   await pick("tva");
 
-  await fireEvent.press(defined(screen.getAllByTestId("image-strip-thumb")[1], "second thumb"));
-  await settle();
+  await user.press(screen.getByRole("imagebutton", { name: "Visa bild 2 av 2" }));
 
   expect(screen.getByTestId("image-viewer-list").props.initialScrollIndex).toBe(1);
 });
@@ -286,7 +277,7 @@ describe("with the images a review already has", () => {
   it("keeps the identifier of a stored image when another is removed", async () => {
     await showStored();
 
-    await remove(0);
+    await remove(1);
 
     expect(onChange).toHaveBeenLastCalledWith([stored[1]]);
   });
@@ -305,6 +296,6 @@ describe("with the images a review already has", () => {
     await pick("ny");
 
     expect(launchLibrary).toHaveBeenCalledWith(expect.not.objectContaining({ allowsMultipleSelection: true }));
-    expect(screen.queryByTestId("image-strip-add")).toBeNull();
+    expect(screen.queryByTestId("image-strip-add")).not.toBeOnTheScreen();
   });
 });

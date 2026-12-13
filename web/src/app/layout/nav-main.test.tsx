@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubMatchMedia } from "@/testing/match-media";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -12,19 +13,7 @@ import { defined } from "@/testing/defined";
 import NavMain from "./nav-main";
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn((query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  );
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
+  stubMatchMedia();
 });
 
 const ATTENTION: Attention = { pendingHikeSubmissions: 2, pendingReports: 3, failedMails: 0, importsAwaitingReview: 0 };
@@ -43,11 +32,12 @@ function renderAt(path: string, { collapsed = false, attention }: { collapsed?: 
 
 describe("NavMain", () => {
   it("keeps the importers folded under Import until it is opened", async () => {
+    const user = userEvent.setup();
     renderAt(paths.dashboard);
 
     expect(screen.queryByRole("link", { name: "Facility Import" })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    await user.click(screen.getByRole("button", { name: "Import" }));
 
     expect(screen.getByRole("link", { name: "Trail Import" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Facility Import" })).toBeVisible();
@@ -62,9 +52,10 @@ describe("NavMain", () => {
   });
 
   it("folds the open page's group when its header is clicked", async () => {
+    const user = userEvent.setup();
     renderAt(paths.facilityImport);
 
-    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    await user.click(screen.getByRole("button", { name: "Import" }));
 
     expect(screen.getByRole("button", { name: "Import" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("link", { name: "Facility Import" })).not.toBeInTheDocument();

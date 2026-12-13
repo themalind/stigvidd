@@ -151,7 +151,11 @@ export default function TrailDetailsScreen({ followRoute, guideRoute }: Props) {
           {reviewCount > 0 && (
             <View style={s.ratingSection}>
               <Rating trailReviews={reviews} starColor={theme.colors.secondary} textStyle={s.ratingNumber} />
-              <Pressable onPress={onPressScrollToRatings} style={({ pressed }) => pressed && { opacity: 0.7 }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={onPressScrollToRatings}
+                style={({ pressed }) => pressed && { opacity: 0.7 }}
+              >
                 <Text style={[s.ratingNumber, { color: theme.colors.secondary }]}>
                   <Text style={s.text}>{t("trail.readReviews")}</Text>
                   {` (${reviewCount})`}

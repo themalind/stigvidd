@@ -7,26 +7,23 @@
 
 import GuideScreen from "@/components/guide/guide-screen";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-});
+const user = userEvent.setup();
 
-afterEach(() => {
-  jest.restoreAllMocks();
+beforeEach(() => {
+  jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 });
 
 it("opens on the section that matters most, with the rest folded away", async () => {
   await renderWithProviders(<GuideScreen />);
 
-  expect(screen.getByText("Naturguide")).toBeTruthy();
+  expect(screen.getByText("Naturguide")).toBeOnTheScreen();
   // Allemansrätten is the one section that starts open, so its body is on screen.
-  expect(screen.queryByText("Rätten att röra sig fritt i naturen")).toBeNull();
-  expect(screen.getByText("Naturreservat")).toBeTruthy();
-  expect(screen.getByText("Läs mer")).toBeTruthy();
+  expect(screen.queryByText("Rätten att röra sig fritt i naturen")).not.toBeOnTheScreen();
+  expect(screen.getByText("Naturreservat")).toBeOnTheScreen();
+  expect(screen.getByText("Läs mer")).toBeOnTheScreen();
 });
 
 // A folded section shows its one-line summary; an open one shows its body instead.
@@ -34,27 +31,27 @@ it("swaps a section's summary for its body", async () => {
   await renderWithProviders(<GuideScreen />);
 
   // Allemansrätten starts open: body, no summary.
-  expect(screen.getByText(/Allemansrätten är en unik svensk lag/)).toBeTruthy();
-  expect(screen.queryByText("Rätten att röra sig fritt i naturen")).toBeNull();
+  expect(screen.getByText(/Allemansrätten är en unik svensk lag/)).toBeOnTheScreen();
+  expect(screen.queryByText("Rätten att röra sig fritt i naturen")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Allemansrätten"));
+  await user.press(screen.getByText("Allemansrätten"));
 
-  expect(screen.queryByText(/Allemansrätten är en unik svensk lag/)).toBeNull();
-  expect(screen.getByText("Rätten att röra sig fritt i naturen")).toBeTruthy();
+  expect(screen.queryByText(/Allemansrätten är en unik svensk lag/)).not.toBeOnTheScreen();
+  expect(screen.getByText("Rätten att röra sig fritt i naturen")).toBeOnTheScreen();
 });
 
 it("folds and unfolds a section", async () => {
   await renderWithProviders(<GuideScreen />);
 
   // Closed: the summary is the only thing under the title.
-  expect(screen.getByText("Läs mer")).toBeTruthy();
-  expect(screen.queryByText("SMHI — väderprognos")).toBeNull();
+  expect(screen.getByText("Läs mer")).toBeOnTheScreen();
+  expect(screen.queryByText("SMHI — väderprognos")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Läs mer"));
-  expect(screen.getByText("SMHI — väderprognos")).toBeTruthy();
+  await user.press(screen.getByText("Läs mer"));
+  expect(screen.getByText("SMHI — väderprognos")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("Läs mer"));
-  expect(screen.queryByText("SMHI — väderprognos")).toBeNull();
+  await user.press(screen.getByText("Läs mer"));
+  expect(screen.queryByText("SMHI — väderprognos")).not.toBeOnTheScreen();
 });
 
 it("turns the chevron over with the section", async () => {
@@ -64,7 +61,7 @@ it("turns the chevron over with the section", async () => {
   expect(screen.getAllByTestId("icon-chevron-up")).toHaveLength(1);
   const folded = screen.getAllByTestId("icon-chevron-down").length;
 
-  await fireEvent.press(screen.getByText("Läs mer"));
+  await user.press(screen.getByText("Läs mer"));
 
   expect(screen.getAllByTestId("icon-chevron-up")).toHaveLength(2);
   expect(screen.getAllByTestId("icon-chevron-down")).toHaveLength(folded - 1);
@@ -73,7 +70,7 @@ it("turns the chevron over with the section", async () => {
 // A summary that wrapped would push the chevron out of the header row.
 it("holds each summary to one line", async () => {
   await renderWithProviders(<GuideScreen />);
-  await fireEvent.press(screen.getByText("Allemansrätten"));
+  await user.press(screen.getByText("Allemansrätten"));
 
   const summary = screen.getByText("Rätten att röra sig fritt i naturen");
   expect(summary.props.numberOfLines).toBe(1);
@@ -84,11 +81,11 @@ it("holds each summary to one line", async () => {
 it("lists the reading links and opens the one that is pressed", async () => {
   await renderWithProviders(<GuideScreen />);
 
-  await fireEvent.press(screen.getByText("Läs mer"));
-  expect(screen.getByText("Allemansrätten — Naturvårdsverket")).toBeTruthy();
-  expect(screen.queryByText("[object Object]")).toBeNull();
+  await user.press(screen.getByText("Läs mer"));
+  expect(screen.getByText("Allemansrätten — Naturvårdsverket")).toBeOnTheScreen();
+  expect(screen.queryByText("[object Object]")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByText("SMHI — väderprognos"));
+  await user.press(screen.getByText("SMHI — väderprognos"));
 
   expect(Linking.openURL).toHaveBeenCalledWith("https://www.smhi.se/");
 });
@@ -96,5 +93,5 @@ it("lists the reading links and opens the one that is pressed", async () => {
 it("names its sources at the foot of the page", async () => {
   await renderWithProviders(<GuideScreen />);
 
-  expect(screen.getByText(/Källa: Naturvårdsverket/)).toBeTruthy();
+  expect(screen.getByText(/Källa: Naturvårdsverket/)).toBeOnTheScreen();
 });

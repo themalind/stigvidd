@@ -237,18 +237,27 @@ export default function HikeRecorder() {
 
       <View style={s.actions}>
         {isTracking ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.surface }]} onPress={() => stopTracking()}>
+          <Pressable
+            accessibilityRole="button"
+            style={[s.actionButton, { backgroundColor: theme.colors.surface }]}
+            onPress={() => stopTracking()}
+          >
             <Ionicons name="pause" size={28} color={theme.colors.onSurface} />
             <Text style={s.buttonText}>{t("createHike.pause")}</Text>
           </Pressable>
         ) : !hasData ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.primary }]} onPress={handleStartPress}>
+          <Pressable
+            accessibilityRole="button"
+            style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
+            onPress={handleStartPress}
+          >
             <MaterialIcons name="hiking" size={28} color={theme.colors.onPrimary} />
             <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("createHike.start")}</Text>
           </Pressable>
         ) : (
           <>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => setShowDeleteDialog(true)}
             >
@@ -256,6 +265,7 @@ export default function HikeRecorder() {
               <Text style={s.buttonText}>{t("createHike.reset")}</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
               onPress={() => setShowSaveModal(true)}
             >
@@ -263,6 +273,7 @@ export default function HikeRecorder() {
               <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("common.save")}</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => startTracking()}
             >

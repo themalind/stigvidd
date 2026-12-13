@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Dimensions, ReturnKeyTypeOptions, StyleSheet } from "react-native";
 import { TextInput, useTheme } from "react-native-paper";
 
@@ -34,6 +35,7 @@ export default function PasswordInputField({
 }: FieldProps) {
   const [password, setPassword] = useState("");
   const theme = useTheme();
+  const { t } = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
 
   const toggleShowPassword = () => {
@@ -58,13 +60,20 @@ export default function PasswordInputField({
       onChangeText={handlePasswordChange}
       style={styles.textInput}
       label={label}
+      accessibilityLabel={label}
       autoCapitalize="none"
       theme={{
         colors: {
           primary: theme.colors.onSurface,
         },
       }}
-      right={<TextInput.Icon icon={showPassword ? "eye-off" : "eye"} onPress={toggleShowPassword} />}
+      right={
+        <TextInput.Icon
+          icon={showPassword ? "eye-off" : "eye"}
+          accessibilityLabel={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
+          onPress={toggleShowPassword}
+        />
+      }
       onSubmitEditing={onSubmitEditing}
       returnKeyType={returnKeyType || "done"}
     />

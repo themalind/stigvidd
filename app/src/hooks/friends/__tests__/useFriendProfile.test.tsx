@@ -5,15 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { getFriendProfile } from "@/api/friends";
+import { waitFor } from "@testing-library/react-native";
 import { useFriendProfile } from "@/hooks/friends/useFriendProfile";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 
-const mockGetFriendProfile = jest.fn();
+const mockGetFriendProfile = jest.mocked(getFriendProfile);
 
-jest.mock("@/api/friends", () => ({
-  getFriendProfile: (...args: unknown[]) => mockGetFriendProfile(...args),
-}));
+jest.mock("@/api/friends");
 
 let mockIsAuthenticated = true;
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -46,7 +46,6 @@ async function render(friendIdentifier: string | undefined) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockUser = { identifier: "me" };
   mockGetFriendProfile.mockResolvedValue(PROFILE);
@@ -54,7 +53,7 @@ beforeEach(() => {
 
 it("fetches the friend's profile", async () => {
   const { hook } = await render("id-anna");
-  await flushUntil(() => hook().isSuccess);
+  await waitFor(() => expect(hook().isSuccess).toBeTruthy());
 
   expect(mockGetFriendProfile).toHaveBeenCalledWith("id-anna");
   expect(hook().data).toEqual(PROFILE);
@@ -62,7 +61,7 @@ it("fetches the friend's profile", async () => {
 
 it("keys the profile by viewer and friend, so two accounts on one device never share it", async () => {
   const { hook, queryClient } = await render("id-anna");
-  await flushUntil(() => hook().isSuccess);
+  await waitFor(() => expect(hook().isSuccess).toBeTruthy());
 
   expect(queryClient.getQueryData(["friends", "profile", "me", "id-anna"])).toEqual(PROFILE);
 });

@@ -4,6 +4,7 @@
 import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
+// eslint-disable-next-line testing-library/no-manual-cleanup -- it is automatic only with Vitest's globals, which are off
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 

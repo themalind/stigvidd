@@ -5,27 +5,29 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
+import { getPopularTrails } from "@/api/trails";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { Hike, TrailOverview } from "@/data/types";
 import PagerCarouselSkeleton from "@/components/skeletons/pager-carousel-skeleton";
 import { LatestHikeState } from "@/hooks/hike/useLatestHike";
 import { queryByType } from "@/test/composites";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import HomeScreen from "@/app/(tabs)/(home)/index";
 
-const mockGetPopularTrails = jest.fn();
+const user = userEvent.setup();
+
+const mockGetPopularTrails = jest.mocked(getPopularTrails);
 const mockNavigate = jest.fn();
 
 let mockLocation: { data?: { latitude: number; longitude: number; isFallback: boolean }; isPending: boolean };
 let mockLatest: LatestHikeState;
 
-jest.mock("@/api/trails", () => ({
-  getPopularTrails: (...args: unknown[]) => mockGetPopularTrails(...args),
-}));
+jest.mock("@/api/trails");
 
 jest.mock("@/hooks/location/useUserLocation", () => ({
   useUserLocation: () => mockLocation,
@@ -103,42 +105,31 @@ const HIKE = {
   ]),
 } as unknown as Hike;
 
-let clock = 4_000_000;
-
 function show(theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTheme) {
   return renderWithProviders(<HomeScreen />, { theme });
 }
 
 async function showLoaded() {
   await show();
-  await flushUntil(() => screen.queryByText("Skogsleden"));
+  await screen.findByText("Skogsleden");
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockLocation = { data: HERE, isPending: false };
   mockLatest = { kind: "signedOut" };
   mockGetPopularTrails.mockResolvedValue(TRAILS);
-  // guardedNavigate debounces on module state for 500 ms across the whole file.
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
-  onlineManager.setOnline(true);
 });
 
 it("ranks the popular trails around the user's position", async () => {
   await showLoaded();
 
   expect(mockGetPopularTrails).toHaveBeenCalledWith(HERE.latitude, HERE.longitude);
-  expect(screen.getByText("Populära promenader nära dig")).toBeTruthy();
+  expect(screen.getByText("Populära promenader nära dig")).toBeOnTheScreen();
 });
 
 it("hands the shared walks the same rounded position", async () => {
   mockLocation = { data: { latitude: 57.6512, longitude: 13.0211, isFallback: false }, isPending: false };
   await show();
-  await settle();
 
   expect(mockContributionProps).toHaveBeenLastCalledWith({ latitude: 57.65, longitude: 13.02, enabled: true });
 });
@@ -162,7 +153,7 @@ it("holds the shared walks back while the position is resolving", async () => {
 it("asks once for a position that only drifts a few metres", async () => {
   mockLocation = { data: { latitude: 57.6512, longitude: 13.0211, isFallback: false }, isPending: false };
   const { rerender } = await show();
-  await flushUntil(() => screen.queryByText("Skogsleden"));
+  await screen.findByText("Skogsleden");
 
   mockLocation = { data: { latitude: 57.6538, longitude: 13.0189, isFallback: false }, isPending: false };
   await rerender(<HomeScreen />);
@@ -178,8 +169,8 @@ it("never sends the Borås fallback to the API", async () => {
   await showLoaded();
 
   expect(mockGetPopularTrails).toHaveBeenCalledWith(undefined, undefined);
-  expect(screen.getByText("Populära promenader")).toBeTruthy();
-  expect(screen.queryByText("Populära promenader nära dig")).toBeNull();
+  expect(screen.getByText("Populära promenader")).toBeOnTheScreen();
+  expect(screen.queryByText("Populära promenader nära dig")).not.toBeOnTheScreen();
 });
 
 // Asking before the position lands would fetch twice and rank the first answer by nothing.
@@ -192,41 +183,39 @@ it("waits for the position before it asks", async () => {
 });
 
 it("holds the carousel's place until the trails arrive", async () => {
-  let release: (trails: TrailOverview[]) => void = () => {};
-  mockGetPopularTrails.mockReturnValue(new Promise<TrailOverview[]>((resolve) => (release = resolve)));
+  const response = deferred<TrailOverview[]>();
+  mockGetPopularTrails.mockReturnValue(response.promise);
   await show();
   await settle();
 
-  expect(screen.queryByText("Skogsleden")).toBeNull();
+  expect(screen.queryByText("Skogsleden")).not.toBeOnTheScreen();
   // The placeholder is what keeps the cards below from jumping when the trails land.
-  expect(queryByType(PagerCarouselSkeleton)).toBeTruthy();
+  expect(queryByType(PagerCarouselSkeleton)).not.toBeNull();
 
-  release(TRAILS);
-  await flushUntil(() => screen.queryByText("Skogsleden"));
-
-  expect(screen.getByText("Skogsleden")).toBeTruthy();
-  expect(screen.getByText("Sjöleden")).toBeTruthy();
+  response.resolve(TRAILS);
+  expect(await screen.findByText("Skogsleden")).toBeOnTheScreen();
+  expect(screen.getByText("Sjöleden")).toBeOnTheScreen();
   expect(queryByType(PagerCarouselSkeleton)).toBeNull();
 });
 
 it("says the trails could not be loaded instead of holding the skeleton", async () => {
   mockGetPopularTrails.mockRejectedValue(new Error("nätverket"));
   await show();
-  await flushUntil(() => screen.queryByTestId("home-popular-error"));
+  await screen.findByTestId("home-popular-error");
 
-  expect(screen.getByText("Kunde inte hämta promenaderna just nu.")).toBeTruthy();
+  expect(screen.getByText("Kunde inte hämta promenaderna just nu.")).toBeOnTheScreen();
   expect(queryByType(PagerCarouselSkeleton)).toBeNull();
 });
 
 it("loads the trails again when the user retries", async () => {
   mockGetPopularTrails.mockRejectedValueOnce(new Error("nätverket"));
   await show();
-  await flushUntil(() => screen.queryByTestId("home-popular-error"));
+  await screen.findByTestId("home-popular-error");
 
-  await fireEvent.press(screen.getByText("Försök igen"));
-  await flushUntil(() => screen.queryByText("Skogsleden"));
+  await user.press(screen.getByText("Försök igen"));
+  await screen.findByText("Skogsleden");
 
-  expect(screen.queryByTestId("home-popular-error")).toBeNull();
+  expect(screen.queryByTestId("home-popular-error")).not.toBeOnTheScreen();
   expect(mockGetPopularTrails).toHaveBeenCalledTimes(2);
 });
 
@@ -237,9 +226,9 @@ it("leaves the popular walks out while offline with nothing cached", async () =>
   await show();
   await settle();
 
-  expect(screen.queryByTestId("home-popular")).toBeNull();
+  expect(screen.queryByTestId("home-popular")).not.toBeOnTheScreen();
   expect(queryByType(PagerCarouselSkeleton)).toBeNull();
-  expect(screen.queryByTestId("home-popular-error")).toBeNull();
+  expect(screen.queryByTestId("home-popular-error")).not.toBeOnTheScreen();
 });
 
 it("keeps the cached popular walks while offline", async () => {
@@ -247,7 +236,7 @@ it("keeps the cached popular walks while offline", async () => {
 
   await act(async () => onlineManager.setOnline(false));
 
-  expect(screen.getByText("Skogsleden")).toBeTruthy();
+  expect(screen.getByText("Skogsleden")).toBeOnTheScreen();
 });
 
 it("loads the trails on its own once the connection is back", async () => {
@@ -257,47 +246,47 @@ it("loads the trails on its own once the connection is back", async () => {
   await settle();
 
   await act(async () => onlineManager.setOnline(true));
-  await flushUntil(() => screen.queryByText("Skogsleden"));
+  await screen.findByText("Skogsleden");
 
-  expect(screen.getByTestId("home-popular")).toBeTruthy();
+  expect(screen.getByTestId("home-popular")).toBeOnTheScreen();
 });
 
 // A retry offline would fail again; the reconnect refetches the failed query by itself.
 it("drops the retry once the connection is gone", async () => {
   mockGetPopularTrails.mockRejectedValueOnce(new Error("nätverket"));
   await show();
-  await flushUntil(() => screen.queryByTestId("home-popular-error"));
+  await screen.findByTestId("home-popular-error");
 
   await act(async () => onlineManager.setOnline(false));
 
-  expect(screen.queryByTestId("home-popular-error")).toBeNull();
+  expect(screen.queryByTestId("home-popular-error")).not.toBeOnTheScreen();
 });
 
 // One personal card at a time: the pitch for a user with no walks, the walk otherwise.
 it("pitches recording to a signed-out visitor", async () => {
   await showLoaded();
 
-  expect(screen.getByText("Din nästa promenad börjar här")).toBeTruthy();
-  expect(screen.getByText("Logga in")).toBeTruthy();
-  expect(screen.queryByText("Din senaste promenad")).toBeNull();
+  expect(screen.getByText("Din nästa promenad börjar här")).toBeOnTheScreen();
+  expect(screen.getByText("Logga in")).toBeOnTheScreen();
+  expect(screen.queryByText("Din senaste promenad")).not.toBeOnTheScreen();
 });
 
 it("pitches the first walk to a signed-in user who has none", async () => {
   mockLatest = { kind: "empty" };
   await showLoaded();
 
-  expect(screen.getByText("Redo för din första promenad?")).toBeTruthy();
-  expect(screen.getByText("Spela in en promenad")).toBeTruthy();
+  expect(screen.getByText("Redo för din första promenad?")).toBeOnTheScreen();
+  expect(screen.getByText("Spela in en promenad")).toBeOnTheScreen();
 });
 
 it("shows the latest walk instead once there is one", async () => {
   mockLatest = { kind: "hike", hike: HIKE };
   await showLoaded();
 
-  expect(screen.getByText("Din senaste promenad")).toBeTruthy();
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.queryByText("Din nästa promenad börjar här")).toBeNull();
-  expect(screen.queryByText("Redo för din första promenad?")).toBeNull();
+  expect(screen.getByText("Din senaste promenad")).toBeOnTheScreen();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Din nästa promenad börjar här")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Redo för din första promenad?")).not.toBeOnTheScreen();
 });
 
 // The skeleton holds the card's slot under the heading so a late card does not shift the page.
@@ -305,17 +294,17 @@ it("holds the walk's place, heading and all, while it is still loading", async (
   mockLatest = { kind: "loading" };
   await showLoaded();
 
-  expect(screen.getByText("Din senaste promenad")).toBeTruthy();
-  expect(screen.queryByText("Kvällspromenad")).toBeNull();
-  expect(screen.queryByText("Din nästa promenad börjar här")).toBeNull();
+  expect(screen.getByText("Din senaste promenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Kvällspromenad")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Din nästa promenad börjar här")).not.toBeOnTheScreen();
 });
 
 it("leaves the walk out while offline instead of holding the skeleton", async () => {
   mockLatest = { kind: "offline" };
   await showLoaded();
 
-  expect(screen.queryByText("Din senaste promenad")).toBeNull();
-  expect(screen.queryByText("Din nästa promenad börjar här")).toBeNull();
+  expect(screen.queryByText("Din senaste promenad")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Din nästa promenad börjar här")).not.toBeOnTheScreen();
 });
 
 it("offers a retry when the walk could not be loaded", async () => {
@@ -323,17 +312,17 @@ it("offers a retry when the walk could not be loaded", async () => {
   mockLatest = { kind: "error", retry };
   await showLoaded();
 
-  expect(screen.getByTestId("home-latest-error")).toBeTruthy();
-  expect(screen.getByText("Kunde inte hämta din senaste promenad just nu.")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Försök igen"));
+  expect(screen.getByTestId("home-latest-error")).toBeOnTheScreen();
+  expect(screen.getByText("Kunde inte hämta din senaste promenad just nu.")).toBeOnTheScreen();
+  await user.press(screen.getByText("Försök igen"));
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
 it("leaves the nature guide to the drawer", async () => {
   await showLoaded();
 
-  expect(screen.queryByTestId("home-guide-card")).toBeNull();
-  expect(screen.queryByText("Naturguide")).toBeNull();
+  expect(screen.queryByTestId("home-guide-card")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Naturguide")).not.toBeOnTheScreen();
 });
 
 it("fills the screen with the theme's background", async () => {
@@ -348,7 +337,7 @@ it("fills the screen with the theme's background", async () => {
 
 it("fills the screen with the dark theme's background too", async () => {
   await show(AppDarkTheme);
-  await flushUntil(() => screen.queryByText("Skogsleden"));
+  await screen.findByText("Skogsleden");
 
   expect(StyleSheet.flatten(screen.getByTestId("home-scroll").props.contentContainerStyle)).toMatchObject({
     backgroundColor: AppDarkTheme.colors.background,

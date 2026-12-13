@@ -5,15 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
+import CloseButton from "@/components/display/close-button";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { MaterialIcons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Button, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { StyleSheet, View } from "react-native";
+import { Button, Portal, Text, useTheme } from "react-native-paper";
 
 interface Props {
   visible: boolean;
@@ -47,7 +48,6 @@ export default function FormModal({
   children,
 }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation();
   const { modalStyle, maxHeight } = useModalKeyboardLift(0.8);
 
   return (
@@ -65,14 +65,7 @@ export default function FormModal({
               <MaterialIcons name={icon} size={iconSize} color={iconColor} />
               <Text style={s.title}>{title}</Text>
             </View>
-            <Pressable
-              hitSlop={12}
-              onPress={onDismiss}
-              accessibilityRole="button"
-              accessibilityLabel={t("common.close")}
-            >
-              <MaterialIcons name="close" size={24} color={theme.colors.onSurface} />
-            </Pressable>
+            <CloseButton onPress={onDismiss} />
           </View>
 
           {intro}

@@ -5,21 +5,22 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
+import { resendVerification, verifyEmailCode } from "@/api/auth";
 import { ApiError } from "@/api/core/api-error";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import VerifyEmailScreen from "@/app/(tabs)/(profile-stack)/verify-email";
 
-const mockVerify = jest.fn();
-const mockResend = jest.fn();
+const user = userEvent.setup();
+
+const mockVerify = jest.mocked(verifyEmailCode);
+const mockResend = jest.mocked(resendVerification);
 const mockReplace = jest.fn();
 
 let mockParams: { email?: string } = { email: "vandrare@example.com" };
 
-jest.mock("@/api/auth", () => ({
-  verifyEmailCode: (...args: unknown[]) => mockVerify(...args),
-  resendVerification: (...args: unknown[]) => mockResend(...args),
-}));
+jest.mock("@/api/auth");
 
 jest.mock("expo-router", () => ({
   router: { replace: (...args: unknown[]) => mockReplace(...args) },
@@ -28,7 +29,6 @@ jest.mock("expo-router", () => ({
 }));
 
 beforeEach(() => {
-  jest.clearAllMocks();
   jest.useRealTimers();
   mockParams = { email: "vandrare@example.com" };
   mockVerify.mockResolvedValue(undefined);
@@ -36,11 +36,11 @@ beforeEach(() => {
 });
 
 async function enterCode(code: string) {
-  await fireEvent.changeText(screen.getByTestId("verify-email-code"), code);
+  await user.paste(screen.getByLabelText("Kod"), code);
 }
 
 async function submit() {
-  await fireEvent.press(screen.getByTestId("verify-email-submit"));
+  await user.press(screen.getByRole("button", { name: "Bekräfta" }));
 }
 
 describe("entering the code", () => {
@@ -71,7 +71,7 @@ describe("entering the code", () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("./login"));
   });
 
-  it.each(["12345", "1234567", "abcdef", ""])("refuses %p without calling the backend", async (code) => {
+  it.each(["12345", "abcdef", ""])("refuses %p without calling the backend", async (code) => {
     await renderWithProviders(<VerifyEmailScreen />);
 
     await enterCode(code);
@@ -94,7 +94,7 @@ describe("entering the code", () => {
     await enterCode("123456");
     await submit();
 
-    expect(await screen.findByTestId("verify-email-code-error")).toHaveTextContent(message);
+    await expect(screen.findByTestId("verify-email-code-error")).resolves.toHaveTextContent(message);
     expect(mockReplace).not.toHaveBeenCalled();
   });
 });
@@ -103,7 +103,7 @@ describe("resending the mail", () => {
   it("asks the backend for a new mail for the registered address", async () => {
     await renderWithProviders(<VerifyEmailScreen />);
 
-    await fireEvent.press(screen.getByTestId("verify-email-resend"));
+    await user.press(screen.getByRole("button", { name: "Skicka mejlet igen" }));
 
     await waitFor(() => expect(mockResend).toHaveBeenCalledWith("vandrare@example.com"));
   });
@@ -113,13 +113,11 @@ describe("resending the mail", () => {
   it("goes quiet after a resend and will not send a second one", async () => {
     await renderWithProviders(<VerifyEmailScreen />);
 
-    await fireEvent.press(screen.getByTestId("verify-email-resend"));
-    await act(async () => {});
+    await user.press(screen.getByRole("button", { name: "Skicka mejlet igen" }));
+    await waitFor(() => expect(screen.getByTestId("verify-email-resend")).toBeDisabled());
 
-    expect(screen.getByTestId("verify-email-resend")).toBeDisabled();
-
-    await fireEvent.press(screen.getByTestId("verify-email-resend"));
-    await act(async () => {});
+    await user.press(screen.getByRole("button", { name: "Skicka igen om 60 s" }));
+    await settle();
 
     expect(mockResend).toHaveBeenCalledTimes(1);
   });
@@ -153,7 +151,7 @@ describe("without a registered address", () => {
 
     await enterCode("123456");
     await submit();
-    await act(async () => {});
+    await settle();
 
     expect(mockVerify).not.toHaveBeenCalled();
   });

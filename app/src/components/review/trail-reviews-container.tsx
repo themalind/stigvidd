@@ -88,7 +88,12 @@ export default function TrailReviewsContainer({ trail, surfaceToScrollToRef, onR
           </View>
           <View style={s.iconSection}>
             {!hasReviewed && (
-              <Pressable testID="add-review-button" onPress={editor.openCreate}>
+              <Pressable
+                testID="add-review-button"
+                accessibilityRole="button"
+                accessibilityLabel={t("review.createTitle")}
+                onPress={editor.openCreate}
+              >
                 <Ionicons name="create-outline" size={30} color={theme.colors.onBackground} />
               </Pressable>
             )}

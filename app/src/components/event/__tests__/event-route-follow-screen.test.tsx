@@ -5,20 +5,21 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { NO_PERMISSIONS, hikingEvent as baseHikingEvent } from "@/test/fixtures/event";
+import { track } from "@/services/analytics";
+import { getEvent } from "@/api/events";
+import { waitFor } from "@testing-library/react-native";
 import EventRouteFollowScreen from "@/components/event/event-route-follow-screen";
-import { EventRoute, HikingEvent } from "@/data/types";
+import { EventRoute } from "@/data/types";
 import { logger } from "@/services/logger";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 
-const mockGetEvent = jest.fn();
-const mockTrack = jest.fn();
+const mockGetEvent = jest.mocked(getEvent);
+const mockTrack = jest.mocked(track);
 
-jest.mock("@/api/events", () => ({
-  getEvent: (...args: unknown[]) => mockGetEvent(...args),
-}));
+jest.mock("@/api/events");
 
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+jest.mock("@/services/analytics");
 
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ identifier: "e1" }),
@@ -29,22 +30,8 @@ jest.mock("@/components/map/route-follow-view", () => ({
   default: () => null,
 }));
 
-const NO_PERMISSIONS = {
-  canEdit: false,
-  canCancel: false,
-  canDelete: false,
-  canInvite: false,
-  canJoin: false,
-  canMarkInterested: false,
-  canChangeRoles: false,
-  canRemoveParticipants: false,
-  canPinOrDeletePosts: false,
-  canReadBoard: false,
-  canPost: false,
-};
-
-function hikingEvent(route: EventRoute | null): HikingEvent {
-  return {
+function hikingEvent(route: EventRoute | null) {
+  return baseHikingEvent({
     identifier: "e1",
     title: "Kvällsvandring Rya åsar",
     description: "Pannlampa behövs.",
@@ -62,7 +49,7 @@ function hikingEvent(route: EventRoute | null): HikingEvent {
     hasPendingInvite: false,
     permissions: { ...NO_PERMISSIONS },
     route,
-  };
+  });
 }
 
 const READABLE = JSON.stringify([
@@ -73,18 +60,13 @@ const READABLE = JSON.stringify([
 let warn: jest.SpyInstance;
 
 beforeEach(() => {
-  jest.clearAllMocks();
   warn = jest.spyOn(logger, "warn");
-});
-
-afterEach(() => {
-  warn.mockRestore();
 });
 
 async function show(route: EventRoute | null) {
   mockGetEvent.mockResolvedValue(hikingEvent(route));
   await renderWithProviders(<EventRouteFollowScreen />);
-  await flushUntil(() => mockTrack.mock.calls.length > 0);
+  await waitFor(() => expect(mockTrack).toHaveBeenCalled());
 }
 
 function unreadableWarnings() {

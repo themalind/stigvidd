@@ -7,9 +7,8 @@
 
 import { ApiError } from "@/api/core/api-error";
 import { useEventBoardMutations } from "@/hooks/events/useEventBoard";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
 const mockCreatePost = jest.fn();
 
@@ -44,7 +43,7 @@ async function render() {
         return hook.markReadMutation;
       };
       await act(() => current().mutate("2026-11-01T10:00:00Z"));
-      await flushUntil(() => current().isError || current().isSuccess);
+      await waitFor(() => expect(current().isError || current().isSuccess).toBeTruthy());
     },
     post: async () => {
       const current = () => {
@@ -52,15 +51,11 @@ async function render() {
         return hook.createPostMutation;
       };
       await act(() => current().mutate("Hej"));
-      await flushUntil(() => current().isError || current().isSuccess);
+      await waitFor(() => expect(current().isError || current().isSuccess).toBeTruthy());
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 describe("useEventBoardMutations", () => {
   it("refetches only this board after a post", async () => {

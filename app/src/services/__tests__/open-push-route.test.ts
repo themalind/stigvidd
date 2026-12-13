@@ -21,15 +21,10 @@ const handler: NotificationHandler = {
 const mounted = { index: 0, routes: [{}] };
 
 beforeEach(() => {
-  jest.clearAllMocks();
   jest.spyOn(global, "requestAnimationFrame").mockImplementation((callback) => {
     callback(0);
     return 0;
   });
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("warns when the screen beneath never lands, and still opens the target", async () => {

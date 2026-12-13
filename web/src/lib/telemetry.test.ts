@@ -51,8 +51,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -92,7 +90,7 @@ describe("opt-in", () => {
     const telemetry = await loadTelemetry();
 
     telemetry.initTelemetry();
-    for (let i = 0; i < 50; i++) telemetry.logger.debug("chatter");
+    for (let i = 0; i < 50; i++) telemetry.logger.debug("chatter"); // eslint-disable-line testing-library/no-debugging-utils -- the app's logger
     await telemetry.flush();
 
     // Highest volume, lowest value — and every line costs disk under a retention window

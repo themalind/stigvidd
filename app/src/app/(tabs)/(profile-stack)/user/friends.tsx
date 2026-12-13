@@ -111,6 +111,8 @@ export default function FriendsScreen() {
         <View style={s.content}>
           <Searchbar
             placeholder={t("friends.search")}
+            searchAccessibilityLabel={t("common.search")}
+            clearAccessibilityLabel={t("common.clear")}
             value={query}
             onChangeText={setQuery}
             style={[s.searchbar, { backgroundColor: theme.colors.surface }]}

@@ -7,7 +7,7 @@
 
 import CoverFramer from "@/components/media/cover-framer";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 const onFocusChange = jest.fn();
@@ -25,10 +25,8 @@ async function show(image = { width: 1000, height: 1000 }, focusY = 0.5) {
       onDragChange={onDragChange}
     />,
   );
-  await act(async () => {
-    await fireEvent(screen.getByTestId("cover"), "layout", { nativeEvent: { layout: { width: 300, height: 150 } } });
-    screen.getByTestId("cover-image").props.onLoad({ nativeEvent: { source: image } });
-  });
+  await fireEvent(screen.getByTestId("cover"), "layout", { nativeEvent: { layout: { width: 300, height: 150 } } });
+  await fireEvent(screen.getByTestId("cover-image"), "load", { nativeEvent: { source: image } });
 }
 
 function imageTop() {
@@ -41,16 +39,12 @@ async function drag(fromY: number, toY: number) {
   await fireEvent(frame, "responderMove", { nativeEvent: { pageY: toY } });
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 describe("CoverFramer", () => {
   it("places the image at its focus and says it can be dragged", async () => {
     await show();
 
     expect(imageTop()).toBe(-75);
-    expect(screen.getByText("Dra för att flytta")).toBeTruthy();
+    expect(screen.getByText("Dra för att flytta")).toBeOnTheScreen();
   });
 
   it("follows the finger and reports the new focus only when let go", async () => {
@@ -71,17 +65,17 @@ describe("CoverFramer", () => {
 
   it("shows the rest of the image faintly while dragging", async () => {
     await show();
-    expect(screen.queryByTestId("cover-ghost")).toBeNull();
+    expect(screen.queryByTestId("cover-ghost")).not.toBeOnTheScreen();
 
     await drag(100, 110);
 
-    expect(screen.getByTestId("cover-ghost")).toBeTruthy();
+    expect(screen.getByTestId("cover-ghost")).toBeOnTheScreen();
   });
 
   it("offers nothing to drag for an image as wide as the frame", async () => {
     await show({ width: 2000, height: 1000 });
 
-    expect(screen.queryByText("Dra för att flytta")).toBeNull();
+    expect(screen.queryByText("Dra för att flytta")).not.toBeOnTheScreen();
     expect(screen.getByTestId("cover-frame").props.onStartShouldSetResponder()).toBe(false);
   });
 

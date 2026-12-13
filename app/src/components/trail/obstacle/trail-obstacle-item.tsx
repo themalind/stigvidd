@@ -214,6 +214,8 @@ export default function TrailObstacleItem({
               {!isOwner && (
                 <Pressable
                   testID="vote-button"
+                  accessibilityRole="button"
+                  accessibilityLabel={hasVoted ? t("obstacle.undoTitle") : t("obstacle.markFixed")}
                   hitSlop={12}
                   onPress={handlePress}
                   disabled={isPending || deleteSolvedVoteIsPending}

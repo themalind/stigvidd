@@ -5,32 +5,33 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
+import { trailCard } from "@/test/fixtures/trail";
+import { getTrailCards } from "@/api/trails";
+import { getAreaByIdentifier } from "@/api/areas";
 import AreaMapScreen from "@/components/area/area-map-screen";
 import { HOME_AREA_ROUTES } from "@/components/area/area-routes";
 import { MAP_FADE_MS } from "@/components/map/map";
 import { CityArea, FacilityType } from "@/data/types";
 import { defined } from "@/test/defined";
-import { flushUntil } from "@/test/flush";
-import { cameraHandles, sourceHandle } from "@/test/maplibre";
+import { cameraHandles, mapSource, sourceHandle } from "@/test/maplibre";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Animated } from "react-native";
 
+const user = userEvent.setup();
+
 const maplibre = jest.requireMock("@maplibre/maplibre-react-native");
-const mockGetArea = jest.fn();
+const mockGetArea = jest.mocked(getAreaByIdentifier);
 const mockBack = jest.fn();
 const mockUseLiveUserLocation = jest.fn();
 
-jest.mock("@/api/areas", () => ({
-  getAreaByIdentifier: (...args: unknown[]) => mockGetArea(...args),
-}));
+jest.mock("@/api/areas");
 
 const mockNavigate = jest.fn();
-const mockGetTrailCards = jest.fn();
+const mockGetTrailCards = jest.mocked(getTrailCards);
 
-jest.mock("@/api/trails", () => ({
-  getTrailCards: (...args: unknown[]) => mockGetTrailCards(...args),
-}));
+jest.mock("@/api/trails");
 
 let mockParams: { identifier: string; focus?: string } = { identifier: "kypesjon" };
 
@@ -38,8 +39,6 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
   useRouter: () => ({ back: mockBack, navigate: mockNavigate }),
 }));
-
-let clock = 5_000_000;
 
 jest.mock("@/hooks/location/useLiveUserLocation", () => ({
   useLiveUserLocation: () => mockUseLiveUserLocation(),
@@ -84,14 +83,10 @@ const AREA: CityArea = {
   facilities: [FACILITY],
 };
 
-function source(id: string) {
-  return screen.queryAllByTestId("maplibre-GeoJSONSource").find((node) => node.props.id === id);
-}
-
 async function show(area: CityArea = AREA) {
   mockGetArea.mockResolvedValue(area);
   await renderWithProviders(<AreaMapScreen routes={HOME_AREA_ROUTES} />);
-  await flushUntil(() => screen.queryByText(area.name));
+  await screen.findByText(area.name);
 }
 
 function press(features: { identifier?: string; name?: string; coordinates?: [number, number] }[]) {
@@ -108,27 +103,20 @@ function press(features: { identifier?: string; name?: string; coordinates?: [nu
 }
 
 function card(identifier: string, name: string) {
-  return { identifier, name, trailLength: 3, classification: 1, isAccessible: false, averageRating: 0 };
+  return trailCard({ identifier, name, trailLength: 3 });
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   maplibre.resetHandles();
   mockParams = { identifier: "kypesjon" };
   mockUseLiveUserLocation.mockReturnValue(null);
   mockGetTrailCards.mockResolvedValue([card("t", "Runt sjön"), card("u", "Kortslingan")]);
-  // keep-comment: guardedNavigate debounces on module state, so the clock only ever moves on
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("marks each trail at its start, as on the map tab", async () => {
   await show();
 
-  const trails = source("area-trails")?.props.data.features;
+  const trails = mapSource("area-trails")?.props.data.features;
   expect(trails).toEqual([
     expect.objectContaining({
       properties: { identifier: "t", isAccessible: false },
@@ -145,42 +133,43 @@ it("marks each trail at its start, as on the map tab", async () => {
 it("closes the filter when the map or a place on it is pressed", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("map-filter-trigger"));
-  expect(screen.getByTestId("map-filter-panel")).toBeTruthy();
+  await user.press(screen.getByRole("button", { name: "Filter 2" }));
+  expect(screen.getByTestId("map-filter-panel")).toBeOnTheScreen();
   await act(async () => {
     screen.getByTestId("maplibre-Map").props.onPress();
   });
-  expect(screen.queryByTestId("map-filter-panel")).toBeNull();
+  expect(screen.queryByTestId("map-filter-panel")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("map-filter-trigger"));
-  expect(screen.getByTestId("map-filter-panel")).toBeTruthy();
+  await user.press(screen.getByRole("button", { name: "Filter 2" }));
+  expect(screen.getByTestId("map-filter-panel")).toBeOnTheScreen();
   await act(async () => {
-    source("area-swimming")?.props.onPress(press([{ name: "Kypebadet", coordinates: [12.93, 57.71] }]));
+    mapSource("area-swimming")?.props.onPress(press([{ name: "Kypebadet", coordinates: [12.93, 57.71] }]));
   });
-  expect(screen.queryByTestId("map-filter-panel")).toBeNull();
+  expect(screen.queryByTestId("map-filter-panel")).not.toBeOnTheScreen();
 });
 
 it("keeps the filter open while its own rows are toggled", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("map-filter-trigger"));
-  await fireEvent.press(screen.getByTestId("map-filter-row-trails"));
+  await user.press(screen.getByRole("button", { name: "Filter 2" }));
+  await user.press(screen.getByRole("checkbox", { name: "Leder" }));
 
-  expect(screen.getByTestId("map-filter-panel")).toBeTruthy();
+  expect(screen.getByTestId("map-filter-panel")).toBeOnTheScreen();
 });
 
 it("opens the trail card on a tapped trail and goes on to the trail", async () => {
   await show();
 
   await act(async () => {
-    source("area-trails")?.props.onPress(press([{ identifier: "t" }]));
+    mapSource("area-trails")?.props.onPress(press([{ identifier: "t" }]));
   });
-  await flushUntil(() => screen.queryByText("Runt sjön"));
+  await waitFor(() => expect(mockGetTrailCards).toHaveBeenCalled());
+  await screen.findByText("Runt sjön");
 
   expect(mockGetTrailCards).toHaveBeenCalledWith(["t"]);
-  expect(screen.queryByTestId("area-map-legend")).toBeNull();
+  expect(screen.queryByTestId("area-map-legend")).not.toBeOnTheScreen();
 
-  await fireEvent.press(defined(screen.getAllByText("Läs mer")[0], "Läs mer"));
+  await user.press(defined(screen.getAllByText("Läs mer")[0], "Läs mer"));
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(home)/trail/[identifier]",
     params: { identifier: "t" },
@@ -191,20 +180,20 @@ it("opens every trail that starts where the finger lands", async () => {
   await show();
 
   await act(async () => {
-    source("area-trails")?.props.onPress(press([{ identifier: "t" }, { identifier: "u" }, { identifier: "t" }]));
+    mapSource("area-trails")?.props.onPress(press([{ identifier: "t" }, { identifier: "u" }, { identifier: "t" }]));
   });
-  await flushUntil(() => screen.queryByText("Kortslingan"));
+  await screen.findByText("Kortslingan");
 
-  expect(screen.getByText("Runt sjön")).toBeTruthy();
-  expect(screen.getByText("1/2")).toBeTruthy();
-  expect(screen.queryByText("1/3")).toBeNull();
+  expect(screen.getByText("Runt sjön")).toBeOnTheScreen();
+  expect(screen.getByText("1/2")).toBeOnTheScreen();
+  expect(screen.queryByText("1/3")).not.toBeOnTheScreen();
 });
 
 it("shows a tapped place's name, and a tap on the map clears it", async () => {
   await show();
 
   await act(async () => {
-    source("area-swimming")?.props.onPress(press([{ name: "Kypebadet", coordinates: [12.93, 57.71] }]));
+    mapSource("area-swimming")?.props.onPress(press([{ name: "Kypebadet", coordinates: [12.93, 57.71] }]));
   });
 
   expect(screen.getByTestId("map-name-bubble")).toHaveTextContent("Kypebadet");
@@ -213,19 +202,19 @@ it("shows a tapped place's name, and a tap on the map clears it", async () => {
     screen.getByTestId("maplibre-Map").props.onPress();
   });
 
-  expect(screen.queryByTestId("map-name-bubble")).toBeNull();
-  expect(screen.getByTestId("area-map-legend")).toBeTruthy();
+  expect(screen.queryByTestId("map-name-bubble")).not.toBeOnTheScreen();
+  expect(screen.getByTestId("area-map-legend")).toBeOnTheScreen();
 });
 
 it("draws the area named in the route with its name on the back chip", async () => {
   await show();
 
   expect(mockGetArea).toHaveBeenCalledWith("kypesjon");
-  expect(source("area-boundary")?.props.data.features).toHaveLength(1);
-  expect(source("area-trails")?.props.data.features).toHaveLength(1);
-  expect(screen.getByText("1 badplats")).toBeTruthy();
+  expect(mapSource("area-boundary")?.props.data.features).toHaveLength(1);
+  expect(mapSource("area-trails")?.props.data.features).toHaveLength(1);
+  expect(screen.getByText("1 badplats")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByRole("button", { name: "Gå tillbaka" }));
+  await user.press(screen.getByRole("button", { name: "Gå tillbaka" }));
   expect(mockBack).toHaveBeenCalled();
 });
 
@@ -254,22 +243,18 @@ it("keeps the map covered while the area loads, so its jump to the area is not s
   const timing = jest.spyOn(Animated, "timing");
   const coverFades = () =>
     timing.mock.calls.filter(([, config]) => config.toValue === 0 && config.duration === MAP_FADE_MS);
-  const rendered = () => screen.getByTestId("maplibre-Map").props.onDidFinishRenderingMapFully();
-  let resolve: (area: CityArea) => void = () => {};
-  mockGetArea.mockReturnValue(new Promise<CityArea>((r) => (resolve = r)));
-  try {
-    await renderWithProviders(<AreaMapScreen routes={HOME_AREA_ROUTES} />);
-    await act(async () => rendered());
-    expect(coverFades()).toHaveLength(0);
+  const rendered = () => fireEvent(screen.getByTestId("maplibre-Map"), "didFinishRenderingMapFully");
+  const loading = deferred<CityArea>();
+  mockGetArea.mockReturnValue(loading.promise);
+  await renderWithProviders(<AreaMapScreen routes={HOME_AREA_ROUTES} />);
+  await rendered();
+  expect(coverFades()).toHaveLength(0);
 
-    await act(async () => resolve(AREA));
-    await flushUntil(() => screen.queryByText(AREA.name));
-    await act(async () => rendered());
+  await act(async () => loading.resolve(AREA));
+  await screen.findByText(AREA.name);
+  await rendered();
 
-    expect(coverFades()).toHaveLength(1);
-  } finally {
-    timing.mockRestore();
-  }
+  expect(coverFades()).toHaveLength(1);
 });
 
 it("puts the user's position above the area", async () => {
@@ -305,12 +290,12 @@ it("opens the trails of a small cluster together", async () => {
   ]);
 
   await act(async () => {
-    await source("area-trails")?.props.onPress(clusterPress(2));
+    await mapSource("area-trails")?.props.onPress(clusterPress(2));
   });
-  await flushUntil(() => screen.queryByText("Kortslingan"));
+  await screen.findByText("Kortslingan");
 
   expect(sourceHandle("area-trails").getClusterLeaves).toHaveBeenCalledWith(7, 2, 0);
-  expect(screen.getByText("1/2")).toBeTruthy();
+  expect(screen.getByText("1/2")).toBeOnTheScreen();
 });
 
 it("zooms into a large cluster that breaks apart", async () => {
@@ -318,7 +303,7 @@ it("zooms into a large cluster that breaks apart", async () => {
   sourceHandle("area-trails").getClusterExpansionZoom.mockResolvedValue(13);
 
   await act(async () => {
-    await source("area-trails")?.props.onPress(clusterPress(12));
+    await mapSource("area-trails")?.props.onPress(clusterPress(12));
   });
 
   expect(sourceHandle("area-trails").getClusterLeaves).not.toHaveBeenCalled();
@@ -330,7 +315,7 @@ it("zooms into a cluster of facilities", async () => {
   sourceHandle("area-swimming").getClusterExpansionZoom.mockResolvedValue(14);
 
   await act(async () => {
-    await source("area-swimming")?.props.onPress(clusterPress(3, [12.93, 57.71]));
+    await mapSource("area-swimming")?.props.onPress(clusterPress(3, [12.93, 57.71]));
   });
 
   expect(cameraHandles().at(-1)?.flyTo).toHaveBeenCalledWith({ center: [12.93, 57.71], zoom: 14, duration: 500 });
@@ -342,12 +327,12 @@ it("zooms a cluster of facilities past zoom 16 until each place stands alone", a
   sourceHandle("area-firePit").getClusterExpansionZoom.mockResolvedValue(17);
 
   await act(async () => {
-    await source("area-firePit")?.props.onPress(clusterPress(3, [12.93, 57.71]));
+    await mapSource("area-firePit")?.props.onPress(clusterPress(3, [12.93, 57.71]));
   });
 
   expect(sourceHandle("area-firePit").getClusterLeaves).not.toHaveBeenCalled();
   expect(cameraHandles().at(-1)?.flyTo).toHaveBeenCalledWith({ center: [12.93, 57.71], zoom: 17, duration: 500 });
-  expect(screen.queryByTestId("map-name-bubble")).toBeNull();
+  expect(screen.queryByTestId("map-name-bubble")).not.toBeOnTheScreen();
 });
 
 // keep-comment: fire pit names are near-identical, so a tapped fire pit says what it is, never its imported name
@@ -356,10 +341,10 @@ it("calls a tapped fire pit a fire pit rather than its imported name", async () 
     ...AREA,
     facilities: [{ ...FACILITY, identifier: "g", name: "Rya åsar - grillplats", facilityType: FacilityType.FirePit }],
   });
-  const [firePit] = source("area-firePit")?.props.data.features ?? [];
+  const [firePit] = mapSource("area-firePit")?.props.data.features ?? [];
 
   await act(async () => {
-    await source("area-firePit")?.props.onPress({
+    await mapSource("area-firePit")?.props.onPress({
       nativeEvent: { features: [firePit] },
       stopPropagation: () => {},
     });
@@ -400,9 +385,7 @@ it("frames only the accessible places of the asked kind", async () => {
 it("says so when the area could not be loaded", async () => {
   mockGetArea.mockRejectedValue(new Error("network"));
   await renderWithProviders(<AreaMapScreen routes={HOME_AREA_ROUTES} />);
-  await flushUntil(() => screen.queryByText("Kunde inte ladda kartdata"));
-
-  expect(screen.getByText("Kunde inte ladda kartdata")).toBeTruthy();
+  expect(await screen.findByText("Kunde inte ladda kartdata")).toBeOnTheScreen();
 });
 
 describe("filter", () => {
@@ -418,25 +401,25 @@ describe("filter", () => {
     ],
   };
   const ids = (id: string) =>
-    (source(id)?.props.data.features ?? []).map(
+    (mapSource(id)?.props.data.features ?? []).map(
       (feature: GeoJSON.Feature) => feature.properties?.identifier ?? feature.id,
     );
 
-  async function toggle(key: string) {
-    await fireEvent.press(screen.getByTestId("map-filter-trigger"));
-    await fireEvent.press(screen.getByTestId(`map-filter-row-${key}`));
+  async function toggle(label: string) {
+    await user.press(screen.getByRole("button", { name: "Filter 3" }));
+    await user.press(screen.getByRole("checkbox", { name: label }));
   }
 
   it("offers the map tab's filter with the kinds this area has on the map", async () => {
     await show(MIXED);
 
-    await fireEvent.press(screen.getByTestId("map-filter-trigger"));
+    await user.press(screen.getByRole("button", { name: "Filter 3" }));
 
     for (const key of ["trails", "swimming", "firePits", "accessibility"]) {
-      expect(screen.getByTestId(`map-filter-row-${key}`)).toBeTruthy();
+      expect(screen.getByTestId(`map-filter-row-${key}`)).toBeOnTheScreen();
     }
-    expect(screen.queryByTestId("map-filter-row-shelters")).toBeNull();
-    expect(screen.queryByTestId("map-filter-row-contributions")).toBeNull();
+    expect(screen.queryByTestId("map-filter-row-shelters")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("map-filter-row-contributions")).not.toBeOnTheScreen();
   });
 
   // keep-comment: swimming spots have no coordinates yet, so their row must not offer a kind with nothing to show
@@ -449,19 +432,19 @@ describe("filter", () => {
       ],
     });
 
-    await fireEvent.press(screen.getByTestId("map-filter-trigger"));
+    await user.press(screen.getByRole("button", { name: "Filter 2" }));
 
-    expect(screen.getByTestId("map-filter-row-trails")).toBeTruthy();
-    expect(screen.getByTestId("map-filter-row-shelters")).toBeTruthy();
-    expect(screen.queryByTestId("map-filter-row-swimming")).toBeNull();
-    expect(screen.queryByTestId("map-filter-row-firePits")).toBeNull();
-    expect(screen.queryByTestId("map-filter-row-accessibility")).toBeNull();
+    expect(screen.getByTestId("map-filter-row-trails")).toBeOnTheScreen();
+    expect(screen.getByTestId("map-filter-row-shelters")).toBeOnTheScreen();
+    expect(screen.queryByTestId("map-filter-row-swimming")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("map-filter-row-firePits")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("map-filter-row-accessibility")).not.toBeOnTheScreen();
   });
 
   it("hides a kind that is turned off", async () => {
     await show(MIXED);
 
-    await toggle("swimming");
+    await toggle("Badplatser");
 
     expect(ids("area-swimming")).toEqual([]);
     expect(ids("area-firePit")).toEqual(["g"]);
@@ -471,7 +454,7 @@ describe("filter", () => {
   it("keeps only the accessible places when accessibility is on", async () => {
     await show(MIXED);
 
-    await toggle("accessibility");
+    await toggle("Tillgänglighet");
 
     expect(ids("area-trails")).toEqual(["ramp"]);
     expect(ids("area-swimming")).toEqual([]);
@@ -492,9 +475,9 @@ describe("filter", () => {
     mockParams = { identifier: "kypesjon", focus: "firePit" };
     await show(AREA);
 
-    await toggle("accessibility");
+    await toggle("Tillgänglighet");
 
     expect(ids("area-trails")).toEqual(["t"]);
-    expect(screen.queryByTestId("map-filter-row-accessibility")).toBeNull();
+    expect(screen.queryByTestId("map-filter-row-accessibility")).not.toBeOnTheScreen();
   });
 });

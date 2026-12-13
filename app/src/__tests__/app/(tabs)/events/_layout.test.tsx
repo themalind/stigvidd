@@ -5,18 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
+import { page } from "@/test/page";
 import { Stack, Tabs, router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
 import EventsStackLayout, * as layout from "@/app/(tabs)/events/_layout";
 import * as nativeIntent from "@/app/+native-intent";
-
-function page(label: string) {
-  return function Page() {
-    return <Text>{label}</Text>;
-  };
-}
 
 // Like the app's root layout, it draws nothing until its startup work is done. keep-comment: a link acted on in the first effect is lost behind this gate
 function GatedRoot() {
@@ -60,7 +55,7 @@ async function renderApp(initialUrl: string) {
     },
     { initialUrl },
   );
-  await act(async () => {});
+  await settle();
   return app;
 }
 
@@ -81,11 +76,11 @@ async function openLinkWhileRunning(url: string) {
 it("puts the event list beneath an event a shared link opens the app on", async () => {
   const app = await renderApp(linkTo("ev1"));
   expect(app.getPathname()).toBe("/events/event/ev1");
-  expect(screen.getByText("event")).toBeTruthy();
+  expect(screen.getByText("event")).toBeOnTheScreen();
 
   await act(() => router.back());
   expect(app.getPathname()).toBe("/events");
-  expect(screen.getByText("event list")).toBeTruthy();
+  expect(screen.getByText("event list")).toBeOnTheScreen();
 });
 
 it("puts the event list beneath an event a shared link opens while the app is running", async () => {
