@@ -42,6 +42,7 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
     public DbSet<UserBan> UserBans { get; set; }
     public DbSet<UserKeycloakMapping> UserKeycloakMappings { get; set; }
     public DbSet<UserPushToken> UserPushTokens { get; set; }
+    public DbSet<PendingPushReceipt> PendingPushReceipts { get; set; }
     public DbSet<CityArea> CityAreas { get; set; }
     public DbSet<CityAreaTrailExclusion> CityAreaTrailExclusions { get; set; }
     public DbSet<CityAreaFacilityExclusion> CityAreaFacilityExclusions { get; set; }

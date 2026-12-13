@@ -1608,6 +1608,34 @@ namespace Infrastructure.Migrations
                     b.ToTable("PasswordResetTokens", "dbo");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.PendingPushReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TicketId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("UserPushTokenId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("UserPushTokenId");
+
+                    b.ToTable("PendingPushReceipts", "dbo");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -3098,6 +3126,17 @@ namespace Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Infrastructure.Data.Entities.PendingPushReceipt", b =>
+                {
+                    b.HasOne("Infrastructure.Data.Entities.UserPushToken", "UserPushToken")
+                        .WithMany()
+                        .HasForeignKey("UserPushTokenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UserPushToken");
                 });
 
             modelBuilder.Entity("Infrastructure.Data.Entities.Review", b =>

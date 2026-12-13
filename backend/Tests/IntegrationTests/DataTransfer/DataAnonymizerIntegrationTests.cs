@@ -35,7 +35,9 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
         using var db = NewContext();
         var user = db.Users.Single(u => u.Identifier == NaturElskarenIdentifier);
 
-        db.UserPushTokens.Add(new UserPushToken { UserId = user.Id, ExpoToken = "ExponentPushToken[real-device]", Platform = "ios" });
+        var pushToken = new UserPushToken { UserId = user.Id, ExpoToken = "ExponentPushToken[real-device]", Platform = "ios" };
+        db.UserPushTokens.Add(pushToken);
+        db.PendingPushReceipts.Add(new PendingPushReceipt { UserPushToken = pushToken, TicketId = "ticket", SentAt = DateTime.UtcNow });
         db.EmailVerificationTokens.Add(new EmailVerificationToken
         {
             UserId = user.Id, TokenHash = "verify-hash", CodeHash = "code-hash", ExpiresAt = DateTime.UtcNow.AddHours(1),
@@ -157,6 +159,7 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
         // Assert
         await using var db = NewContext();
         (await db.UserPushTokens.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await db.PendingPushReceipts.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.EmailVerificationTokens.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.PasswordResetTokens.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.OutboxEmails.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
@@ -254,6 +257,7 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
         // Assert
         await using var db = NewContext();
         (await db.UserPushTokens.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await db.PendingPushReceipts.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.EmailVerificationTokens.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.PasswordResetTokens.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.OutboxEmails.Select(m => m.Status).ToListAsync(TestContext.Current.CancellationToken))

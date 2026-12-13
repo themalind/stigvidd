@@ -11,4 +11,5 @@ public interface IPushNotificationService
     Task<Result> SendToUsersAsync(IReadOnlyCollection<int> userIds, string title, string body, IReadOnlyDictionary<string, object> data, CancellationToken ctoken, int? fromUserId = null);
     Task<Result> RegisterTokenAsync(string userIdentifier, string expoToken, string platform, CancellationToken ctoken);
     Task<Result> UnregisterTokenAsync(string userIdentifier, string expoToken, CancellationToken ctoken);
+    Task<Result> CheckReceiptsAsync(CancellationToken ctoken);
 }

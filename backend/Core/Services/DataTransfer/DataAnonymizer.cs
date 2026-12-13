@@ -16,7 +16,7 @@ public static class DataAnonymizer
     // keep-comment: ContentReportImages copies reported content, like ContentSnapshot, but its ImageUrl cannot be null
     public static readonly IReadOnlySet<string> EmptiedTables = new HashSet<string>
     {
-        "UserPushTokens", "EmailVerificationTokens", "PasswordResetTokens", "OutboxEmails", "UserKeycloakMappings",
+        "UserPushTokens", "PendingPushReceipts", "EmailVerificationTokens", "PasswordResetTokens", "OutboxEmails", "UserKeycloakMappings",
         "FriendNotes", "UserActionLogs", "DomainEvents", "ContentReportImages", "HikeTrackTimes",
     };
 
@@ -192,6 +192,7 @@ public static class DataAnonymizer
         await db.DomainEvents
             .Where(e => e.Status == DomainEventStatus.Pending || e.Status == DomainEventStatus.Processing)
             .ExecuteDeleteAsync(ctoken);
+        await db.PendingPushReceipts.ExecuteDeleteAsync(ctoken);
         await db.UserPushTokens.ExecuteDeleteAsync(ctoken);
         await db.EmailVerificationTokens.ExecuteDeleteAsync(ctoken);
         await db.PasswordResetTokens.ExecuteDeleteAsync(ctoken);
@@ -201,6 +202,7 @@ public static class DataAnonymizer
 
     private static async Task EmptyContactTablesAsync(StigViddDbContext db, CancellationToken ctoken)
     {
+        await db.PendingPushReceipts.ExecuteDeleteAsync(ctoken);
         await db.UserPushTokens.ExecuteDeleteAsync(ctoken);
         await db.EmailVerificationTokens.ExecuteDeleteAsync(ctoken);
         await db.PasswordResetTokens.ExecuteDeleteAsync(ctoken);

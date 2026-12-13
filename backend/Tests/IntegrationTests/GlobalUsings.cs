@@ -35,6 +35,7 @@ global using Core.Interfaces.Repositories.Media;
 global using Core.Interfaces.Repositories.Media.Models;
 global using Core.Interfaces.Repositories.Municipalities;
 global using Core.Interfaces.Repositories.Push;
+global using Core.Interfaces.Repositories.Push.Models;
 global using Core.Interfaces.Repositories.Reporting;
 global using Core.Interfaces.Repositories.Reporting.Models;
 global using Core.Interfaces.Repositories.TrailImport;

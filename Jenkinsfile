@@ -407,7 +407,8 @@ pipeline {
                   done
                 }
 
-                docker compose --env-file ci/build.env build $IMAGES
+                # --pull fetches the newest base images, which carry the .NET security fixes.
+                docker compose --env-file ci/build.env build --pull $IMAGES
                 push_with_retry docker compose --env-file ci/build.env push $IMAGES
 
                 # Also publish a moving tag (`latest` on main, `staging` on staging) so
