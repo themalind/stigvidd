@@ -15,7 +15,7 @@ jest.mock("@/services/keycloak-auth", () => ({
   handleUnauthorized: jest.fn(),
 }));
 
-const mockHandleUnauthorized = handleUnauthorized as jest.MockedFunction<typeof handleUnauthorized>;
+const mockHandleUnauthorized = jest.mocked(handleUnauthorized);
 
 beforeEach(() => {
   mockHandleUnauthorized.mockReset();
@@ -66,10 +66,6 @@ describe("retryUnlessAuthFailure", () => {
 
   it("does not retry while offline", () => {
     onlineManager.setOnline(false);
-    try {
-      expect(retryUnlessAuthFailure(0, new TypeError("Network request failed"))).toBe(false);
-    } finally {
-      onlineManager.setOnline(true);
-    }
+    expect(retryUnlessAuthFailure(0, new TypeError("Network request failed"))).toBe(false);
   });
 });

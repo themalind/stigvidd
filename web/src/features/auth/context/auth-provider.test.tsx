@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
+import { defined } from "@/testing/defined";
 import { createTestQueryClient, renderWithProviders } from "@/testing/render";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -69,7 +70,6 @@ beforeEach(() => {
   keycloak.passwordGrant.mockResolvedValue(admin);
   keycloak.logoutKeycloak.mockResolvedValue(undefined);
   userApi.getStigviddUser.mockResolvedValue(profile);
-  Object.values(logger).forEach((log) => log.mockClear());
 });
 
 describe("restoring a session on start-up", () => {
@@ -128,10 +128,11 @@ describe("restoring a session on start-up", () => {
 
 describe("signing in and out", () => {
   it("signs in and loads the profile", async () => {
+    const user = userEvent.setup();
     renderAuth();
     await waitFor(() => expect(state()).toBe("signed out"));
 
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() => expect(state()).toBe("signed in as admin"));
     expect(keycloak.passwordGrant).toHaveBeenCalledWith("admin@example.test", "hunter2");
@@ -139,11 +140,12 @@ describe("signing in and out", () => {
   });
 
   it("revokes at Keycloak and drops both identities", async () => {
+    const user = userEvent.setup();
     keycloak.restoreSession.mockResolvedValue(admin);
     renderAuth();
     await waitFor(() => expect(state()).toBe("signed in as admin"));
 
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
 
     await waitFor(() => expect(state()).toBe("signed out"));
     expect(keycloak.logoutKeycloak).toHaveBeenCalledOnce();
@@ -151,11 +153,12 @@ describe("signing in and out", () => {
   });
 
   it("empties the query cache, so the next admin never sees the last one's data", async () => {
+    const user = userEvent.setup();
     keycloak.restoreSession.mockResolvedValue(admin);
     const client = renderAuth();
     await waitFor(() => expect(state()).toBe("signed in as admin"));
 
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
 
     await waitFor(() => expect(state()).toBe("signed out"));
     expect(client.getQueryData(["cached admin data"])).toBeUndefined();
@@ -167,7 +170,7 @@ describe("a session that expires mid-use", () => {
     renderAuth();
 
     await waitFor(() => expect(keycloak.setSessionExpiredHandler).toHaveBeenCalled());
-    expect(keycloak.setSessionExpiredHandler.mock.calls[0][0]).toBeTypeOf("function");
+    expect(keycloak.setSessionExpiredHandler.mock.calls[0]?.[0]).toBeTypeOf("function");
   });
 
   // What the handler is for: a refresh that Keycloak genuinely rejects has to flip the
@@ -177,7 +180,7 @@ describe("a session that expires mid-use", () => {
     renderAuth();
     await waitFor(() => expect(state()).toBe("signed in as admin"));
 
-    const expire = keycloak.setSessionExpiredHandler.mock.calls[0][0] as () => void;
+    const expire = defined(keycloak.setSessionExpiredHandler.mock.calls[0], "a handler")[0] as () => void;
     expire();
 
     await waitFor(() => expect(state()).toBe("signed out"));
@@ -189,7 +192,7 @@ describe("a session that expires mid-use", () => {
     const client = renderAuth();
     await waitFor(() => expect(state()).toBe("signed in as admin"));
 
-    const expire = keycloak.setSessionExpiredHandler.mock.calls[0][0] as () => void;
+    const expire = defined(keycloak.setSessionExpiredHandler.mock.calls[0], "a handler")[0] as () => void;
     expire();
 
     await waitFor(() => expect(state()).toBe("signed out"));

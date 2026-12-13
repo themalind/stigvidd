@@ -12,7 +12,8 @@ import { guardedNavigate } from "@/utils/navigation";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image as ExpoImage } from "expo-image";
 import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   FlatList,
   NativeScrollEvent,
@@ -40,6 +41,7 @@ export default function PagerCarousel({
   textInset = 2,
 }: PagerCarouselProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const listRef = useRef<FlatList<TrailOverview>>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const { width: windowWidth } = useWindowDimensions();
@@ -72,9 +74,7 @@ export default function PagerCarousel({
   };
 
   const imageSource = (item: TrailOverview) =>
-    item.trailImagesResponse && item.trailImagesResponse.length > 0
-      ? item.trailImagesResponse[0].imageUrl
-      : require("../../assets/images/noImage.png");
+    item.trailImagesResponse?.[0]?.imageUrl ?? require("../../assets/images/noImage.png");
 
   return (
     <View>
@@ -89,7 +89,7 @@ export default function PagerCarousel({
           keyExtractor={(item) => String(item.identifier)}
           getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
           renderItem={({ item }) => (
-            <Pressable onPress={() => handlePress(item)} style={{ width }}>
+            <Pressable accessibilityRole="button" onPress={() => handlePress(item)} style={{ width }}>
               <View>
                 <ExpoImage
                   source={imageSource(item)}
@@ -109,7 +109,13 @@ export default function PagerCarousel({
         />
 
         {currentIndex > 0 && (
-          <Pressable testID="carousel-prev" style={[s.chevron, s.chevronLeft]} onPress={() => goTo(currentIndex - 1)}>
+          <Pressable
+            testID="carousel-prev"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.previous")}
+            style={[s.chevron, s.chevronLeft]}
+            onPress={() => goTo(currentIndex - 1)}
+          >
             <Ionicons name="chevron-back" size={24} color="#fff" />
           </Pressable>
         )}
@@ -117,6 +123,8 @@ export default function PagerCarousel({
         {data.length > 1 && (
           <Pressable
             testID="carousel-next"
+            accessibilityRole="button"
+            accessibilityLabel={t("common.next")}
             style={[s.chevron, s.chevronRight, currentIndex === data.length - 1 && s.chevronDisabled]}
             onPress={() => goTo(currentIndex + 1)}
             disabled={currentIndex === data.length - 1}

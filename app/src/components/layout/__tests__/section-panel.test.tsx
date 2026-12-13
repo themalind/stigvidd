@@ -26,7 +26,7 @@ describe.each(APP_THEMES)("in the $id theme", ({ theme }) => {
       marginHorizontal: SCREEN_PADDING,
       borderRadius: SURFACE_BORDER_RADIUS,
     });
-    expect(screen.getByText("Innehåll")).toBeTruthy();
+    expect(screen.getByText("Innehåll")).toBeOnTheScreen();
   });
 
   it("puts the title accessory beside the title", async () => {
@@ -37,7 +37,7 @@ describe.each(APP_THEMES)("in the $id theme", ({ theme }) => {
       { theme },
     );
 
-    expect(screen.getByTestId("accessory")).toBeTruthy();
+    expect(screen.getByTestId("accessory")).toBeOnTheScreen();
   });
 
   it("renders the title, subtitle and header action above the content", async () => {
@@ -50,7 +50,7 @@ describe.each(APP_THEMES)("in the $id theme", ({ theme }) => {
 
     expect(screen.getByText("Rubrik")).toHaveStyle({ color: theme.colors.onSurface });
     expect(screen.getByText("Underrubrik")).toHaveStyle({ color: theme.colors.onSurfaceVariant });
-    expect(screen.getByText("Visa alla")).toBeTruthy();
+    expect(screen.getByText("Visa alla")).toBeOnTheScreen();
   });
 
   it("renders no header without a title", async () => {
@@ -61,8 +61,8 @@ describe.each(APP_THEMES)("in the $id theme", ({ theme }) => {
       { theme },
     );
 
-    expect(screen.queryByText("Underrubrik")).toBeNull();
-    expect(screen.queryByText("Visa alla")).toBeNull();
+    expect(screen.queryByText("Underrubrik")).not.toBeOnTheScreen();
+    expect(screen.queryByText("Visa alla")).not.toBeOnTheScreen();
   });
 
   // keep-comment: the panels only read as frames, and the cards on them only stand out, while these two colours differ

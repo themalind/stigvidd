@@ -3,7 +3,6 @@
 
 using AwesomeAssertions;
 using Core.DomainEvents;
-using Core.Interfaces.Repositories;
 using Core.Interfaces.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;

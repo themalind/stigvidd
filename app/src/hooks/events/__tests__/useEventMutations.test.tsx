@@ -5,31 +5,32 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { track } from "@/services/analytics";
+import {
+  acceptEventInvitation,
+  declineEventInvitation,
+  joinEvent,
+  leaveEvent,
+  markEventInterested,
+  unmarkEventInterested,
+} from "@/api/events";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { useEventMutations } from "@/hooks/events/useEventMutations";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockJoin = jest.fn();
-const mockLeave = jest.fn();
-const mockMarkInterested = jest.fn();
-const mockUnmarkInterested = jest.fn();
-const mockAccept = jest.fn();
-const mockDecline = jest.fn();
+const mockJoin = jest.mocked(joinEvent);
+const mockLeave = jest.mocked(leaveEvent);
+const mockMarkInterested = jest.mocked(markEventInterested);
+const mockUnmarkInterested = jest.mocked(unmarkEventInterested);
+const mockAccept = jest.mocked(acceptEventInvitation);
+const mockDecline = jest.mocked(declineEventInvitation);
 
-jest.mock("@/api/events", () => ({
-  joinEvent: (...args: unknown[]) => mockJoin(...args),
-  leaveEvent: (...args: unknown[]) => mockLeave(...args),
-  markEventInterested: (...args: unknown[]) => mockMarkInterested(...args),
-  unmarkEventInterested: (...args: unknown[]) => mockUnmarkInterested(...args),
-  acceptEventInvitation: (...args: unknown[]) => mockAccept(...args),
-  declineEventInvitation: (...args: unknown[]) => mockDecline(...args),
-}));
+jest.mock("@/api/events");
 
-const mockTrack = jest.fn();
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
 
 const DETAIL = ["events", "detail", "e1"];
 const INVITATIONS = ["events", "invitations", "u1"];
@@ -60,11 +61,13 @@ async function render() {
     ...rendered,
     run: async (name: SimpleMutation, arg: string) => {
       await act(() => current()[name].mutate(arg));
-      await flushUntil(() => current()[name].isError || current()[name].isSuccess);
+      await waitFor(() => expect(current()[name].isError || current()[name].isSuccess).toBeTruthy());
     },
     setInterested: async (interested: boolean) => {
       await act(() => current().interestedMutation.mutate({ identifier: "e1", interested }));
-      await flushUntil(() => current().interestedMutation.isError || current().interestedMutation.isSuccess);
+      await waitFor(() =>
+        expect(current().interestedMutation.isError || current().interestedMutation.isSuccess).toBeTruthy(),
+      );
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
@@ -75,7 +78,6 @@ function coded(status: number, code: string) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   for (const mock of [mockJoin, mockLeave, mockMarkInterested, mockUnmarkInterested, mockAccept, mockDecline]) {
     mock.mockResolvedValue(undefined);
   }

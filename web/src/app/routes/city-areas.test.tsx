@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+/* eslint-disable testing-library/prefer-screen-queries -- the helpers here return within() of one card or dialog */
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,17 +15,9 @@ import { maps } from "@/testing/fake-maplibre";
 import { draws } from "@/testing/fake-terra-draw";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 vi.mock("maplibre-gl", () => import("@/testing/fake-maplibre"));
 vi.mock("terra-draw", () => import("@/testing/fake-terra-draw"));
 vi.mock("terra-draw-maplibre-gl-adapter", () => import("@/testing/fake-terra-draw"));
@@ -54,7 +49,7 @@ function facility(overrides: Partial<AdminFacilityResponse>): AdminFacilityRespo
 }
 
 function seed() {
-  api.mock.on("GET", AREAS, () => [
+  api.on("GET", AREAS, () => [
     {
       identifier: "a-1",
       name: "Rya åsar",
@@ -76,15 +71,15 @@ function seed() {
       excludedTrails: [],
     },
   ]);
-  api.mock.on("GET", "/api/v1/admin/municipalities", () => [{ identifier: "m-boras", name: "Borås", slug: "boras" }]);
-  api.mock.on("GET", `${AREAS}/a-1/trail-paths`, () => []);
-  api.mock.on("POST", `${AREAS}/a-1/boundary-preview`, () => NO_CHANGES);
-  api.mock.on("GET", `${AREAS}/a-2/trail-paths`, () => []);
-  api.mock.on("GET", FACILITIES, () => [
+  api.on("GET", "/api/v1/admin/municipalities", () => [{ identifier: "m-boras", name: "Borås", slug: "boras" }]);
+  api.on("GET", `${AREAS}/a-1/trail-paths`, () => []);
+  api.on("POST", `${AREAS}/a-1/boundary-preview`, () => NO_CHANGES);
+  api.on("GET", `${AREAS}/a-2/trail-paths`, () => []);
+  api.on("GET", FACILITIES, () => [
     facility({ identifier: "f-1", name: "Grillplats Rya", facilityType: 1, isAccessible: true }),
     facility({ identifier: "f-2", name: "Vindskydd Rya", facilityType: 2, latitude: null, longitude: null }),
   ]);
-  api.mock.on("GET", "/api/v1/admin/trails", () => [
+  api.on("GET", "/api/v1/admin/trails", () => [
     {
       identifier: "t-1",
       name: "Ryaslingan",
@@ -120,8 +115,7 @@ function facilitiesCard() {
 }
 
 beforeEach(() => {
-  api.mock.reset();
-  vi.clearAllMocks();
+  api.reset();
   seed();
 });
 
@@ -134,58 +128,63 @@ describe("CityAreasPage", () => {
   });
 
   it("links a facility at once, before the server has answered", async () => {
+    const user = userEvent.setup();
     let answer: (value: unknown) => void = () => {};
-    api.mock.on("PUT", `${AREAS}/a-1/facilities/f-2`, () => new Promise((resolve) => (answer = resolve)));
+    api.on("PUT", `${AREAS}/a-1/facilities/f-2`, () => new Promise((resolve) => (answer = resolve)));
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search facilities to link" }), "vindskydd");
-    await userEvent.click(screen.getByRole("button", { name: "Link Vindskydd Rya" }));
+    await user.type(screen.getByRole("textbox", { name: "Search facilities to link" }), "vindskydd");
+    await user.click(screen.getByRole("button", { name: "Link Vindskydd Rya" }));
 
     expect(facilitiesCard().getByRole("button", { name: "Unlink Vindskydd Rya" })).toBeInTheDocument();
-    expect(api.mock.calls).toContainEqual(
+    expect(api.calls).toContainEqual(
       expect.objectContaining({ method: "PUT", path: `${AREAS}/a-1/facilities/f-2`, body: undefined }),
     );
     answer(undefined);
   });
 
   it("puts a refused unlink back without waiting for the list to reload", async () => {
-    api.mock.on("DELETE", `${AREAS}/a-1/facilities/f-1`, () => {
+    const user = userEvent.setup();
+    api.on("DELETE", `${AREAS}/a-1/facilities/f-1`, () => {
       throw new ApiError("Not allowed", 403);
     });
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
-    api.mock.on("GET", AREAS, () => new Promise(() => {}));
+    api.on("GET", AREAS, () => new Promise(() => {}));
 
-    await userEvent.click(screen.getByRole("button", { name: "Unlink Grillplats Rya" }));
+    await user.click(screen.getByRole("button", { name: "Unlink Grillplats Rya" }));
 
     expect(await facilitiesCard().findByRole("button", { name: "Unlink Grillplats Rya" })).toBeInTheDocument();
   });
 
   it("marks an inactive trail when offering it", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search trails to link" }), "rya");
+    await user.type(screen.getByRole("textbox", { name: "Search trails to link" }), "rya");
 
     expect(screen.getByText("Borås · inactive")).toBeInTheDocument();
   });
 
   it("says when a search only finds what is already linked", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search facilities to link" }), "grillplats");
+    await user.type(screen.getByRole("textbox", { name: "Search facilities to link" }), "grillplats");
 
     expect(facilitiesCard().getByText("Already linked here: Grillplats Rya")).toBeInTheDocument();
     expect(facilitiesCard().queryByText("No matches.")).not.toBeInTheDocument();
   });
 
   it("finds a trail by its words in any order", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search trails to link" }), "Boras Ryaslingan");
+    await user.type(screen.getByRole("textbox", { name: "Search trails to link" }), "Boras Ryaslingan");
 
     expect(screen.getByRole("button", { name: "Link Ryaslingan" })).toBeInTheDocument();
   });
@@ -200,14 +199,15 @@ describe("choosing an area", () => {
   });
 
   it("finds an area by search, ignoring accents", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("combobox", { name: /Rya åsar/ }));
-    await userEvent.type(screen.getByRole("textbox", { name: "Search areas" }), "oresjo");
+    await user.click(screen.getByRole("combobox", { name: /Rya åsar/ }));
+    await user.type(screen.getByRole("textbox", { name: "Search areas" }), "oresjo");
     const list = within(screen.getByRole("list", { name: "Areas" }));
     expect(list.queryByText("Rya åsar")).not.toBeInTheDocument();
-    await userEvent.click(list.getByText("Öresjö"));
+    await user.click(list.getByText("Öresjö"));
 
     expect(await screen.findByRole("heading", { name: "Öresjö" })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Areas" })).not.toBeInTheDocument();
@@ -216,7 +216,7 @@ describe("choosing an area", () => {
 
 describe("linking what is not in an area", () => {
   beforeEach(() => {
-    api.mock.on("GET", `${AREAS}/suggestions`, () => ({
+    api.on("GET", `${AREAS}/suggestions`, () => ({
       facilities: [
         {
           identifier: "f-3",
@@ -256,8 +256,9 @@ describe("linking what is not in an area", () => {
   });
 
   async function openUnlinked() {
+    const user = userEvent.setup();
     renderPage();
-    await userEvent.click(await screen.findByRole("tab", { name: "Not in an area" }));
+    await user.click(await screen.findByRole("tab", { name: "Not in an area" }));
     return {
       facilities: within(await screen.findByRole("list", { name: "Facilities" })),
       trails: within(screen.getByRole("list", { name: "Trails" })),
@@ -265,7 +266,7 @@ describe("linking what is not in an area", () => {
   }
 
   function suggestionLoads() {
-    return api.mock.calls.filter((call) => call.method === "GET" && call.path === `${AREAS}/suggestions`).length;
+    return api.calls.filter((call) => call.method === "GET" && call.path === `${AREAS}/suggestions`).length;
   }
 
   function areasFor(label: string) {
@@ -288,16 +289,15 @@ describe("linking what is not in an area", () => {
   });
 
   it("links a trail to two suggested areas in one go", async () => {
-    api.mock.on("PUT", `${AREAS}/a-1/trails/t-2`, () => undefined);
-    api.mock.on("PUT", `${AREAS}/a-2/trails/t-2`, () => undefined);
+    const user = userEvent.setup();
+    api.on("PUT", `${AREAS}/a-1/trails/t-2`, () => undefined);
+    api.on("PUT", `${AREAS}/a-2/trails/t-2`, () => undefined);
     await openUnlinked();
 
-    await userEvent.click(areasFor("Kråkstigen").getByRole("button", { name: "Öresjö, 3.4 km" }));
-    await userEvent.click(
-      areasFor("Kråkstigen").getByRole("button", { name: "Link Kråkstigen to Rya åsar and Öresjö" }),
-    );
+    await user.click(areasFor("Kråkstigen").getByRole("button", { name: "Öresjö, 3.4 km" }));
+    await user.click(areasFor("Kråkstigen").getByRole("button", { name: "Link Kråkstigen to Rya åsar and Öresjö" }));
 
-    const linked = api.mock.calls.filter((call) => call.method === "PUT").map((call) => call.path);
+    const linked = api.calls.filter((call) => call.method === "PUT").map((call) => call.path);
     expect(linked).toEqual(expect.arrayContaining([`${AREAS}/a-1/trails/t-2`, `${AREAS}/a-2/trails/t-2`]));
     expect(linked).toHaveLength(2);
   });
@@ -309,67 +309,68 @@ describe("linking what is not in an area", () => {
   });
 
   it("links to the suggested area and drops the row at once", async () => {
+    const user = userEvent.setup();
     let answer: (value: unknown) => void = () => {};
-    api.mock.on("PUT", `${AREAS}/a-2/facilities/f-3`, () => new Promise((resolve) => (answer = resolve)));
+    api.on("PUT", `${AREAS}/a-2/facilities/f-3`, () => new Promise((resolve) => (answer = resolve)));
     const { facilities } = await openUnlinked();
 
-    await userEvent.click(facilities.getByRole("button", { name: "Link Grillplats Öresjö to Öresjö" }));
+    await user.click(facilities.getByRole("button", { name: "Link Grillplats Öresjö to Öresjö" }));
 
     expect(facilities.queryByText("Grillplats Öresjö")).not.toBeInTheDocument();
-    expect(api.mock.calls).toContainEqual(
-      expect.objectContaining({ method: "PUT", path: `${AREAS}/a-2/facilities/f-3` }),
-    );
+    expect(api.calls).toContainEqual(expect.objectContaining({ method: "PUT", path: `${AREAS}/a-2/facilities/f-3` }));
     answer(undefined);
   });
 
   it("links to areas ticked in the search, which stays open for more", async () => {
-    api.mock.on("PUT", `${AREAS}/a-1/facilities/f-4`, () => undefined);
-    api.mock.on("PUT", `${AREAS}/a-2/facilities/f-4`, () => undefined);
+    const user = userEvent.setup();
+    api.on("PUT", `${AREAS}/a-1/facilities/f-4`, () => undefined);
+    api.on("PUT", `${AREAS}/a-2/facilities/f-4`, () => undefined);
     await openUnlinked();
 
-    await userEvent.click(
-      areasFor("Vindskydd Okänd").getByRole("button", { name: "Choose areas for Vindskydd Okänd" }),
-    );
-    await userEvent.type(screen.getByRole("textbox", { name: "Search areas" }), "oresjo");
-    await userEvent.click(within(screen.getByRole("list", { name: "Areas" })).getByText("Öresjö"));
-    await userEvent.clear(screen.getByRole("textbox", { name: "Search areas" }));
-    await userEvent.click(within(screen.getByRole("list", { name: "Areas" })).getByText("Rya åsar"));
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(
+    await user.click(areasFor("Vindskydd Okänd").getByRole("button", { name: "Choose areas for Vindskydd Okänd" }));
+    await user.type(screen.getByRole("textbox", { name: "Search areas" }), "oresjo");
+    await user.click(within(screen.getByRole("list", { name: "Areas" })).getByText("Öresjö"));
+    await user.clear(screen.getByRole("textbox", { name: "Search areas" }));
+    await user.click(within(screen.getByRole("list", { name: "Areas" })).getByText("Rya åsar"));
+    await user.keyboard("{Escape}");
+    await user.click(
       areasFor("Vindskydd Okänd").getByRole("button", { name: "Link Vindskydd Okänd to Öresjö and Rya åsar" }),
     );
 
-    const linked = api.mock.calls.filter((call) => call.method === "PUT").map((call) => call.path);
+    const linked = api.calls.filter((call) => call.method === "PUT").map((call) => call.path);
     expect(linked).toEqual(expect.arrayContaining([`${AREAS}/a-1/facilities/f-4`, `${AREAS}/a-2/facilities/f-4`]));
   });
 
   it("puts a refused link back", async () => {
-    api.mock.on("PUT", `${AREAS}/a-1/trails/t-2`, () => {
+    const user = userEvent.setup();
+    api.on("PUT", `${AREAS}/a-1/trails/t-2`, () => {
       throw new ApiError("Not allowed", 403);
     });
     const { trails } = await openUnlinked();
-    api.mock.on("GET", `${AREAS}/suggestions`, () => new Promise(() => {}));
+    api.on("GET", `${AREAS}/suggestions`, () => new Promise(() => {}));
 
-    await userEvent.click(trails.getByRole("button", { name: "Link Kråkstigen to Rya åsar" }));
+    await user.click(trails.getByRole("button", { name: "Link Kråkstigen to Rya åsar" }));
 
     expect(await trails.findByText("Kråkstigen")).toBeInTheDocument();
-    expect(toasts.toast.error).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it("narrows the facilities to one type", async () => {
+    const user = userEvent.setup();
     const { facilities } = await openUnlinked();
 
-    await userEvent.click(screen.getByRole("button", { name: "Shelter" }));
+    await user.click(screen.getByRole("button", { name: "Shelter" }));
 
     expect(facilities.queryByText("Grillplats Öresjö")).not.toBeInTheDocument();
     expect(facilities.getByText("Vindskydd Okänd")).toBeInTheDocument();
   });
 
   it("shows every type again once the filtered type is all linked", async () => {
-    api.mock.on("PUT", `${AREAS}/a-1/facilities/f-4`, () => undefined);
+    const user = userEvent.setup();
+    api.on("PUT", `${AREAS}/a-1/facilities/f-4`, () => undefined);
     await openUnlinked();
-    await userEvent.click(screen.getByRole("button", { name: "Shelter" }));
-    api.mock.on("GET", `${AREAS}/suggestions`, () => ({
+    await user.click(screen.getByRole("button", { name: "Shelter" }));
+    api.on("GET", `${AREAS}/suggestions`, () => ({
       facilities: [
         {
           identifier: "f-3",
@@ -383,34 +384,28 @@ describe("linking what is not in an area", () => {
       trails: [],
     }));
 
-    await userEvent.click(
-      areasFor("Vindskydd Okänd").getByRole("button", { name: "Choose areas for Vindskydd Okänd" }),
-    );
-    await userEvent.click(within(screen.getByRole("list", { name: "Areas" })).getByText("Rya åsar"));
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(
-      areasFor("Vindskydd Okänd").getByRole("button", { name: "Link Vindskydd Okänd to Rya åsar" }),
-    );
+    await user.click(areasFor("Vindskydd Okänd").getByRole("button", { name: "Choose areas for Vindskydd Okänd" }));
+    await user.click(within(screen.getByRole("list", { name: "Areas" })).getByText("Rya åsar"));
+    await user.keyboard("{Escape}");
+    await user.click(areasFor("Vindskydd Okänd").getByRole("button", { name: "Link Vindskydd Okänd to Rya åsar" }));
 
     expect(await screen.findByText("Grillplats Öresjö")).toBeInTheDocument();
   });
 
   it("keeps a linked row away while another link is still on its way", async () => {
+    const user = userEvent.setup();
     let slow: (value: unknown) => void = () => {};
-    api.mock.on("PUT", `${AREAS}/a-2/facilities/f-3`, () => new Promise((resolve) => (slow = resolve)));
-    api.mock.on("PUT", `${AREAS}/a-1/trails/t-2`, () => undefined);
+    api.on("PUT", `${AREAS}/a-2/facilities/f-3`, () => new Promise((resolve) => (slow = resolve)));
+    api.on("PUT", `${AREAS}/a-1/trails/t-2`, () => undefined);
     const { facilities } = await openUnlinked();
 
-    await userEvent.click(
-      areasFor("Grillplats Öresjö").getByRole("button", { name: "Link Grillplats Öresjö to Öresjö" }),
-    );
-    await userEvent.click(areasFor("Kråkstigen").getByRole("button", { name: "Link Kråkstigen to Rya åsar" }));
-    await act(async () => {});
+    await user.click(areasFor("Grillplats Öresjö").getByRole("button", { name: "Link Grillplats Öresjö to Öresjö" }));
+    await user.click(areasFor("Kråkstigen").getByRole("button", { name: "Link Kråkstigen to Rya åsar" }));
+    await waitFor(() => expect(suggestionLoads()).toBe(1));
 
-    expect(suggestionLoads()).toBe(1);
     expect(facilities.queryByText("Grillplats Öresjö")).not.toBeInTheDocument();
 
-    api.mock.on("GET", `${AREAS}/suggestions`, () => ({ facilities: [], trails: [] }));
+    api.on("GET", `${AREAS}/suggestions`, () => ({ facilities: [], trails: [] }));
     slow(undefined);
     await waitFor(() => expect(suggestionLoads()).toBe(2));
   });
@@ -418,20 +413,22 @@ describe("linking what is not in an area", () => {
 
 describe("editing a facility", () => {
   async function openEditor() {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
-    await userEvent.click(facilitiesCard().getByRole("button", { name: "Edit Grillplats Rya" }));
+    await user.click(facilitiesCard().getByRole("button", { name: "Edit Grillplats Rya" }));
     return within(await screen.findByRole("dialog"));
   }
 
   it("sends the whole facility with the new description", async () => {
-    api.mock.on("PUT", `${FACILITIES}/f-1`, (body) => ({ ...facility({}), ...(body as object) }));
+    const user = userEvent.setup();
+    api.on("PUT", `${FACILITIES}/f-1`, (body) => ({ ...facility({}), ...(body as object) }));
     const dialog = await openEditor();
 
-    await userEvent.type(dialog.getByRole("textbox", { name: "Description" }), "Ved finns i boden.");
-    await userEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+    await user.type(dialog.getByRole("textbox", { name: "Description" }), "Ved finns i boden.");
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
 
-    expect(api.mock.calls).toContainEqual(
+    expect(api.calls).toContainEqual(
       expect.objectContaining({
         method: "PUT",
         path: `${FACILITIES}/f-1`,
@@ -447,37 +444,40 @@ describe("editing a facility", () => {
         },
       }),
     );
-    expect(toasts.toast.success).toHaveBeenCalledWith("Facility saved.");
+    expect(toast.success).toHaveBeenCalledWith("Facility saved.");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("will not save half a coordinate pair", async () => {
+    const user = userEvent.setup();
     const dialog = await openEditor();
 
-    await userEvent.clear(dialog.getByRole("textbox", { name: "Longitude" }));
+    await user.clear(dialog.getByRole("textbox", { name: "Longitude" }));
 
     expect(dialog.getByRole("alert")).toHaveTextContent("Fill in both latitude and longitude, or neither.");
     expect(dialog.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
   it("will not save a link that is not a web address", async () => {
+    const user = userEvent.setup();
     const dialog = await openEditor();
 
-    await userEvent.type(dialog.getByRole("textbox", { name: "Link" }), "boras.se");
+    await user.type(dialog.getByRole("textbox", { name: "Link" }), "boras.se");
 
     expect(dialog.getByRole("alert")).toHaveTextContent("https://");
     expect(dialog.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
   it("saves a facility without a point as null coordinates", async () => {
-    api.mock.on("PUT", `${FACILITIES}/f-1`, (body) => ({ ...facility({}), ...(body as object) }));
+    const user = userEvent.setup();
+    api.on("PUT", `${FACILITIES}/f-1`, (body) => ({ ...facility({}), ...(body as object) }));
     const dialog = await openEditor();
 
-    await userEvent.clear(dialog.getByRole("textbox", { name: "Latitude" }));
-    await userEvent.clear(dialog.getByRole("textbox", { name: "Longitude" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+    await user.clear(dialog.getByRole("textbox", { name: "Latitude" }));
+    await user.clear(dialog.getByRole("textbox", { name: "Longitude" }));
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
 
-    expect(api.mock.calls).toContainEqual(
+    expect(api.calls).toContainEqual(
       expect.objectContaining({
         method: "PUT",
         body: expect.objectContaining({ latitude: null, longitude: null }),
@@ -510,21 +510,22 @@ const AREA_A1: AdminCityAreaResponse = {
 };
 
 function withArea(overrides: Record<string, unknown>) {
-  api.mock.on("GET", AREAS, () => [{ ...AREA_A1, ...overrides }]);
+  api.on("GET", AREAS, () => [{ ...AREA_A1, ...overrides }]);
 }
 
 describe("the municipality", () => {
   it("saves the chosen municipality for the area", async () => {
-    api.mock.on("PUT", `${AREAS}/a-1/municipality`, () => undefined);
+    const user = userEvent.setup();
+    api.on("PUT", `${AREAS}/a-1/municipality`, () => undefined);
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
     await screen.findByRole("option", { name: "Borås" });
     await waitFor(() => expect(screen.getByLabelText("Municipality")).toBeEnabled());
-    await userEvent.selectOptions(screen.getByLabelText("Municipality"), "Borås");
+    await user.selectOptions(screen.getByLabelText("Municipality"), "Borås");
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
+      expect(api.calls).toContainEqual(
         expect.objectContaining({
           method: "PUT",
           path: `${AREAS}/a-1/municipality`,
@@ -543,16 +544,17 @@ describe("the municipality", () => {
   });
 
   it("clears the municipality when none is chosen", async () => {
+    const user = userEvent.setup();
     withArea({ municipalityIdentifier: "m-boras" });
-    api.mock.on("PUT", `${AREAS}/a-1/municipality`, () => undefined);
+    api.on("PUT", `${AREAS}/a-1/municipality`, () => undefined);
     renderPage();
     await screen.findByRole("option", { name: "Borås" });
     await waitFor(() => expect(screen.getByLabelText("Municipality")).toBeEnabled());
 
-    await userEvent.selectOptions(screen.getByLabelText("Municipality"), "No municipality");
+    await user.selectOptions(screen.getByLabelText("Municipality"), "No municipality");
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
+      expect(api.calls).toContainEqual(
         expect.objectContaining({
           method: "PUT",
           path: `${AREAS}/a-1/municipality`,
@@ -563,22 +565,23 @@ describe("the municipality", () => {
   });
 
   it("saves nothing when adding a municipality starts or is cancelled", async () => {
+    const user = userEvent.setup();
     withArea({ municipalityIdentifier: "m-boras" });
     renderPage();
     await screen.findByRole("option", { name: "Borås" });
     await waitFor(() => expect(screen.getByLabelText("Municipality")).toBeEnabled());
 
-    await userEvent.selectOptions(screen.getByLabelText("Municipality"), "Add a municipality…");
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.selectOptions(screen.getByLabelText("Municipality"), "Add a municipality…");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(api.mock.calls.filter((call) => call.method === "PUT")).toEqual([]);
+    expect(api.calls.filter((call) => call.method === "PUT")).toEqual([]);
     expect(screen.getByLabelText("Municipality")).toHaveValue("m-boras");
   });
 });
 
 describe("neighbouring areas", () => {
   function withNeighbour() {
-    api.mock.on("GET", AREAS, () => [
+    api.on("GET", AREAS, () => [
       { ...AREA_A1, boundary: SQUARE },
       { ...AREA_A1, identifier: "a-2", name: "Öresjö", boundary: SQUARE },
       { ...AREA_A1, identifier: "a-3", name: "Utan yta", boundary: null },
@@ -623,19 +626,20 @@ describe("neighbouring areas", () => {
 
 describe("the boundary", () => {
   it("saves a suggested boundary only once it is used", async () => {
-    api.mock.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
-    api.mock.on("PUT", `${AREAS}/a-1/boundary`, () => undefined);
+    const user = userEvent.setup();
+    api.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
+    api.on("PUT", `${AREAS}/a-1/boundary`, () => undefined);
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
+    await user.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
     await screen.findByRole("button", { name: "Use suggestion" });
-    expect(api.mock.calls.some((call) => call.method === "PUT")).toBe(false);
+    expect(api.calls.some((call) => call.method === "PUT")).toBe(false);
 
-    await userEvent.click(screen.getByRole("button", { name: "Use suggestion" }));
+    await user.click(screen.getByRole("button", { name: "Use suggestion" }));
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
+      expect(api.calls).toContainEqual(
         expect.objectContaining({ method: "PUT", path: `${AREAS}/a-1/boundary`, body: { coordinates: SQUARE } }),
       ),
     );
@@ -643,30 +647,30 @@ describe("the boundary", () => {
   });
 
   it("frames a suggestion once and leaves the map alone when a trail is linked", async () => {
-    api.mock.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
-    api.mock.on("PUT", `${AREAS}/a-1/trails/t-1`, () => undefined);
+    const user = userEvent.setup();
+    api.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
+    api.on("PUT", `${AREAS}/a-1/trails/t-1`, () => undefined);
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
-    await userEvent.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
+    await user.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
     await screen.findByRole("button", { name: "Use suggestion" });
     const map = maps.at(-1);
     if (!map) throw new Error("expected a map");
     const fits = map.fits;
 
-    await userEvent.type(screen.getByRole("textbox", { name: "Search trails to link" }), "rya");
-    await userEvent.click(screen.getByRole("button", { name: "Link Ryaslingan" }));
+    await user.type(screen.getByRole("textbox", { name: "Search trails to link" }), "rya");
+    await user.click(screen.getByRole("button", { name: "Link Ryaslingan" }));
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
-        expect.objectContaining({ method: "PUT", path: `${AREAS}/a-1/trails/t-1` }),
-      ),
+      expect(api.calls).toContainEqual(expect.objectContaining({ method: "PUT", path: `${AREAS}/a-1/trails/t-1` })),
     );
     expect(map.fits).toBe(fits);
   });
 
   it("shows what saving the suggestion would add and remove before anything is saved", async () => {
-    api.mock.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
-    api.mock.on("POST", `${AREAS}/a-1/boundary-preview`, () => ({
+    const user = userEvent.setup();
+    api.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
+    api.on("POST", `${AREAS}/a-1/boundary-preview`, () => ({
       ...NO_CHANGES,
       addedTrails: [{ identifier: "t-9", name: "Stora slingan", shareInside: 0.27, path: [] }],
       removedFacilities: [{ identifier: "f-1", name: "Grillplats Rya", longitude: 12.94, latitude: 57.74 }],
@@ -674,51 +678,52 @@ describe("the boundary", () => {
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
+    await user.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
 
     const summary = await screen.findByLabelText("What saving changes");
     expect(within(summary).getByText("Stora slingan (27 % inside)")).toBeInTheDocument();
     expect(within(summary).getByText("Grillplats Rya")).toBeInTheDocument();
-    expect(api.mock.calls).toContainEqual(
+    expect(api.calls).toContainEqual(
       expect.objectContaining({ method: "POST", path: `${AREAS}/a-1/boundary-preview`, body: { coordinates: SQUARE } }),
     );
-    expect(api.mock.calls.some((call) => call.method === "PUT")).toBe(false);
+    expect(api.calls.some((call) => call.method === "PUT")).toBe(false);
   });
 
   it("says when saving changes nothing", async () => {
-    api.mock.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
+    const user = userEvent.setup();
+    api.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
+    await user.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
 
     expect(await screen.findByText("Saving this boundary changes nothing in the area.")).toBeInTheDocument();
   });
 
   it("drops a discarded suggestion without saving", async () => {
-    api.mock.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
+    const user = userEvent.setup();
+    api.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    await user.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
 
     expect(screen.getByRole("button", { name: "Suggest boundary from links" })).toBeInTheDocument();
-    expect(api.mock.calls.some((call) => call.method === "PUT")).toBe(false);
+    expect(api.calls.some((call) => call.method === "PUT")).toBe(false);
   });
 
   it("says why there is nothing to suggest", async () => {
-    api.mock.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => {
+    const user = userEvent.setup();
+    api.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => {
       throw new ApiError("The city area has no linked trails or facilities", 404, "no_boundary_sources");
     });
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
+    await user.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
 
-    await waitFor(() =>
-      expect(toasts.toast.error).toHaveBeenCalledWith("The city area has no linked trails or facilities"),
-    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The city area has no linked trails or facilities"));
   });
 
   it("tells a link from the boundary from a manual one once there is a boundary", async () => {
@@ -737,53 +742,52 @@ describe("the boundary", () => {
   });
 
   it("asks before removing the boundary", async () => {
+    const user = userEvent.setup();
     withArea({ boundary: SQUARE });
-    api.mock.on("DELETE", `${AREAS}/a-1/boundary`, () => undefined);
+    api.on("DELETE", `${AREAS}/a-1/boundary`, () => undefined);
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove boundary" }));
-    expect(api.mock.calls.some((call) => call.method === "DELETE")).toBe(false);
-    await userEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove boundary" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Remove boundary" }));
+    expect(api.calls.some((call) => call.method === "DELETE")).toBe(false);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove boundary" }));
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
-        expect.objectContaining({ method: "DELETE", path: `${AREAS}/a-1/boundary` }),
-      ),
+      expect(api.calls).toContainEqual(expect.objectContaining({ method: "DELETE", path: `${AREAS}/a-1/boundary` })),
     );
   });
 
   it("undoes a removed trail", async () => {
+    const user = userEvent.setup();
     withArea({
       boundary: SQUARE,
       excludedTrails: [{ identifier: "t-1", name: "Ryaslingan", isVerified: true, isManual: false }],
     });
-    api.mock.on("DELETE", `${AREAS}/a-1/excluded-trails/t-1`, () => undefined);
+    api.on("DELETE", `${AREAS}/a-1/excluded-trails/t-1`, () => undefined);
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Undo removing Ryaslingan" }));
+    await user.click(screen.getByRole("button", { name: "Undo removing Ryaslingan" }));
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
+      expect(api.calls).toContainEqual(
         expect.objectContaining({ method: "DELETE", path: `${AREAS}/a-1/excluded-trails/t-1` }),
       ),
     );
   });
 
   it("recalculates every area only after asking", async () => {
-    api.mock.on("POST", `${AREAS}/recalculate`, () => ({ areaCount: 2 }));
+    const user = userEvent.setup();
+    api.on("POST", `${AREAS}/recalculate`, () => ({ areaCount: 2 }));
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Recalculate all areas" }));
-    expect(api.mock.calls.some((call) => call.method === "POST")).toBe(false);
-    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Recalculate" }));
+    await user.click(screen.getByRole("button", { name: "Recalculate all areas" }));
+    expect(api.calls.some((call) => call.method === "POST")).toBe(false);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Recalculate" }));
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(expect.objectContaining({ method: "POST", path: `${AREAS}/recalculate` })),
+      expect(api.calls).toContainEqual(expect.objectContaining({ method: "POST", path: `${AREAS}/recalculate` })),
     );
   });
 });
@@ -799,10 +803,11 @@ describe("editing the boundary on the map", () => {
   ];
 
   async function openEditor(button: string) {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
     act(() => maps.at(-1)?.loadStyle());
-    await userEvent.click(screen.getByRole("button", { name: button }));
+    await user.click(screen.getByRole("button", { name: button }));
     const draw = draws.at(-1);
     if (!draw) throw new Error("expected the editor to start");
     return draw;
@@ -813,22 +818,23 @@ describe("editing the boundary on the map", () => {
   });
 
   it("saves the suggestion as adjusted on the map", async () => {
-    api.mock.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
-    api.mock.on("PUT", `${AREAS}/a-1/boundary`, () => undefined);
+    const user = userEvent.setup();
+    api.on("GET", `${AREAS}/a-1/boundary-suggestion`, () => ({ coordinates: SQUARE }));
+    api.on("PUT", `${AREAS}/a-1/boundary`, () => undefined);
     renderPage();
     await screen.findByRole("heading", { name: "Rya åsar" });
     act(() => maps.at(-1)?.loadStyle());
-    await userEvent.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Adjust on map" }));
+    await user.click(screen.getByRole("button", { name: "Suggest boundary from links" }));
+    await user.click(await screen.findByRole("button", { name: "Adjust on map" }));
     const draw = draws.at(-1);
     if (!draw) throw new Error("expected the editor to start");
     expect(toBoundary(draw.features)).toEqual(SQUARE);
 
     act(() => draw.replaceWith(toFeatures([MOVED])));
-    await userEvent.click(screen.getByRole("button", { name: "Save boundary" }));
+    await user.click(screen.getByRole("button", { name: "Save boundary" }));
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
+      expect(api.calls).toContainEqual(
         expect.objectContaining({ method: "PUT", path: `${AREAS}/a-1/boundary`, body: { coordinates: [MOVED] } }),
       ),
     );
@@ -845,12 +851,14 @@ describe("editing the boundary on the map", () => {
   });
 
   it("deletes the selected part", async () => {
+    const user = userEvent.setup();
     withArea({ boundary: [SQUARE[0], MOVED] });
     const draw = await openEditor("Edit boundary");
     const [first] = draw.features;
+    if (!first) throw new Error("expected a drawn part");
 
     act(() => draw.emit("select", first.id));
-    await userEvent.click(screen.getByRole("button", { name: "Delete selected part" }));
+    await user.click(screen.getByRole("button", { name: "Delete selected part" }));
 
     expect(toBoundary(draw.features)).toEqual([MOVED]);
   });
@@ -862,7 +870,7 @@ describe("editing the boundary on the map", () => {
     act(() => draw.replaceWith(toFeatures([MOVED])));
 
     await waitFor(() =>
-      expect(api.mock.calls).toContainEqual(
+      expect(api.calls).toContainEqual(
         expect.objectContaining({
           method: "POST",
           path: `${AREAS}/a-1/boundary-preview`,
@@ -873,13 +881,14 @@ describe("editing the boundary on the map", () => {
   });
 
   it("leaves the boundary as it was on cancel", async () => {
+    const user = userEvent.setup();
     withArea({ boundary: SQUARE });
     const draw = await openEditor("Edit boundary");
 
     act(() => draw.replaceWith(toFeatures([MOVED])));
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(draw.started).toBe(false);
-    expect(api.mock.calls.some((call) => call.method === "PUT")).toBe(false);
+    expect(api.calls.some((call) => call.method === "PUT")).toBe(false);
   });
 });

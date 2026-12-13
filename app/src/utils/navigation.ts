@@ -7,6 +7,11 @@
 
 let lastNavMs = 0;
 
+// Lets the next navigation through at once, for tests.
+export function resetNavigationGuard(): void {
+  lastNavMs = 0;
+}
+
 export function guardedNavigate(fn: () => void, debounceMs = 500) {
   const now = Date.now();
   if (now - lastNavMs < debounceMs) return;

@@ -23,10 +23,13 @@ import { Fontisto, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SHARED_HIKES_STALE_TIME } from "@/constants/cache";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { useMemo, useState } from "react";
+import { ComponentProps, type ComponentRef, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Divider, Icon, IconButton, Surface, Text, useTheme } from "react-native-paper";
+import { countSet } from "@/utils/count-set";
 
 const PREVIEW_COUNT = 5;
 
@@ -48,6 +51,12 @@ const SORT_FIELDS: SortField[] = [
 
 export default function SharedHikesScreen() {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const { acceptMutation, rejectMutation } = useSharedHikeMutations();
   const [incomingExpanded, setIncomingExpanded] = useState(false);
@@ -90,7 +99,7 @@ export default function SharedHikesScreen() {
   const activeFilterCount = useMemo(() => {
     const { minLength, maxLength, minDuration, maxDuration, ...rest } = filters;
     return (
-      Object.values(rest).filter((v) => v !== undefined).length +
+      countSet(rest) +
       (minLength !== undefined || maxLength !== undefined ? 1 : 0) +
       (minDuration !== undefined || maxDuration !== undefined ? 1 : 0)
     );
@@ -124,25 +133,32 @@ export default function SharedHikesScreen() {
           icon={<Icon source="hiking" size={24} color={theme.colors.onSurfaceVariant} />}
         />
       </View>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
+      <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.scrollContent}
+      >
         <View style={s.content}>
           {hikes && totalCount > 0 && <SharedHikeStatsBanner hikes={hikes} />}
 
-          {!incomingPending && !incomingError && (incomingRequests?.length ?? 0) > 0 && (
+          {!incomingError && incomingRequests.length > 0 && (
             <>
               <View style={s.section}>
                 <SectionHeader
                   icon="map-marker-plus"
-                  label={t("friends.incomingCount", { count: incomingRequests?.length })}
+                  label={t("friends.incomingCount", { count: incomingRequests.length })}
                   color={theme.colors.onSurfaceVariant}
                   subtitle={t("hike.tapBeforeDeciding")}
                 />
                 <Surface style={[s.card, { backgroundColor: theme.colors.surface }]} elevation={0}>
                   <View style={s.cardInner}>
-                    {(incomingExpanded ? incomingRequests : incomingRequests?.slice(0, PREVIEW_COUNT))?.map(
+                    {(incomingExpanded ? incomingRequests : incomingRequests.slice(0, PREVIEW_COUNT)).map(
                       (req, i, arr) => (
                         <View key={req.hikeIdentifier}>
                           <Pressable
+                            accessibilityRole="button"
                             style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}
                             onPress={() => {
                               setSelectedIncomingId(req.hikeIdentifier);
@@ -189,11 +205,11 @@ export default function SharedHikesScreen() {
                         </View>
                       ),
                     )}
-                    {(incomingRequests?.length ?? 0) > PREVIEW_COUNT && (
+                    {incomingRequests.length > PREVIEW_COUNT && (
                       <Button mode="text" onPress={() => setIncomingExpanded((v) => !v)} style={s.showMoreButton}>
                         {incomingExpanded
                           ? t("friends.showLess")
-                          : t("friends.showAll", { count: incomingRequests?.length })}
+                          : t("friends.showAll", { count: incomingRequests.length })}
                       </Button>
                     )}
                   </View>
@@ -243,6 +259,7 @@ export default function SharedHikesScreen() {
           )}
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <IncomingSharedHikeModal
         visible={incomingDetailVisible}
         sharedHike={incomingHikeDetail ?? null}
@@ -284,7 +301,7 @@ function SectionHeader({
   color,
   subtitle,
 }: {
-  icon: string;
+  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
   label: string;
   color: string;
   subtitle?: string;
@@ -292,7 +309,7 @@ function SectionHeader({
   return (
     <View style={s.sectionHeader}>
       <View style={s.sectionHeaderRow}>
-        <MaterialCommunityIcons name={icon as any} size={18} color={color} />
+        <MaterialCommunityIcons name={icon} size={18} color={color} />
         <Text variant="titleSmall" style={[s.sectionLabel, { color }]}>
           {label}
         </Text>

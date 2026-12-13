@@ -45,7 +45,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSetAtom } from "jotai";
 import { queryClientAtom } from "jotai-tanstack-query";
 import { Inter_600SemiBold, useFonts } from "@expo-google-fonts/inter";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PaperProvider, ThemeProvider as PaperThemeProvider } from "react-native-paper";
@@ -127,6 +127,9 @@ function ActiveRecordingHandler() {
   return null;
 }
 
+// keep-comment: last resort above the providers; the tab stacks catch first and keep the tab bar
+export { default as ErrorBoundary } from "@/components/status/root-error-boundary";
+
 export default function RootLayout() {
   const setUserTheme = useSetAtom(userThemeAtom);
   const theme = useUserTheme();
@@ -151,7 +154,7 @@ export default function RootLayout() {
   const setBasemap = useSetAtom(basemapAtom);
   const [preferencesRestored, setPreferencesRestored] = useState(false);
   useEffect(() => {
-    Promise.all([loadUserTheme(), loadBasemap()]).then(([userTheme, basemap]) => {
+    void Promise.all([loadUserTheme(), loadBasemap()]).then(([userTheme, basemap]) => {
       setUserTheme(userTheme);
       setBasemap(basemap);
       setPreferencesRestored(true);
@@ -159,16 +162,18 @@ export default function RootLayout() {
   }, [setUserTheme, setBasemap]);
 
   useEffect(() => {
-    loadStoredLanguage();
-    pruneTrailCardCache();
+    loadStoredLanguage().catch((error: unknown) =>
+      logger.warn("Loading the stored language failed", { errorMessage: String(error) }),
+    );
+    void pruneTrailCardCache();
     initOnlineStatus();
     initMapTiler();
-    initMapCache();
+    void initMapCache();
   }, []);
 
   useEffect(() => {
     if (!user) return;
-    registerForPushNotificationsAsync().catch((error) =>
+    registerForPushNotificationsAsync().catch((error: unknown) =>
       logger.error("Push notification registration failed", { errorMessage: String(error) }),
     );
   }, [user]);

@@ -19,6 +19,7 @@ import {
   SWIMMING_MARKER_COLORS,
 } from "@/components/map/marker-styles";
 import { AreaMapShapes, MapFacilityKind } from "@/utils/area/area-map-shapes";
+import { lngLat } from "@/utils/geo/geojson";
 import {
   GeoJSONSource,
   type GeoJSONSourceRef,
@@ -69,8 +70,7 @@ interface Props {
 }
 
 function pointOf(feature: GeoJSON.Feature): [number, number] {
-  const [lng, lat] = (feature.geometry as GeoJSON.Point).coordinates;
-  return [lng, lat];
+  return lngLat((feature.geometry as GeoJSON.Point).coordinates);
 }
 
 async function handleTrailPress(
@@ -80,7 +80,7 @@ async function handleTrailPress(
   onZoomTo?: (center: [number, number], zoom: number) => void,
 ) {
   event.stopPropagation();
-  const features = event.nativeEvent.features ?? [];
+  const { features } = event.nativeEvent;
   const cluster = features.find((feature) => feature.properties?.point_count != null);
   if (cluster) {
     const clusterId = cluster.properties?.cluster_id as number;
@@ -113,7 +113,7 @@ async function handleFacilityPress(
   onZoomTo?: (center: [number, number], zoom: number) => void,
 ) {
   event.stopPropagation();
-  const feature = event.nativeEvent.features?.[0];
+  const feature = event.nativeEvent.features[0];
   if (!feature) return;
   // keep-comment: as on the map tab, a cluster always zooms in; past CLUSTER_MAX_ZOOM nothing clusters, so every place ends up alone
   if (feature.properties?.point_count != null) {
@@ -138,7 +138,7 @@ export default function AreaMapLayers({
   const firePitSource = useRef<GeoJSONSourceRef>(null);
   const shelterSource = useRef<GeoJSONSourceRef>(null);
   const facilitySources = { swimming: swimmingSource, firePit: firePitSource, shelter: shelterSource };
-  const interactive = !!(onTrailPress || onFacilityPress);
+  const interactive = !!(onTrailPress ?? onFacilityPress);
 
   const shown = useCallback(
     (feature: GeoJSON.Feature, on: boolean) =>

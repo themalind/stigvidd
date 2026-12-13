@@ -5,13 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
 import DeleteAccountModal from "@/components/auth/delete-account-modal";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { flushUntil, flushUntilGone, pressWhileHeld, settle } from "@/test/flush";
+import { pressWhileHeld, settle } from "@/test/flush";
+import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
+
+const user = userEvent.setup();
 
 const mockDeleteAccount = jest.fn();
 const mockReplace = jest.fn();
@@ -44,56 +48,52 @@ function show(visible = true, theme: typeof AppDefaultTheme | typeof AppDarkThem
 }
 
 async function type(password: string) {
-  await fireEvent.changeText(screen.getByTestId("delete-account-password"), password);
+  await user.type(screen.getByLabelText("Ange lösenord"), password);
 }
 
 async function send() {
-  await fireEvent.press(screen.getByText("Skicka"));
-  await settle();
+  await user.press(screen.getByText("Skicka"));
 }
 
 // "Radera konto" is the modal title, the dialog title and the confirm button; the button is the last.
+const confirmButton = () => defined(screen.getAllByText("Radera konto").at(-1), "confirm button");
+
 async function confirmDeletion() {
-  const labels = screen.getAllByText("Radera konto");
-  await fireEvent.press(labels[labels.length - 1]);
-  await settle();
+  await user.press(confirmButton());
 }
 
 async function confirmHeldDeletion() {
-  const labels = screen.getAllByText("Radera konto");
-  await pressWhileHeld(labels[labels.length - 1]);
+  await pressWhileHeld(confirmButton());
 }
 
 async function reachConfirmation(password = PASSWORD) {
   await type(password);
   await send();
-  await flushUntil(() => screen.queryByText(CONFIRM_QUESTION));
+  await screen.findByText(CONFIRM_QUESTION);
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockDeleteAccount.mockResolvedValue(undefined);
 });
 
 it("asks for the password before it will delete anything", async () => {
   await show();
 
-  expect(screen.getByText("Skriv in ditt lösenord")).toBeTruthy();
-  expect(screen.getByTestId("delete-account-password")).toBeTruthy();
-  expect(screen.getByText("Skicka")).toBeTruthy();
+  expect(screen.getByText("Skriv in ditt lösenord")).toBeOnTheScreen();
+  expect(screen.getByTestId("delete-account-password")).toBeOnTheScreen();
+  expect(screen.getByText("Skicka")).toBeOnTheScreen();
 });
 
 it("stays out of the way until it is opened", async () => {
   await show(false);
 
-  expect(screen.queryByText("Skriv in ditt lösenord")).toBeNull();
+  expect(screen.queryByText("Skriv in ditt lösenord")).not.toBeOnTheScreen();
 });
 
 it("closes without deleting when the close icon is pressed", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("delete-account-close"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng" }));
 
   expect(onDismiss).toHaveBeenCalled();
   expect(mockDeleteAccount).not.toHaveBeenCalled();
@@ -104,8 +104,8 @@ it("refuses an empty password, and asks nothing further", async () => {
 
   await send();
 
-  expect(screen.getByText("Ange ett lösenord")).toBeTruthy();
-  expect(screen.queryByText(CONFIRM_QUESTION)).toBeNull();
+  expect(screen.getByText("Ange ett lösenord")).toBeOnTheScreen();
+  expect(screen.queryByText(CONFIRM_QUESTION)).not.toBeOnTheScreen();
   expect(mockDeleteAccount).not.toHaveBeenCalled();
 });
 
@@ -115,7 +115,7 @@ it("refuses a password shorter than the eight characters Keycloak requires", asy
   await type("kort");
   await send();
 
-  expect(screen.getByText("Lösenordet måste vara minst 8 tecken")).toBeTruthy();
+  expect(screen.getByText("Lösenordet måste vara minst 8 tecken")).toBeOnTheScreen();
   expect(mockDeleteAccount).not.toHaveBeenCalled();
 });
 
@@ -125,7 +125,7 @@ it("asks for confirmation before deleting, and deletes nothing while it asks", a
 
   await reachConfirmation();
 
-  expect(screen.getByText(CONFIRM_QUESTION)).toBeTruthy();
+  expect(screen.getByText(CONFIRM_QUESTION)).toBeOnTheScreen();
   expect(mockDeleteAccount).not.toHaveBeenCalled();
 });
 
@@ -139,29 +139,29 @@ it("spells out what deleting the account does to the data", async () => {
     screen.getByText(
       "Ditt konto och dina promenader raderas för alltid. Promenader du delat med någon finns kvar hos mottagarna.",
     ),
-  ).toBeTruthy();
+  ).toBeOnTheScreen();
   expect(
     screen.getByText(
       "Dina recensionsbetyg och hinderrapporter står kvar utan koppling till dig – texten och bilderna raderas.",
     ),
-  ).toBeTruthy();
+  ).toBeOnTheScreen();
   expect(
     screen.getByText(
       "Leder du publicerat finns kvar i Stigvidd, men utan ditt namn. Inskick som inte publicerats raderas.",
     ),
-  ).toBeTruthy();
+  ).toBeOnTheScreen();
 });
 
 it("keeps the account when the confirmation is cancelled", async () => {
   await show();
 
   await reachConfirmation();
-  await fireEvent.press(screen.getByText("Avbryt"));
-  await flushUntilGone(() => screen.queryByText(CONFIRM_QUESTION));
+  await user.press(screen.getByText("Avbryt"));
+  await waitFor(() => expect(screen.queryByText(CONFIRM_QUESTION)).not.toBeOnTheScreen());
 
   expect(mockDeleteAccount).not.toHaveBeenCalled();
-  expect(screen.queryByText(CONFIRM_QUESTION)).toBeNull();
-  expect(screen.getByText("Skriv in ditt lösenord")).toBeTruthy();
+  expect(screen.queryByText(CONFIRM_QUESTION)).not.toBeOnTheScreen();
+  expect(screen.getByText("Skriv in ditt lösenord")).toBeOnTheScreen();
 });
 
 it("deletes the account with the password that was typed", async () => {
@@ -178,7 +178,7 @@ it("closes and sends the user to login once the account is gone", async () => {
 
   await reachConfirmation();
   await confirmDeletion();
-  await flushUntil(() => mockReplace.mock.calls.length > 0);
+  await waitFor(() => expect(mockReplace).toHaveBeenCalled());
 
   expect(onDismiss).toHaveBeenCalled();
   expect(mockReplace).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
@@ -191,9 +191,7 @@ it("says the password was wrong, and keeps the form open", async () => {
 
   await reachConfirmation();
   await confirmDeletion();
-  await flushUntil(() => screen.queryByText("Fel e-post eller lösenord."));
-
-  expect(screen.getByText("Fel e-post eller lösenord.")).toBeTruthy();
+  expect(await screen.findByText("Fel e-post eller lösenord.")).toBeOnTheScreen();
   expect(onDismiss).not.toHaveBeenCalled();
   expect(mockReplace).not.toHaveBeenCalled();
 });
@@ -204,9 +202,7 @@ it("tells a failing server apart from a wrong password", async () => {
 
   await reachConfirmation();
   await confirmDeletion();
-  await flushUntil(() => screen.queryByText("Kunde inte ta bort kontot från servern"));
-
-  expect(screen.getByText("Kunde inte ta bort kontot från servern")).toBeTruthy();
+  expect(await screen.findByText("Kunde inte ta bort kontot från servern")).toBeOnTheScreen();
   expect(mockReplace).not.toHaveBeenCalled();
 });
 
@@ -216,34 +212,33 @@ it("clears the previous failure when the form is submitted again", async () => {
 
   await reachConfirmation();
   await confirmDeletion();
-  await flushUntil(() => screen.queryByText("Kunde inte ta bort kontot från servern"));
+  await screen.findByText("Kunde inte ta bort kontot från servern");
 
   await send();
 
-  expect(screen.queryByText("Kunde inte ta bort kontot från servern")).toBeNull();
+  expect(screen.queryByText("Kunde inte ta bort kontot från servern")).not.toBeOnTheScreen();
 });
 
 // Deleting takes a round trip; a second press would send a second delete.
 it("says it is working, and takes no second press, while the account is being deleted", async () => {
-  let release: () => void = () => {};
-  mockDeleteAccount.mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
+  const response = deferred<void>();
+  mockDeleteAccount.mockReturnValue(response.promise);
   await show();
 
   await reachConfirmation();
   await confirmHeldDeletion();
-  await flushUntil(() => screen.queryByText("Raderar..."));
+  await screen.findByText("Raderar...");
   // The confirmation is on its way out; wait for it, or "it did not come back" is meaningless.
-  await flushUntilGone(() => screen.queryByText(CONFIRM_QUESTION));
+  await waitFor(() => expect(screen.queryByText(CONFIRM_QUESTION)).not.toBeOnTheScreen());
 
-  expect(screen.getByText("Raderar...")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Raderar..."));
-  await settle();
+  expect(screen.getByText("Raderar...")).toBeOnTheScreen();
+  await user.press(screen.getByText("Raderar..."));
 
   // A second press must not reopen the confirmation, which is the way back to a second delete.
-  expect(screen.queryByText(CONFIRM_QUESTION)).toBeNull();
+  expect(screen.queryByText(CONFIRM_QUESTION)).not.toBeOnTheScreen();
   expect(mockDeleteAccount).toHaveBeenCalledTimes(1);
 
-  release();
+  response.resolve();
   await settle();
 });
 
@@ -251,20 +246,19 @@ it("says it is working, and takes no second press, while the account is being de
 // docs/notes/app-component-testing-what-layout-can-be-asserted.md. The modal drops its dismiss
 // handler while the delete is in flight, so a tap outside cannot close it over a running request.
 it("cannot be dismissed by tapping outside while the delete is in flight", async () => {
-  let release: () => void = () => {};
-  mockDeleteAccount.mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
+  const response = deferred<void>();
+  mockDeleteAccount.mockReturnValue(response.promise);
   await show();
 
   await reachConfirmation();
   await confirmHeldDeletion();
-  await flushUntil(() => screen.queryByText("Raderar..."));
+  await screen.findByText("Raderar...");
 
-  await fireEvent.press(screen.getByTestId("modal-backdrop"));
-  await settle();
+  await user.press(screen.getByTestId("modal-backdrop"));
 
   expect(onDismiss).not.toHaveBeenCalled();
 
-  release();
+  response.resolve();
   await settle();
 });
 

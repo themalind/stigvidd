@@ -1,15 +1,11 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Repositories.Reporting;
 using Core.Telemetry;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using System.Runtime.CompilerServices;
 using WebDataContracts.RequestModels.ContentReport;
 using WebDataContracts.ResponseModels.ContentReport;
 
@@ -21,7 +17,7 @@ public class ContentReportService : IContentReportService
     private const int DefaultDismissedReportsBeforeHideIsWithheld = 3;
     private const int DefaultSnapshotMaxLength = 2000;
 
-    // Rolling, like ActiveObstacles, not a calendar day.
+    // keep-comment: a rolling window like ActiveObstacles, not a calendar day
     private static readonly TimeSpan DayWindow = TimeSpan.FromHours(24);
 
     private const int DefaultPageSize = 25;
@@ -147,6 +143,8 @@ public class ContentReportService : IContentReportService
             ReporterNote = request.ReporterNote,
             Status = ReportStatus.Pending,
             HideOutcome = hideOutcome,
+            // keep-comment: the content's own paths, not copies; see docs/notes/hidden-reported-content-is-frozen-for-its-owner.md
+            Images = content.ImageUrls.Select(url => new ContentReportImage { ImageUrl = url }).ToList(),
         };
 
         var addResult = await _reportRepository.AddReportAsync(report, hideOutcome == ReportHideOutcome.Hidden, ctoken);
@@ -166,8 +164,7 @@ public class ContentReportService : IContentReportService
     public async Task<Result<PagedResult<ContentReportSummaryResponse>>> GetQueueAsync(
         string? status, string? contentType, string? hideOutcome, int page, int pageSize, CancellationToken ctoken)
     {
-        // An unknown filter value is a 400 rather than a silently ignored filter, or the
-        // operator reads a full queue as an empty one.
+        // keep-comment: an ignored unknown filter would show a full queue as empty, so it is a 400
         if (!TryParseFilter<ReportStatus>(status, out var parsedStatus))
             return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(status), Enum.GetNames<ReportStatus>());
 
@@ -213,8 +210,7 @@ public class ContentReportService : IContentReportService
         return Result.Ok(_responseFactory.Create(result.Value));
     }
 
-    // The withholding threshold is the same number the hide decision reads, so a reporter
-    // marked here is exactly one whose next report will not hide anything.
+    // keep-comment: the same threshold as the hide decision, so a marked reporter's next report hides nothing
     public async Task<Result<PagedResult<ReporterStatisticResponse>>> GetReporterStatisticsAsync(
         int page, int pageSize, CancellationToken ctoken)
     {
@@ -250,9 +246,7 @@ public class ContentReportService : IContentReportService
             result.Value.TotalCount));
     }
 
-    // Idempotent: the same decision again changes nothing and does not rewrite who decided.
-    // A contradicting decision is a 409, because upholding hard-deletes and there is nothing
-    // left to dismiss afterwards.
+    // keep-comment: the same decision again is a no-op; a contradicting one is a 409, since upholding hard-deletes
     public async Task<Result<ContentReportDetailResponse>> DecideAsync(
         string identifier, DecideContentReportRequest request, string decidedBy, CancellationToken ctoken)
     {
@@ -285,9 +279,10 @@ public class ContentReportService : IContentReportService
         if (!outcome.IsSuccess)
             return Result.Fail<ContentReportDetailResponse>(new Message(500, "The decision could not be applied."));
 
-        // After the row is gone, not before: a failure here leaves a recoverable file, while
-        // deleting first and failing to save would lose the images of content that stays up.
-        await DeleteImageFilesAsync(
+        // keep-comment: files go after the commit, so a failed save never loses images of content that stays
+        await MediaFiles.DeleteAsync(
+            _webDavService,
+            _logger,
             outcome.Value.DeletedImageUrls,
             $"ReportIdentifier: {identifier}, ContentType: {report.ContentType}, ContentId: {report.ContentId}");
 
@@ -299,8 +294,7 @@ public class ContentReportService : IContentReportService
 
     private enum DecisionRoute { Apply, NoOp, Conflict }
 
-    // Upholding is still allowed on ContentExpired: the content went before anyone decided,
-    // but the strike must still land or a repeat author gets off on timing alone.
+    // keep-comment: upholding ContentExpired is allowed so the strike lands even after the content went
     private static DecisionRoute Classify(ReportStatus current, ReportStatus decision)
     {
         return current switch
@@ -361,30 +355,6 @@ public class ContentReportService : IContentReportService
         return Result.Ok(_responseFactory.Create(summary, strikes, record));
     }
 
-    // Best-effort file removal, the same shape ReviewService uses: a leftover file is
-    // recoverable, so a WebDAV failure is logged rather than surfaced. Nothing else in the
-    // repo would notice these going missing, so the log line is the only trace.
-    private async Task DeleteImageFilesAsync(
-        IEnumerable<string> urls,
-        string context,
-        [CallerMemberName] string operation = "")
-    {
-        foreach (var url in urls)
-        {
-            try
-            {
-                var result = await _webDavService.DeleteFileAsync(url);
-
-                if (result.IsFailure)
-                    _logger.LogError("{Operation}: WebDAV refused to delete image {Url}. {Context}", operation, url, context);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "{Operation}: Failed to delete image {Url}. {Context}", operation, url, context);
-            }
-        }
-    }
-
     private static Result<T> BadFilter<T>(string name, string[] allowed)
     {
         return Result.Fail<T>(new Message(400, $"Unknown {name}. Use one of: {string.Join(", ", allowed)}."));
@@ -409,7 +379,7 @@ public class ContentReportService : IContentReportService
         return true;
     }
 
-    // Zero means no cap, and short-circuits before touching the database.
+    // keep-comment: zero means no cap
     private async Task<Result> IsOverDailyCapAsync(int reporterUserId, CancellationToken ctoken)
     {
         if (_maxReportsPerUserPerDay <= 0)
@@ -426,8 +396,7 @@ public class ContentReportService : IContentReportService
             : Result.Ok();
     }
 
-    // A reporter whose reports keep being dismissed still gets a row in the queue, it just
-    // stops hiding anything. Zero disables that, like the daily cap.
+    // keep-comment: an often-dismissed reporter's reports still queue but stop hiding; zero disables this
     private async Task<Result<ReportHideOutcome>> DecideHideOutcomeAsync(
         int reporterUserId, ModerationState currentState, CancellationToken ctoken)
     {

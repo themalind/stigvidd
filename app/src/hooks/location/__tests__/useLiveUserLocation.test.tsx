@@ -5,40 +5,34 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { permission, position } from "@/test/location";
+import {
+  LocationObjectCoords,
+  getCurrentPositionAsync,
+  getForegroundPermissionsAsync,
+  getLastKnownPositionAsync,
+  requestForegroundPermissionsAsync,
+  watchPositionAsync,
+} from "expo-location";
 import { LiveUserLocation, useLiveUserLocation } from "@/hooks/location/useLiveUserLocation";
 import { MIN_DISTANCE } from "@/services/location-task";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 import { AppState, AppStateStatus } from "react-native";
 
 jest.mock("expo-task-manager", () => ({ defineTask: jest.fn() }));
 
-const mockGetPermissions = jest.fn();
-const mockRequestPermissions = jest.fn();
-const mockLastKnown = jest.fn();
-const mockCurrentPosition = jest.fn();
-const mockWatchPosition = jest.fn();
+const mockGetPermissions = jest.mocked(getForegroundPermissionsAsync);
+const mockRequestPermissions = jest.mocked(requestForegroundPermissionsAsync);
+const mockLastKnown = jest.mocked(getLastKnownPositionAsync);
+const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
+const mockWatchPosition = jest.mocked(watchPositionAsync);
 
-jest.mock("expo-location", () => ({
-  getForegroundPermissionsAsync: (...args: unknown[]) => mockGetPermissions(...args),
-  requestForegroundPermissionsAsync: (...args: unknown[]) => mockRequestPermissions(...args),
-  getLastKnownPositionAsync: (...args: unknown[]) => mockLastKnown(...args),
-  getCurrentPositionAsync: (...args: unknown[]) => mockCurrentPosition(...args),
-  watchPositionAsync: (...args: unknown[]) => mockWatchPosition(...args),
-  Accuracy: { Balanced: 3, High: 4, BestForNavigation: 6 },
-}));
+jest.mock("expo-location");
 
-interface Coords {
-  latitude?: number;
-  longitude?: number;
-  accuracy?: number | null;
-  speed?: number | null;
-  heading?: number | null;
-}
-
-function fix({ latitude = 57.5, longitude = 12.5, accuracy = 8, speed = 0, heading = null }: Coords = {}) {
-  return { coords: { latitude, longitude, accuracy, speed, heading }, timestamp: 0 };
+function fix({ latitude = 57.5, longitude = 12.5, ...coords }: Partial<LocationObjectCoords> = {}) {
+  return position(latitude, longitude, { accuracy: 8, speed: 0, ...coords });
 }
 
 // The callback expo-location would invoke on every movement update.
@@ -59,29 +53,24 @@ async function render(enabled = true) {
 // Mounted and armed: permission granted, seed applied, watcher installed.
 async function renderArmed() {
   const harness = await render();
-  await flushUntil(() => mockWatchPosition.mock.calls.length > 0);
+  await waitFor(() => expect(mockWatchPosition).toHaveBeenCalled());
   await settle();
   return harness;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   removeWatcher = jest.fn();
-  mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockGetPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
   mockLastKnown.mockResolvedValue(fix());
   mockCurrentPosition.mockResolvedValue(fix());
-  mockWatchPosition.mockImplementation(async (_options: unknown, callback: typeof emit) => {
+  mockWatchPosition.mockImplementation(async (_options, callback) => {
     emit = callback;
     return { remove: removeWatcher };
   });
-  jest.spyOn(AppState, "addEventListener").mockImplementation(((_event: string, listener: typeof appStateListener) => {
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_event: string, listener: typeof appStateListener) => {
     appStateListener = listener;
     return { remove: jest.fn() };
-  }) as never);
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
+  });
 });
 
 describe("arming", () => {
@@ -110,7 +99,7 @@ describe("arming", () => {
     mockLastKnown.mockResolvedValue(fix({ latitude: 57.1, longitude: 12.1 }));
     mockCurrentPosition.mockResolvedValue(fix({ latitude: 57.9, longitude: 12.9 }));
     const harness = await renderArmed();
-    await flushUntil(() => harness.live()?.position[1] === 57.9);
+    await waitFor(() => expect(harness.live()?.position[1]).toBe(57.9));
 
     expect(harness.live()?.position).toEqual([12.9, 57.9]);
     expect(mockCurrentPosition).toHaveBeenCalledWith({ accuracy: 4 });
@@ -129,7 +118,7 @@ describe("arming", () => {
     mockLastKnown.mockResolvedValue(null);
     mockCurrentPosition.mockResolvedValue(fix({ latitude: 57.9, longitude: 12.9 }));
     const harness = await renderArmed();
-    await flushUntil(() => harness.live() !== null);
+    await waitFor(() => expect(harness.live()).not.toBeNull());
 
     expect(harness.live()?.position).toEqual([12.9, 57.9]);
   });
@@ -138,7 +127,7 @@ describe("arming", () => {
   it("installs the watcher without waiting for the one-shot fix", async () => {
     mockCurrentPosition.mockImplementation(() => new Promise(() => {}));
     await render();
-    await flushUntil(() => mockWatchPosition.mock.calls.length > 0);
+    await waitFor(() => expect(mockWatchPosition).toHaveBeenCalled());
 
     expect(mockWatchPosition).toHaveBeenCalledTimes(1);
   });
@@ -146,7 +135,7 @@ describe("arming", () => {
   it("survives a watcher that refuses to start", async () => {
     mockWatchPosition.mockRejectedValue(new Error("location services off"));
     const harness = await render();
-    await flushUntil(() => harness.live() !== null);
+    await waitFor(() => expect(harness.live()).not.toBeNull());
 
     expect(harness.live()?.position).toEqual([12.5, 57.5]);
   });
@@ -162,17 +151,16 @@ describe("arming", () => {
 
 describe("permission", () => {
   it("asks at most once per mount, however often it re-arms", async () => {
-    mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
-    mockRequestPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
+    mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
+    mockRequestPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
     await render();
-    await settle();
+    await waitFor(() => expect(mockRequestPermissions).toHaveBeenCalledTimes(1));
 
     await act(async () => appStateListener("active"));
-    await settle();
     await act(async () => appStateListener("active"));
+    await waitFor(() => expect(mockGetPermissions).toHaveBeenCalledTimes(3));
     await settle();
 
-    expect(mockGetPermissions).toHaveBeenCalledTimes(3);
     expect(mockRequestPermissions).toHaveBeenCalledTimes(1);
     expect(mockWatchPosition).not.toHaveBeenCalled();
   });
@@ -180,7 +168,7 @@ describe("permission", () => {
   // Asking on Android pauses the activity, and its resume re-arms — an unconditional
   // request here feeds itself and livelocks the screen.
   it("never asks when the system says it cannot ask again", async () => {
-    mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: false });
+    mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: false }));
     await render();
     await settle();
 
@@ -189,8 +177,8 @@ describe("permission", () => {
   });
 
   it("arms when the user accepts at the dialog", async () => {
-    mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
-    mockRequestPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+    mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
+    mockRequestPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
     await renderArmed();
 
     expect(mockWatchPosition).toHaveBeenCalledTimes(1);
@@ -271,7 +259,7 @@ describe("returning to the foreground", () => {
   it("replaces the watcher rather than stacking a second one", async () => {
     await renderArmed();
     await act(async () => appStateListener("active"));
-    await flushUntil(() => mockWatchPosition.mock.calls.length > 1);
+    await waitFor(() => expect(mockWatchPosition.mock.calls.length).toBeGreaterThan(1));
 
     expect(removeWatcher).toHaveBeenCalledTimes(1);
     expect(mockWatchPosition).toHaveBeenCalledTimes(2);
@@ -297,7 +285,7 @@ describe("returning to the foreground", () => {
     mockLastKnown.mockResolvedValue(null);
     mockCurrentPosition.mockImplementation(() => new Promise(() => {}));
     await act(async () => appStateListener("active"));
-    await flushUntil(() => mockWatchPosition.mock.calls.length > 1);
+    await waitFor(() => expect(mockWatchPosition.mock.calls.length).toBeGreaterThan(1));
     await act(async () => emit(fix({ speed: 0.5, heading: 95 })));
 
     expect(harness.live()?.heading).toBe(95);
@@ -315,7 +303,7 @@ describe("overlapping arms", () => {
     );
 
     const watchers: { remove: jest.Mock }[] = [];
-    mockWatchPosition.mockImplementation(async (_options: unknown, callback: typeof emit) => {
+    mockWatchPosition.mockImplementation(async (_options, callback) => {
       emit = callback;
       const watcher = { remove: jest.fn() };
       watchers.push(watcher);
@@ -328,17 +316,17 @@ describe("overlapping arms", () => {
     // The foreground arm overtakes the mount arm, which is still waiting on its seed, and
     // installs the watcher that wins.
     await act(async () => appStateListener("active"));
-    await flushUntil(() => watchers.length > 0);
+    await waitFor(() => expect(watchers.length).toBeGreaterThan(0));
 
     await act(async () => {
       releaseFirstSeed();
     });
-    await flushUntil(() => watchers.length > 1);
+    await waitFor(() => expect(watchers.length).toBeGreaterThan(1));
     await settle();
 
     // The overtaken arm's watcher is removed on arrival rather than kept alongside.
-    expect(watchers[1].remove).toHaveBeenCalledTimes(1);
-    expect(watchers[0].remove).not.toHaveBeenCalled();
+    expect(watchers[1]?.remove).toHaveBeenCalledTimes(1);
+    expect(watchers[0]?.remove).not.toHaveBeenCalled();
     // And its seed never reaches the puck.
     expect(harness.live()?.position).toEqual([12.5, 57.5]);
   });
@@ -352,7 +340,7 @@ describe("overlapping arms", () => {
 
     const harness = await renderArmed();
     await act(async () => appStateListener("active"));
-    await flushUntil(() => harness.live()?.position[1] === 57.9);
+    await waitFor(() => expect(harness.live()?.position[1]).toBe(57.9));
 
     await act(async () => {
       releaseFirstFresh();
@@ -367,17 +355,16 @@ describe("unmounting", () => {
   it("removes the watcher", async () => {
     const harness = await renderArmed();
     await harness.unmount();
-    await settle();
 
     expect(removeWatcher).toHaveBeenCalledTimes(1);
   });
 
   it("stops listening for foreground returns", async () => {
     const removeListener = jest.fn();
-    jest.spyOn(AppState, "addEventListener").mockImplementation(((_e: string, listener: typeof appStateListener) => {
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_e: string, listener: typeof appStateListener) => {
       appStateListener = listener;
       return { remove: removeListener };
-    }) as never);
+    });
 
     const harness = await renderArmed();
     await harness.unmount();

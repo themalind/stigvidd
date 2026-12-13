@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using Infrastructure.Data.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
@@ -215,7 +213,7 @@ public class TrailService : ITrailService
                 t.Description,
                 t.FullDescription,
                 t.Tags,
-                t.CreatedBy!,
+                t.CreatedBy ?? string.Empty,
                 t.IsVerified, t.City,
                 t.TrailImages!.Select(img => TrailImageResponse.Create(
                     _trailResponseFactory.PresentableBaseUrl,

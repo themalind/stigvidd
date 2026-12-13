@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Text.Json;
-using Core.Interfaces.Repositories;
 using Core.Logging;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;

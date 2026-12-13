@@ -10,29 +10,18 @@ jest.mock("@/api/core/api-config", () => ({
   BASE_URL: "http://test/api/v1",
 }));
 
-jest.mock("@/api/users", () => ({ getUserToken: jest.fn() }));
+jest.mock("@/api/users");
 
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
+import { mockFetch } from "@/test/fetch";
 import { getUserToken } from "@/api/users";
 import { logger } from "@/services/logger";
 import { getFriendProfile, searchUsers } from "../friends";
 
-const mockGetUserToken = getUserToken as jest.Mock;
-
-function mockFetch(status: number, body: unknown = {}) {
-  global.fetch = jest.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300,
-    status,
-    headers: new Headers(),
-    json: jest.fn().mockResolvedValue(body),
-  } as unknown as Response);
-}
+const mockGetUserToken = jest.mocked(getUserToken);
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockGetUserToken.mockResolvedValue("bearer-token");
 });
 
@@ -50,12 +39,7 @@ describe("getFriendProfile", () => {
   });
 
   it("logs who answered a gateway error, so a proxy's 504 can be told from the API's", async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 504,
-      headers: new Headers({ server: "Caddy", via: "1.1 carrier-proxy" }),
-      json: jest.fn().mockRejectedValue(new Error("not json")),
-    } as unknown as Response);
+    mockFetch(504, "not json", { server: "Caddy", via: "1.1 carrier-proxy" });
 
     await expect(getFriendProfile("id-anna")).rejects.toMatchObject({ status: 504 });
 
@@ -71,11 +55,11 @@ describe("getFriendProfile", () => {
   });
 
   it("logs a failure with no response (a network error) without status or server", async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error("Network request failed"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("Network request failed"));
 
     await expect(getFriendProfile("id-anna")).rejects.toThrow("Network request failed");
 
-    const [, context] = (logger.error as jest.Mock).mock.calls[0] as [string, Record<string, unknown>];
+    const context = jest.mocked(logger.error).mock.calls[0]?.[1] as Record<string, unknown>;
     expect(context.status).toBeUndefined();
     expect(context.server).toBeUndefined();
     expect(context.elapsedMs).toEqual(expect.any(Number));
@@ -110,7 +94,7 @@ describe("searchUsers", () => {
 
   it("throws on other error statuses", async () => {
     mockFetch(500);
-    await expect(searchUsers("alice")).rejects.toThrow();
+    await expect(searchUsers("alice")).rejects.toMatchObject({ status: 500 });
   });
 
   it("throws when there is no auth token", async () => {

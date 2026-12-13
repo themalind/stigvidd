@@ -10,7 +10,7 @@
 // really writes the stored choice — a toggle that looks right but persists nothing would make
 // the policy false.
 
-import { screen, fireEvent, waitFor, within } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 
 import { BORDER_RADIUS } from "@/constants/constants";
 import { renderWithProviders } from "@/test/render";
@@ -21,7 +21,6 @@ import { getConsent, resetConsent } from "@/services/consent";
 
 beforeEach(async () => {
   resetConsent();
-  await AsyncStorage.clear();
 });
 
 afterEach(() => {
@@ -31,8 +30,8 @@ afterEach(() => {
 it("uses the shared header, and the app's corner radius on the row", async () => {
   await renderWithProviders(<PrivacyScreen />);
 
-  expect(within(screen.getByTestId("screen-header-bar")).getByTestId("back-button")).toBeTruthy();
-  expect(screen.getByRole("header", { name: "Integritet" })).toBeTruthy();
+  expect(within(screen.getByTestId("screen-header-bar")).getByTestId("back-button")).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Integritet" })).toBeOnTheScreen();
   expect(screen.getByTestId("privacy-stats-row")).toHaveStyle({ borderRadius: BORDER_RADIUS });
 });
 
@@ -46,7 +45,7 @@ it("leaves the status bar to the app header instead of adding its inset again", 
 it("starts off when nothing has been chosen yet", async () => {
   await renderWithProviders(<PrivacyScreen />);
 
-  await waitFor(() => expect(screen.getByTestId("privacy-stats-switch")).toBeTruthy());
+  await expect(screen.findByTestId("privacy-stats-switch")).resolves.toBeOnTheScreen();
   expect(screen.getByTestId("privacy-stats-switch").props.value).toBe(false);
 });
 
@@ -61,10 +60,10 @@ it("reflects a stored grant", async () => {
 it("persists a grant when switched on", async () => {
   await renderWithProviders(<PrivacyScreen />);
 
-  await waitFor(() => expect(screen.getByTestId("privacy-stats-switch")).toBeTruthy());
+  await expect(screen.findByTestId("privacy-stats-switch")).resolves.toBeOnTheScreen();
   await fireEvent(screen.getByTestId("privacy-stats-switch"), "valueChange", true);
 
-  await waitFor(async () => expect(await getConsent()).toBe("granted"));
+  await waitFor(async () => expect(getConsent()).resolves.toBe("granted"));
 });
 
 it("persists a withdrawal when switched off again", async () => {
@@ -76,5 +75,5 @@ it("persists a withdrawal when switched off again", async () => {
 
   // The half that matters legally: withdrawal has to survive the next launch, not just the
   // current render.
-  await waitFor(async () => expect(await getConsent()).toBe("denied"));
+  await waitFor(async () => expect(getConsent()).resolves.toBe("denied"));
 });

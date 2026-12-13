@@ -25,7 +25,7 @@ it("keeps the button's slot as tall as the button when the button hides, whateve
 
   await rerender(<ScreenTitleBar title="Leder" style={{ paddingBottom: 20 }} />);
 
-  expect(screen.queryByTestId("title-action")).toBeNull();
+  expect(screen.queryByTestId("title-action")).not.toBeOnTheScreen();
   expect(style("screen-title-bar-end").minHeight).toBe(TITLE_BAR_ACTION_HEIGHT);
 });
 
@@ -33,7 +33,7 @@ it("lets the button grow past the slot's height for larger text, never clipping 
   await renderWithProviders(<ScreenTitleBar title="Leder" action={ACTION} />);
 
   const surface = screen.getByTestId("title-action").children[0];
-  if (typeof surface === "string") throw new Error("expected the button's surface view");
+  if (surface === undefined || typeof surface === "string") throw new Error("expected the button's surface view");
   const button = StyleSheet.flatten(surface.props.style);
   expect(button.minHeight).toBe(TITLE_BAR_ACTION_HEIGHT);
   expect(button.height).toBeUndefined();

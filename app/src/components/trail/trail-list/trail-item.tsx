@@ -11,7 +11,7 @@ import { classificationParser } from "@/utils/classification-parser";
 import { getDifficultyIcon } from "@/components/display/difficulty-icon";
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import React, { memo } from "react";
+import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
@@ -28,6 +28,7 @@ function TrailItem({ item, handlePress }: TrailItemProps) {
 
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={() => handlePress(item.identifier)}
       style={[s.trailCard, { backgroundColor: theme.colors.surface }]}
     >
@@ -53,7 +54,7 @@ function TrailItem({ item, handlePress }: TrailItemProps) {
           {item.trailLength} km
         </Text>
         <View style={s.classificationContainer}>
-          {item.classification != null && item.classification !== 0 && (
+          {item.classification !== 0 && (
             <>
               <Text>{getDifficultyIcon(classificationParser(item.classification))}</Text>
               <Text style={s.infoText}>{classificationParser(item.classification)}</Text>

@@ -5,26 +5,25 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { getFacilityMarkers, getTrailMarkers } from "@/api/map-markers";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { CONTRIBUTION_MARKER_COLORS, MARKER_COLORS, SWIMMING_MARKER_COLORS } from "@/components/map/marker-styles";
 import TrailMarkersMap from "@/components/map/trail-markers-map";
 import { FacilityType, MapMarkerFilter } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
-import { cameraHandles, resetMapHandles, sourceHandle } from "@/test/maplibre";
+import { defined } from "@/test/defined";
+import { settle } from "@/test/flush";
+import { cameraHandles, mapSource, resetMapHandles, sourceHandle } from "@/test/maplibre";
 import { renderWithProviders } from "@/test/render";
 import type { CameraRef } from "@maplibre/maplibre-react-native";
 import { notifyManager, onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { createRef } from "react";
 
-const mockGetTrailMarkers = jest.fn();
-const mockGetFacilityMarkers = jest.fn();
+const mockGetTrailMarkers = jest.mocked(getTrailMarkers);
+const mockGetFacilityMarkers = jest.mocked(getFacilityMarkers);
 const mockUseUserLocation = jest.fn();
 
-jest.mock("@/api/map-markers", () => ({
-  getTrailMarkers: () => mockGetTrailMarkers(),
-  getFacilityMarkers: () => mockGetFacilityMarkers(),
-}));
+jest.mock("@/api/map-markers");
 
 jest.mock("@/hooks/location/useUserLocation", () => ({
   useUserLocation: () => mockUseUserLocation(),
@@ -81,10 +80,6 @@ function pointFeature(properties: Record<string, unknown>) {
   };
 }
 
-function source(id: string) {
-  return screen.queryAllByTestId("maplibre-GeoJSONSource").find((node) => node.props.id === id);
-}
-
 async function show(filter: Partial<MapMarkerFilter> = {}, props: Record<string, unknown> = {}) {
   const cameraRef = createRef<CameraRef>();
   const rendered = await renderWithProviders(
@@ -96,13 +91,12 @@ async function show(filter: Partial<MapMarkerFilter> = {}, props: Record<string,
       {...props}
     />,
   );
-  await flushUntil(() => screen.queryByTestId("maplibre-Map"));
+  await screen.findByTestId("maplibre-Map");
   await settle();
   return rendered;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   resetMapHandles();
   mockGetTrailMarkers.mockResolvedValue([trailMarker("t1"), trailMarker("t2", false)]);
   mockGetFacilityMarkers.mockResolvedValue([
@@ -123,49 +117,49 @@ describe("tracking the user", () => {
   it("shows the puck and listens for a fix by default", async () => {
     await show();
 
-    expect(screen.getByTestId("maplibre-UserLocation")).toBeTruthy();
+    expect(screen.getByTestId("maplibre-UserLocation")).toBeOnTheScreen();
     expect(useCurrentPosition).toHaveBeenLastCalledWith({ enabled: true });
-    expect(screen.getByText("Hittar din position…")).toBeTruthy();
+    expect(screen.getByText("Hittar din position…")).toBeOnTheScreen();
   });
 
   it("drops the puck, the listener and the locating pill when told not to track", async () => {
     await show({}, { tracksUser: false });
 
-    expect(screen.queryByTestId("maplibre-UserLocation")).toBeNull();
+    expect(screen.queryByTestId("maplibre-UserLocation")).not.toBeOnTheScreen();
     expect(useCurrentPosition).toHaveBeenLastCalledWith({ enabled: false });
-    expect(screen.queryByText("Hittar din position…")).toBeNull();
+    expect(screen.queryByText("Hittar din position…")).not.toBeOnTheScreen();
   });
 });
 
 it("mounts a source only for the kinds the filter asks for", async () => {
   const { unmount } = await show({ trails: true, firePits: false, shelters: false });
-  expect(source("trails")).toBeTruthy();
-  expect(source("firepits")).toBeFalsy();
-  expect(source("shelters")).toBeFalsy();
-  expect(source("swimming")).toBeFalsy();
+  expect(mapSource("trails")).toBeTruthy();
+  expect(mapSource("firepits")).toBeFalsy();
+  expect(mapSource("shelters")).toBeFalsy();
+  expect(mapSource("swimming")).toBeFalsy();
   await unmount();
 
   await show({ trails: false, firePits: true, shelters: true, swimming: true });
-  expect(source("trails")).toBeFalsy();
-  expect(source("firepits")).toBeTruthy();
-  expect(source("shelters")).toBeTruthy();
-  expect(source("swimming")).toBeTruthy();
+  expect(mapSource("trails")).toBeFalsy();
+  expect(mapSource("firepits")).toBeTruthy();
+  expect(mapSource("shelters")).toBeTruthy();
+  expect(mapSource("swimming")).toBeTruthy();
 });
 
 it("puts swimming spots in their own source, in the swimming colour", async () => {
   await show({ swimming: true });
-  await flushUntil(() => source("swimming")?.props.data.features.length);
+  await waitFor(() => expect(mapSource("swimming")?.props.data.features.length).toBeTruthy());
   const layer = (id: string) => screen.queryAllByTestId("maplibre-Layer").find((node) => node.props.id === id);
 
   expect(
-    source("swimming")?.props.data.features.map((f: { properties: { name: string } }) => f.properties.name),
+    mapSource("swimming")?.props.data.features.map((f: { properties: { name: string } }) => f.properties.name),
   ).toEqual(["Badplatsen"]);
   expect(layer("swimming-points")?.props.paint["circle-color"]).toBe(SWIMMING_MARKER_COLORS.fill);
 });
 
 it("loads the facility markers when only swimming spots are asked for", async () => {
   await show({ swimming: true });
-  await flushUntil(() => source("swimming")?.props.data.features.length);
+  await waitFor(() => expect(mapSource("swimming")?.props.data.features.length).toBeTruthy());
 
   expect(mockGetFacilityMarkers).toHaveBeenCalled();
 });
@@ -174,22 +168,24 @@ it("loads the facility markers when only swimming spots are asked for", async ()
 it("puts curated trails and user walks in separate sources", async () => {
   mockGetTrailMarkers.mockResolvedValue([trailMarker("t1"), { ...trailMarker("u1"), isContribution: true }]);
   const identifiers = (id: string) =>
-    (source(id)?.props.data.features ?? []).map((f: { properties: { identifier: string } }) => f.properties.identifier);
+    (mapSource(id)?.props.data.features ?? []).map(
+      (f: { properties: { identifier: string } }) => f.properties.identifier,
+    );
 
   const first = await show({ trails: true, contributions: true });
-  await flushUntil(() => source("contributions")?.props.data.features.length);
+  await waitFor(() => expect(mapSource("contributions")?.props.data.features.length).toBeTruthy());
   expect(identifiers("trails")).toEqual(["t1"]);
   expect(identifiers("contributions")).toEqual(["u1"]);
   await first.unmount();
 
   const second = await show({ trails: false, contributions: true });
-  await flushUntil(() => source("contributions")?.props.data.features.length);
-  expect(source("trails")).toBeFalsy();
+  await waitFor(() => expect(mapSource("contributions")?.props.data.features.length).toBeTruthy());
+  expect(mapSource("trails")).toBeFalsy();
   expect(identifiers("contributions")).toEqual(["u1"]);
   await second.unmount();
 
   await show({ trails: true, contributions: false });
-  expect(source("contributions")).toBeFalsy();
+  expect(mapSource("contributions")).toBeFalsy();
 });
 
 it("draws user-walk clusters in their own colour", async () => {
@@ -218,11 +214,11 @@ it("opens a user-walk cluster from its own source", async () => {
     { properties: { identifier: "u1" } },
     { properties: { identifier: "u2" } },
   ]);
-  const contributions = source("contributions");
+  const contributions = mapSource("contributions");
   if (!contributions) throw new Error("expected the contributions source");
 
   await fireEvent(contributions, "press", clusterFeature(2));
-  await settle();
+  await waitFor(() => expect(onClusterOpen).toHaveBeenCalled());
 
   expect(onClusterOpen).toHaveBeenCalledWith(["u1", "u2"], { coordinate: [12.94, 57.72], radius: 16 }, 12);
   expect(sourceHandle("trails").getClusterLeaves).not.toHaveBeenCalled();
@@ -231,18 +227,18 @@ it("opens a user-walk cluster from its own source", async () => {
 it("drops what is not accessible from every source when that filter is on", async () => {
   const { unmount } = await show({ trails: true, firePits: true, shelters: true, swimming: true });
   // keep-comment: both marker fetches have to land before the sources hold anything
-  await flushUntil(() => source("trails")?.props.data.features.length);
-  expect(source("trails")?.props.data.features).toHaveLength(2);
-  expect(source("shelters")?.props.data.features).toHaveLength(1);
-  expect(source("swimming")?.props.data.features).toHaveLength(1);
+  await waitFor(() => expect(mapSource("trails")?.props.data.features.length).toBeTruthy());
+  expect(mapSource("trails")?.props.data.features).toHaveLength(2);
+  expect(mapSource("shelters")?.props.data.features).toHaveLength(1);
+  expect(mapSource("swimming")?.props.data.features).toHaveLength(1);
   await unmount();
 
   await show({ trails: true, firePits: true, shelters: true, swimming: true, accessibility: true });
-  await flushUntil(() => source("trails")?.props.data.features.length);
-  expect(source("trails")?.props.data.features).toHaveLength(1);
-  expect(source("firepits")?.props.data.features).toHaveLength(1);
-  expect(source("shelters")?.props.data.features).toHaveLength(0);
-  expect(source("swimming")?.props.data.features).toHaveLength(0);
+  await waitFor(() => expect(mapSource("trails")?.props.data.features.length).toBeTruthy());
+  expect(mapSource("trails")?.props.data.features).toHaveLength(1);
+  expect(mapSource("firepits")?.props.data.features).toHaveLength(1);
+  expect(mapSource("shelters")?.props.data.features).toHaveLength(0);
+  expect(mapSource("swimming")?.props.data.features).toHaveLength(0);
 });
 
 // A small cluster will not separate usefully, so it opens the carousel; a big one zooms in.
@@ -254,29 +250,33 @@ it("opens a small cluster as a carousel and zooms a large one", async () => {
     { properties: { identifier: "t2" } },
   ]);
 
-  await fireEvent(source("trails")!, "press", clusterFeature(3));
-  await settle();
+  await fireEvent(defined(mapSource("trails"), "the trails source"), "press", clusterFeature(3));
+  await waitFor(() => expect(onClusterOpen).toHaveBeenCalled());
 
   expect(onClusterOpen).toHaveBeenCalledWith(["t1", "t2"], { coordinate: [12.94, 57.72], radius: 16 }, 12);
 
   onClusterOpen.mockClear();
-  await fireEvent(source("trails")!, "press", clusterFeature(40));
-  await settle();
+  await fireEvent(defined(mapSource("trails"), "the trails source"), "press", clusterFeature(40));
+  await waitFor(() =>
+    expect(defined(cameraHandles().at(-1), "a camera").flyTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [12.94, 57.72], zoom: 12 }),
+    ),
+  );
 
   expect(onClusterOpen).not.toHaveBeenCalled();
-  expect(cameraHandles().at(-1)!.flyTo).toHaveBeenCalledWith(
-    expect.objectContaining({ center: [12.94, 57.72], zoom: 12 }),
-  );
 });
 
 it("closes the open selection when a single facility is named", async () => {
   await show({ firePits: true });
 
-  await fireEvent(source("firepits")!, "press", pointFeature({ name: "Grillplatsen", isAccessible: true }));
-  await settle();
+  await fireEvent(
+    defined(mapSource("firepits"), "the firepits source"),
+    "press",
+    pointFeature({ name: "Grillplatsen", isAccessible: true }),
+  );
 
+  expect(await screen.findByText("Grillplatsen")).toBeOnTheScreen();
   expect(onDismiss).toHaveBeenCalledTimes(1);
-  expect(screen.getByText("Grillplatsen")).toBeTruthy();
 });
 
 it("closes the open selection when a trail or facility cluster is zoomed instead", async () => {
@@ -284,13 +284,11 @@ it("closes the open selection when a trail or facility cluster is zoomed instead
   sourceHandle("trails").getClusterExpansionZoom.mockResolvedValue(12);
   sourceHandle("firepits").getClusterExpansionZoom.mockResolvedValue(14);
 
-  await fireEvent(source("trails")!, "press", clusterFeature(40));
-  await settle();
-  expect(onDismiss).toHaveBeenCalledTimes(1);
+  await fireEvent(defined(mapSource("trails"), "the trails source"), "press", clusterFeature(40));
+  await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1));
 
-  await fireEvent(source("firepits")!, "press", clusterFeature(4));
-  await settle();
-  expect(onDismiss).toHaveBeenCalledTimes(2);
+  await fireEvent(defined(mapSource("firepits"), "the firepits source"), "press", clusterFeature(4));
+  await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(2));
 });
 
 it("keeps the selection to the carousel it opens when a cluster opens one", async () => {
@@ -298,10 +296,9 @@ it("keeps the selection to the carousel it opens when a cluster opens one", asyn
   sourceHandle("trails").getClusterExpansionZoom.mockResolvedValue(12);
   sourceHandle("trails").getClusterLeaves.mockResolvedValue([{ properties: { identifier: "t1" } }]);
 
-  await fireEvent(source("trails")!, "press", clusterFeature(3));
-  await settle();
+  await fireEvent(defined(mapSource("trails"), "the trails source"), "press", clusterFeature(3));
+  await waitFor(() => expect(onClusterOpen).toHaveBeenCalled());
 
-  expect(onClusterOpen).toHaveBeenCalled();
   expect(onDismiss).not.toHaveBeenCalled();
 });
 
@@ -312,8 +309,8 @@ it("opens a large cluster that cannot be zoomed apart", async () => {
   sourceHandle("trails").getClusterExpansionZoom.mockResolvedValue(18);
   sourceHandle("trails").getClusterLeaves.mockResolvedValue([{ properties: { identifier: "t1" } }]);
 
-  await fireEvent(source("trails")!, "press", clusterFeature(40));
-  await settle();
+  await fireEvent(defined(mapSource("trails"), "the trails source"), "press", clusterFeature(40));
+  await waitFor(() => expect(onClusterOpen).toHaveBeenCalled());
 
   expect(onClusterOpen).toHaveBeenCalledWith(["t1"], { coordinate: [12.94, 57.72], radius: 20 }, 18);
 });
@@ -321,8 +318,8 @@ it("opens a large cluster that cannot be zoomed apart", async () => {
 it("opens a single trail straight into its own carousel", async () => {
   await show();
 
-  await fireEvent(source("trails")!, "press", pointFeature({ identifier: "t1" }));
-  await settle();
+  await fireEvent(defined(mapSource("trails"), "the trails source"), "press", pointFeature({ identifier: "t1" }));
+  await waitFor(() => expect(onClusterOpen).toHaveBeenCalled());
 
   expect(onClusterOpen).toHaveBeenCalledWith(["t1"], { coordinate: [12.94, 57.72], radius: 9 });
 });
@@ -332,23 +329,32 @@ it("zooms a facility cluster and names a single facility", async () => {
   await show({ firePits: true });
   sourceHandle("firepits").getClusterExpansionZoom.mockResolvedValue(14);
 
-  await fireEvent(source("firepits")!, "press", clusterFeature(4));
-  await settle();
-  expect(cameraHandles().at(-1)!.flyTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 14 }));
+  await fireEvent(defined(mapSource("firepits"), "the firepits source"), "press", clusterFeature(4));
+  await waitFor(() =>
+    expect(defined(cameraHandles().at(-1), "a camera").flyTo).toHaveBeenCalledWith(
+      expect.objectContaining({ zoom: 14 }),
+    ),
+  );
   expect(onClusterOpen).not.toHaveBeenCalled();
 
-  await fireEvent(source("firepits")!, "press", pointFeature({ name: "Grillplatsen", isAccessible: true }));
-  await settle();
-  expect(screen.getByText("Grillplatsen")).toBeTruthy();
+  await fireEvent(
+    defined(mapSource("firepits"), "the firepits source"),
+    "press",
+    pointFeature({ name: "Grillplatsen", isAccessible: true }),
+  );
+  expect(await screen.findByText("Grillplatsen")).toBeOnTheScreen();
 });
 
 // The bubble hangs over the pin, so it goes when the pin does.
 it("takes the name bubble down with the pin it belongs to", async () => {
   const { rerender } = await show({ firePits: true });
 
-  await fireEvent(source("firepits")!, "press", pointFeature({ name: "Grillplatsen", isAccessible: true }));
-  await settle();
-  expect(screen.getByText("Grillplatsen")).toBeTruthy();
+  await fireEvent(
+    defined(mapSource("firepits"), "the firepits source"),
+    "press",
+    pointFeature({ name: "Grillplatsen", isAccessible: true }),
+  );
+  expect(await screen.findByText("Grillplatsen")).toBeOnTheScreen();
 
   await rerender(
     <TrailMarkersMap
@@ -359,35 +365,38 @@ it("takes the name bubble down with the pin it belongs to", async () => {
     />,
   );
 
-  expect(screen.queryByText("Grillplatsen")).toBeNull();
+  expect(screen.queryByText("Grillplatsen")).not.toBeOnTheScreen();
 });
 
 it("keeps the bubble of a place that is two kinds while one of its pins is still shown", async () => {
   const both = FacilityType.SwimmingArea | FacilityType.Shelter;
   const props = { cameraRef: createRef<CameraRef>(), onClusterOpen, onDismiss };
   const { rerender } = await show({ swimming: true, shelters: true });
-  const swimming = source("swimming");
+  const swimming = mapSource("swimming");
   if (!swimming) throw new Error("expected the swimming source");
 
   await fireEvent(swimming, "press", pointFeature({ name: "Badet", isAccessible: true, facilityType: both }));
-  await settle();
-  expect(screen.getByText("Badet")).toBeTruthy();
+  expect(await screen.findByText("Badet")).toBeOnTheScreen();
 
   await rerender(<TrailMarkersMap filter={{ ...ALL_OFF, swimming: false, shelters: true }} {...props} />);
-  expect(screen.getByText("Badet")).toBeTruthy();
+  expect(screen.getByText("Badet")).toBeOnTheScreen();
 
   await rerender(<TrailMarkersMap filter={{ ...ALL_OFF, swimming: false, shelters: false }} {...props} />);
-  expect(screen.queryByText("Badet")).toBeNull();
+  expect(screen.queryByText("Badet")).not.toBeOnTheScreen();
 });
 
 it("clears the bubble when the map itself is pressed", async () => {
   await show({ firePits: true });
 
-  await fireEvent(source("firepits")!, "press", pointFeature({ name: "Grillplatsen", isAccessible: true }));
-  await settle();
+  await fireEvent(
+    defined(mapSource("firepits"), "the firepits source"),
+    "press",
+    pointFeature({ name: "Grillplatsen", isAccessible: true }),
+  );
+  await screen.findByText("Grillplatsen");
   await fireEvent(screen.getByTestId("maplibre-Map"), "press");
 
-  expect(screen.queryByText("Grillplatsen")).toBeNull();
+  expect(screen.queryByText("Grillplatsen")).not.toBeOnTheScreen();
   expect(onDismiss).toHaveBeenCalled();
 });
 
@@ -396,25 +405,21 @@ it("reports a failed fetch without taking the map down", async () => {
   mockGetTrailMarkers.mockRejectedValue(new Error("500"));
   const { store } = await show();
 
-  await flushUntil(() => store.get(snackbarAtom).visible);
+  await waitFor(() => expect(store.get(snackbarAtom).visible).toBeTruthy());
 
   expect(store.get(snackbarAtom)).toMatchObject({ type: "error" });
-  expect(screen.getByTestId("maplibre-Map")).toBeTruthy();
+  expect(screen.getByTestId("maplibre-Map")).toBeOnTheScreen();
 });
 
 // Offline the map screen says so itself; a snackbar on top would repeat it.
 it("keeps a failed fetch quiet while offline", async () => {
   onlineManager.setOnline(false);
-  try {
-    mockGetTrailMarkers.mockRejectedValue(new TypeError("Network request failed"));
-    const { store } = await show();
-    await settle();
+  mockGetTrailMarkers.mockRejectedValue(new TypeError("Network request failed"));
+  const { store } = await show();
+  await settle();
 
-    expect(mockGetTrailMarkers).toHaveBeenCalled();
-    expect(store.get(snackbarAtom).visible).toBe(false);
-  } finally {
-    onlineManager.setOnline(true);
-  }
+  expect(mockGetTrailMarkers).toHaveBeenCalled();
+  expect(store.get(snackbarAtom).visible).toBe(false);
 });
 
 // A failed refetch keeps the markers already shown, so the query stays errored through the

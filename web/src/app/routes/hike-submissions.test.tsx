@@ -1,20 +1,15 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AdminHikeSubmissionListItemResponse } from "@/api/generated/model";
+import { defined } from "@/testing/defined";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
 import HikeSubmissionsPage from "./hike-submissions";
 
@@ -38,7 +33,7 @@ function item(overrides: Partial<AdminHikeSubmissionListItemResponse> = {}): Adm
 let byStatus: Record<string, AdminHikeSubmissionListItemResponse[]> = {};
 
 const requestedStatuses = () =>
-  api.mock.calls
+  api.calls
     .filter((call) => call.path === LIST)
     .map((call) => new URL(call.url, "http://x").searchParams.get("status"));
 
@@ -47,14 +42,14 @@ function renderPage(url = "/hike-submissions") {
 }
 
 beforeEach(() => {
-  api.mock.reset();
+  api.reset();
   byStatus = {
     Pending: [item(), item({ identifier: "sub-2", name: "Hoppig", longestGapMetres: 840, imageCount: 3 })],
     Approved: [item({ identifier: "sub-3", name: "Publicerad", status: "Approved" })],
     Rejected: [],
   };
-  api.mock.on("GET", LIST, () => {
-    const status = new URL(api.mock.calls[api.mock.calls.length - 1].url, "http://x").searchParams.get("status");
+  api.on("GET", LIST, () => {
+    const status = new URL(defined(api.calls.at(-1), "an API call").url, "http://x").searchParams.get("status");
     return byStatus[status ?? ""] ?? [];
   });
 });
@@ -98,7 +93,7 @@ describe("the submission list", () => {
   it("shows a failed load with a way to try again", async () => {
     const user = userEvent.setup();
     let fail = true;
-    api.mock.on("GET", LIST, () => {
+    api.on("GET", LIST, () => {
       if (fail) throw new Error("The list is down");
       return byStatus.Pending;
     });

@@ -7,8 +7,10 @@
 
 import { AppDarkTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import ProfileMenuItem from "../profile-menu-item";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 
@@ -16,22 +18,10 @@ jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
 }));
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  // guardedNavigate debounces on module state for 500 ms, so each call is a second later than the
-  // last — which also clears the module's initial 0.
-  let clock = 1_000_000;
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
-});
-
 it("navigates to the route it was given", async () => {
   await renderWithProviders(<ProfileMenuItem text="Mina vandringar" route="/user/my-hikes" />);
 
-  await fireEvent.press(screen.getByText("Mina vandringar"));
+  await user.press(screen.getByText("Mina vandringar"));
 
   expect(mockNavigate).toHaveBeenCalledWith("/user/my-hikes");
 });
@@ -40,10 +30,10 @@ it("shows the badge only when there is something to count", async () => {
   const { rerender } = await renderWithProviders(
     <ProfileMenuItem text="Vänner" route="/(tabs)/(profile-stack)/user/friends" badge={3} />,
   );
-  expect(screen.getByText("3")).toBeTruthy();
+  expect(screen.getByText("3")).toBeOnTheScreen();
 
   await rerender(<ProfileMenuItem text="Vänner" route="/(tabs)/(profile-stack)/user/friends" badge={0} />);
-  expect(screen.queryByText("0")).toBeNull();
+  expect(screen.queryByText("0")).not.toBeOnTheScreen();
 });
 
 // A fixed-width row: a label on the left, a badge and chevron on the right. The label side takes

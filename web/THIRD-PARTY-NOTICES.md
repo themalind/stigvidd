@@ -66,11 +66,14 @@ tree, and no package with a missing licence field.
 | @types/react                   | ^19.2.5    | MIT          |
 | @types/react-dom               | ^19.2.3    | MIT          |
 | @vitejs/plugin-react           | ^6.3.0     | MIT          |
+| @vitest/eslint-plugin          | ^1.6.28    | MIT          |
 | class-variance-authority       | ^0.7.1     | Apache-2.0   |
 | clsx                           | ^2.1.1     | MIT          |
 | eslint                         | ^10.14.0   | MIT          |
+| eslint-plugin-jest-dom         | ^5.12.1    | MIT          |
 | eslint-plugin-react-hooks      | ^7.0.1     | MIT          |
 | eslint-plugin-react-refresh    | ^0.5.7     | MIT          |
+| eslint-plugin-testing-library  | ^7.16.3    | MIT          |
 | fake-indexeddb                 | ^6.2.8     | Apache-2.0   |
 | globals                        | ^17.14.0   | MIT          |
 | jsdom                          | ^29.1.1    | MIT          |

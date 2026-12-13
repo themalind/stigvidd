@@ -12,12 +12,14 @@ keyboard covers it.
 Android only pans far enough to show the focused input, and anything below it stays covered.
 
 **Fix (JS only, no dev build):** [useModalKeyboardLift](../../app/src/hooks/useModalKeyboardLift.ts):
-`style={modalStyle}` on the Paper `Modal`, the card's `height`/`maxHeight` from the hook, fields in a
+`style={modalStyle}` on the Paper `Modal`, the hook's `maxHeight` on an inner `View` (not on
+`contentContainerStyle`: on iOS Paper's Surface splits it across two layers), fields in a
 [ModalFormScrollView](../../app/src/components/form/modal-form-scroll-view.tsx), button below it. A raw
 `KeyboardAwareScrollView` there auto-scrolls on iOS as well, on top of the lift, and pushes the field up
 under the header out of sight (seen on the obstacle form 2026-10-23); the component turns that off on iOS. RN's Android `keyboardDidShow` height is `ime - systemBars`, so the hook
 adds the bottom inset there; iOS's height already includes it. Modals whose button is inside the
-scroll content (login, register, add review) do not need it.
+scroll content (login, register, add review) do not need it. For a new form modal, reuse
+[FormModal](../../app/src/components/dialog/form-modal.tsx), which already wires all of this.
 
 **Confirmed on device 2026-10-23, iOS and Android:** Android's pan and the lift do not add up
 (`ViewRootImpl` recomputes the pan on each layout and drops it once the input is visible). If that

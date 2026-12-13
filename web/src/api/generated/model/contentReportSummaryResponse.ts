@@ -30,6 +30,7 @@ export interface ContentReportSummaryResponse {
   contentSnapshot: string | null;
   /** @nullable */
   contentImageUrl: string | null;
+  contentPhotoUrls: string[];
   contentStillExists: boolean;
   /** @nullable */
   decidedBy: string | null;

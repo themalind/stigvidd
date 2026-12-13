@@ -16,6 +16,7 @@ import { LocationData } from "@/data/types";
 import { dismissRecordingInfo, shouldShowRecordingInfo } from "@/services/location-task";
 import { useLocationTracking } from "@/services/use-location-tracking";
 import { lineStringFromPositions } from "@/utils/geo/geojson";
+import { cancellation } from "@/utils/cancellation";
 import FormattedTime from "@/utils/format/format-time-from-ms";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import {
@@ -129,27 +130,25 @@ export default function HikeRecorder() {
   }, [hike.totalDistance]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
+    const { isCancelled, cancel } = cancellation();
+    void (async () => {
       // keep-comment: last-known first, so the map does not wait on a cold GPS fix
       const last = await Location.getLastKnownPositionAsync().catch(() => null);
-      if (cancelled) return;
+      if (isCancelled()) return;
       setInitialCenter(last ? [last.coords.longitude, last.coords.latitude] : FALLBACK_CENTER);
 
       setIsLocating(true);
       try {
         const precise = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        if (cancelled || routePositionsRef.current.length > 0) return;
+        if (isCancelled() || routePositionsRef.current.length > 0) return;
         moveCamera([precise.coords.longitude, precise.coords.latitude], 16);
       } catch {
         // keep-comment: no precise fix keeps the last-known centre
       } finally {
-        if (!cancelled) setIsLocating(false);
+        if (!isCancelled()) setIsLocating(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return cancel;
   }, [moveCamera]);
 
   const handleStartPress = async () => {
@@ -157,13 +156,13 @@ export default function HikeRecorder() {
       setShowStartInfo(true);
       return;
     }
-    startTracking();
+    void startTracking();
   };
 
   const handleConfirmStart = async (dontShowAgain: boolean) => {
     setShowStartInfo(false);
     if (dontShowAgain) await dismissRecordingInfo();
-    startTracking();
+    void startTracking();
   };
 
   useEffect(() => {
@@ -238,18 +237,27 @@ export default function HikeRecorder() {
 
       <View style={s.actions}>
         {isTracking ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.surface }]} onPress={() => stopTracking()}>
+          <Pressable
+            accessibilityRole="button"
+            style={[s.actionButton, { backgroundColor: theme.colors.surface }]}
+            onPress={() => stopTracking()}
+          >
             <Ionicons name="pause" size={28} color={theme.colors.onSurface} />
             <Text style={s.buttonText}>{t("createHike.pause")}</Text>
           </Pressable>
         ) : !hasData ? (
-          <Pressable style={[s.actionButton, { backgroundColor: theme.colors.primary }]} onPress={handleStartPress}>
+          <Pressable
+            accessibilityRole="button"
+            style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
+            onPress={handleStartPress}
+          >
             <MaterialIcons name="hiking" size={28} color={theme.colors.onPrimary} />
             <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("createHike.start")}</Text>
           </Pressable>
         ) : (
           <>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => setShowDeleteDialog(true)}
             >
@@ -257,6 +265,7 @@ export default function HikeRecorder() {
               <Text style={s.buttonText}>{t("createHike.reset")}</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
               onPress={() => setShowSaveModal(true)}
             >
@@ -264,6 +273,7 @@ export default function HikeRecorder() {
               <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("common.save")}</Text>
             </Pressable>
             <Pressable
+              accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => startTracking()}
             >
@@ -278,7 +288,7 @@ export default function HikeRecorder() {
         visible={showDeleteDialog}
         onDismiss={() => setShowDeleteDialog(false)}
         onConfirm={() => {
-          resetTracking();
+          void resetTracking();
           setShowDeleteDialog(false);
         }}
         title={t("createHike.cancelTitle")}

@@ -3,7 +3,6 @@
 
 // What a blocked person's content does to the reader who blocked them.
 
-using Core.Repositories;
 using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;

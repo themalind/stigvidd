@@ -41,8 +41,8 @@ function emptyTexts() {
 it("sets the unit apart from the figure", async () => {
   await show();
 
-  expect(screen.getByText("142")).toBeTruthy();
-  expect(screen.getByText("km")).toBeTruthy();
+  expect(screen.getByText("142")).toBeOnTheScreen();
+  expect(screen.getByText("km")).toBeOnTheScreen();
   expect(screen.getByText("142")).toHaveStyle({ fontSize: 40, lineHeight: 46 });
   expect(screen.getByText("km")).toHaveStyle({ fontSize: 18 });
 });
@@ -51,14 +51,14 @@ it("sets the unit apart from the figure", async () => {
 it("splits only the trailing unit off a grouped number", async () => {
   await show({ figure: "1 234 km" });
 
-  expect(screen.getByText("1 234")).toBeTruthy();
-  expect(screen.getByText("km")).toBeTruthy();
+  expect(screen.getByText("1 234")).toBeOnTheScreen();
+  expect(screen.getByText("km")).toBeOnTheScreen();
 });
 
 it("shows a figure that carries no unit, and no empty line where one would be", async () => {
   await show({ figure: "7", satellites: [] });
 
-  expect(screen.getByText("7")).toBeTruthy();
+  expect(screen.getByText("7")).toBeOnTheScreen();
   expect(emptyTexts()).toHaveLength(0);
 });
 
@@ -71,12 +71,12 @@ it("labels the figure", async () => {
 it("shows every satellite with its icon", async () => {
   await show();
 
-  expect(screen.getByText("12")).toBeTruthy();
-  expect(screen.getByText("promenader")).toBeTruthy();
-  expect(screen.getByText("4 h")).toBeTruthy();
-  expect(screen.getByText("i rörelse")).toBeTruthy();
-  expect(screen.getByTestId("icon-walk")).toBeTruthy();
-  expect(screen.getByTestId("icon-clock-outline")).toBeTruthy();
+  expect(screen.getByText("12")).toBeOnTheScreen();
+  expect(screen.getByText("promenader")).toBeOnTheScreen();
+  expect(screen.getByText("4 h")).toBeOnTheScreen();
+  expect(screen.getByText("i rörelse")).toBeOnTheScreen();
+  expect(screen.getByTestId("icon-walk")).toBeOnTheScreen();
+  expect(screen.getByTestId("icon-clock-outline")).toBeOnTheScreen();
 });
 
 // "12 promenader" reads one way round and "flest från Olof" the other.
@@ -100,16 +100,16 @@ it("rules between the satellites, not before the first", async () => {
 });
 
 it("draws no rule for a single satellite", async () => {
-  await show({ satellites: [SATELLITES[0]] });
+  await show({ satellites: SATELLITES.slice(0, 1) });
 
-  expect(screen.queryByTestId("stats-hero-separator")).toBeNull();
+  expect(screen.queryByTestId("stats-hero-separator")).not.toBeOnTheScreen();
 });
 
 it("still draws the figure when there are no satellites at all", async () => {
   await show({ satellites: [] });
 
-  expect(screen.getByText("142")).toBeTruthy();
-  expect(screen.queryByTestId("stats-hero-separator")).toBeNull();
+  expect(screen.getByText("142")).toBeOnTheScreen();
+  expect(screen.queryByTestId("stats-hero-separator")).not.toBeOnTheScreen();
 });
 
 // A twenty-character nickname truncates rather than pushing its neighbour off the row.

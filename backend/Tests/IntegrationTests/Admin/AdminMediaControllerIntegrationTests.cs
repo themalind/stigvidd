@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Core.Interfaces.Repositories;
 using ImageMagick;
 using Infrastructure.Data;
 using Infrastructure.Enums;
@@ -24,7 +23,6 @@ public class AdminMediaControllerIntegrationTests : IClassFixture<StigViddWebApp
     private readonly StigViddWebApplicationFactory<Program> _factory;
 
     private const string AuthenticatedUser = "firebase-uid-12346"; // User 2: VandrarVennen
-    private const string AdminRole = "stigvidd-admin";
     private const string StorsjoledenIdentifier = "22b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"; // Trail 2
 
     public AdminMediaControllerIntegrationTests(StigViddWebApplicationFactory<Program> factory)

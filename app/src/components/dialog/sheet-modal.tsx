@@ -5,12 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
+import CloseButton from "@/components/display/close-button";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-import { Dimensions, Pressable, StyleSheet, View } from "react-native";
-import { Divider, Icon, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { Dimensions, StyleSheet, View } from "react-native";
+import { Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
 
 const HEIGHT = Dimensions.get("screen").height;
 
@@ -26,7 +27,6 @@ type Props = {
 // A tall modal with an icon title and a close button; children fill the rest, so a FlatList can scroll. keep-comment: why not DialogFrame, which wraps children in a ScrollView
 export default function SheetModal({ visible, onDismiss, icon, title, testID, children }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation();
 
   return (
     <Portal>
@@ -38,9 +38,7 @@ export default function SheetModal({ visible, onDismiss, icon, title, testID, ch
             <Text variant="titleMedium" style={[s.title, { color: theme.colors.onSurface }]}>
               {title}
             </Text>
-            <Pressable hitSlop={12} onPress={onDismiss} accessibilityLabel={t("common.close")}>
-              <Icon size={24} source="close" color={theme.colors.onSurface} />
-            </Pressable>
+            <CloseButton onPress={onDismiss} />
           </View>
           <Divider />
           {children}

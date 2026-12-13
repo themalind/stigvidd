@@ -1,9 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Services;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Caching.Memory;
@@ -121,6 +118,34 @@ public class TrailServiceTests
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Identifier.Should().Be(Utilities.Identifiers.Trail4);
+    }
+
+    [Fact]
+    public async Task GetTrailByIdentifier_WhenCreatorIsNull_SendsEmptyString()
+    {
+        // Arrange
+        Expression<Func<Trail, TrailWithContributionProjection>>? selector = null;
+        var repo = new Mock<ITrailRepository>();
+        repo.Setup(r => r.GetTrailByIdentifierAsync(Utilities.Identifiers.Trail4, It.IsAny<Expression<Func<Trail, TrailWithContributionProjection>>>(), It.IsAny<CancellationToken>()))
+            .Callback<string, Expression<Func<Trail, TrailWithContributionProjection>>, CancellationToken>((_, s, _) => selector = s)
+            .ReturnsAsync(RepositoryResult<TrailWithContributionProjection>.NotFound());
+        await Build(repo).GetTrailByIdentifierWithoutCoordinatesAsync(Utilities.Identifiers.Trail4, TestContext.Current.CancellationToken);
+        selector.Should().NotBeNull();
+        var trail = new Trail
+        {
+            Identifier = Utilities.Identifiers.Trail4,
+            Name = "Sjöleden",
+            TrailLength = 4.2M,
+            CreatedBy = null,
+            TrailImages = [],
+            TrailLinks = [],
+        };
+
+        // Act
+        var projected = selector.Compile()(trail);
+
+        // Assert
+        projected.Trail.CreatedBy.Should().Be(string.Empty);
     }
 
     [Fact]

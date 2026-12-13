@@ -24,7 +24,9 @@ import { useReturnHereAfterLogin } from "@/hooks/auth/useReturnHereAfterLogin";
 import { guardedNavigate } from "@/utils/navigation";
 import { router } from "expo-router";
 import { useAtomValue } from "jotai";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
@@ -45,7 +47,7 @@ export default function EventsListScreen() {
   const { isAuthenticated } = useAuth();
   const [showAuthDialog, setAuthDialog] = useState(false);
   const [chosenTab, setTab] = useState<EventsTab>("explore");
-  const listRef = useRef<FlatList<EventSummary>>(null);
+  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop, hide } = useBackToTop<FlatList<EventSummary>>();
   const returnHere = useReturnHereAfterLogin();
   const invitations = useAtomValue(incomingEventInvitationsAtom);
   const tab: EventsTab = isAuthenticated ? chosenTab : "explore";
@@ -69,6 +71,7 @@ export default function EventsListScreen() {
 
   const chooseTab = (next: EventsTab) => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    hide();
     setTab(next);
   };
 
@@ -174,6 +177,8 @@ export default function EventsListScreen() {
       </View>
       <FlatList
         ref={listRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         testID="events-list"
         contentContainerStyle={s.content}
         data={data}
@@ -196,6 +201,7 @@ export default function EventsListScreen() {
           />
         }
       />
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <EventFilterSheet
         visible={showFilters}
         onClose={() => setShowFilters(false)}

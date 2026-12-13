@@ -8,11 +8,12 @@
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailObstacle } from "@/data/types";
 import { MaterialIcons } from "@expo/vector-icons";
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
-import React from "react";
+import CloseButton from "@/components/display/close-button";
 import { useTranslation } from "react-i18next";
-import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Modal, Portal, Text, useTheme } from "react-native-paper";
+import { Dimensions, ScrollView, StyleSheet, View } from "react-native";
+import { Portal, Text, useTheme } from "react-native-paper";
 import TrailObstacleItem from "./trail-obstacle-item";
 
 interface Props {
@@ -40,9 +41,7 @@ export default function TrailObstacleModal({ visible, onDismiss, obstacles, trai
             <MaterialIcons name="warning-amber" size={18} color={theme.colors.error} />
             <Text style={s.title}>{t("obstacle.modalTitle")}</Text>
           </View>
-          <Pressable hitSlop={12} onPress={onDismiss}>
-            <MaterialIcons name="close" size={24} color={theme.colors.onSurface} />
-          </Pressable>
+          <CloseButton onPress={onDismiss} />
         </View>
         <View style={[s.infoBox, { backgroundColor: theme.colors.surfaceVariant }]}>
           <Text style={[s.infoLabel, { color: theme.colors.onSurfaceVariant }]}>{t("obstacle.modalInfo")}</Text>

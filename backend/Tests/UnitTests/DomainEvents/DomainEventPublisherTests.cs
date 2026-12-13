@@ -3,7 +3,6 @@
 
 using AwesomeAssertions;
 using Core.DomainEvents;
-using Core.Interfaces.Repositories;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;

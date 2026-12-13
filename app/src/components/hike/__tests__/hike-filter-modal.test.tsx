@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { setPlatform } from "@/test/platform";
 import { HikeFilterModal } from "@/components/hike/hike-filter-modal";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
@@ -12,9 +13,9 @@ import { HikeFilterOptions, HikeFilterRanges } from "@/hooks/hike/useHikeFilters
 import { getAllByType } from "@/test/composites";
 import { renderWithProviders } from "@/test/render";
 import { Slider as RangeSlider } from "@miblanchard/react-native-slider";
-import { act, fireEvent, screen } from "@testing-library/react-native";
-import React from "react";
-import { Platform } from "react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const onClose = jest.fn();
 const onUpdateFilter = jest.fn();
@@ -23,12 +24,8 @@ const onClearFilters = jest.fn();
 
 // The sharer select is a native wheel on iOS, whose options no query reaches, and plain rows on
 // Android; driving it means being Android. See select-input.test.tsx.
-beforeAll(() => {
-  Platform.OS = "android";
-});
-
-afterAll(() => {
-  Platform.OS = "ios";
+beforeEach(() => {
+  setPlatform("android");
 });
 
 // Deliberately different maxima: they are what tells the two sliders apart below.
@@ -68,28 +65,24 @@ function slider(maximumValue: number) {
 const lengthSlider = () => slider(RANGES.lengthMax);
 const durationSlider = () => slider(RANGES.durationMax);
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 it("stays out of the way until it is opened", async () => {
   await show({ visible: false });
 
-  expect(screen.queryByText("Filter & Sortering")).toBeNull();
+  expect(screen.queryByText("Filter & Sortering")).not.toBeOnTheScreen();
 });
 
 it("offers a way out and a way to start over", async () => {
   await show();
 
-  expect(screen.getByText("Filter & Sortering")).toBeTruthy();
-  expect(screen.getByText("Rensa")).toBeTruthy();
-  expect(screen.getByText("Klar")).toBeTruthy();
+  expect(screen.getByText("Filter & Sortering")).toBeOnTheScreen();
+  expect(screen.getByText("Rensa")).toBeOnTheScreen();
+  expect(screen.getByText("Klar")).toBeOnTheScreen();
 });
 
 it("closes on Klar without touching the filters", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("hike-filter-done"));
+  await user.press(screen.getByRole("button", { name: "Klar" }));
 
   expect(onClose).toHaveBeenCalled();
   expect(onUpdateFilter).not.toHaveBeenCalled();
@@ -100,7 +93,7 @@ it("closes on Klar without touching the filters", async () => {
 it("clears the filters without closing", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("hike-filter-clear"));
+  await user.press(screen.getByRole("button", { name: "Rensa" }));
 
   expect(onClearFilters).toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
@@ -109,21 +102,21 @@ it("clears the filters without closing", async () => {
 it("offers to filter by sharer once someone has shared a hike", async () => {
   await show({ sharedByNames: ["Alva", "Bo"] });
 
-  expect(screen.getByText("Delad av")).toBeTruthy();
+  expect(screen.getByText("Delad av")).toBeOnTheScreen();
 });
 
 // Your own hikes have no sharer, so the section would be an empty control.
 it("hides the sharer filter when nobody has shared anything", async () => {
   await show({ sharedByNames: [] });
 
-  expect(screen.queryByText("Delad av")).toBeNull();
+  expect(screen.queryByText("Delad av")).not.toBeOnTheScreen();
 });
 
 it("filters on the sharer that was picked", async () => {
   await show({ sharedByNames: ["Alva", "Bo"] });
 
-  await fireEvent.press(screen.getByText("Alla"));
-  await fireEvent.press(screen.getByText("Bo"));
+  await user.press(screen.getByText("Alla"));
+  await user.press(screen.getByText("Bo"));
 
   expect(onUpdateFilter).toHaveBeenCalledWith("sharedBy", "Bo");
 });
@@ -132,8 +125,8 @@ it("filters on the sharer that was picked", async () => {
 it("turns 'all sharers' back into no filter at all", async () => {
   await show({ sharedByNames: ["Alva"], filters: { sharedBy: "Alva" } });
 
-  await fireEvent.press(screen.getByText("Alva"));
-  await fireEvent.press(screen.getByText("Alla"));
+  await user.press(screen.getByText("Alva"));
+  await user.press(screen.getByText("Alla"));
 
   expect(onUpdateFilter).toHaveBeenCalledWith("sharedBy", undefined);
 });
@@ -157,16 +150,16 @@ it("puts the sliders where the filters already are", async () => {
 it("says which span each slider is currently on", async () => {
   await show({ filters: { minLength: 3, maxLength: 8, minDuration: 30, maxDuration: 90 } });
 
-  expect(screen.getByText("Längd: 3 - 8 km")).toBeTruthy();
-  expect(screen.getByText("Tid: 30 - 90 min")).toBeTruthy();
+  expect(screen.getByText("Längd: 3 - 8 km")).toBeOnTheScreen();
+  expect(screen.getByText("Tid: 30 - 90 min")).toBeOnTheScreen();
 });
 
 // With no filter set the heading has to name the range on offer, not "0 - undefined".
 it("falls back to the full range in the headings", async () => {
   await show();
 
-  expect(screen.getByText("Längd: 0 - 20 km")).toBeTruthy();
-  expect(screen.getByText("Tid: 0 - 180 min")).toBeTruthy();
+  expect(screen.getByText("Längd: 0 - 20 km")).toBeOnTheScreen();
+  expect(screen.getByText("Tid: 0 - 180 min")).toBeOnTheScreen();
 });
 
 it("reports a moved length slider as a length filter", async () => {

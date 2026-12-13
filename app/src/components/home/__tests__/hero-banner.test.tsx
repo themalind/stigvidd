@@ -10,7 +10,7 @@ import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
 import { act, screen, within } from "@testing-library/react-native";
-import { AppState, type AppStateStatus, type NativeEventSubscription } from "react-native";
+import { AppState, type AppStateStatus } from "react-native";
 
 const mockWeather = jest.fn();
 const mockCityName = jest.fn();
@@ -28,19 +28,14 @@ let hours: jest.SpyInstance;
 let onAppState: ((status: AppStateStatus) => void) | undefined;
 
 beforeEach(() => {
-  jest.clearAllMocks();
   onAppState = undefined;
   jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
     onAppState = listener;
-    return { remove: jest.fn() } as unknown as NativeEventSubscription;
+    return { remove: jest.fn() };
   });
   hours = jest.spyOn(Date.prototype, "getHours").mockReturnValue(12);
   mockWeather.mockReturnValue({ data: { temperature: 14, symbolCode: 1 } });
   mockCityName.mockReturnValue({ data: "Borås", isPending: false });
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 function show(theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTheme, coords = true) {
@@ -63,8 +58,8 @@ it("greets the walker by the hour, and asks them out", async () => {
   atHour(7);
   await show();
 
-  expect(screen.getByText("God morgon!")).toBeTruthy();
-  expect(screen.getByText("Dags för en promenad?")).toBeTruthy();
+  expect(screen.getByText("God morgon!")).toBeOnTheScreen();
+  expect(screen.getByText("Dags för en promenad?")).toBeOnTheScreen();
 });
 
 // The four greetings meet at 5, 10, 18 and 22, and each boundary belongs to the greeting starting there.
@@ -82,18 +77,18 @@ it.each([
   atHour(hour);
   await show();
 
-  expect(screen.getByText(greeting)).toBeTruthy();
+  expect(screen.getByText(greeting)).toBeOnTheScreen();
 });
 
 it("greets by the new hour when the app returns from the background", async () => {
   atHour(23);
   await show();
-  expect(screen.getByText("God natt!")).toBeTruthy();
+  expect(screen.getByText("God natt!")).toBeOnTheScreen();
 
   atHour(10);
   await act(() => onAppState?.("active"));
 
-  expect(screen.getByText("Hej!")).toBeTruthy();
+  expect(screen.getByText("Hej!")).toBeOnTheScreen();
 });
 
 it("asks the forecast and the geocoder about the position it was given", async () => {
@@ -107,15 +102,15 @@ it("shows the temperature in whole degrees beside its symbol", async () => {
   weatherIs(1, 14);
   await show();
 
-  expect(screen.getByText("14°")).toBeTruthy();
-  expect(within(screen.getByTestId("hero-banner-weather")).getByTestId("icon-sunny")).toBeTruthy();
+  expect(screen.getByText("14°")).toBeOnTheScreen();
+  expect(within(screen.getByTestId("hero-banner-weather")).getByTestId("icon-sunny")).toBeOnTheScreen();
 });
 
 it("shows a temperature below freezing as it is", async () => {
   weatherIs(17, -3);
   await show();
 
-  expect(screen.getByText("-3°")).toBeTruthy();
+  expect(screen.getByText("-3°")).toBeOnTheScreen();
 });
 
 // SMHI's symbol codes run 1-27; each band gets the icon that says what to wear.
@@ -140,7 +135,7 @@ it.each([
   weatherIs(code);
   await show();
 
-  expect(screen.getByTestId(icon)).toBeTruthy();
+  expect(screen.getByTestId(icon)).toBeOnTheScreen();
   expect(screen.getByTestId(icon).props.size).toBe(30);
 });
 
@@ -169,7 +164,7 @@ it("stays on the plain surface until the forecast arrives", async () => {
   await show();
 
   expect(banner()).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.surfaceVariant });
-  expect(screen.queryByTestId("hero-banner-weather")).toBeNull();
+  expect(screen.queryByTestId("hero-banner-weather")).not.toBeOnTheScreen();
   expect(screen.getByTestId("icon-location-pin").props.color).toBe(AppDefaultTheme.colors.onSurfaceVariant);
 });
 
@@ -177,7 +172,7 @@ it("names the place the walker is standing in", async () => {
   mockCityName.mockReturnValue({ data: "Borås", isPending: false });
   await show();
 
-  expect(screen.getByText("Borås")).toBeTruthy();
+  expect(screen.getByText("Borås")).toBeOnTheScreen();
   expect(screen.getByTestId("icon-location-pin").props.size).toBe(15);
 });
 
@@ -186,15 +181,15 @@ it("leaves the pin out while the geocoder is still working", async () => {
   mockCityName.mockReturnValue({ data: undefined, isPending: true });
   await show();
 
-  expect(screen.queryByTestId("hero-banner-location")).toBeNull();
-  expect(screen.queryByText("Plats okänd")).toBeNull();
+  expect(screen.queryByTestId("hero-banner-location")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Plats okänd")).not.toBeOnTheScreen();
 });
 
 it("says the place is unknown once the geocoder has given up", async () => {
   mockCityName.mockReturnValue({ data: null, isPending: false });
   await show();
 
-  expect(screen.getByText("Plats okänd")).toBeTruthy();
+  expect(screen.getByText("Plats okänd")).toBeOnTheScreen();
 });
 
 // Without a position there is nothing to wait for, and one line covers the missing weather too.
@@ -203,7 +198,7 @@ it("says the place is unknown straight away when there is no position", async ()
   mockCityName.mockReturnValue({ data: undefined, isPending: true });
   await show(AppDefaultTheme, false);
 
-  expect(screen.getByText("Plats okänd")).toBeTruthy();
+  expect(screen.getByText("Plats okänd")).toBeOnTheScreen();
   expect(mockWeather).toHaveBeenCalledWith(undefined, undefined);
 });
 
@@ -212,7 +207,7 @@ it("says the place is unknown when only one half of the position arrived", async
   mockCityName.mockReturnValue({ data: undefined, isPending: true });
   await renderWithProviders(<HeroBanner lat={LAT} />);
 
-  expect(screen.getByText("Plats okänd")).toBeTruthy();
+  expect(screen.getByText("Plats okänd")).toBeOnTheScreen();
 });
 
 it("lays the greeting and the weather out on opposite sides of the card", async () => {

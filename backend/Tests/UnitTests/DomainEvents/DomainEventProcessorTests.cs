@@ -3,8 +3,6 @@
 
 using AwesomeAssertions;
 using Core.DomainEvents;
-using Core.Interfaces.Repositories;
-using Core.Repositories;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;

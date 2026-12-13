@@ -31,6 +31,9 @@ public class ContentReportSummaryResponse
     // Set for a reported image only: the snapshot as an absolute URL. keep-comment: the snapshot itself is a relative path
     public required string? ContentImageUrl { get; set; }
 
+    // keep-comment: the photos on a reported review or obstacle, copied when the report was made; empty for other types
+    public required List<string> ContentPhotoUrls { get; set; }
+
     // False once retention or an account deletion has taken the content. Upholding is still
     // allowed, so the strike can land.
     public required bool ContentStillExists { get; set; }
@@ -54,6 +57,7 @@ public class ContentReportSummaryResponse
         DateTime? authorBannedAt,
         string? contentSnapshot,
         string? contentImageUrl,
+        List<string> contentPhotoUrls,
         bool contentStillExists,
         string? decidedBy,
         DateTime? decidedAt,
@@ -76,6 +80,7 @@ public class ContentReportSummaryResponse
             AuthorBannedAt = authorBannedAt,
             ContentSnapshot = contentSnapshot,
             ContentImageUrl = contentImageUrl,
+            ContentPhotoUrls = contentPhotoUrls,
             ContentStillExists = contentStillExists,
             DecidedBy = decidedBy,
             DecidedAt = decidedAt,

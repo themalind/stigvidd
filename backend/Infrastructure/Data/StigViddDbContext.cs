@@ -18,6 +18,8 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
     public DbSet<Hike> Hikes { get; set; }
     public DbSet<TrailObstacle> TrailObstacles { get; set; }
     public DbSet<TrailObstacleSolvedVote> TrailObstacleSolvedVotes { get; set; }
+    public DbSet<TrailObstacleImage> TrailObstacleImages { get; set; }
+    public DbSet<ContentReportImage> ContentReportImages { get; set; }
     public DbSet<Facility> Facilities { get; set; }
     public DbSet<FacilityImage> FacilityImages { get; set; }
     public DbSet<HikeShare> HikeShares { get; set; }
@@ -33,6 +35,7 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
     public DbSet<UserBan> UserBans { get; set; }
     public DbSet<UserKeycloakMapping> UserKeycloakMappings { get; set; }
     public DbSet<UserPushToken> UserPushTokens { get; set; }
+    public DbSet<PendingPushReceipt> PendingPushReceipts { get; set; }
     public DbSet<CityArea> CityAreas { get; set; }
     public DbSet<CityAreaTrailExclusion> CityAreaTrailExclusions { get; set; }
     public DbSet<CityAreaFacilityExclusion> CityAreaFacilityExclusions { get; set; }

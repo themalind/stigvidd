@@ -12,6 +12,7 @@ import { TrailShortInfoResponse } from "@/data/types";
 import { useTrailFilters } from "@/hooks/trail/useTrailFilters";
 import { useTrails } from "@/hooks/trail/useTrails";
 import { useRealUserLocation } from "@/hooks/location/useUserLocation";
+import { countSet } from "@/utils/count-set";
 import { guardedNavigate } from "@/utils/navigation";
 import { pickRandomTrail } from "@/components/home/pick-random-trail";
 import { MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
@@ -44,7 +45,7 @@ export default function AdventureCard() {
   const activeFilterCount = useMemo(() => {
     const { minLength, maxLength, maxDistance, ...rest } = filters;
     const hasLengthRange = minLength !== undefined || maxLength !== undefined;
-    return Object.values(rest).filter((v) => v !== undefined).length + (hasLengthRange ? 1 : 0);
+    return countSet(rest) + (hasLengthRange ? 1 : 0);
   }, [filters]);
 
   if (pick && !filteredTrails.some((trail) => trail.identifier === pick.identifier)) {
@@ -77,7 +78,7 @@ export default function AdventureCard() {
             : t("home.adventurousFilterCount", { count: activeFilterCount })}
         </Text>
         {activeFilterCount > 0 && (
-          <Pressable testID="adventure-clear-filters" onPress={clearFilters} hitSlop={8}>
+          <Pressable testID="adventure-clear-filters" accessibilityRole="button" onPress={clearFilters} hitSlop={8}>
             <View style={[s.clearChip, { borderColor: theme.colors.outlineVariant }]}>
               <MaterialIcons name="close" size={14} color={theme.colors.tertiary} />
               <Text style={[s.clearChipText, { color: theme.colors.tertiary }]}>{t("trailList.clearFilters")}</Text>
@@ -85,7 +86,7 @@ export default function AdventureCard() {
           </Pressable>
         )}
       </View>
-      <Pressable testID="adventure-filter-button" onPress={() => setFilterVisible(true)}>
+      <Pressable testID="adventure-filter-button" accessibilityRole="button" onPress={() => setFilterVisible(true)}>
         <View style={[s.filterButton, { backgroundColor: theme.colors.secondary }]}>
           <MaterialIcons name="filter-list" size={18} color={theme.colors.onSecondary} />
           <Text style={[s.filterButtonText, { color: theme.colors.onSecondary }]}>{t("filter.label")}</Text>
@@ -136,6 +137,7 @@ export default function AdventureCard() {
             ) : (
               <Pressable
                 testID="adventure-roll"
+                accessibilityRole="button"
                 onPress={roll}
                 disabled={trails === undefined}
                 style={({ pressed }) => [

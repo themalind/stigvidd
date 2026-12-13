@@ -1,26 +1,21 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { DecideProposalRequest } from "@/api/generated/model";
 import type { Preview, Proposal } from "@/features/trail-import/api/trail-import";
+import { defined } from "@/testing/defined";
 import { preview, proposal } from "@/testing/fixtures/trail-import";
 import { renderWithProviders } from "@/testing/render";
 import type { RelinkTarget } from "./relink-picker";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasted = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasted }));
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 vi.mock("./proposal-map", () => ({
   ProposalMap: () => <div data-testid="proposal-map" />,
@@ -64,13 +59,12 @@ function show(
 
 const drawn = () => screen.findByTestId("proposal-map");
 const button = (name: RegExp | string) => screen.getByRole("button", { name });
-const saved = () => server.decideProposal.mock.calls[0][0];
+const saved = () => defined(server.decideProposal.mock.calls[0], "a saved decision")[0];
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
-  api.mock.on("GET", `${PROPOSAL}/preview`, () => server.getPreview());
-  api.mock.on("POST", `${PROPOSAL}/decide`, (body) => server.decideProposal(body as DecideProposalRequest));
+  api.reset();
+  api.on("GET", `${PROPOSAL}/preview`, () => server.getPreview());
+  api.on("POST", `${PROPOSAL}/decide`, (body) => server.decideProposal(body as DecideProposalRequest));
 });
 
 describe("the link to the source's own page", () => {
@@ -92,21 +86,21 @@ describe("the link to the source's own page", () => {
     withLink(JSON.stringify({ link: "javascript:alert(document.cookie)" }));
     await drawn();
 
-    expect(screen.queryByRole("link", { name: /Source page/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Source page/ })).not.toBeInTheDocument();
   });
 
   it("refuses a data: link too", async () => {
     withLink(JSON.stringify({ link: "data:text/html,<script>x</script>" }));
     await drawn();
 
-    expect(screen.queryByRole("link", { name: /Source page/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Source page/ })).not.toBeInTheDocument();
   });
 
   it("offers nothing when the link is not a string", async () => {
     withLink(JSON.stringify({ link: { href: "https://boras.se" } }));
     await drawn();
 
-    expect(screen.queryByRole("link", { name: /Source page/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Source page/ })).not.toBeInTheDocument();
   });
 
   // A single-element array stringifies to its element, so this one reaches new URL()
@@ -115,30 +109,31 @@ describe("the link to the source's own page", () => {
     withLink(JSON.stringify({ link: ["https://boras.se/leder"] }));
     await drawn();
 
-    expect(screen.queryByRole("link", { name: /Source page/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Source page/ })).not.toBeInTheDocument();
   });
 
   it("survives properties that are not JSON at all", async () => {
     withLink("not json");
     await drawn();
 
-    expect(screen.queryByRole("link", { name: /Source page/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Source page/ })).not.toBeInTheDocument();
   });
 
   it("survives a link that is not a URL", async () => {
     withLink(JSON.stringify({ link: "boras.se/leder" }));
     await drawn();
 
-    expect(screen.queryByRole("link", { name: /Source page/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Source page/ })).not.toBeInTheDocument();
   });
 });
 
 describe("Accept", () => {
   it("links the feature to the suggested trail", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.click(button(/^Accept$/));
+    await user.click(button(/^Accept$/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalledOnce());
     expect(saved()).toMatchObject({ decision: "Accept", role: "Segment" });
@@ -155,22 +150,24 @@ describe("Accept", () => {
   });
 
   it("says so rather than deciding when the shortcut is pressed with no suggestion", async () => {
+    const user = userEvent.setup();
     show({ proposal: { suggestedTrailId: null } });
     await drawn();
 
-    await userEvent.keyboard("a");
+    await user.keyboard("a");
 
-    expect(toasted.error).toHaveBeenCalledWith(
+    expect(toast.error).toHaveBeenCalledWith(
       "Nothing was suggested for this feature. Relink it or create a new trail.",
     );
     expect(server.decideProposal).not.toHaveBeenCalled();
   });
 
   it("accepts with the shortcut", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.keyboard("a");
+    await user.keyboard("a");
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalledOnce());
     expect(saved()).toMatchObject({ decision: "Accept", role: "Segment" });
@@ -185,10 +182,11 @@ describe("Accept", () => {
   });
 
   it("comes back within reach when the role is changed", async () => {
+    const user = userEvent.setup();
     show({ proposal: { decision: "Accept", decidedRole: "Segment" } });
     await drawn();
 
-    await userEvent.click(screen.getByRole("radio", { name: /Duplicate/ }));
+    await user.click(screen.getByRole("radio", { name: /Duplicate/ }));
 
     expect(button(/^Accept$/)).toBeEnabled();
   });
@@ -201,10 +199,11 @@ describe("Accept", () => {
   });
 
   it("does nothing when the shortcut repeats a decision already made", async () => {
+    const user = userEvent.setup();
     show({ proposal: { decision: "Accept", decidedRole: "Segment" } });
     await drawn();
 
-    await userEvent.keyboard("a");
+    await user.keyboard("a");
 
     expect(server.decideProposal).not.toHaveBeenCalled();
   });
@@ -212,22 +211,24 @@ describe("Accept", () => {
 
 describe("the note", () => {
   it("goes with the decision", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.type(screen.getByLabelText("Note"), "Signed on site");
-    await userEvent.click(button(/^Accept$/));
+    await user.type(screen.getByLabelText("Note"), "Signed on site");
+    await user.click(button(/^Accept$/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().note).toBe("Signed on site");
   });
 
   it("is left out when it is only whitespace", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.type(screen.getByLabelText("Note"), "   ");
-    await userEvent.click(button(/^Accept$/));
+    await user.type(screen.getByLabelText("Note"), "   ");
+    await user.click(button(/^Accept$/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().note).toBeUndefined();
@@ -241,10 +242,11 @@ describe("the note", () => {
   });
 
   it("takes no shortcut from what is typed into it", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.type(screen.getByLabelText("Note"), "axsu");
+    await user.type(screen.getByLabelText("Note"), "axsu");
 
     expect(server.decideProposal).not.toHaveBeenCalled();
   });
@@ -252,10 +254,11 @@ describe("the note", () => {
 
 describe("Exclude, Skip and Undo", () => {
   it("excludes without a role, since it links to no trail", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.click(button(/^Exclude$/));
+    await user.click(button(/^Exclude$/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().decision).toBe("Exclude");
@@ -263,10 +266,11 @@ describe("Exclude, Skip and Undo", () => {
   });
 
   it("skips without a role either", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.click(button(/^Skip$/));
+    await user.click(button(/^Skip$/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved()).toMatchObject({ decision: "Skip" });
@@ -277,10 +281,11 @@ describe("Exclude, Skip and Undo", () => {
     ["x", "Exclude"],
     ["s", "Skip"],
   ])("decides with the %s shortcut", async (key, decision) => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.keyboard(key);
+    await user.keyboard(key);
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalledOnce());
     expect(saved().decision).toBe(decision);
@@ -290,44 +295,48 @@ describe("Exclude, Skip and Undo", () => {
     show();
     await drawn();
 
-    expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Undo/ })).not.toBeInTheDocument();
   });
 
   // Undoing a row that was never decided would report a decision that did not happen.
   it("ignores the Undo shortcut on a pending row", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.keyboard("u");
+    await user.keyboard("u");
 
     expect(server.decideProposal).not.toHaveBeenCalled();
   });
 
   it("clears a decision that was made", async () => {
+    const user = userEvent.setup();
     show({ proposal: { decision: "Exclude" } });
     await drawn();
 
-    await userEvent.click(button(/Undo/));
+    await user.click(button(/Undo/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().decision).toBe("Pending");
   });
 
   it("undoes a decision with the shortcut", async () => {
+    const user = userEvent.setup();
     show({ proposal: { decision: "Skip" } });
     await drawn();
 
-    await userEvent.keyboard("u");
+    await user.keyboard("u");
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalledOnce());
     expect(saved().decision).toBe("Pending");
   });
 
   it("ignores a shortcut that repeats the exclusion already recorded", async () => {
+    const user = userEvent.setup();
     show({ proposal: { decision: "Exclude" } });
     await drawn();
 
-    await userEvent.keyboard("x");
+    await user.keyboard("x");
 
     expect(server.decideProposal).not.toHaveBeenCalled();
   });
@@ -336,20 +345,22 @@ describe("Exclude, Skip and Undo", () => {
 // A keypress must never be the whole of an irreversible decision: these two open a panel.
 describe("the shortcuts that only open a panel", () => {
   it("opens the trail picker for Relink rather than relinking", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.keyboard("r");
+    await user.keyboard("r");
 
     expect(await screen.findByLabelText("Link to another trail")).toBeVisible();
     expect(server.decideProposal).not.toHaveBeenCalled();
   });
 
   it("opens the naming panel for a new trail rather than creating one", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.keyboard("n");
+    await user.keyboard("n");
 
     expect(await screen.findByLabelText("Name for the new trail")).toBeVisible();
     expect(server.decideProposal).not.toHaveBeenCalled();
@@ -358,12 +369,13 @@ describe("the shortcuts that only open a panel", () => {
 
 describe("Relink", () => {
   it("links to the trail that was picked, with the chosen role", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.click(button(/^Relink$/));
-    await userEvent.type(screen.getByLabelText("Link to another trail"), "sjuhärad");
-    await userEvent.click(button(/Sjuhäradsrundan/));
+    await user.click(button(/^Relink$/));
+    await user.type(screen.getByLabelText("Link to another trail"), "sjuhärad");
+    await user.click(button(/Sjuhäradsrundan/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved()).toMatchObject({
@@ -374,34 +386,37 @@ describe("Relink", () => {
   });
 
   it("searches by name, ignoring case", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.click(button(/^Relink$/));
-    await userEvent.type(screen.getByLabelText("Link to another trail"), "KNALLE");
+    await user.click(button(/^Relink$/));
+    await user.type(screen.getByLabelText("Link to another trail"), "KNALLE");
 
     expect(screen.getByRole("button", { name: /Knalleleden/ })).toBeVisible();
-    expect(screen.queryByRole("button", { name: /Sjuhärad/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sjuhärad/ })).not.toBeInTheDocument();
   });
 
   it("says when nothing matches instead of offering the wrong trail", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
 
-    await userEvent.click(button(/^Relink$/));
-    await userEvent.type(screen.getByLabelText("Link to another trail"), "zzz");
+    await user.click(button(/^Relink$/));
+    await user.type(screen.getByLabelText("Link to another trail"), "zzz");
 
     expect(screen.getByText("No trail matches that.")).toBeVisible();
   });
 
   it("says so when the trail list could not be loaded", async () => {
+    const user = userEvent.setup();
     server.getPreview.mockReturnValue(preview());
     renderWithProviders(
       <ProposalDetail sessionId={11} proposal={proposal()} trails={undefined} onDecided={onDecided} />,
     );
     await drawn();
 
-    await userEvent.click(button(/^Relink$/));
+    await user.click(button(/^Relink$/));
 
     expect(screen.getByText("The trail list is not available.")).toBeVisible();
   });
@@ -409,7 +424,8 @@ describe("Relink", () => {
 
 describe("a new trail", () => {
   const openPanel = async () => {
-    await userEvent.click(button(/New trail/));
+    const user = userEvent.setup();
+    await user.click(button(/New trail/));
     return screen.findByLabelText("Name for the new trail");
   };
 
@@ -428,21 +444,23 @@ describe("a new trail", () => {
   });
 
   it("cannot be created without a name", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
     const name = await openPanel();
 
-    await userEvent.clear(name);
+    await user.clear(name);
 
     expect(button(/Create trail/)).toBeDisabled();
   });
 
   it("takes the length measured from the line by default", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
     await openPanel();
 
-    await userEvent.click(button(/Create trail/));
+    await user.click(button(/Create trail/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved()).toMatchObject({
@@ -453,11 +471,12 @@ describe("a new trail", () => {
   });
 
   it("sends no role, since a new trail has nothing to be a segment of yet", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
     await openPanel();
 
-    await userEvent.click(button(/Create trail/));
+    await user.click(button(/Create trail/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().role).toBeUndefined();
@@ -465,12 +484,13 @@ describe("a new trail", () => {
 
   // Only worth offering when the two disagree; otherwise the measurement is the answer.
   it("offers the stated length only when it disagrees with the line", async () => {
+    const user = userEvent.setup();
     show({ preview: { sourceLengthDisagrees: true, sourceStatedLengthKm: 9 } });
     await drawn();
     await openPanel();
 
-    await userEvent.click(screen.getByRole("radio", { name: /what the source states/ }));
-    await userEvent.click(button(/Create trail/));
+    await user.click(screen.getByRole("radio", { name: /what the source states/ }));
+    await user.click(button(/Create trail/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().lengthKm).toBe(9);
@@ -481,30 +501,32 @@ describe("a new trail", () => {
     await drawn();
     await openPanel();
 
-    expect(screen.queryByRole("radio", { name: /what the source states/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /what the source states/ })).not.toBeInTheDocument();
   });
 
   it("trims the name it was given", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
     const name = await openPanel();
 
-    await userEvent.clear(name);
-    await userEvent.type(name, "  Knalleleden norr  ");
-    await userEvent.click(button(/Create trail/));
+    await user.clear(name);
+    await user.type(name, "  Knalleleden norr  ");
+    await user.click(button(/Create trail/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().name).toBe("Knalleleden norr");
   });
 
   it("closes once the trail is decided", async () => {
+    const user = userEvent.setup();
     show();
     await drawn();
     await openPanel();
 
-    await userEvent.click(button(/Create trail/));
+    await user.click(button(/Create trail/));
 
-    await waitFor(() => expect(screen.queryByLabelText("Name for the new trail")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("Name for the new trail")).not.toBeInTheDocument());
   });
 });
 
@@ -526,21 +548,23 @@ describe("features that point at the same trail", () => {
     show();
     await drawn();
 
-    expect(screen.queryByText(/point at the same trail/)).toBeNull();
-    expect(screen.queryByText(/points at the same trail/)).toBeNull();
+    expect(screen.queryByText(/point at the same trail/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/points at the same trail/)).not.toBeInTheDocument();
   });
 
   it("offers the segment role while no other feature carries the route", async () => {
+    const user = userEvent.setup();
     show({ preview: { sharingTheTrail: [sibling()] } });
     await drawn();
 
-    await userEvent.click(button(/Accept as segment/));
+    await user.click(button(/Accept as segment/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved()).toMatchObject({ decision: "Accept", role: "Segment" });
   });
 
   it("offers the duplicate role once another feature is carrying it", async () => {
+    const user = userEvent.setup();
     show({
       preview: {
         sharingTheTrail: [sibling({ decision: "Accept", decidedRole: "Segment" })],
@@ -548,7 +572,7 @@ describe("features that point at the same trail", () => {
     });
     await drawn();
 
-    await userEvent.click(button(/Accept as duplicate/));
+    await user.click(button(/Accept as duplicate/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved()).toMatchObject({ decision: "Accept", role: "Duplicate" });
@@ -611,14 +635,14 @@ describe("rewriting the trail's length", () => {
     show();
     await drawn();
 
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("is not offered for a difference under half a kilometre", async () => {
     show({ preview: { trailCuratedLengthKm: 42, trailMeasuredLengthKm: 42.4 } });
     await drawn();
 
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   // Half a kilometre is a floor in its own right, not a share: the signs round to it, so
@@ -627,14 +651,14 @@ describe("rewriting the trail's length", () => {
     show({ preview: { trailCuratedLengthKm: 2, trailMeasuredLengthKm: 2.4 } });
     await drawn();
 
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("is not offered for a difference under a tenth of the length", async () => {
     show({ preview: { trailCuratedLengthKm: 42, trailMeasuredLengthKm: 45 } });
     await drawn();
 
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("is offered when the gap clears both thresholds", async () => {
@@ -647,42 +671,46 @@ describe("rewriting the trail's length", () => {
   // Unticked, the accept must carry no length at all: sending the measured figure anyway
   // would rewrite every curated length the reviewer walked past.
   it("sends no length while the box is unticked", async () => {
+    const user = userEvent.setup();
     show({ preview: gap });
     await drawn();
 
-    await userEvent.click(button(/^Accept$/));
+    await user.click(button(/^Accept$/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().lengthKm).toBeUndefined();
   });
 
   it("sends the measured length once it is ticked", async () => {
+    const user = userEvent.setup();
     show({ preview: gap });
     await drawn();
 
-    await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(button(/^Accept$/));
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(button(/^Accept$/));
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().lengthKm).toBe(30);
   });
 
   it("sends the measured length from the shortcut as well as the button", async () => {
+    const user = userEvent.setup();
     show({ preview: gap });
     await drawn();
 
-    await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.keyboard("a");
+    await user.click(screen.getByRole("checkbox"));
+    await user.keyboard("a");
 
     await waitFor(() => expect(server.decideProposal).toHaveBeenCalled());
     expect(saved().lengthKm).toBe(30);
   });
 
   it("puts Accept back within reach on a row already accepted", async () => {
+    const user = userEvent.setup();
     show({ proposal: { decision: "Accept", decidedRole: "Segment" }, preview: gap });
     await drawn();
 
-    await userEvent.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("checkbox"));
 
     expect(button(/^Accept$/)).toBeEnabled();
   });
@@ -694,16 +722,17 @@ describe("an applied session", () => {
     await drawn();
 
     expect(screen.getByText("Knalleleden etapp 2")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /^Accept$/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Exclude$/ })).toBeNull();
-    expect(screen.queryByLabelText("Note")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Accept$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Exclude$/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Note")).not.toBeInTheDocument();
   });
 
   it("takes the shortcuts away too", async () => {
+    const user = userEvent.setup();
     show({ readOnly: true });
     await drawn();
 
-    await userEvent.keyboard("x");
+    await user.keyboard("x");
 
     expect(server.decideProposal).not.toHaveBeenCalled();
   });
@@ -725,15 +754,16 @@ describe("when the preview cannot be loaded", () => {
 
 describe("when the decision cannot be saved", () => {
   it("reports it and does not tell the page to move on", async () => {
+    const user = userEvent.setup();
     show();
     server.decideProposal.mockImplementation(() => {
       throw new Error("Session already applied.");
     });
     await drawn();
 
-    await userEvent.click(button(/^Accept$/));
+    await user.click(button(/^Accept$/));
 
-    await waitFor(() => expect(toasted.error).toHaveBeenCalledWith("Session already applied."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Session already applied."));
     expect(onDecided).not.toHaveBeenCalled();
   });
 });

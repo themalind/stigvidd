@@ -17,9 +17,12 @@ import { HikeAccessors, HikeSortOption, useHikeFilters } from "@/hooks/hike/useH
 import { useMyHikes } from "@/hooks/hike/useMyHikes";
 import { formatDate } from "@/utils/format/format-date";
 import FormattedTime from "@/utils/format/format-time-from-ms";
+import { countSet } from "@/utils/count-set";
 import { guardedNavigate } from "@/utils/navigation";
 import { router } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
@@ -48,7 +51,11 @@ const HikeRow = memo(function HikeRow({ hike, onPress }: HikeRowProps) {
   const theme = useTheme();
 
   return (
-    <Pressable style={[s.hikePressable, { backgroundColor: theme.colors.surface }]} onPress={() => onPress(hike)}>
+    <Pressable
+      accessibilityRole="button"
+      style={[s.hikePressable, { backgroundColor: theme.colors.surface }]}
+      onPress={() => onPress(hike)}
+    >
       <View style={s.hikeItem}>
         <RouteThumbnail coordinates={hike.coordinates} identifier={hike.identifier} />
         <View style={s.flex}>
@@ -69,6 +76,7 @@ const HikeRow = memo(function HikeRow({ hike, onPress }: HikeRowProps) {
 
 export default function MyHikesScreen() {
   const theme = useTheme();
+  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop } = useBackToTop<FlatList<Hike>>();
   const { t } = useTranslation();
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
@@ -93,7 +101,7 @@ export default function MyHikesScreen() {
   const activeFilterCount = useMemo(() => {
     const { minLength, maxLength, minDuration, maxDuration, ...rest } = filters;
     return (
-      Object.values(rest).filter((v) => v !== undefined).length +
+      countSet(rest) +
       (minLength !== undefined || maxLength !== undefined ? 1 : 0) +
       (minDuration !== undefined || maxDuration !== undefined ? 1 : 0)
     );
@@ -141,6 +149,9 @@ export default function MyHikesScreen() {
         />
       </View>
       <FlatList
+        ref={listRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         data={filteredHikes}
         renderItem={renderHike}
         keyExtractor={(item) => item.identifier}
@@ -166,6 +177,7 @@ export default function MyHikesScreen() {
           )
         }
       />
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <HikeFilterModal
         visible={filterModalVisible}
         onClose={() => setFilterModalVisible(false)}

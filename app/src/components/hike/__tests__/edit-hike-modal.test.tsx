@@ -10,8 +10,10 @@ import { Hike } from "@/data/types";
 import { captureKeyboard } from "@/test/keyboard";
 import { renderWithProviders } from "@/test/render";
 import { AppDefaultTheme } from "@/constants/theme";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 const HIKE: Hike = {
   identifier: "hike-1",
@@ -44,7 +46,7 @@ it("counts the characters in each field and turns the count red at the limit", a
   expect(screen.getByTestId("edit-name-count")).toHaveTextContent("9/40");
   expect(screen.getByTestId("edit-description-count")).toHaveTextContent("0/500");
 
-  await fireEvent.changeText(screen.getByTestId("edit-gettingThere"), "a".repeat(200));
+  await user.type(screen.getByLabelText("Hitta hit (valfritt)"), "a".repeat(200));
 
   expect(screen.getByTestId("edit-gettingThere-count")).toHaveTextContent("200/200");
   expect(screen.getByTestId("edit-gettingThere-count")).toHaveStyle({ color: AppDefaultTheme.colors.error });

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Text.RegularExpressions;
-using Core.Spatial;
 using NetTopologySuite.Geometries;
 using WebDataContracts.Enums;
 

@@ -199,7 +199,7 @@ export function logSegmentEnded(state: StoredHikeState, reason: RecordingStopRea
   if (!seg) return;
 
   const stats = state.filterStats ?? emptyFilterStats();
-  const received = stats.accepted + Object.values(stats.rejected).reduce((sum: number, n) => sum + (n ?? 0), 0);
+  const received = stats.accepted + Object.values(stats.rejected).reduce((sum: number, n) => sum + n, 0);
   const durationMinutes = Math.max(0, now - seg.startTime) / 60_000;
 
   logger.info("Hike recording segment ended", {
@@ -440,9 +440,12 @@ export async function ingestFixes(fixes: RawFix[]): Promise<IngestResult> {
   return { notTracking, didFinalize, resultPts };
 }
 
-type LocationTaskData = {
-  locations: Location.LocationObject[];
-};
+// keep-comment: native code fills this, so a wake-up can arrive without data or locations
+type LocationTaskData =
+  | {
+      locations?: Location.LocationObject[];
+    }
+  | undefined;
 
 TaskManager.defineTask(
   LOCATION_TASK_NAME,
@@ -453,7 +456,7 @@ TaskManager.defineTask(
       return;
     }
 
-    const { locations } = data;
+    const locations = data?.locations;
     if (!locations?.length) return;
 
     try {

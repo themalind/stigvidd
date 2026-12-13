@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { stubMatchMedia } from "@/testing/match-media";
+import { beforeEach, describe, expect, it } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import ThemeProvider from "@/components/theme/theme-provider";
@@ -9,15 +10,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import Header from "./header";
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn((query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  );
+  stubMatchMedia();
 });
 
 function renderAt(title?: string) {

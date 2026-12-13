@@ -129,6 +129,7 @@ const CarouselCard = memo(function CarouselCard({
               { backgroundColor: theme.colors.surfaceVariant },
               pressed && { opacity: 0.7 },
             ]}
+            accessibilityRole="button"
             onPress={onRetry}
           >
             <MaterialIcons name="refresh" size={16} color={theme.colors.onSurfaceVariant} />
@@ -157,13 +158,11 @@ const CarouselCard = memo(function CarouselCard({
                 {card.name}
               </Text>
               <View style={s.infoRow}>
-                {card.trailLength != null && (
-                  <Text style={[s.infoText, { color: theme.colors.onSurfaceVariant }]}>{card.trailLength} km</Text>
-                )}
+                <Text style={[s.infoText, { color: theme.colors.onSurfaceVariant }]}>{card.trailLength} km</Text>
                 <View style={s.difficultyRow}>
-                  {getDifficultyIcon(classificationParser(card.classification ?? 0))}
+                  {getDifficultyIcon(classificationParser(card.classification))}
                   <Text style={[s.infoText, { color: theme.colors.onSurfaceVariant }]}>
-                    {classificationParser(card.classification ?? 0)}
+                    {classificationParser(card.classification)}
                   </Text>
                 </View>
                 <Rating
@@ -182,6 +181,7 @@ const CarouselCard = memo(function CarouselCard({
                 { backgroundColor: theme.colors.surfaceVariant },
                 pressed && { opacity: 0.7 },
               ]}
+              accessibilityRole="button"
               onPress={() => onReadMore(identifier)}
             >
               <Text style={[s.buttonText, { color: theme.colors.onSurfaceVariant }]}>{t("map.readMore")}</Text>
@@ -192,6 +192,7 @@ const CarouselCard = memo(function CarouselCard({
                 { backgroundColor: theme.colors.primaryContainer },
                 pressed && { opacity: 0.7 },
               ]}
+              accessibilityRole="button"
               onPress={() => onShowOnMap(identifier)}
             >
               <MaterialIcons name="map" size={16} color={theme.colors.onPrimaryContainer} />

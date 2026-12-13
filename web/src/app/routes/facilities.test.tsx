@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -10,17 +11,9 @@ import { answerConfirm } from "@/testing/confirm";
 import { maps } from "@/testing/fake-maplibre";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 vi.mock("maplibre-gl", () => import("@/testing/fake-maplibre"));
 
 import FacilitiesPage from "./facilities";
@@ -57,9 +50,8 @@ function renderPage(entry = "/facilities") {
 }
 
 beforeEach(() => {
-  api.mock.reset();
-  vi.clearAllMocks();
-  api.mock.on("GET", FACILITIES, () => [
+  api.reset();
+  api.on("GET", FACILITIES, () => [
     facility({
       identifier: "hand",
       name: "Dalsjöns badplats",
@@ -97,22 +89,24 @@ describe("FacilitiesPage", () => {
   });
 
   it("deletes a facility only after it is confirmed", async () => {
-    api.mock.on("DELETE", `${FACILITIES}/imported`, () => undefined);
+    const user = userEvent.setup();
+    api.on("DELETE", `${FACILITIES}/imported`, () => undefined);
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Delete Dalsjön badplats" }));
+    await user.click(await screen.findByRole("button", { name: "Delete Dalsjön badplats" }));
     const asked = await answerConfirm("yes");
 
     expect(asked).toContain("adds it again as new");
     await waitFor(() =>
-      expect(api.mock.calls.some((c) => c.method === "DELETE" && c.path === `${FACILITIES}/imported`)).toBe(true),
+      expect(api.calls.some((c) => c.method === "DELETE" && c.path === `${FACILITIES}/imported`)).toBe(true),
     );
   });
 
   it("draws the facility as a point, longitude first, among the others", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Show Dalsjön badplats on map" }));
+    await user.click(await screen.findByRole("button", { name: "Show Dalsjön badplats on map" }));
     const map = maps.at(-1);
     if (!map) throw new Error("expected a map");
     map.loadStyle();
@@ -131,9 +125,10 @@ describe("FacilitiesPage", () => {
   });
 
   it("fills in the coordinates where the map is clicked and follows typed ones", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Dalsjöns badplats" }));
+    await user.click(await screen.findByRole("button", { name: "Edit Dalsjöns badplats" }));
     const map = maps.at(-1);
     if (!map) throw new Error("expected a map");
     map.loadStyle();
@@ -143,17 +138,18 @@ describe("FacilitiesPage", () => {
     expect(screen.getByLabelText("Longitude")).toHaveValue("12.897360");
     const jump = vi.spyOn(map, "jumpTo");
 
-    await userEvent.clear(screen.getByLabelText("Latitude"));
-    await userEvent.type(screen.getByLabelText("Latitude"), "57.72");
+    await user.clear(screen.getByLabelText("Latitude"));
+    await user.type(screen.getByLabelText("Latitude"), "57.72");
 
     await waitFor(() => expect(map.center).toEqual([12.89736, 57.72]));
     expect(jump).toHaveBeenCalledOnce();
   });
 
   it("does not move the map under a click", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Dalsjöns badplats" }));
+    await user.click(await screen.findByRole("button", { name: "Edit Dalsjöns badplats" }));
     const map = maps.at(-1);
     if (!map) throw new Error("expected a map");
     map.loadStyle();
@@ -165,11 +161,12 @@ describe("FacilitiesPage", () => {
   });
 
   it("keeps the facility when the deletion is cancelled", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Delete Dalsjön badplats" }));
+    await user.click(await screen.findByRole("button", { name: "Delete Dalsjön badplats" }));
     await answerConfirm("no");
 
-    expect(api.mock.calls.some((c) => c.method === "DELETE")).toBe(false);
+    expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 });

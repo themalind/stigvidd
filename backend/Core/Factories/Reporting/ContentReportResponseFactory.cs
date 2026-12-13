@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.Extensions.Configuration;
@@ -51,6 +50,7 @@ public class ContentReportResponseFactory
             summary.ContentType is ReportedContentType.HikeImage or ReportedContentType.EventImage && summary.ContentSnapshot is not null
                 ? $"{_presentableBaseUrl}{summary.ContentSnapshot}"
                 : null,
+            summary.ContentPhotoUrls.Select(url => $"{_presentableBaseUrl}{url}").ToList(),
             summary.ContentStillExists,
             summary.DecidedBy,
             summary.DecidedAt,

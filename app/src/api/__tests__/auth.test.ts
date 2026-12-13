@@ -15,25 +15,15 @@ jest.mock("@/i18n", () => ({
   default: { t: (key: string) => key },
 }));
 
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
+import { mockFetch, sentRequest } from "@/test/fetch";
 import { ApiError } from "../core/api-error";
 import { registerAccount, resendVerification, userPasswordReset, verifyEmailCode } from "../auth";
 import { RegisterData } from "@/data/types";
 import { logger } from "@/services/logger";
 
-const mockLoggerError = logger.error as jest.Mock;
-
-function mockFetch(status: number, body: unknown = {}, text = "") {
-  global.fetch = jest.fn().mockResolvedValue({
-    ok: status >= 200 && status < 300,
-    status,
-    json: jest.fn().mockResolvedValue(body),
-    text: jest.fn().mockResolvedValue(text),
-  } as unknown as Response);
-}
+const mockLoggerError = jest.mocked(logger.error);
 
 const registerData: RegisterData = {
   nickName: "alice",
@@ -41,10 +31,6 @@ const registerData: RegisterData = {
   password: "password123",
   confirmPassword: "password123",
 };
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 describe("registerAccount", () => {
   it("POSTs the account payload to /account/register", async () => {
@@ -67,8 +53,7 @@ describe("registerAccount", () => {
   it("does not send confirmPassword to the backend", async () => {
     mockFetch(200);
     await registerAccount(registerData);
-    const body = (fetch as jest.Mock).mock.calls[0][1].body as string;
-    expect(body).not.toContain("confirmPassword");
+    expect(sentRequest().body).not.toContain("confirmPassword");
   });
 
   it("resolves without throwing on success", async () => {
@@ -77,7 +62,7 @@ describe("registerAccount", () => {
   });
 
   it("throws ApiError 'nickname-taken' when the 409 body says the nickname collided", async () => {
-    mockFetch(409, {}, "nickname-taken");
+    mockFetch(409, "nickname-taken");
     await expect(registerAccount(registerData)).rejects.toMatchObject({
       message: "nickname-taken",
       status: 409,
@@ -85,7 +70,7 @@ describe("registerAccount", () => {
   });
 
   it("throws ApiError 'email-taken' when the 409 body says the email collided", async () => {
-    mockFetch(409, {}, "email-taken");
+    mockFetch(409, "email-taken");
     await expect(registerAccount(registerData)).rejects.toMatchObject({
       message: "email-taken",
       status: 409,
@@ -93,12 +78,12 @@ describe("registerAccount", () => {
   });
 
   it("tolerates a JSON-quoted conflict code", async () => {
-    mockFetch(409, {}, '"email-taken"');
+    mockFetch(409, '"email-taken"');
     await expect(registerAccount(registerData)).rejects.toMatchObject({ message: "email-taken" });
   });
 
   it("blames no field when the 409 body is not a known code", async () => {
-    mockFetch(409, {}, "A user with that email already exists.");
+    mockFetch(409, "A user with that email already exists.");
     await expect(registerAccount(registerData)).rejects.toMatchObject({
       message: "registration-conflict",
       status: 409,
@@ -133,20 +118,19 @@ describe("verifyEmailCode", () => {
 
     await verifyEmailCode("alice@example.com", "123456");
 
-    const init = (fetch as jest.Mock).mock.calls[0][1] as RequestInit;
-    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(sentRequest().headers.Authorization).toBeUndefined();
   });
 
   // The screen puts each of these under the code field as its own message, so the code has to
   // survive the trip rather than collapsing into a generic failure.
   it.each(["invalid-code", "code-expired", "too-many-attempts"])("surfaces the %s code from the body", async (code) => {
-    mockFetch(400, {}, `"${code}"`);
+    mockFetch(400, `"${code}"`);
 
     await expect(verifyEmailCode("alice@example.com", "000000")).rejects.toMatchObject({ message: code });
   });
 
   it("falls back to a generic code for a body it does not recognise", async () => {
-    mockFetch(500, {}, "<html>gateway</html>");
+    mockFetch(500, "<html>gateway</html>");
 
     await expect(verifyEmailCode("alice@example.com", "123456")).rejects.toMatchObject({
       message: "verification-failed",
@@ -218,7 +202,7 @@ describe("userPasswordReset", () => {
   });
 
   it("returns a failure result (never throws) on a network error", async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
     const result = await userPasswordReset("alice@example.com");
     expect(result.success).toBe(false);
     expect(result.error?.message).toBe("network down");

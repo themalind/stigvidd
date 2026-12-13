@@ -16,7 +16,7 @@ backend  cd backend && dotnet build && ConnectionStrings__StigVidd="DataSource=:
 web      cd web && npm run lint && npm run generate:api && git diff --exit-code -- src/api/generated && npm test && npm run build
 site     cd site && npm run lint && npm run build
 app      cd app && npm run format:check && npm run lint && npm test -- --watchAll=false --silent && npx tsc --noEmit
-harness  node scripts/check-hooks.mjs          # after touching .claude/
+harness  node scripts/check-hooks.mjs && cd app && npm run format:check   # after touching .claude/ or scripts/
 updates  node --test scripts/update-checks.test.mjs   # report: node scripts/check-updates.mjs [--verbose|--strict]
 licence  reuse lint                            # container form + trap: docs/notes/reuse-lint-*.md
 stack    docker compose up -d, then /healthz and /readyz (checks the DB)
@@ -32,8 +32,10 @@ stack    docker compose up -d, then /healthz and /readyz (checks the DB)
   `npm install <pkg>@<version from node_modules/expo/bundledNativeModules.json>`. `runtimeVersion` is fixed, so OTA
   reaches old binaries: a new native module must be `require`d lazily in a try/catch (`services/recording-diagnostics.ts`).
 - Stop a background `expo start` by PID or `TaskStop`: `pkill -f "expo start"` also matches the shell running it and kills that.
-- A jest path with `(tabs)` is a regex: escape it (`"src/app/\(tabs\)/trails"`), or the run silently skips that file and reads green.
+- A jest path with `(tabs)` is a regex: escape it (`"src/__tests__/app/\(tabs\)/trails"`), or the run silently skips that file and reads green.
 - RNTL 14's `render`/`renderHook` are async: without `await`, effects never run in any test after the file's first.
+- App jest runs the React Compiler on `src/` (not tests or mocks) via `app/jest.transformer.js`; only Metro turns it on otherwise. Compiled
+  children skip re-renders with equal props: a mocked hook must be reactive, and a FormProvider child reads `useFormState`, not `formState`.
 - `npm test` type-checks nothing; `npm run build` / `npx tsc --noEmit` do. Pass `--silent` to app jest, whose
   console noise is 279 KB against a 7 KB summary.
 - Node >=22.18 and not 26 (CI uses `node:24`); on 26 the web suite stops at global setup. Linux geometry tests
@@ -67,7 +69,14 @@ Core/TrailImport/         own namespaces, NOT global using (Core/Results, Core/S
 
 - `"AdminOnly"` is an unchecked string; `EndpointAuthorizationTests` pins it and every route behind it.
 - Nullable warnings are errors. **Never use the null-forgiving `!`** in C# or TS, tests included. C# tests:
-  `x.Should().NotBeNull();` then use `x`. TS tests: `if (!x) throw new Error("expected x");`.
+  `x.Should().NotBeNull();` then use `x`. TS tests: `if (!x) throw new Error("expected x");`, or in app
+  `defined(x, "x")` from `@/test/defined`. Lint enforces the TS half (`no-non-null-assertion`); lint fails on any warning.
+  App and web have `noUncheckedIndexedAccess`: read a GeoJSON position with `lngLat()` (web: `toLngLat()`), walk
+  neighbours with `adjacentPairs()`; web tests have `defined()` in `@/testing/defined` too. App lints
+  `no-unnecessary-condition`: an effect that rechecks a cancel flag after an `await` uses `cancellation()`
+  (`@/utils/cancellation`), since TS pins a `let` flag or `signal.aborted` to its first value.
+- An unawaited promise fails type-aware lint (`no-floating-promises`). Mark it `void` only when the callee catches its
+  own errors (`invalidateQueries` does); otherwise `.catch((error: unknown) => logger.…)`. In RNTL tests, `await` it.
   A many-to-many join (`CityAreaFacility`, `CityAreaTrail`) needs no nullable navigation: query/add rows via
   `context.Set<Dictionary<string, object>>("CityAreaFacility")` + `EF.Property<int>(row, "CityAreaId")` (`CityAreaRepository.SetLinkAsync`).
 - A user walk ("contribution") is a `Trail` with a `TrailContribution` row; its source is the `HikeSubmission` with
@@ -80,7 +89,9 @@ Core/TrailImport/         own namespaces, NOT global using (Core/Results, Core/S
   `TestContext.Current.CancellationToken`. Integration tests inherit appsettings **and your user secrets**, so a
   local green run proves nothing about config ([note](docs/notes/integration-tests-inherit-api-config.md)).
 - Web tests: Vitest (`web/vitest.config.ts`), `*.test.ts` beside source; for one file, `npx vitest run <path>`.
-  Mock the network, not hooks: `createApiMock()` on `@/api/mutator`, render with `renderWithProviders`.
+  Mock the network, not hooks: `vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"))`, render with `renderWithProviders`.
+- App and web tests run in a random order; a red run prints its seed (`npx jest --seed=`, `npx vitest run --sequence.seed=`).
+  Shared test data and helpers: `app/src/test/` and `web/src/testing/`.
 - Web structure (bulletproof-react, lint-enforced): server data only via React Query in `features/<x>/api/`
   (query options from orval's `get…QueryOptions`/`get…QueryKey`, never hand-made keys; mutations toast through
   `meta`). A feature never imports another feature or `app/`; compose two features in `app/routes/`.
@@ -98,13 +109,17 @@ Core/TrailImport/         own namespaces, NOT global using (Core/Results, Core/S
   tables. An apex-derived name (`www.`, `link.{$SITE_DOMAIN}`) needs no `.env` variable.
 - **Media files are shared**: one `ImageUrl` can back many image rows, so check references before any WebDAV
   delete ([note](docs/notes/media-files-are-shared-by-many-image-rows.md)).
+- **Images on user content** (`ReviewImage`, `TrailObstacleImage`): every path that deletes the row must hand its files to
+  `MediaFiles.DeleteAsync` after commit: owner delete, `<X>ReportHandler.DeleteAsync` (`effects.ImageUrls`), retention jobs,
+  `AccountDeletionRepository`. Also list the table in `DataTransferService.GetReferencedMediaPathsAsync`, `DataAnonymizer`
+  and `ImageReferences`. Their uploads get unique paths, so their own deletes need no reference check.
 - **Logs**: one OpenObserve MCP server per org, each taking only its own `org_id` (`default` gives a 401):
   `openobserve` = production `3Igh0Ez9tpaLNBgzzVouYA1NyT5`, `openobserve-staging` = staging
   `3KeRfxpDWf9Hf2CiVsulKJpHWTL` ([note](docs/notes/openobserve-mcp-org-is-not-default.md)). Device-side errors
   (push token, token refresh) are only in `stigvidd_app_logs`, not `stigvidd_api_logs`; select columns, not `_timestamp, *`.
   Which alert fired: `ListAlerts` with `detail: "full"` (`last_outcome`); `GetAlertHistory` 404s and there is no `triggers`
   stream. API errors: `severity IN ('Error','Critical')` (not `level`); `output_format: "csv"` returns empty hits here.
-- **Adding telemetry**: app failures go to `logger` (`services/logger.ts`, no consent gate, so never usage); usage goes to
+- **Adding telemetry**: lint forbids `console` outside the loggers and tests. App failures go to `logger` (`services/logger.ts`, no consent gate, so never usage); usage goes to
   `track()` with an entry in `services/event-catalogue.ts` (consent-gated, the privacy disclosure). Failed API calls are
   already logged in `api/core/request.ts`; API 4xx refusals in `StigViddController.ToActionResult`. Map: `docs/observability.md`.
 - **Secrets**: `.env`, `mail-config/` and `*firebase-adminsdk*.json` hold real credentials. Never commit or echo

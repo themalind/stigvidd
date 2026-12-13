@@ -5,11 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { NO_PERMISSIONS, hikingEvent } from "@/test/fixtures/event";
 import EventManageMenu, { manageMenuItems } from "@/components/event/event-manage-menu";
 import { HikingEvent } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockBack = jest.fn();
 const mockNavigate = jest.fn();
@@ -28,43 +30,7 @@ jest.mock("@/api/content-reports", () => ({
   createContentReport: jest.fn(),
 }));
 
-const NO_PERMISSIONS = {
-  canEdit: false,
-  canCancel: false,
-  canDelete: false,
-  canInvite: false,
-  canJoin: false,
-  canMarkInterested: false,
-  canChangeRoles: false,
-  canRemoveParticipants: false,
-  canPinOrDeletePosts: false,
-  canReadBoard: false,
-  canPost: false,
-};
-
 const ALL_HOST_PERMISSIONS = { ...NO_PERMISSIONS, canEdit: true, canInvite: true, canCancel: true, canDelete: true };
-
-function hikingEvent(overrides: Partial<HikingEvent> = {}): HikingEvent {
-  return {
-    identifier: "e1",
-    title: "Kvällsvandring",
-    description: "",
-    trailIdentifier: "t1",
-    trailName: "Rya åsar runt",
-    startsAt: "2026-11-05T17:30:00Z",
-    participantCount: 1,
-    interestedCount: 0,
-    maxParticipants: null,
-    visibility: "Open",
-    allowParticipantInvites: false,
-    status: "Published",
-    isPast: false,
-    organizerNickName: "Artemis",
-    hasPendingInvite: false,
-    permissions: { ...NO_PERMISSIONS },
-    ...overrides,
-  };
-}
 
 const onEdit = jest.fn();
 const onInvite = jest.fn();
@@ -78,14 +44,12 @@ async function show(event: HikingEvent) {
 }
 
 async function choose(item: string) {
-  await fireEvent.press(screen.getByTestId("event-manage-menu"));
-  await flushUntil(() => screen.queryByText(item) !== null);
-  await fireEvent.press(screen.getByText(item));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Fler val" }));
+  await screen.findByText(item);
+  await user.press(screen.getByText(item));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockCanGoBack = true;
 });
 
@@ -135,7 +99,7 @@ describe("manageMenuItems", () => {
 it("shows no menu at all when there is nothing to do", async () => {
   await show(hikingEvent({ myRole: "Organizer" }));
 
-  expect(screen.queryByTestId("event-manage-menu")).toBeNull();
+  expect(screen.queryByTestId("event-manage-menu")).not.toBeOnTheScreen();
 });
 
 it.each([
@@ -153,10 +117,10 @@ it("cancels the event only after the host confirms", async () => {
   await show(hikingEvent({ myRole: "Organizer", permissions: ALL_HOST_PERMISSIONS }));
 
   await choose("Ställ in evenemanget");
-  expect(screen.getByText("Ställa in evenemanget?")).toBeTruthy();
+  expect(screen.getByText("Ställa in evenemanget?")).toBeOnTheScreen();
   expect(onCancel).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId("event-cancel-dialog-confirm"));
+  await user.press(screen.getByRole("button", { name: "Ställ in evenemanget" }));
 
   expect(onCancel).toHaveBeenCalledTimes(1);
 });
@@ -165,8 +129,7 @@ it("keeps the event when the cancel dialog is dismissed", async () => {
   await show(hikingEvent({ myRole: "Organizer", permissions: ALL_HOST_PERMISSIONS }));
 
   await choose("Ställ in evenemanget");
-  await fireEvent.press(screen.getByTestId("event-cancel-dialog-cancel"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Avbryt" }));
 
   expect(onCancel).not.toHaveBeenCalled();
 });
@@ -177,8 +140,7 @@ describe("deleting", () => {
     await show(hikingEvent({ myRole: "Organizer", permissions: ALL_HOST_PERMISSIONS }));
 
     await choose("Ta bort evenemanget");
-    await fireEvent.press(screen.getByTestId("event-delete-dialog-confirm"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
     expect(onDelete).toHaveBeenCalledTimes(1);
     expect(mockBack).toHaveBeenCalledTimes(1);
@@ -190,8 +152,7 @@ describe("deleting", () => {
     await show(hikingEvent({ myRole: "Organizer", permissions: ALL_HOST_PERMISSIONS }));
 
     await choose("Ta bort evenemanget");
-    await fireEvent.press(screen.getByTestId("event-delete-dialog-confirm"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
     expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/events");
   });
@@ -201,8 +162,7 @@ describe("deleting", () => {
     await show(hikingEvent({ myRole: "Organizer", permissions: ALL_HOST_PERMISSIONS }));
 
     await choose("Ta bort evenemanget");
-    await fireEvent.press(screen.getByTestId("event-delete-dialog-confirm"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
     expect(mockBack).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -213,6 +173,5 @@ it("opens the report form when a participant reports the event", async () => {
   await show(hikingEvent({ myRole: "Participant", imageIdentifier: "img" }));
 
   await choose("Rapportera evenemanget");
-  await flushUntil(() => screen.queryByTestId("report-submit") !== null);
-  expect(screen.queryByTestId("report-submit")).not.toBeNull();
+  expect(await screen.findByTestId("report-submit")).toBeOnTheScreen();
 });

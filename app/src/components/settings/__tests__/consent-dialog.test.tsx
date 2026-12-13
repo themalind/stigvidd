@@ -5,19 +5,19 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
 import { ConsentDialog } from "@/components/settings/consent-dialog";
 import sv from "@/i18n/locales/sv.json";
 import { getConsent, loadConsent, resetConsent } from "@/services/consent";
 import { renderWithProviders } from "@/test/render";
 
-jest.mock("@/services/analytics", () => ({ track: jest.fn() }));
+const user = userEvent.setup();
+
+jest.mock("@/services/analytics");
 
 beforeEach(async () => {
   resetConsent();
-  await AsyncStorage.clear();
 });
 
 afterEach(() => {
@@ -27,7 +27,7 @@ afterEach(() => {
 async function showDialog() {
   const rendered = await renderWithProviders(<ConsentDialog />);
   await loadConsent();
-  await waitFor(() => expect(screen.getByTestId("consent-dialog")).toBeOnTheScreen());
+  await expect(screen.findByTestId("consent-dialog")).resolves.toBeOnTheScreen();
   return rendered;
 }
 
@@ -35,14 +35,14 @@ async function showDialog() {
 it("says nothing about location", async () => {
   await showDialog();
 
-  expect(screen.queryByText(/frågar telefonen|använda din (position|plats)/i)).toBeNull();
+  expect(screen.queryByText(/frågar telefonen|använda din (position|plats)/i)).not.toBeOnTheScreen();
 });
 
 it("offers exactly the two statistics answers and no third button", async () => {
   await showDialog();
 
   // Paper mounts its own backdrop as a pressable; the dialog's real actions are the rest.
-  const actions = screen.getAllByRole("button").filter((button) => button.props.accessibilityLabel !== "Close modal");
+  const actions = screen.getAllByRole("button").filter((button) => button.props.accessibilityLabel !== "Stäng rutan");
 
   expect(actions).toHaveLength(2);
   expect(screen.getByText(sv.privacy.accept)).toBeOnTheScreen();
@@ -53,8 +53,8 @@ it("offers exactly the two statistics answers and no third button", async () => 
 it("records a refusal as the answer that it is", async () => {
   await showDialog();
 
-  await fireEvent.press(screen.getByTestId("consent-decline"));
+  await user.press(screen.getByRole("button", { name: "Nej tack" }));
 
-  await waitFor(async () => expect(await getConsent()).toBe("denied"));
-  expect(screen.queryByTestId("consent-dialog")).toBeNull();
+  await waitFor(async () => expect(getConsent()).resolves.toBe("denied"));
+  expect(screen.queryByTestId("consent-dialog")).not.toBeOnTheScreen();
 });

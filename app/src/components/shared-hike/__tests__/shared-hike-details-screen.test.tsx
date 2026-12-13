@@ -5,38 +5,39 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { sharedHike } from "@/test/fixtures/hike";
+import { track } from "@/services/analytics";
+import { getFriends } from "@/api/friends";
+import { getSharedHikes, removeSharedHike, reshareHike } from "@/api/shared-hikes";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import SharedHikeDetailsScreen from "@/components/shared-hike/shared-hike-details-screen";
 import { SharedHike } from "@/data/types";
-import { flushUntil, flushUntilGone, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
+import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
-const mockGetSharedHikes = jest.fn();
-const mockRemove = jest.fn();
-const mockReshare = jest.fn();
+const user = userEvent.setup();
+
+const mockGetSharedHikes = jest.mocked(getSharedHikes);
+const mockRemove = jest.mocked(removeSharedHike);
+const mockReshare = jest.mocked(reshareHike);
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
-const mockGetFriends = jest.fn();
+const mockGetFriends = jest.mocked(getFriends);
 let mockIdentifier = "hike-1";
 let mockIsAuthenticated = true;
-let clock = 3_000_000;
-
-jest.mock("@/api/shared-hikes", () => ({
-  getSharedHikes: () => mockGetSharedHikes(),
-  removeSharedHike: (...args: unknown[]) => mockRemove(...args),
-  reshareHike: (...args: unknown[]) => mockReshare(...args),
-}));
+jest.mock("@/api/shared-hikes");
 
 jest.mock("@/api/hikes", () => ({
   hikeRouteQueryKey: (identifier: string) => ["hike-route", identifier],
 }));
 
-jest.mock("@/api/friends", () => ({ getFriends: () => mockGetFriends() }));
+jest.mock("@/api/friends");
 
-const mockTrack = jest.fn();
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
 
 const mockCreateReport = jest.fn();
 jest.mock("@/api/content-reports", () => ({
@@ -64,110 +65,81 @@ jest.mock("@/hooks/auth/useCanWrite", () => ({
   useCanWrite: () => ({ canWrite: mockWriteBlocked === null, reason: mockWriteBlocked }),
 }));
 
-function sharedHike(overrides: Partial<SharedHike> = {}): SharedHike {
-  return {
-    hikeIdentifier: "hike-1",
-    hikeName: "Kvällspromenad",
-    hikeLength: 4.2,
-    duration: 5_400_000,
-    coordinates: JSON.stringify([
-      { latitude: 57.72, longitude: 12.94 },
-      { latitude: 57.73, longitude: 12.95 },
-    ]),
-    createdByName: "bertil",
-    sharedByName: "bertil",
-    sharedByIdentifier: "friend-1",
-    sharedAt: "2026-05-04T18:00:00Z",
-    allowResharing: true,
-    images: [],
-    ...overrides,
-  };
-}
-
 async function show(overrides: Partial<SharedHike> = {}) {
   mockGetSharedHikes.mockResolvedValue([
     sharedHike({ hikeIdentifier: "other", hikeName: "Annan runda" }),
     sharedHike(overrides),
   ]);
   const rendered = await renderWithProviders(<SharedHikeDetailsScreen />);
-  await flushUntil(() => screen.queryByTestId("shared-hike-delete") ?? screen.queryByText("Hittades inte"));
+  const loaded = () => screen.queryByTestId("shared-hike-delete") ?? screen.queryByText("Hittades inte");
+  await waitFor(() => expect(loaded()).toBeOnTheScreen());
   return rendered;
 }
 
 async function reshareWith(...nickNames: string[]) {
-  await fireEvent.press(screen.getByTestId("shared-hike-share"));
+  await user.press(screen.getByRole("button", { name: "Dela vidare" }));
   // keep-comment: opening the modal enables its friends query, so the list lands a tick or two after the press
-  await flushUntil(() => screen.queryByText(nickNames[nickNames.length - 1]));
-  for (const nickName of nickNames) await fireEvent.press(screen.getByText(nickName));
-  await fireEvent.press(
-    screen.getByText(nickNames.length === 1 ? "Dela med 1 vän" : `Dela med ${nickNames.length} vänner`),
-  );
-  await settle();
+  await screen.findByText(defined(nickNames.at(-1), "a nick name"));
+  for (const nickName of nickNames) await user.press(screen.getByText(nickName));
+  await user.press(screen.getByText(nickNames.length === 1 ? "Dela med 1 vän" : `Dela med ${nickNames.length} vänner`));
 }
 
 async function confirmDelete() {
-  await fireEvent.press(screen.getByTestId("shared-hike-delete"));
-  await fireEvent.press(screen.getByText("Ta bort"));
+  await user.press(screen.getByRole("button", { name: "Ta bort promenaden" }));
+  await user.press(screen.getByText("Ta bort"));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIdentifier = "hike-1";
   mockIsAuthenticated = true;
   mockWriteBlocked = null;
-  mockRemove.mockResolvedValue(undefined);
-  mockReshare.mockResolvedValue(undefined);
+  mockRemove.mockResolvedValue({ success: true });
+  mockReshare.mockResolvedValue({ success: true });
   mockGetFriends.mockResolvedValue([{ identifier: "f1", nickName: "cissi" }]);
-  // keep-comment: guardedNavigate debounces on module state, so the clock only ever moves on, across tests too
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("shows who shared the walk, when, and its figures", async () => {
   await show();
 
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.queryByText("Annan runda")).toBeNull();
-  expect(screen.getByText("Delad av")).toBeTruthy();
-  expect(screen.getByText("bertil")).toBeTruthy();
-  expect(screen.getByText(/2026-05-04/)).toBeTruthy();
-  expect(screen.getByText("4.2 km")).toBeTruthy();
-  expect(screen.getByText("01:30:00")).toBeTruthy();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Annan runda")).not.toBeOnTheScreen();
+  expect(screen.getByText("Delad av")).toBeOnTheScreen();
+  expect(screen.getByText("bertil")).toBeOnTheScreen();
+  expect(screen.getByText(/2026-05-04/)).toBeOnTheScreen();
+  expect(screen.getByText("4.2 km")).toBeOnTheScreen();
+  expect(screen.getByText("01:30:00")).toBeOnTheScreen();
 });
 
 it("names a sharer who deleted their account as a deleted user", async () => {
   await show({ sharedByName: null, sharedByIdentifier: null });
 
-  expect(screen.getByText("Borttagen användare")).toBeTruthy();
+  expect(screen.getByText("Borttagen användare")).toBeOnTheScreen();
 });
 
 it("says the walk is gone when it is no longer shared", async () => {
   mockIdentifier = "unshared";
   await show();
 
-  expect(screen.getByText("Hittades inte")).toBeTruthy();
+  expect(screen.getByText("Hittades inte")).toBeOnTheScreen();
 });
 
 it("asks for a sign-in instead of crashing once signed out", async () => {
   mockIsAuthenticated = false;
-  await show();
+  await renderWithProviders(<SharedHikeDetailsScreen />);
 
-  expect(screen.getByText("Inte inloggad")).toBeTruthy();
+  await expect(screen.findByText("Inte inloggad")).resolves.toBeOnTheScreen();
   expect(mockGetSharedHikes).not.toHaveBeenCalled();
 });
 
 it("opens the follow screen in the profile stack with the route already seeded", async () => {
   const { queryClient } = await show();
-  // Read as the screen opens: at gcTime 0 an entry with no observer is collected next tick.
+  // Read as the screen opens: at gcTime 0 an entry with no observer is collected next tick. keep-comment: explains a non-obvious timing
   let seeded: unknown;
   mockNavigate.mockImplementationOnce(() => {
     seeded = queryClient.getQueryData(["hike-route", "hike-1"]);
   });
 
-  await fireEvent.press(screen.getByLabelText("Visa kartvy"));
+  await user.press(await screen.findByLabelText("Visa kartvy"));
 
   expect(seeded).toBe(sharedHike().coordinates);
   expect(mockNavigate).toHaveBeenCalledWith({
@@ -180,24 +152,23 @@ it("explains the ban instead of opening the reshare list", async () => {
   mockWriteBlocked = "banned";
   await show();
 
-  await fireEvent.press(screen.getByTestId("shared-hike-share"));
+  await user.press(screen.getByRole("button", { name: "Dela vidare" }));
 
-  expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
-  expect(screen.queryByText("Dela med en vän")).toBeNull();
+  expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+  expect(screen.queryByText("Dela med en vän")).not.toBeOnTheScreen();
   expect(mockGetFriends).not.toHaveBeenCalled();
 });
 
 it("removes the walk only once confirmed, then leaves the screen", async () => {
   const { store } = await show();
 
-  await fireEvent.press(screen.getByTestId("shared-hike-delete"));
+  await user.press(screen.getByRole("button", { name: "Ta bort promenaden" }));
   expect(mockRemove).not.toHaveBeenCalled();
   await confirmDelete();
-  await settle();
+  await waitFor(() => expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "success" }));
 
   expect(mockRemove).toHaveBeenCalledWith("hike-1");
   expect(mockBack).toHaveBeenCalledTimes(1);
-  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "success" });
 });
 
 it("stays on the walk when removing it fails", async () => {
@@ -205,18 +176,17 @@ it("stays on the walk when removing it fails", async () => {
   const { store } = await show();
 
   await confirmDelete();
-  await settle();
+  await waitFor(() => expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" }));
 
   expect(mockBack).not.toHaveBeenCalled();
-  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
 });
 
 it("hides resharing when the owner disallowed it, and says why", async () => {
   await show({ allowResharing: false });
 
-  expect(screen.queryByTestId("shared-hike-share")).toBeNull();
-  expect(screen.getByTestId("shared-hike-delete")).toBeTruthy();
-  expect(screen.getByText("Ägaren tillåter inte att promenaden delas vidare.")).toBeTruthy();
+  expect(screen.queryByTestId("shared-hike-share")).not.toBeOnTheScreen();
+  expect(screen.getByTestId("shared-hike-delete")).toBeOnTheScreen();
+  expect(screen.getByText("Ägaren tillåter inte att promenaden delas vidare.")).toBeOnTheScreen();
 });
 
 it("reshares with every friend ticked in one request and stays on the walk", async () => {
@@ -246,7 +216,7 @@ it.each([
   [400, "Något gick fel försök igen senare.", "error"],
   [500, "Något gick fel försök igen senare.", "error"],
 ])("explains a %s from the reshare", async (status, message, outcome) => {
-  mockReshare.mockRejectedValue(new ApiError("nope", status as number));
+  mockReshare.mockRejectedValue(new ApiError("nope", status));
   const { store } = await show();
 
   await reshareWith("cissi");
@@ -271,7 +241,7 @@ it.each([
 it("offers removal as a quiet text button in the error colour, under the reshare button", async () => {
   const { theme } = await show();
 
-  expect(screen.getByText("Dela vidare")).toBeTruthy();
+  expect(screen.getByText("Dela vidare")).toBeOnTheScreen();
   expect(screen.getByText("Ta bort promenaden")).toHaveStyle({ color: theme.colors.error });
   expect(screen.getByTestId("shared-hike-delete-container")).not.toHaveStyle({ borderWidth: 1 });
 });
@@ -282,45 +252,43 @@ describe("images", () => {
   it("shows nothing where the owner's images would be when there are none", async () => {
     await show();
 
-    expect(screen.queryByTestId("hike-images-empty")).toBeNull();
-    expect(screen.queryByTestId("hike-images")).toBeNull();
+    expect(screen.queryByTestId("image-strip-empty")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("image-strip")).not.toBeOnTheScreen();
   });
 
-  it("shows the owner's images without any way to add to them", async () => {
+  it("shows the owner's images without any way to add to or remove them", async () => {
     await show({ images: [photo(1), photo(2)] });
 
-    expect(screen.getAllByTestId("hike-image-thumb")).toHaveLength(2);
-    expect(screen.queryByTestId("hike-images-add")).toBeNull();
+    expect(screen.getAllByTestId("image-strip-thumb")).toHaveLength(2);
+    expect(screen.queryByTestId("image-strip-add")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("image-strip-remove")).not.toBeOnTheScreen();
   });
 
-  it("opens the viewer on the tapped image, without a bin", async () => {
+  it("opens the viewer on the tapped image", async () => {
     await show({ images: [photo(1), photo(2)] });
 
-    await fireEvent.press(screen.getAllByTestId("hike-image-thumb")[1]);
-    await settle();
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 2 av 2" }));
 
-    expect(screen.getByTestId("review-image-list").props.initialScrollIndex).toBe(1);
-    expect(screen.queryByTestId("image-viewer-delete")).toBeNull();
+    expect(screen.getByTestId("image-viewer-list").props.initialScrollIndex).toBe(1);
   });
 
   it("reports the image on screen as a hike image, then refetches the walk", async () => {
     mockCreateReport.mockResolvedValue({ identifier: "report-1" });
     await show({ images: [photo(1), photo(2)] });
 
-    await fireEvent.press(screen.getAllByTestId("hike-image-thumb")[1]);
-    await settle();
-    await fireEvent.press(screen.getByTestId("image-viewer-report"));
-    await flushUntil(() => screen.queryByTestId("report-submit"));
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 2 av 2" }));
+    await user.press(screen.getByRole("button", { name: "Anmäl innehåll" }));
+    await screen.findByTestId("report-submit");
     const fetchesBefore = mockGetSharedHikes.mock.calls.length;
-    await fireEvent.press(screen.getByTestId("report-submit"));
-    await flushUntil(() => (mockGetSharedHikes.mock.calls.length > fetchesBefore ? true : null));
-    await flushUntil(() => mockTrack.mock.calls.length > 0);
-    await flushUntilGone(() => screen.queryByTestId("review-image-list"));
+    await user.press(screen.getByRole("button", { name: "Skicka" }));
+    await waitFor(() => expect(mockGetSharedHikes.mock.calls.length > fetchesBefore ? true : null).toBeTruthy());
+    await waitFor(() => expect(mockTrack).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByTestId("image-viewer-list")).not.toBeOnTheScreen());
 
     expect(mockCreateReport).toHaveBeenCalledWith(
       expect.objectContaining({ contentType: "HikeImage", contentIdentifier: "img-2" }),
     );
-    expect(screen.queryByTestId("review-image-list")).toBeNull();
+    expect(screen.queryByTestId("image-viewer-list")).not.toBeOnTheScreen();
     expect(mockTrack).toHaveBeenCalledWith("hike.image_reported", {});
   });
 
@@ -328,12 +296,10 @@ describe("images", () => {
     mockWriteBlocked = "banned";
     await show({ images: [photo(1)] });
 
-    await fireEvent.press(screen.getAllByTestId("hike-image-thumb")[0]);
-    await settle();
-    await fireEvent.press(screen.getByTestId("image-viewer-report"));
-    await settle();
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 1 av 1" }));
+    await user.press(screen.getByRole("button", { name: "Anmäl innehåll" }));
 
-    expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
-    expect(screen.queryByTestId("report-submit")).toBeNull();
+    expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+    expect(screen.queryByTestId("report-submit")).not.toBeOnTheScreen();
   });
 });

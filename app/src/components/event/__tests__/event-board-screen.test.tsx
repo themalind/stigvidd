@@ -9,10 +9,12 @@ import { ApiError } from "@/api/core/api-error";
 import { userAtom } from "@/atoms/auth-atoms";
 import EventBoardScreen from "@/components/event/event-board-screen";
 import { EventBoard, EventPost, HikingEvent } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
-import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { settle } from "@/test/flush";
+import { SeededAtom, renderWithProviders } from "@/test/render";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import { FlatList } from "react-native";
+
+const user = userEvent.setup();
 
 const mockGetEvent = jest.fn();
 const mockGetPosts = jest.fn();
@@ -97,47 +99,43 @@ function board(posts: EventPost[]): EventBoard {
   return { pinned: [], posts, nextCursor: null, lastReadPostAt: "2026-11-01T11:00:00Z", muted: false };
 }
 
+const SIGNED_IN: SeededAtom[] = [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]];
+
 async function show(posts: EventPost[] = [post()]) {
   mockGetEvent.mockResolvedValue(EVENT);
   mockGetPosts.mockResolvedValue(board(posts));
-  await renderWithProviders(<EventBoardScreen />, {
-    initialAtoms: [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]],
-  });
-  await flushUntil(() => screen.queryByTestId("event-board-posts") !== null);
+  await renderWithProviders(<EventBoardScreen />, { initialAtoms: SIGNED_IN });
+  await screen.findByTestId("event-board-posts");
 }
 
 async function startEditing() {
-  await fireEvent.press(screen.getByTestId("event-post-menu-p1"));
-  await flushUntil(() => screen.queryByText("Redigera") !== null);
-  await fireEvent.press(screen.getByText("Redigera"));
-  await flushUntil(() => screen.queryByTestId("event-post-editing") !== null);
+  await user.press(screen.getByRole("button", { name: "Val för inlägget" }));
+  await screen.findByText("Redigera");
+  await user.press(screen.getByText("Redigera"));
+  await screen.findByTestId("event-post-editing");
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 describe("EventBoardScreen", () => {
   it("keeps the way back on the error screen of a board that failed to load", async () => {
     mockGetEvent.mockResolvedValue(EVENT);
-    mockGetPosts.mockRejectedValue(new ApiError("HTTP error: getEventPosts: 500", 500));
-    await renderWithProviders(<EventBoardScreen />);
+    // keep-comment: a 403 is not retried, so the error shows at once
+    mockGetPosts.mockRejectedValue(new ApiError("HTTP error: getEventPosts: 403", 403));
+    await renderWithProviders(<EventBoardScreen />, { initialAtoms: SIGNED_IN });
 
-    await flushUntil(() => screen.queryByText("Försök igen") !== null);
-    expect(screen.getByTestId("back-button")).toBeTruthy();
+    await screen.findByText("Försök igen");
+    expect(screen.getByTestId("back-button")).toBeOnTheScreen();
   });
 
   it("sends a post and clears the draft", async () => {
     mockCreatePost.mockResolvedValue(post({ identifier: "p2", body: "Hej" }));
     await show([]);
 
-    await fireEvent.changeText(screen.getByTestId("event-post-input"), "Hej");
-    await fireEvent.press(screen.getByTestId("event-post-send"));
-    await flushUntil(() => mockCreatePost.mock.calls.length > 0);
+    await user.type(screen.getByLabelText("Skriv till deltagarna…"), "Hej");
+    await user.press(screen.getByRole("button", { name: "Skicka" }));
+    await waitFor(() => expect(mockCreatePost).toHaveBeenCalled());
 
     expect(mockCreatePost).toHaveBeenCalledWith("e1", "Hej", expect.any(String));
-    await flushUntil(() => screen.getByTestId("event-post-input").props.value === "");
-    expect(screen.getByTestId("event-post-input").props.value).toBe("");
+    await waitFor(() => expect(screen.getByTestId("event-post-input").props.value).toBe(""));
   });
 
   it("edits one's own post in the write box and leaves edit mode when saved", async () => {
@@ -146,23 +144,22 @@ describe("EventBoardScreen", () => {
     await startEditing();
 
     expect(screen.getByTestId("event-post-input").props.value).toBe("Vi ses vid parkeringen");
-    await fireEvent.changeText(screen.getByTestId("event-post-input"), "Vi ses vid stugan");
-    await fireEvent.press(screen.getByTestId("event-post-send"));
-    await flushUntil(() => mockUpdatePost.mock.calls.length > 0);
+    await user.paste(screen.getByLabelText("Skriv till deltagarna…"), "Vi ses vid stugan");
+    await user.press(screen.getByRole("button", { name: "Spara" }));
+    await waitFor(() => expect(mockUpdatePost).toHaveBeenCalled());
 
     expect(mockUpdatePost).toHaveBeenCalledWith("p1", "Vi ses vid stugan");
     expect(mockCreatePost).not.toHaveBeenCalled();
-    await flushUntil(() => screen.queryByTestId("event-post-editing") === null);
-    expect(screen.queryByTestId("event-post-editing")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("event-post-editing")).not.toBeOnTheScreen());
   });
 
   it("keeps an unsent draft apart from the edit", async () => {
     await show();
-    await fireEvent.changeText(screen.getByTestId("event-post-input"), "Halvfärdigt");
+    await user.type(screen.getByLabelText("Skriv till deltagarna…"), "Halvfärdigt");
     await startEditing();
 
-    await fireEvent.press(screen.getByTestId("event-post-edit-cancel"));
-    await flushUntil(() => screen.queryByTestId("event-post-editing") === null);
+    await user.press(screen.getByRole("button", { name: "Avbryt" }));
+    await waitFor(() => expect(screen.queryByTestId("event-post-editing")).not.toBeOnTheScreen());
 
     expect(screen.getByTestId("event-post-input").props.value).toBe("Halvfärdigt");
   });
@@ -172,12 +169,12 @@ describe("EventBoardScreen", () => {
     await show();
     await startEditing();
 
-    await fireEvent.changeText(screen.getByTestId("event-post-input"), "Ny text");
-    await fireEvent.press(screen.getByTestId("event-post-send"));
-    await flushUntil(() => mockUpdatePost.mock.calls.length > 0);
+    await user.paste(screen.getByLabelText("Skriv till deltagarna…"), "Ny text");
+    await user.press(screen.getByRole("button", { name: "Spara" }));
+    await waitFor(() => expect(mockUpdatePost).toHaveBeenCalled());
     await settle();
 
-    expect(screen.queryByTestId("event-post-editing")).not.toBeNull();
+    expect(screen.getByTestId("event-post-editing")).toBeOnTheScreen();
     expect(screen.getByTestId("event-post-input").props.value).toBe("Ny text");
   });
 
@@ -186,11 +183,10 @@ describe("EventBoardScreen", () => {
     await show();
     await startEditing();
 
-    await fireEvent.changeText(screen.getByTestId("event-post-input"), "Ny text");
-    await fireEvent.press(screen.getByTestId("event-post-send"));
+    await user.type(screen.getByLabelText("Skriv till deltagarna…"), "Ny text");
+    await user.press(screen.getByRole("button", { name: "Spara" }));
 
-    await flushUntil(() => screen.queryByTestId("event-post-editing") === null);
-    expect(screen.queryByTestId("event-post-editing")).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId("event-post-editing")).not.toBeOnTheScreen());
   });
 
   it("labels the pinned box and scrolls to the pinned post when it is pressed", async () => {
@@ -206,13 +202,13 @@ describe("EventBoardScreen", () => {
     await renderWithProviders(<EventBoardScreen />, {
       initialAtoms: [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]],
     });
-    await flushUntil(() => screen.queryByTestId("event-board-pins-toggle") !== null);
-    await fireEvent.press(screen.getByTestId("event-board-pins-toggle"));
-    await flushUntil(() => screen.queryByTestId("event-pinned-p2") !== null);
+    await screen.findByTestId("event-board-pins-toggle");
+    await user.press(screen.getByRole("button", { name: "Visa fästa inlägg (1)" }));
+    await screen.findByTestId("event-pinned-p2");
 
     expect(screen.getByTestId("event-board-pinned")).toHaveTextContent(/Fäst/);
-    await fireEvent.press(screen.getByTestId("event-pinned-p2"));
-    await flushUntil(() => scrollToIndex.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "jag: Samling 07.45" }));
+    await waitFor(() => expect(scrollToIndex).toHaveBeenCalled());
 
     expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, viewPosition: 0.5 });
     scrollToIndex.mockRestore();
@@ -225,25 +221,24 @@ describe("EventBoardScreen", () => {
     await renderWithProviders(<EventBoardScreen />, {
       initialAtoms: [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]],
     });
-    await flushUntil(() => screen.queryByTestId("event-board-pins-toggle") !== null);
+    await screen.findByTestId("event-board-pins-toggle");
 
     const toggle = screen.getByTestId("event-board-pins-toggle");
-    expect(screen.queryByTestId("event-board-pinned")).toBeNull();
+    expect(screen.queryByTestId("event-board-pinned")).not.toBeOnTheScreen();
     expect(toggle.props.accessibilityLabel).toBe("Visa fästa inlägg (1)");
 
-    await fireEvent.press(toggle);
-    await flushUntil(() => screen.queryByTestId("event-board-pinned") !== null);
+    await user.press(toggle);
+    await screen.findByTestId("event-board-pinned");
     expect(screen.getByTestId("event-board-pinned")).toHaveTextContent(/Samling 07.45/);
 
-    await fireEvent.press(screen.getByTestId("event-board-pins-toggle"));
-    await flushUntil(() => screen.queryByTestId("event-board-pinned") === null);
-    expect(screen.queryByTestId("event-board-pinned")).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Dölj fästa inlägg" }));
+    await waitFor(() => expect(screen.queryByTestId("event-board-pinned")).not.toBeOnTheScreen());
   });
 
   it("shows no pin in the top bar when nothing is pinned", async () => {
     await show([post()]);
 
-    expect(screen.queryByTestId("event-board-pins-toggle")).toBeNull();
+    expect(screen.queryByTestId("event-board-pins-toggle")).not.toBeOnTheScreen();
   });
 
   it("loads older pages until a pressed pin that is not loaded yet appears", async () => {
@@ -256,12 +251,12 @@ describe("EventBoardScreen", () => {
     await renderWithProviders(<EventBoardScreen />, {
       initialAtoms: [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]],
     });
-    await flushUntil(() => screen.queryByTestId("event-board-pins-toggle") !== null);
-    await fireEvent.press(screen.getByTestId("event-board-pins-toggle"));
-    await flushUntil(() => screen.queryByTestId("event-pinned-old") !== null);
+    await screen.findByTestId("event-board-pins-toggle");
+    await user.press(screen.getByRole("button", { name: "Visa fästa inlägg (1)" }));
+    await screen.findByTestId("event-pinned-old");
 
-    await fireEvent.press(screen.getByTestId("event-pinned-old"));
-    await flushUntil(() => scrollToIndex.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "jag: Gammal info" }));
+    await waitFor(() => expect(scrollToIndex).toHaveBeenCalled());
 
     expect(mockGetPosts).toHaveBeenCalledTimes(2);
     expect(scrollToIndex).toHaveBeenCalledWith({ index: 1, viewPosition: 0.5 });
@@ -271,9 +266,9 @@ describe("EventBoardScreen", () => {
   it("offers no edit on someone else's post", async () => {
     await show([post({ isMine: false, canEdit: false, canDelete: false, authorIdentifier: "u2" })]);
 
-    await fireEvent.press(screen.getByTestId("event-post-menu-p1"));
-    await flushUntil(() => screen.queryByText("Rapportera") !== null);
+    await user.press(screen.getByRole("button", { name: "Val för inlägget" }));
+    await screen.findByText("Rapportera");
 
-    expect(screen.queryByText("Redigera")).toBeNull();
+    expect(screen.queryByText("Redigera")).not.toBeOnTheScreen();
   });
 });

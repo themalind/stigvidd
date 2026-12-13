@@ -10,12 +10,14 @@ import { OVERLAY_TEXT_SHADOW, SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/co
 import { getAllByType, getByType } from "@/test/composites";
 import { renderWithProviders } from "@/test/render";
 import { buildDecorativeRoute } from "@/utils/geo/decorative-route";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Dimensions, StyleSheet } from "react-native";
 import { Button } from "react-native-paper";
 import Svg, { Circle, Path } from "react-native-svg";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 
@@ -31,48 +33,36 @@ const SIGNED_IN_ACTION = "Spela in en promenad";
 const CARD_WIDTH = Dimensions.get("window").width - SCREEN_PADDING * 2;
 const ROUTE_BAND_HEIGHT = 108;
 
-// guardedNavigate debounces on module state for 500 ms, so every press needs a clock that has moved on.
-let clock = 6_000_000;
-
 function show(signedIn = false) {
   return renderWithProviders(<GetStartedCard signedIn={signedIn} />);
 }
 
 async function press(label: string) {
-  await fireEvent.press(screen.getByText(label));
+  await user.press(screen.getByText(label));
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
-});
 
 // The card stands in for the latest-hike card, telling a signed-out visitor what the app does.
 it("pitches the app to someone who is not signed in", async () => {
   await show();
 
-  expect(screen.getByText(SIGNED_OUT_TITLE)).toBeTruthy();
+  expect(screen.getByText(SIGNED_OUT_TITLE)).toBeOnTheScreen();
   expect(
     screen.getByText("Logga in för att spela in dina turer med GPS, se rutten på kartan och spara dem du vill gå om."),
-  ).toBeTruthy();
-  expect(screen.getByText(SIGNED_OUT_ACTION)).toBeTruthy();
+  ).toBeOnTheScreen();
+  expect(screen.getByText(SIGNED_OUT_ACTION)).toBeOnTheScreen();
 });
 
 it("asks a signed-in user with no walks to record one", async () => {
   await show(true);
 
-  expect(screen.getByText(SIGNED_IN_TITLE)).toBeTruthy();
+  expect(screen.getByText(SIGNED_IN_TITLE)).toBeOnTheScreen();
   expect(
     screen.getByText(
       "Starta inspelningen när du går – Stigvidd ritar din väg på kartan, räknar sträckan och sparar turen åt dig.",
     ),
-  ).toBeTruthy();
-  expect(screen.getByText(SIGNED_IN_ACTION)).toBeTruthy();
-  expect(screen.queryByText(SIGNED_OUT_TITLE)).toBeNull();
+  ).toBeOnTheScreen();
+  expect(screen.getByText(SIGNED_IN_ACTION)).toBeOnTheScreen();
+  expect(screen.queryByText(SIGNED_OUT_TITLE)).not.toBeOnTheScreen();
 });
 
 it("sends someone who is not signed in to the login screen", async () => {
@@ -93,7 +83,7 @@ it("sends a signed-in user straight to recording", async () => {
 
 // A second tap while the screen is still there must not push a second copy of it.
 it("opens the screen once however fast the button is pressed twice", async () => {
-  jest.spyOn(Date, "now").mockReturnValue((clock += 10_000));
+  jest.spyOn(Date, "now").mockReturnValue(10_000);
   await show(true);
 
   await press(SIGNED_IN_ACTION);
@@ -180,7 +170,7 @@ it("draws the generated route rather than a map", async () => {
     expect(path.props.strokeDasharray).toBe(route.length);
     expect(path.props.fill).toBe("none");
   }
-  expect(screen.queryByTestId("maplibre-Map")).toBeNull();
+  expect(screen.queryByTestId("maplibre-Map")).not.toBeOnTheScreen();
 });
 
 // A white line alone disappears against sky, so it is drawn twice: a dark halo under a thinner white line.
@@ -188,11 +178,11 @@ it("gives the white line a dark halo so it reads over any photograph", async () 
   await show();
 
   const [halo, line] = getAllByType(Path);
-  expect(halo.props.stroke).toBe("rgba(0,0,0,0.35)");
-  expect(halo.props.strokeWidth).toBe(7);
-  expect(line.props.stroke).toBe("#ffffff");
-  expect(line.props.strokeWidth).toBe(3);
-  expect(line.props.strokeLinecap).toBe("round");
+  expect(halo?.props.stroke).toBe("rgba(0,0,0,0.35)");
+  expect(halo?.props.strokeWidth).toBe(7);
+  expect(line?.props.stroke).toBe("#ffffff");
+  expect(line?.props.strokeWidth).toBe(3);
+  expect(line?.props.strokeLinecap).toBe("round");
 });
 
 it("marks where the route starts", async () => {

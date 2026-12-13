@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Core.Interfaces.Repositories;
-using Core.Services;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;

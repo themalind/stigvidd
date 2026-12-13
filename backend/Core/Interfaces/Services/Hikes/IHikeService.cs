@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Infrastructure.Data.Entities;
 using Microsoft.AspNetCore.Http;
 using WebDataContracts.RequestModels.Hike;
 using WebDataContracts.ResponseModels.Hike;
@@ -10,7 +9,7 @@ namespace Core.Interfaces.Services.Hikes;
 
 public interface IHikeService
 {
-    Task<Result<HikeResponse>> CreateHikeAsync(CreateHikeRequest request, string userIdentifer, CancellationToken ctoken);
+    Task<Result<HikeResponse>> CreateHikeAsync(CreateHikeRequest request, string userIdentifier, CancellationToken ctoken);
     Task<Result<HikeResponse>> GetHikeByIdentifierAsync(string hikeIdentifier, string userIdentifier, CancellationToken ctoken);
     Task<Result<IReadOnlyCollection<HikeOverviewResponse>>> GetHikesAsync(string createdBy, CancellationToken ctoken);
     Task<Result<HikeResponse>> UpdateHikeAsync(string hikeIdentifier, string userIdentifier, string? name, string? description, string? gettingThere, string? parkingInfo, CancellationToken ctoken);

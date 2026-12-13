@@ -13,11 +13,14 @@ import { useRealUserLocation } from "@/hooks/location/useUserLocation";
 import { classificationParser } from "@/utils/classification-parser";
 import { formatDistanceKm } from "@/utils/format/format-distance";
 import { getDifficultyIcon } from "@/components/display/difficulty-icon";
+import { countSet } from "@/utils/count-set";
 import { guardedNavigate } from "@/utils/navigation";
 import { Entypo } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { type ComponentRef, useMemo, useState } from "react";
+import BackToTopButton from "@/components/layout/back-to-top-button";
+import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Divider, Text, useTheme } from "react-native-paper";
@@ -41,6 +44,12 @@ export default function UserTrailCollection({
   icon,
 }: UserTrailCollectionProps) {
   const theme = useTheme();
+  const {
+    ref: scrollViewRef,
+    visible: showBackToTop,
+    onScroll,
+    scrollToTop,
+  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   // keep-comment: null without a real fix, which hides distances, the distance sort and "near me"
   const userLocation = useRealUserLocation();
@@ -69,7 +78,7 @@ export default function UserTrailCollection({
   const activeFilterCount = useMemo(() => {
     const { minLength, maxLength, maxDistance, ...rest } = filters;
     const hasLengthRange = minLength !== undefined || maxLength !== undefined;
-    return Object.values(rest).filter((v) => v !== undefined).length + (hasLengthRange ? 1 : 0);
+    return countSet(rest) + (hasLengthRange ? 1 : 0);
   }, [filters]);
 
   const sortFields = useMemo(
@@ -103,6 +112,9 @@ export default function UserTrailCollection({
       </View>
 
       <ScrollView
+        ref={scrollViewRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={[s.container]}
@@ -117,67 +129,81 @@ export default function UserTrailCollection({
           {!isEmpty && <Divider bold={true} />}
 
           {filteredTrails.length ? (
-            filteredTrails.map((trail) => (
-              <Pressable
-                key={trail.identifier}
-                onPress={() =>
-                  guardedNavigate(() =>
-                    router.navigate({
-                      pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
-                      params: { identifier: trail.identifier },
-                    }),
-                  )
-                }
-              >
-                <View style={s.trailContainer}>
-                  {/* keep-comment: length, since the API returns [] for a trail without images */}
-                  {trail.trailImages?.length ? (
-                    <View>
-                      <Image style={s.trailImage} source={trail.trailImages[0].imageUrl} contentFit="cover" />
-                      <ExampleImageOverlay source={trail.trailImages[0].imageUrl} />
-                    </View>
-                  ) : null}
-                  <View style={s.cardBody}>
-                    <View style={s.titleRatingContainer}>
-                      <Text style={s.trailName} numberOfLines={1}>
-                        {trail.name}
-                      </Text>
-                      {trail.ratingResponse?.length ? (
-                        <Rating ratings={trail.ratingResponse} starColor={theme.colors.tertiary} />
-                      ) : null}
-                    </View>
-                    <View style={s.metaRow}>
-                      <Text style={[s.metaText, s.metaLeft]} numberOfLines={1}>
-                        {trail.city}
-                      </Text>
-                      <Text style={s.metaText}>{trail.trailLength} km</Text>
-                    </View>
+            filteredTrails.map((trail) => {
+              // keep-comment: optional index, since the API returns [] for a trail without images
+              const imageUrl = trail.trailImages?.[0]?.imageUrl;
+              return (
+                <Pressable
+                  key={trail.identifier}
+                  accessibilityRole="button"
+                  // keep-comment: VoiceOver cannot reach the cross nested inside the card, so the card offers the same action
+                  accessibilityActions={[{ name: "delete", label: t("common.delete") }]}
+                  onAccessibilityAction={({ nativeEvent }) => {
+                    if (nativeEvent.actionName === "delete") onDelete(trail.identifier);
+                  }}
+                  onPress={() =>
+                    guardedNavigate(() =>
+                      router.navigate({
+                        pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
+                        params: { identifier: trail.identifier },
+                      }),
+                    )
+                  }
+                >
+                  <View style={s.trailContainer}>
+                    {imageUrl ? (
+                      <View>
+                        <Image style={s.trailImage} source={imageUrl} contentFit="cover" />
+                        <ExampleImageOverlay source={imageUrl} />
+                      </View>
+                    ) : null}
+                    <View style={s.cardBody}>
+                      <View style={s.titleRatingContainer}>
+                        <Text style={s.trailName} numberOfLines={1}>
+                          {trail.name}
+                        </Text>
+                        {trail.ratingResponse?.length ? (
+                          <Rating ratings={trail.ratingResponse} starColor={theme.colors.tertiary} />
+                        ) : null}
+                      </View>
+                      <View style={s.metaRow}>
+                        <Text style={[s.metaText, s.metaLeft]} numberOfLines={1}>
+                          {trail.city}
+                        </Text>
+                        <Text style={s.metaText}>{trail.trailLength} km</Text>
+                      </View>
 
-                    <View style={s.metaRow}>
-                      <View style={[s.difficulty, s.metaLeft]}>
-                        {trail.classification != null && trail.classification !== 0 && (
-                          <>
-                            <Text>{getDifficultyIcon(classificationParser(trail.classification))}</Text>
-                            <Text style={s.metaText} numberOfLines={1}>
-                              {classificationParser(trail.classification)}
-                            </Text>
-                          </>
+                      <View style={s.metaRow}>
+                        <View style={[s.difficulty, s.metaLeft]}>
+                          {trail.classification !== 0 && (
+                            <>
+                              <Text>{getDifficultyIcon(classificationParser(trail.classification))}</Text>
+                              <Text style={s.metaText} numberOfLines={1}>
+                                {classificationParser(trail.classification)}
+                              </Text>
+                            </>
+                          )}
+                        </View>
+                        {trail.distanceKm != null && (
+                          <Text style={s.metaText}>
+                            {t("filter.distanceAway", { distance: formatDistanceKm(trail.distanceKm) })}
+                          </Text>
                         )}
                       </View>
-                      {trail.distanceKm != null && (
-                        <Text style={s.metaText}>
-                          {t("filter.distanceAway", { distance: formatDistanceKm(trail.distanceKm) })}
-                        </Text>
-                      )}
                     </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("common.delete")}
+                      onPress={() => onDelete(trail.identifier)}
+                      style={s.trash}
+                    >
+                      <Entypo name="cross" size={24} color={theme.colors.onBackground} />
+                    </Pressable>
                   </View>
-                  <Pressable onPress={() => onDelete(trail.identifier)} style={s.trash}>
-                    <Entypo name="cross" size={24} color={theme.colors.onBackground} />
-                  </Pressable>
-                </View>
-                <Divider bold={true} />
-              </Pressable>
-            ))
+                  <Divider bold={true} />
+                </Pressable>
+              );
+            })
           ) : isEmpty ? (
             <View style={[s.noTrailMsgContainer, s.emptyCollection]}>
               <Text style={s.noTrailMsg}>{noTrailsSavedInfo}</Text>
@@ -190,6 +216,7 @@ export default function UserTrailCollection({
           )}
         </View>
       </ScrollView>
+      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <TrailFilterModal
         visible={filterModalVisible}
         onClose={() => setFilterModalVisible(false)}

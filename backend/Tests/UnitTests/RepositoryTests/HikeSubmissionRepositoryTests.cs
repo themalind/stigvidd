@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Core.Interfaces.Repositories;
-using Core.Repositories;
 using Core.Validators.Hikes;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;

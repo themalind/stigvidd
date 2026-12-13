@@ -5,14 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { review as baseReview } from "@/test/fixtures/review";
 import ReviewSection from "@/components/review/review-section";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { Review } from "@/data/types";
 import { getAllByType } from "@/test/composites";
-import { flushUntilGone, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { StarRatingDisplay } from "react-native-star-rating-widget";
+
+const user = userEvent.setup();
 
 const mockDelete = jest.fn();
 let mockIsDeleting = false;
@@ -53,21 +55,25 @@ jest.mock("@/atoms/user-atoms", () => {
   return { stigviddUserAtom: atom({ data: { identifier: "me" } }) };
 });
 
-// The grid opens a full-screen zoom viewer of its own; here only what it is handed matters.
-jest.mock("@/components/review/review-image-grid", () => {
+// keep-comment: the strip opens a full-screen zoom viewer of its own; here only what it is handed matters
+jest.mock("@/components/media/image-strip", () => {
   const { Text } = jest.requireActual("react-native");
   const ReactActual = jest.requireActual("react");
   return {
     __esModule: true,
-    default: ({ reviewImages }: { reviewImages: { identifier: string }[] }) =>
-      ReactActual.createElement(Text, { testID: "image-grid" }, reviewImages.map((i) => i.identifier).join(",")),
+    default: ({ images, variant }: { images: { identifier: string }[]; variant?: string }) =>
+      ReactActual.createElement(
+        Text,
+        { testID: "image-strip" },
+        `${variant ?? "card"}:${images.map((i) => i.identifier).join(",")}`,
+      ),
   };
 });
 
 const TRAIL_ID = "1c9a7e52-4d3b-4d1e-9c2a-6f8b0e7a3d55";
 
-function review(overrides: Partial<Review> = {}): Review {
-  return {
+function review(overrides: Partial<Review> = {}) {
+  return baseReview({
     identifier: "r1",
     rating: 4,
     trailReview: "Fin stig, lite blöt i mitten.",
@@ -76,7 +82,7 @@ function review(overrides: Partial<Review> = {}): Review {
     userIdentifier: "someone-else",
     trailIdentifier: TRAIL_ID,
     ...overrides,
-  };
+  });
 }
 
 function show(reviews: Review[], theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTheme) {
@@ -85,12 +91,10 @@ function show(reviews: Review[], theme: typeof AppDefaultTheme | typeof AppDarkT
 
 // Each review is collapsed until its row is pressed.
 async function expand(title: string) {
-  await fireEvent.press(screen.getByText(title));
-  await settle();
+  await user.press(screen.getByText(title));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsDeleting = false;
   mockIsAuthenticated = true;
 });
@@ -98,15 +102,15 @@ beforeEach(() => {
 it("lists one row per review, under the name of whoever wrote it", async () => {
   await show([review({ identifier: "r1", userName: "Alva" }), review({ identifier: "r2", userName: "Bo" })]);
 
-  expect(screen.getByText("Alva")).toBeTruthy();
-  expect(screen.getByText("Bo")).toBeTruthy();
+  expect(screen.getByText("Alva")).toBeOnTheScreen();
+  expect(screen.getByText("Bo")).toBeOnTheScreen();
 });
 
 // userName is null once the author has deleted their account.
 it("keeps a review whose author is gone, under a placeholder name", async () => {
   await show([review({ userName: null, userIdentifier: null })]);
 
-  expect(screen.getByText("Borttagen användare")).toBeTruthy();
+  expect(screen.getByText("Borttagen användare")).toBeOnTheScreen();
 });
 
 it("shows each review's own rating without opening it", async () => {
@@ -122,12 +126,12 @@ it("shows each review's own rating without opening it", async () => {
 it("keeps the review text folded away until the row is opened", async () => {
   await show([review()]);
 
-  expect(screen.queryByText("Fin stig, lite blöt i mitten.")).toBeNull();
+  expect(screen.queryByText("Fin stig, lite blöt i mitten.")).not.toBeOnTheScreen();
 
   await expand("Alva");
 
-  expect(screen.getByText("Fin stig, lite blöt i mitten.")).toBeTruthy();
-  expect(screen.getByText("2026-05-01")).toBeTruthy();
+  expect(screen.getByText("Fin stig, lite blöt i mitten.")).toBeOnTheScreen();
+  expect(screen.getByText("2026-05-01")).toBeOnTheScreen();
 });
 
 it("opens one review without opening the others", async () => {
@@ -138,8 +142,8 @@ it("opens one review without opening the others", async () => {
 
   await expand("Alva");
 
-  expect(screen.getByText("Alvas text")).toBeTruthy();
-  expect(screen.queryByText("Bos text")).toBeNull();
+  expect(screen.getByText("Alvas text")).toBeOnTheScreen();
+  expect(screen.queryByText("Bos text")).not.toBeOnTheScreen();
 });
 
 it("shows the images belonging to the review", async () => {
@@ -147,15 +151,15 @@ it("shows the images belonging to the review", async () => {
 
   await expand("Alva");
 
-  expect(screen.getByTestId("image-grid")).toHaveTextContent("i1");
+  expect(screen.getByTestId("image-strip")).toHaveTextContent("plain:i1");
 });
 
-it("draws no image grid for a review without pictures", async () => {
+it("draws no image strip for a review without pictures", async () => {
   await show([review({ reviewImages: undefined })]);
 
   await expand("Alva");
 
-  expect(screen.queryByTestId("image-grid")).toBeNull();
+  expect(screen.queryByTestId("image-strip")).not.toBeOnTheScreen();
 });
 
 it("offers to report someone else's review, but not to delete it", async () => {
@@ -163,8 +167,8 @@ it("offers to report someone else's review, but not to delete it", async () => {
 
   await expand("Alva");
 
-  expect(screen.getByTestId("icon-alert-circle", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.queryByTestId("icon-trash-can-outline", { includeHiddenElements: true })).toBeNull();
+  expect(screen.getByTestId("icon-alert-circle", { includeHiddenElements: true })).toBeOnTheScreen();
+  expect(screen.queryByTestId("icon-trash-can-outline", { includeHiddenElements: true })).not.toBeOnTheScreen();
 });
 
 it("offers to delete your own review, but not to report it", async () => {
@@ -172,8 +176,8 @@ it("offers to delete your own review, but not to report it", async () => {
 
   await expand("Alva");
 
-  expect(screen.getByTestId("icon-trash-can-outline", { includeHiddenElements: true })).toBeTruthy();
-  expect(screen.queryByTestId("icon-alert-circle", { includeHiddenElements: true })).toBeNull();
+  expect(screen.getByTestId("icon-trash-can-outline", { includeHiddenElements: true })).toBeOnTheScreen();
+  expect(screen.queryByTestId("icon-alert-circle", { includeHiddenElements: true })).not.toBeOnTheScreen();
 });
 
 // Neither action has anyone to act on once the author's account is gone.
@@ -182,16 +186,84 @@ it("offers neither action on a review whose author no longer exists", async () =
 
   await expand("Borttagen användare");
 
-  expect(screen.queryByTestId("icon-alert-circle", { includeHiddenElements: true })).toBeNull();
-  expect(screen.queryByTestId("icon-trash-can-outline", { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByTestId("icon-alert-circle", { includeHiddenElements: true })).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("icon-trash-can-outline", { includeHiddenElements: true })).not.toBeOnTheScreen();
+});
+
+describe("editing", () => {
+  const onEditOwn = jest.fn();
+
+  function showEditable(reviews: Review[]) {
+    return renderWithProviders(<ReviewSection reviews={reviews} onEditOwn={onEditOwn} />);
+  }
+
+  it("offers to edit your own review", async () => {
+    await showEditable([review({ userIdentifier: "me" })]);
+
+    await expand("Alva");
+
+    expect(screen.getByLabelText("Redigera recension")).toBeOnTheScreen();
+  });
+
+  it("does not offer to edit someone else's review", async () => {
+    await showEditable([review({ userIdentifier: "someone-else" })]);
+
+    await expand("Alva");
+
+    expect(screen.queryByTestId("edit-review-button")).not.toBeOnTheScreen();
+  });
+
+  it("does not offer to edit a review whose author no longer exists", async () => {
+    await showEditable([review({ userName: null, userIdentifier: null })]);
+
+    await expand("Borttagen användare");
+
+    expect(screen.queryByTestId("edit-review-button")).not.toBeOnTheScreen();
+  });
+
+  it("does not offer to edit when there is nowhere to edit it", async () => {
+    await show([review({ userIdentifier: "me" })]);
+
+    await expand("Alva");
+
+    expect(screen.queryByTestId("edit-review-button")).not.toBeOnTheScreen();
+  });
+
+  it("asks to edit the user's own review when its pencil is pressed", async () => {
+    await showEditable([
+      review({ identifier: "r1", userName: "Alva" }),
+      review({ identifier: "r2", userName: "Bo", userIdentifier: "me" }),
+    ]);
+
+    await expand("Bo");
+    await user.press(screen.getByRole("button", { name: "Redigera recension" }));
+
+    expect(onEditOwn).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks an edited review next to its date", async () => {
+    await show([review({ editedAt: "2026-06-01T08:00:00Z" })]);
+
+    await expand("Alva");
+
+    expect(screen.getByText("2026-05-01 · Redigerad")).toBeOnTheScreen();
+  });
+
+  it("shows only the date on a review that was never edited", async () => {
+    await show([review({ editedAt: null })]);
+
+    await expand("Alva");
+
+    expect(screen.getByText("2026-05-01")).toBeOnTheScreen();
+    expect(screen.queryByText(/Redigerad/)).not.toBeOnTheScreen();
+  });
 });
 
 it("opens the report form on the review that was flagged", async () => {
   await show([review({ identifier: "r1", userName: "Alva" }), review({ identifier: "r2", userName: "Bo" })]);
 
   await expand("Bo");
-  await fireEvent.press(screen.getByTestId("report-review-button"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Anmäl recension" }));
 
   expect(screen.getByTestId("report-form")).toHaveTextContent("Review:r2");
 });
@@ -203,17 +275,15 @@ it("asks a signed-out visitor to sign in instead of opening the form", async () 
   await show([review({ userIdentifier: "someone-else" })]);
 
   await expand("Alva");
-  await fireEvent.press(screen.getByTestId("report-review-button"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Anmäl recension" }));
 
-  expect(screen.queryByTestId("report-form")).toBeNull();
-  expect(screen.getByText("Du är inte inloggad")).toBeTruthy();
+  expect(screen.queryByTestId("report-form")).not.toBeOnTheScreen();
+  expect(screen.getByText("Du är inte inloggad")).toBeOnTheScreen();
 });
 
 async function askToDelete() {
   await expand("Alva");
-  await fireEvent.press(screen.getByTestId("icon-trash-can-outline", { includeHiddenElements: true }));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Ta bort recension" }));
 }
 
 it("asks before deleting, and deletes nothing until the answer comes back", async () => {
@@ -222,9 +292,9 @@ it("asks before deleting, and deletes nothing until the answer comes back", asyn
   await askToDelete();
 
   const dialog = screen.getByTestId("review-delete-dialog");
-  expect(within(dialog).getByText("Ta bort recension")).toBeTruthy();
-  expect(within(dialog).getByText("Är du säker på att du vill ta bort din recension?")).toBeTruthy();
-  expect(within(dialog).getByText("Går inte att ångra")).toBeTruthy();
+  expect(within(dialog).getByText("Ta bort recension")).toBeOnTheScreen();
+  expect(within(dialog).getByText("Är du säker på att du vill ta bort din recension?")).toBeOnTheScreen();
+  expect(within(dialog).getByText("Går inte att ångra")).toBeOnTheScreen();
   expect(mockDelete).not.toHaveBeenCalled();
 });
 
@@ -232,7 +302,7 @@ it("deletes this review from this trail once confirmed", async () => {
   await show([review({ identifier: "r9", userIdentifier: "me" })]);
 
   await askToDelete();
-  await fireEvent.press(screen.getByTestId("review-delete-dialog-confirm"));
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
   expect(mockDelete).toHaveBeenCalledWith({ reviewIdentifier: "r9", trailIdentifier: TRAIL_ID });
 });
@@ -241,10 +311,8 @@ it("deletes nothing when the confirmation is cancelled", async () => {
   await show([review({ userIdentifier: "me" })]);
 
   await askToDelete();
-  await fireEvent.press(screen.getByTestId("review-delete-dialog-cancel"));
-  await flushUntilGone(() => screen.queryByTestId("review-delete-dialog"));
-
-  expect(screen.queryByTestId("review-delete-dialog")).toBeNull();
+  await user.press(screen.getByRole("button", { name: "Avbryt" }));
+  await waitFor(() => expect(screen.queryByTestId("review-delete-dialog")).not.toBeOnTheScreen());
   expect(mockDelete).not.toHaveBeenCalled();
 });
 
@@ -255,11 +323,10 @@ it("greys the delete out while the delete is in flight", async () => {
 
   await expand("Alva");
   const icon = screen.getByTestId("icon-trash-can-outline", { includeHiddenElements: true });
-  await fireEvent.press(icon);
-  await settle();
+  await user.press(icon);
 
   expect(icon.props.color).toBe(AppDefaultTheme.colors.surfaceDisabled);
-  expect(screen.queryByTestId("review-delete-dialog")).toBeNull();
+  expect(screen.queryByTestId("review-delete-dialog")).not.toBeOnTheScreen();
 });
 
 it("draws every row on the theme's surface colour", async () => {

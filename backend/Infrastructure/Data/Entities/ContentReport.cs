@@ -37,5 +37,8 @@ public class ContentReport : BaseEntity
     public DateTime? DecidedAt { get; set; }
     public string? DecisionNote { get; set; }
 
+    // keep-comment: copies of the reported content's image paths; the files go once the content is deleted, like a reported hike image
+    public List<ContentReportImage> Images { get; set; } = [];
+
     public User? Reporter { get; set; }
 }

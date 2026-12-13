@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.DomainEvents;
-using Core.Interfaces.Repositories;
 using Core.Interfaces.Services;
-using Core.Repositories;
 using Core.Services;
 using Core.Telemetry;
 using Infrastructure;
@@ -12,6 +10,7 @@ using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using System.Net.Http.Headers;
 using System.Text;
@@ -56,6 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IFriendRepository, FriendRepository>();
         services.AddTransient<IUserBlockRepository, UserBlockRepository>();
         services.AddTransient<IUserPushTokenRepository, UserPushTokenRepository>();
+        services.AddTransient<IPendingPushReceiptRepository, PendingPushReceiptRepository>();
         services.AddTransient<IMediaRepository, MediaRepository>();
         services.AddTransient<IMediaReprocessRepository, MediaReprocessRepository>();
         services.AddTransient<ICityAreaRepository, CityAreaRepository>();
@@ -185,6 +185,7 @@ public static class ServiceCollectionExtensions
                 ? new LoggingMailSender(sp.GetRequiredService<ILogger<LoggingMailSender>>())
                 : new SmtpMailSender(config, sp.GetRequiredService<ILogger<SmtpMailSender>>());
         });
+        services.TryAddSingleton(TimeProvider.System);
         services.AddHttpClient<IPushNotificationService, ExpoPushService>(c => c.BaseAddress = new Uri("https://exp.host"));
         services.AddSingleton<IPushQueue, Core.Services.Push.PushQueue>();
 

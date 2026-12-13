@@ -49,39 +49,31 @@ or not, which is how a mutation removing the condition around it survives.
 
 Related: [[jotai-query-atom-builds-its-own-queryclient]], [[app-typecheck-baseline]].
 
-## Driving the tree: flush with `act`, not `waitFor`
+## Driving the tree: `userEvent`, then `findBy*`
 
-`waitFor` costs about **900 ms per call** in this setup — measured against a condition that
-an `await act(async () => {})` satisfies in 15 ms — which puts it within a coin flip of its
-own one-second default. A suite built on it goes from green to red and back with nothing
-changed: `share-hike-modal.test.tsx` failed five of nine tests that way and passed the same
-five on the next run, and `login-screen.test.tsx` took 5.5 s for nine assertions.
+Press and type with `userEvent` (`const user = userEvent.setup()` at the top of the file); lint refuses
+`fireEvent.press` and `changeText`. `user.type` appends and obeys `maxLength`, `user.paste` replaces the
+whole text and does not. `fireEvent` is left for what no finger does: `layout`, `load`, a map event.
 
-For a state change that has *already been triggered* (a press, a `changeText`, a resolved
-mock), flush instead:
+Find what you press by role and name: `getByRole("button", { name: "Ta bort bild 2 av 3" })`, never the
+`icon-*` inside it or `getAllByTestId(...)[1]`. A button that cannot be found that way has no name for a
+screen reader either. When two share a name, narrow with `within(dialog)`. A testID is right for pressing only
+a backdrop, a stand-in a mock draws, or a tab the test defines. Press a row that is deliberately not a button
+by its text. For the map, and for asserting style or an icon, a testID is the normal handle.
 
-```ts
-fireEvent.press(screen.getByText("Nästa"));
-await act(async () => {});   // validation and the query resolve on microtasks
-```
-
-Both suites became deterministic and roughly ten times faster. Keep `findBy*`/`waitFor` for
-what is genuinely still in flight and has no other signal.
-
-**And flush between interactions, not just before assertions.** The element a query hands
-back carries the closure of the render it came from, so firing a second event before the
-first re-render commits runs against stale values: in `trail-obstacle-form.test.tsx`, typing
-a description and then flipping the location switch made the switch see the trail geometry as
-still unloaded and answer "du verkar inte befinna dig på leden" — with the geometry sitting in
-the query cache the whole time.
+Wait for something on its way with `await screen.findBy*`, or `waitFor` around one `expect`. Measured
+2026-12-12 on RNTL 14: about 1 ms when it already holds, about 57 ms when it needs one more look. (An older
+version of this note measured 900 ms and advised against it.) From
+[`app/src/test/flush.ts`](../../app/src/test/flush.ts): `settle()` runs what is already resolved, and
+`drainTimers()` gives something *unwanted* every chance to appear before a test asserts that it did not.
+Hold a request open with `deferred()` from `@/test/deferred`.
 
 ## Four more things the environment decides for you
 
 - **`Platform.OS` is `"ios"`** under the `jest-expo` preset. Anything with an Android branch
   is therefore untested by default — `SelectInput` renders a native `Picker` whose options no
-  query can reach, while Android renders pressable rows that are trivial to drive. Assign
-  `Platform.OS = "android"` (writable at runtime, and the types now allow it) around the block
-  that needs it. What this does **not** reach is a `Platform.select` inside a
+  query can reach, while Android renders pressable rows that are trivial to drive. Call
+  `setPlatform("android")` from `@/test/platform`; Jest restores it after the test. What this does **not** reach is a `Platform.select` inside a
   `StyleSheet.create`: that resolves once, when the module is first imported, so a style
   branch chosen there keeps the iOS value however the flag is set afterwards. Only the
   branches read during render — `BackButton`'s `Platform.OS !== "ios"` guard, say — respond.
@@ -106,7 +98,7 @@ pointing at the menu rather than at the measurement.
 
 Every host instance shares one prototype, so patching it once covers everything the test
 renders afterwards. [`app/src/test/measure.tsx`](../../app/src/test/measure.tsx) does that
-(`stubMeasureInWindow()`, with a `restore()` for `afterAll`), which is what made those
+(`await stubMeasureInWindow()` in `beforeEach`; Jest restores it), which is what made those
 thirteen assertions possible. The same applies to `onLayout`-driven state, except there the
 event can be fired directly:
 `fireEvent(el, "layout", { nativeEvent: { layout: { height: 150 } } })`.
@@ -161,9 +153,8 @@ take.
 
 `renderWithProviders` therefore hands `PaperProvider` the theme with `animation.scale: 0` —
 Paper multiplies every duration by it — which makes the exit land on the tick after the state
-change. `flushUntilGone(() => screen.queryByText(title))` from
-[`app/src/test/flush.ts`](../../app/src/test/flush.ts) then settles in two ticks, and "the
-dialog closed" is an assertion again. The theme handed to the component under test is unchanged,
+change. `await waitFor(() => expect(screen.queryByText(title)).not.toBeOnTheScreen())` then settles at
+once, and "the dialog closed" is an assertion again. The theme handed to the component under test is unchanged,
 so colour assertions still see the real palette.
 
 ## A query that outlives the test hangs the whole run

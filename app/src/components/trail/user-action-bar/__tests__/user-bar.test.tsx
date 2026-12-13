@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trail as baseTrail } from "@/test/fixtures/trail";
 import { BORDER_RADIUS } from "@/constants/constants";
 import UserBar from "@/components/trail/user-action-bar/user-bar";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
@@ -21,7 +22,7 @@ function mockStub(name: string, prop: "trailIdentifier" | "trail" | "none") {
   const ReactActual = jest.requireActual("react");
   const Stub = (props: Record<string, unknown>) => {
     const detail = prop === "none" ? "" : prop === "trail" ? (props.trail as Trail).identifier : props.trailIdentifier;
-    return ReactActual.createElement(Text, { testID: `action-${name}` }, `${name}:${detail}`);
+    return ReactActual.createElement(Text, { testID: `action-${name}` }, `${name}:${String(detail)}`);
   };
   Stub.displayName = name;
   return { __esModule: true, default: Stub };
@@ -33,8 +34,8 @@ jest.mock("@/components/trail/user-action-bar/user-rating", () => mockStub("rati
 jest.mock("@/components/trail/user-action-bar/user-report-issue", () => mockStub("report", "trailIdentifier"));
 jest.mock("@/components/trail/user-action-bar/add-user-favorite", () => mockStub("favorite", "trailIdentifier"));
 
-function trail(): Trail {
-  return { identifier: TRAIL_ID, name: "Kronängsleden", trailLength: 4.2 } as Trail;
+function trail() {
+  return baseTrail({ identifier: TRAIL_ID, name: "Kronängsleden", trailLength: 4.2 });
 }
 
 describe("UserBar", () => {
@@ -42,7 +43,7 @@ describe("UserBar", () => {
     await renderWithProviders(<UserBar trail={trail()} />);
 
     for (const name of ["wishlist", "share", "rating", "report", "favorite"]) {
-      expect(screen.getByTestId(`action-${name}`)).toBeTruthy();
+      expect(screen.getByTestId(`action-${name}`)).toBeOnTheScreen();
     }
   });
 
@@ -87,7 +88,7 @@ describe("UserBar", () => {
     expect(screen.getByTestId("user-bar")).toHaveStyle({ backgroundColor: AppDarkTheme.colors.outlineVariant });
 
     await renderWithProviders(<UserBar trail={trail()} />, { theme: AppDefaultTheme });
-    expect(screen.getAllByTestId("user-bar").at(-1)!).toHaveStyle({
+    expect(screen.getAllByTestId("user-bar").at(-1)).toHaveStyle({
       backgroundColor: AppDefaultTheme.colors.outlineVariant,
     });
   });

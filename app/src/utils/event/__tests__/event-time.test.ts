@@ -34,14 +34,10 @@ describe("event times in Swedish", () => {
 describe("formatter reuse", () => {
   it("builds one formatter per language and kind, however many dates it formats", () => {
     const spy = jest.spyOn(Intl, "DateTimeFormat");
-    try {
-      for (let i = 0; i < 10; i++) formatClock(START, "en-GB");
-      expect(spy).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 10; i++) formatClock(START, "en-GB");
+    expect(spy).toHaveBeenCalledTimes(1);
 
-      formatClock(START, "de");
-      expect(spy).toHaveBeenCalledTimes(2);
-    } finally {
-      spy.mockRestore();
-    }
+    formatClock(START, "de");
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 });

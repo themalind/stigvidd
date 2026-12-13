@@ -17,10 +17,11 @@ const geojson = () => new File(["{}".repeat(1024)], "badplatser.geojson", { type
 
 describe("FileDrop", () => {
   it("asks for a file until one is chosen, then shows its name and size", async () => {
+    const user = userEvent.setup();
     render(<Harness />);
     expect(screen.getByText("Drop a file here or click to choose")).toBeInTheDocument();
 
-    await userEvent.upload(screen.getByLabelText("Export"), geojson());
+    await user.upload(screen.getByLabelText("Export"), geojson());
 
     expect(screen.getByText("badplatser.geojson")).toBeInTheDocument();
     expect(screen.getByText("2 KB")).toBeInTheDocument();
@@ -38,10 +39,11 @@ describe("FileDrop", () => {
   });
 
   it("lets the chosen file be removed", async () => {
+    const user = userEvent.setup();
     render(<Harness />);
-    await userEvent.upload(screen.getByLabelText("Export"), geojson());
+    await user.upload(screen.getByLabelText("Export"), geojson());
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove badplatser.geojson" }));
+    await user.click(screen.getByRole("button", { name: "Remove badplatser.geojson" }));
 
     expect(screen.getByText("Drop a file here or click to choose")).toBeInTheDocument();
   });

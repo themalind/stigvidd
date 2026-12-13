@@ -8,6 +8,7 @@
 import { createContentReport, getReportReasons } from "@/api/content-reports";
 import { ApiError } from "@/api/core/api-error";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
+import CloseButton from "@/components/display/close-button";
 import CountedTextInput from "@/components/form/counted-text-input";
 import SelectInput from "@/components/form/select-input";
 import { REPORT_REASONS_STALE_TIME } from "@/constants/cache";
@@ -20,12 +21,13 @@ import reportReasonParser from "@/components/report/report-reason-parser";
 import { MaterialIcons } from "@expo/vector-icons";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import { useSetAtom } from "jotai";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Modal, Portal, Surface, Text, useTheme } from "react-native-paper";
+import { Dimensions, ScrollView, StyleSheet, View } from "react-native";
+import { Button, Portal, Surface, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 const reportFields = z.object({
@@ -80,7 +82,7 @@ export default function ReportContentForm({
   const { mutate, isPending } = useMutation({
     mutationFn: (report: CreateContentReportRequest) => createContentReport(report),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: invalidateQueryKey });
+      void queryClient.invalidateQueries({ queryKey: invalidateQueryKey });
       if (contentType === "HikeImage") track("hike.image_reported", {});
       reset();
       onDismiss();
@@ -128,9 +130,7 @@ export default function ReportContentForm({
               <MaterialIcons name="flag" size={18} color={theme.colors.error} />
               <Text style={s.title}>{t("report.title")}</Text>
             </View>
-            <Pressable hitSlop={12} onPress={onDismiss}>
-              <MaterialIcons name="close" size={24} color={theme.colors.onSurface} />
-            </Pressable>
+            <CloseButton onPress={onDismiss} />
           </View>
 
           <Surface style={s.surface}>
@@ -147,6 +147,7 @@ export default function ReportContentForm({
                   name="reason"
                   render={({ field: { onChange, value } }) => (
                     <SelectInput
+                      title={t("report.selectReason")}
                       selectedValue={value}
                       onValueChange={onChange}
                       options={reasons.map((reason) => ({ label: reportReasonParser(reason), value: reason }))}

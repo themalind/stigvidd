@@ -1,17 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/mutator";
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import { createQueryClient, shouldRetry, underUrl } from "./react-query";
-
-beforeEach(() => {
-  vi.clearAllMocks();
-});
 
 describe("underUrl", () => {
   const { predicate } = underUrl("/api/v1/sessions/1");
@@ -47,10 +43,10 @@ describe("the query cache", () => {
     const client = createQueryClient();
 
     await client
-      .fetchQuery({ queryKey: ["first"], queryFn: () => Promise.reject(new ApiError("Nope", 404)) })
+      .query({ queryKey: ["first"], queryFn: () => Promise.reject(new ApiError("Nope", 404)) })
       .catch(() => undefined);
 
-    expect(toasts.toast.error).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("toasts a failed background refetch, preferring the query's own message", async () => {
@@ -58,7 +54,7 @@ describe("the query cache", () => {
     client.setQueryData(["list"], ["cached"]);
 
     await client
-      .fetchQuery({
+      .query({
         queryKey: ["list"],
         queryFn: () => Promise.reject(new ApiError("Nope", 400)),
         staleTime: 0,
@@ -66,7 +62,7 @@ describe("the query cache", () => {
       })
       .catch(() => undefined);
 
-    expect(toasts.toast.error).toHaveBeenCalledWith("Could not refresh the list.");
+    expect(toast.error).toHaveBeenCalledWith("Could not refresh the list.");
   });
 
   it("toasts a run of failed refetches once, and again only after a success", async () => {
@@ -74,20 +70,18 @@ describe("the query cache", () => {
     client.setQueryData(["poll"], "cached");
     let next: () => Promise<string> = () => Promise.reject(new ApiError("Down", 503));
     const refetch = () =>
-      client
-        .fetchQuery({ queryKey: ["poll"], queryFn: () => next(), staleTime: 0, retry: false })
-        .catch(() => undefined);
+      client.query({ queryKey: ["poll"], queryFn: () => next(), staleTime: 0, retry: false }).catch(() => undefined);
 
     await refetch();
     await refetch();
-    expect(toasts.toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledTimes(1);
 
     next = () => Promise.resolve("fresh");
     await refetch();
     next = () => Promise.reject(new ApiError("Down", 503));
     await refetch();
 
-    expect(toasts.toast.error).toHaveBeenCalledTimes(2);
+    expect(toast.error).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -104,7 +98,7 @@ describe("the mutation cache", () => {
       .execute(undefined)
       .catch(() => undefined);
 
-    expect(toasts.toast.success).toHaveBeenCalledWith("Saved.");
-    expect(toasts.toast.error).toHaveBeenCalledWith("Refused");
+    expect(toast.success).toHaveBeenCalledWith("Saved.");
+    expect(toast.error).toHaveBeenCalledWith("Refused");
   });
 });

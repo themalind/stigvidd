@@ -7,11 +7,12 @@
 
 import ImageGallery from "@/components/trail/image-gallery";
 import { TrailImage } from "@/data/types";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
 import { Dimensions, FlatList } from "react-native";
+
+const user = userEvent.setup();
 
 const IMAGES: TrailImage[] = [
   { identifier: "a", imageUrl: "https://media.stigvidd.se/a.jpg" },
@@ -22,10 +23,6 @@ const IMAGES: TrailImage[] = [
 function show() {
   return renderWithProviders(<ImageGallery images={IMAGES} />);
 }
-
-afterEach(() => {
-  onlineManager.setOnline(true);
-});
 
 describe("ImageGallery — a thumbnail that failed on a weak connection", () => {
   it("loads again once the large image gets through", async () => {
@@ -53,7 +50,7 @@ describe("ImageGallery — a thumbnail that failed on a weak connection", () => 
     const failed = screen.getByTestId("gallery-thumb-1");
     await fireEvent(failed, "error", { nativeEvent: { error: "timeout" } });
 
-    await fireEvent.press(failed);
+    await user.press(failed);
 
     expect(screen.getByTestId("gallery-thumb-1")).not.toBe(failed);
   });
@@ -107,7 +104,7 @@ describe("ImageGallery — large image and thumbnails follow each other", () => 
     await show();
     const scrollToIndex = jest.spyOn(FlatList.prototype, "scrollToIndex").mockImplementation(() => {});
 
-    await fireEvent.press(screen.getByTestId("gallery-thumb-2"));
+    await user.press(screen.getByRole("button", { name: "Bild 3 av 3" }));
 
     expect(scrollToIndex).toHaveBeenCalledWith({ index: 2, animated: true });
     expect(selected(2)).toBe(true);
@@ -135,32 +132,31 @@ describe("ImageGallery — large image and thumbnails follow each other", () => 
 
   it("opens the full-screen viewer on the image tapped", async () => {
     await show();
-    await fireEvent.press(screen.getByTestId("gallery-thumb-1"));
+    await user.press(screen.getByRole("button", { name: "Bild 2 av 3" }));
 
-    await fireEvent.press(screen.getByTestId("gallery-page-button-1"));
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 2 av 3" }));
 
-    expect(screen.getByTestId("image-viewer-close")).toBeTruthy();
-    expect(screen.getByTestId("review-image-list").props.initialScrollIndex).toBe(1);
+    expect(screen.getByTestId("image-viewer-close")).toBeOnTheScreen();
+    expect(screen.getByTestId("image-viewer-list").props.initialScrollIndex).toBe(1);
   });
 
   it("lands on the image the viewer was closed on", async () => {
     await show();
-    await fireEvent.press(screen.getByTestId("gallery-page-button-0"));
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 1 av 3" }));
     const { width } = Dimensions.get("window");
-    await fireEvent(screen.getByTestId("review-image-list"), "momentumScrollEnd", {
+    await fireEvent(screen.getByTestId("image-viewer-list"), "momentumScrollEnd", {
       nativeEvent: { contentOffset: { x: width * 2 } },
     });
 
-    await fireEvent.press(screen.getByTestId("image-viewer-close"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Stäng" }));
 
     expect(selected(2)).toBe(true);
   });
 
   it("hides the thumbnail row for a single image", async () => {
-    await renderWithProviders(<ImageGallery images={[IMAGES[0]]} />);
+    await renderWithProviders(<ImageGallery images={IMAGES.slice(0, 1)} />);
 
-    expect(screen.getByTestId("gallery-page-0")).toBeTruthy();
-    expect(screen.queryByTestId("gallery-thumb-0")).toBeNull();
+    expect(screen.getByTestId("gallery-page-0")).toBeOnTheScreen();
+    expect(screen.queryByTestId("gallery-thumb-0")).not.toBeOnTheScreen();
   });
 });

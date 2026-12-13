@@ -30,15 +30,17 @@ jest.mock("@/api/notifications", () => ({
   unregisterPushToken: jest.fn().mockResolvedValue(undefined),
 }));
 
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+jest.mock("@/services/logger");
 
+import { waitFor } from "@testing-library/react-native";
+import { PermissionStatus } from "expo-location";
+import { permission } from "@/test/location";
+import { defined } from "@/test/defined";
+import { setPlatform } from "@/test/platform";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { registerPushToken, unregisterPushToken } from "@/api/notifications";
 import { logger } from "@/services/logger";
-import { Platform } from "react-native";
 import {
   claimNotificationResponse,
   isPushType,
@@ -49,29 +51,21 @@ import {
   unregisterForPushNotificationsAsync,
 } from "../notifications";
 
-const mockGetPermissionsAsync = Notifications.getPermissionsAsync as jest.Mock;
-const mockRequestPermissionsAsync = Notifications.requestPermissionsAsync as jest.Mock;
-const mockGetExpoPushTokenAsync = Notifications.getExpoPushTokenAsync as jest.Mock;
-const mockRegisterPushToken = registerPushToken as jest.Mock;
-const mockUnregisterPushToken = unregisterPushToken as jest.Mock;
-const mockSetChannel = Notifications.setNotificationChannelAsync as jest.Mock;
-const mockAddPushTokenListener = Notifications.addPushTokenListener as jest.Mock;
+const mockGetPermissionsAsync = jest.mocked(Notifications.getPermissionsAsync);
+const mockRequestPermissionsAsync = jest.mocked(Notifications.requestPermissionsAsync);
+const mockGetExpoPushTokenAsync = jest.mocked(Notifications.getExpoPushTokenAsync);
+const mockRegisterPushToken = jest.mocked(registerPushToken);
+const mockUnregisterPushToken = jest.mocked(unregisterPushToken);
+const mockSetChannel = jest.mocked(Notifications.setNotificationChannelAsync);
+const mockAddPushTokenListener = jest.mocked(Notifications.addPushTokenListener);
 
 // setNotificationHandler runs at import time, and beforeEach clears the record of that call.
-const foregroundHandler = (Notifications.setNotificationHandler as jest.Mock).mock.calls[0][0];
-
-const realPlatformOs = Platform.OS;
-
-function setPlatform(os: "ios" | "android") {
-  Object.defineProperty(Platform, "OS", { value: os, configurable: true });
-}
-
-afterEach(() => {
-  setPlatform(realPlatformOs as "ios" | "android");
-});
+const foregroundHandler = defined(
+  jest.mocked(Notifications.setNotificationHandler).mock.calls[0]?.[0],
+  "the foreground handler",
+);
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsDevice = true;
 });
 
@@ -109,10 +103,12 @@ describe("notificationHandlerFor", () => {
   });
 
   it("gives every push type with a screen an absolute route", () => {
-    for (const [type, handler] of Object.entries(NOTIFICATION_HANDLERS)) {
-      const route = handler.route({ type });
-      if (route !== undefined) expect(route).toMatch(/^\//);
-    }
+    const routes = Object.entries(NOTIFICATION_HANDLERS)
+      .map(([type, handler]) => handler.route({ type }))
+      .filter((route) => route !== undefined);
+
+    expect(routes).not.toHaveLength(0);
+    expect(routes.filter((route) => !/^\//.test(String(route)))).toEqual([]);
   });
 
   it.each(["event_cancelled", "event_updated", "event_promoted"])("refreshes every event query on %s", (type) => {
@@ -190,8 +186,8 @@ describe("registerForPushNotificationsAsync", () => {
   });
 
   it("does not register a token when permission is already denied", async () => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "denied" });
-    mockRequestPermissionsAsync.mockResolvedValue({ status: "denied" });
+    mockGetPermissionsAsync.mockResolvedValue(permission({ granted: false }));
+    mockRequestPermissionsAsync.mockResolvedValue(permission({ granted: false }));
 
     await registerForPushNotificationsAsync();
 
@@ -200,8 +196,8 @@ describe("registerForPushNotificationsAsync", () => {
   });
 
   it("does not prompt again if permission was previously granted", async () => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "granted" });
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[test]" });
+    mockGetPermissionsAsync.mockResolvedValue(permission({ granted: true }));
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[test]" });
 
     await registerForPushNotificationsAsync();
 
@@ -209,9 +205,12 @@ describe("registerForPushNotificationsAsync", () => {
   });
 
   it("requests permission when status is undetermined", async () => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "undetermined" });
-    mockRequestPermissionsAsync.mockResolvedValue({ status: "granted" });
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[test]" });
+    mockGetPermissionsAsync.mockResolvedValue({
+      ...permission({ granted: false }),
+      status: PermissionStatus.UNDETERMINED,
+    });
+    mockRequestPermissionsAsync.mockResolvedValue(permission({ granted: true }));
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[test]" });
 
     await registerForPushNotificationsAsync();
 
@@ -219,8 +218,8 @@ describe("registerForPushNotificationsAsync", () => {
   });
 
   it("registers the expo token with the backend when permission is granted", async () => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "granted" });
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[abc]" });
+    mockGetPermissionsAsync.mockResolvedValue(permission({ granted: true }));
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[abc]" });
 
     await registerForPushNotificationsAsync();
 
@@ -230,8 +229,8 @@ describe("registerForPushNotificationsAsync", () => {
 
 describe("the Android notification channel", () => {
   beforeEach(() => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "granted" });
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[abc]" });
+    mockGetPermissionsAsync.mockResolvedValue(permission({ granted: true }));
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[abc]" });
   });
 
   // Android shows nothing at all without a channel, and it has to exist before the
@@ -239,10 +238,13 @@ describe("the Android notification channel", () => {
   it("is created before permission is requested", async () => {
     setPlatform("android");
     const order: string[] = [];
-    mockSetChannel.mockImplementation(async () => order.push("channel"));
+    mockSetChannel.mockImplementation(async () => {
+      order.push("channel");
+      return null;
+    });
     mockGetPermissionsAsync.mockImplementation(async () => {
       order.push("permission");
-      return { status: "granted" };
+      return permission({ granted: true });
     });
 
     await registerForPushNotificationsAsync();
@@ -277,11 +279,11 @@ describe("the Android notification channel", () => {
 
 describe("fetching the Expo token", () => {
   beforeEach(() => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "granted" });
+    mockGetPermissionsAsync.mockResolvedValue(permission({ granted: true }));
   });
 
   it("asks for it against the EAS project", async () => {
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[abc]" });
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[abc]" });
     await registerForPushNotificationsAsync();
 
     expect(mockGetExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: expect.any(String) });
@@ -299,7 +301,7 @@ describe("fetching the Expo token", () => {
 
   it("sends the platform along with the token", async () => {
     setPlatform("android");
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[abc]" });
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[abc]" });
     await registerForPushNotificationsAsync();
 
     expect(mockRegisterPushToken).toHaveBeenCalledWith("ExponentPushToken[abc]", "android");
@@ -308,17 +310,32 @@ describe("fetching the Expo token", () => {
 
 describe("a rotated token", () => {
   beforeEach(() => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "granted" });
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[abc]" });
+    mockGetPermissionsAsync.mockResolvedValue(permission({ granted: true }));
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[abc]" });
   });
 
   it("is sent to the backend when Expo issues a new one", async () => {
     await registerForPushNotificationsAsync();
-    const onRotate = mockAddPushTokenListener.mock.calls[0][0];
+    const onRotate = defined(mockAddPushTokenListener.mock.calls[0], "a token listener")[0];
 
-    await onRotate({ data: "ExponentPushToken[xyz]" });
+    onRotate({ type: "ios", data: "ExponentPushToken[xyz]" });
 
-    expect(mockRegisterPushToken).toHaveBeenLastCalledWith("ExponentPushToken[xyz]", expect.any(String));
+    await waitFor(() =>
+      expect(mockRegisterPushToken).toHaveBeenLastCalledWith("ExponentPushToken[xyz]", expect.any(String)),
+    );
+  });
+
+  it("logs a rotation the backend refuses", async () => {
+    await registerForPushNotificationsAsync();
+    const onRotate = defined(mockAddPushTokenListener.mock.calls[0], "a token listener")[0];
+    mockRegisterPushToken.mockRejectedValueOnce(new Error("offline"));
+
+    onRotate({ type: "ios", data: "ExponentPushToken[xyz]" });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(logger.error).toHaveBeenCalledWith("Re-registering a rotated push token failed", {
+      errorMessage: "Error: offline",
+    });
   });
 
   // Registering twice across a login/logout cycle would otherwise stack listeners and send
@@ -338,8 +355,8 @@ describe("a rotated token", () => {
 // The token is remembered in module scope, so each test here registers before it signs out.
 describe("logging out", () => {
   beforeEach(() => {
-    mockGetPermissionsAsync.mockResolvedValue({ status: "granted" });
-    mockGetExpoPushTokenAsync.mockResolvedValue({ data: "ExponentPushToken[abc]" });
+    mockGetPermissionsAsync.mockResolvedValue(permission({ granted: true }));
+    mockGetExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: "ExponentPushToken[abc]" });
   });
 
   it("tells the backend to stop sending to this device", async () => {
@@ -373,7 +390,7 @@ describe("logging out", () => {
 
 describe("a notification arriving while the app is open", () => {
   it("is shown as a banner, silently and without a badge", async () => {
-    await expect(foregroundHandler.handleNotification()).resolves.toEqual({
+    await expect(foregroundHandler.handleNotification({} as Notifications.Notification)).resolves.toEqual({
       shouldShowBanner: true,
       shouldShowList: true,
       shouldPlaySound: false,
@@ -385,18 +402,16 @@ describe("a notification arriving while the app is open", () => {
 describe("claiming a notification tap", () => {
   const KEY = "@stigvidd_handled_notifications";
 
-  beforeEach(async () => {
-    await AsyncStorage.clear();
-  });
+  beforeEach(async () => {});
 
   it("claims a tap it has not seen", async () => {
-    expect(await claimNotificationResponse("a")).toBe(true);
+    await expect(claimNotificationResponse("a")).resolves.toBe(true);
   });
 
   it("refuses the same tap a second time, as after a relaunch", async () => {
     await claimNotificationResponse("a");
 
-    expect(await claimNotificationResponse("a")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
   });
 
   it("refuses an older tap after newer ones were claimed", async () => {
@@ -404,15 +419,15 @@ describe("claiming a notification tap", () => {
     await claimNotificationResponse("b");
     await claimNotificationResponse("c");
 
-    expect(await claimNotificationResponse("a")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
   });
 
   it("remembers only the latest two hundred taps", async () => {
     for (let i = 0; i < 201; i++) await claimNotificationResponse(`n${i}`);
 
     expect(JSON.parse((await AsyncStorage.getItem(KEY)) ?? "[]")).toHaveLength(200);
-    expect(await claimNotificationResponse("n0")).toBe(true);
-    expect(await claimNotificationResponse("n200")).toBe(false);
+    await expect(claimNotificationResponse("n0")).resolves.toBe(true);
+    await expect(claimNotificationResponse("n200")).resolves.toBe(false);
   });
 
   it("keeps refusing the tap Android replays on every relaunch, however many taps come between", async () => {
@@ -420,34 +435,40 @@ describe("claiming a notification tap", () => {
     for (let relaunch = 0; relaunch < 3; relaunch++) {
       for (let i = 0; i < 150; i++) await claimNotificationResponse(`r${relaunch}-${i}`);
 
-      expect(await claimNotificationResponse("first")).toBe(false);
+      await expect(claimNotificationResponse("first")).resolves.toBe(false);
     }
   });
 
   it("records both of two taps claimed at the same time", async () => {
-    expect(await Promise.all([claimNotificationResponse("a"), claimNotificationResponse("b")])).toEqual([true, true]);
+    await expect(Promise.all([claimNotificationResponse("a"), claimNotificationResponse("b")])).resolves.toEqual([
+      true,
+      true,
+    ]);
 
-    expect(await claimNotificationResponse("a")).toBe(false);
-    expect(await claimNotificationResponse("b")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
+    await expect(claimNotificationResponse("b")).resolves.toBe(false);
   });
 
   it("claims the same tap only once when it is claimed twice at the same time", async () => {
-    expect(await Promise.all([claimNotificationResponse("a"), claimNotificationResponse("a")])).toEqual([true, false]);
+    await expect(Promise.all([claimNotificationResponse("a"), claimNotificationResponse("a")])).resolves.toEqual([
+      true,
+      false,
+    ]);
   });
 
   it("keeps claiming after one claim failed", async () => {
     jest.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error("disk full"));
     await claimNotificationResponse("a");
 
-    expect(await claimNotificationResponse("b")).toBe(true);
-    expect(await claimNotificationResponse("b")).toBe(false);
+    await expect(claimNotificationResponse("b")).resolves.toBe(true);
+    await expect(claimNotificationResponse("b")).resolves.toBe(false);
   });
 
   it("does not write the list again for the tap already at its front", async () => {
     await claimNotificationResponse("a");
     jest.mocked(AsyncStorage.setItem).mockClear();
 
-    expect(await claimNotificationResponse("a")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
     expect(AsyncStorage.setItem).not.toHaveBeenCalled();
   });
 
@@ -456,7 +477,7 @@ describe("claiming a notification tap", () => {
     await claimNotificationResponse("b");
     jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error("disk full"));
 
-    expect(await claimNotificationResponse("a")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
     expect(logger.warn).toHaveBeenCalledWith("Notification tap bookkeeping failed", {
       errorMessage: "Error: disk full",
     });
@@ -469,7 +490,7 @@ describe("claiming a notification tap", () => {
     });
     await expect(claimNotificationResponse("a")).rejects.toThrow("logger down");
 
-    expect(await claimNotificationResponse("b")).toBe(true);
+    await expect(claimNotificationResponse("b")).resolves.toBe(true);
   });
 
   it("logs when the stored list cannot be read", async () => {
@@ -488,21 +509,21 @@ describe("claiming a notification tap", () => {
   it("starts over from a stored value that is not a list of ids", async () => {
     await AsyncStorage.setItem(KEY, JSON.stringify({ a: 1 }));
 
-    expect(await claimNotificationResponse("a")).toBe(true);
-    expect(await claimNotificationResponse("a")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(true);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
   });
 
   it("starts over from a stored value that is not JSON", async () => {
     await AsyncStorage.setItem(KEY, "not json");
 
-    expect(await claimNotificationResponse("a")).toBe(true);
-    expect(await claimNotificationResponse("a")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(true);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
   });
 
   it("still opens the tap, and logs, when storage fails", async () => {
     jest.mocked(AsyncStorage.getItem).mockRejectedValueOnce(new Error("disk full"));
 
-    expect(await claimNotificationResponse("a")).toBe(true);
+    await expect(claimNotificationResponse("a")).resolves.toBe(true);
     expect(logger.warn).toHaveBeenCalledWith("Notification tap bookkeeping failed", {
       errorMessage: "Error: disk full",
     });
@@ -510,15 +531,13 @@ describe("claiming a notification tap", () => {
 });
 
 describe("giving back a claimed tap", () => {
-  beforeEach(async () => {
-    await AsyncStorage.clear();
-  });
+  beforeEach(async () => {});
 
   it("lets the tap be claimed again", async () => {
     await claimNotificationResponse("a");
     await releaseNotificationResponse("a");
 
-    expect(await claimNotificationResponse("a")).toBe(true);
+    await expect(claimNotificationResponse("a")).resolves.toBe(true);
   });
 
   it("leaves the other handled taps alone", async () => {
@@ -526,7 +545,7 @@ describe("giving back a claimed tap", () => {
     await claimNotificationResponse("b");
     await releaseNotificationResponse("b");
 
-    expect(await claimNotificationResponse("a")).toBe(false);
+    await expect(claimNotificationResponse("a")).resolves.toBe(false);
   });
 
   it("waits for a claim still in flight, so the claim does not undo it", async () => {
@@ -534,7 +553,7 @@ describe("giving back a claimed tap", () => {
     const release = releaseNotificationResponse("a");
     await Promise.all([claim, release]);
 
-    expect(await claimNotificationResponse("a")).toBe(true);
+    await expect(claimNotificationResponse("a")).resolves.toBe(true);
   });
 
   it("logs, and keeps the queue moving, when storage fails", async () => {
@@ -544,6 +563,6 @@ describe("giving back a claimed tap", () => {
     expect(logger.warn).toHaveBeenCalledWith("Notification tap bookkeeping failed", {
       errorMessage: "Error: disk full",
     });
-    expect(await claimNotificationResponse("b")).toBe(true);
+    await expect(claimNotificationResponse("b")).resolves.toBe(true);
   });
 });

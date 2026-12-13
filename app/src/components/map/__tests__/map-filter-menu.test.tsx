@@ -11,8 +11,10 @@ import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { MapMarkerFilter } from "@/data/types";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { useState } from "react";
+
+const user = userEvent.setup();
 
 const onChange = jest.fn();
 
@@ -54,20 +56,16 @@ function show(
 }
 
 async function open() {
-  await fireEvent.press(screen.getByTestId("map-filter-trigger"));
+  await user.press(screen.getByRole("button", { name: /^Filter/ }));
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 // The map is the point; the menu is a pill until it is asked for.
 it("starts collapsed, showing only the pill", async () => {
   await show();
 
-  expect(screen.getByText("Filter")).toBeTruthy();
-  expect(screen.queryByTestId("map-filter-panel")).toBeNull();
-  expect(screen.queryByText("Leder")).toBeNull();
+  expect(screen.getByText("Filter")).toBeOnTheScreen();
+  expect(screen.queryByTestId("map-filter-panel")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Leder")).not.toBeOnTheScreen();
 });
 
 it("tells a screen reader each category is a checkbox, and whether it is ticked", async () => {
@@ -75,17 +73,17 @@ it("tells a screen reader each category is a checkbox, and whether it is ticked"
 
   await open();
 
-  expect(screen.getByRole("checkbox", { name: /Badplatser/, checked: true })).toBeTruthy();
-  expect(screen.getByRole("checkbox", { name: /Vindskydd/, checked: false })).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: /Badplatser/, checked: true })).toBeOnTheScreen();
+  expect(screen.getByRole("checkbox", { name: /Vindskydd/, checked: false })).toBeOnTheScreen();
   expect(screen.getAllByRole("checkbox")).toHaveLength(MAP_TAB_FILTER_ITEMS.length);
 });
 
 it("tells a screen reader the pill is a button that opens and closes the panel", async () => {
   await show();
 
-  expect(screen.getByRole("button", { name: /Filter/, expanded: false })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Filter/, expanded: false })).toBeOnTheScreen();
   await open();
-  expect(screen.getByRole("button", { name: /Filter/, expanded: true })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Filter/, expanded: true })).toBeOnTheScreen();
 });
 
 it("opens on the pill and lists every category", async () => {
@@ -93,10 +91,10 @@ it("opens on the pill and lists every category", async () => {
 
   await open();
 
-  expect(screen.getByText("Leder")).toBeTruthy();
-  expect(screen.getByText("Vindskydd")).toBeTruthy();
-  expect(screen.getByText("Grillplatser")).toBeTruthy();
-  expect(screen.getByText("Tillgänglighet")).toBeTruthy();
+  expect(screen.getByText("Leder")).toBeOnTheScreen();
+  expect(screen.getByText("Vindskydd")).toBeOnTheScreen();
+  expect(screen.getByText("Grillplatser")).toBeOnTheScreen();
+  expect(screen.getByText("Tillgänglighet")).toBeOnTheScreen();
 });
 
 it("closes again on a second press", async () => {
@@ -105,44 +103,44 @@ it("closes again on a second press", async () => {
   await open();
   await open();
 
-  expect(screen.queryByTestId("map-filter-panel")).toBeNull();
+  expect(screen.queryByTestId("map-filter-panel")).not.toBeOnTheScreen();
 });
 
 it("turns the chevron over while it is open", async () => {
   await show();
 
-  expect(screen.getByTestId("icon-keyboard-arrow-down")).toBeTruthy();
+  expect(screen.getByTestId("icon-keyboard-arrow-down")).toBeOnTheScreen();
 
   await open();
 
-  expect(screen.getByTestId("icon-keyboard-arrow-up")).toBeTruthy();
-  expect(screen.queryByTestId("icon-keyboard-arrow-down")).toBeNull();
+  expect(screen.getByTestId("icon-keyboard-arrow-up")).toBeOnTheScreen();
+  expect(screen.queryByTestId("icon-keyboard-arrow-down")).not.toBeOnTheScreen();
 });
 
 // The badge is how a closed menu says the map is showing less than everything.
 it("counts the filters that are on", async () => {
   await show({ trails: true, shelters: true });
 
-  expect(screen.getByText("2")).toBeTruthy();
+  expect(screen.getByText("2")).toBeOnTheScreen();
 });
 
 it("counts all six", async () => {
   await show(ALL_ON);
 
-  expect(screen.getByText("6")).toBeTruthy();
+  expect(screen.getByText("6")).toBeOnTheScreen();
 });
 
 it("shows no badge when nothing is filtered on", async () => {
   await show(NOTHING_ON);
 
-  expect(screen.queryByText("0")).toBeNull();
+  expect(screen.queryByText("0")).not.toBeOnTheScreen();
 });
 
 it("turns on the category that was pressed, and leaves the others alone", async () => {
   await show({ shelters: true });
 
   await open();
-  await fireEvent.press(screen.getByTestId("map-filter-row-trails"));
+  await user.press(screen.getByRole("checkbox", { name: "Leder" }));
 
   expect(onChange).toHaveBeenCalledWith({ ...NOTHING_ON, trails: true, shelters: true });
 });
@@ -151,7 +149,7 @@ it("turns off a category that is already on", async () => {
   await show(ALL_ON);
 
   await open();
-  await fireEvent.press(screen.getByTestId("map-filter-row-firePits"));
+  await user.press(screen.getByRole("checkbox", { name: "Grillplatser" }));
 
   expect(onChange).toHaveBeenCalledWith({ ...ALL_ON, firePits: false });
 });
@@ -161,7 +159,7 @@ it("treats accessibility as a filter like any other to toggle", async () => {
   await show();
 
   await open();
-  await fireEvent.press(screen.getByTestId("map-filter-row-accessibility"));
+  await user.press(screen.getByRole("checkbox", { name: "Tillgänglighet" }));
 
   expect(onChange).toHaveBeenCalledWith({ ...NOTHING_ON, accessibility: true });
 });
@@ -202,8 +200,8 @@ it("gives accessibility an icon rather than a colour swatch", async () => {
 
   await open();
 
-  expect(screen.queryByTestId("map-filter-dot-accessibility")).toBeNull();
-  expect(screen.getByTestId("icon-wheelchair-accessibility")).toBeTruthy();
+  expect(screen.queryByTestId("map-filter-dot-accessibility")).not.toBeOnTheScreen();
+  expect(screen.getByTestId("icon-wheelchair-accessibility")).toBeOnTheScreen();
 });
 
 it("keeps the swatches the same in dark mode, since the basemap stays light", async () => {
@@ -229,7 +227,7 @@ it("draws a ticked box in the accent colour and an empty one in the outline colo
   await open();
 
   expect(screen.getByTestId("icon-check-box").props.color).toBe(AppDefaultTheme.colors.primary);
-  expect(screen.getAllByTestId("icon-check-box-outline-blank")[0].props.color).toBe(
+  expect(screen.getAllByTestId("icon-check-box-outline-blank")[0]?.props.color).toBe(
     AppDefaultTheme.colors.outlineVariant,
   );
 });

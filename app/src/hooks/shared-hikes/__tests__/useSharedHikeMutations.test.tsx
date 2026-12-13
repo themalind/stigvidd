@@ -5,20 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { acceptSharedHike, rejectSharedHike } from "@/api/shared-hikes";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { useSharedHikeMutations } from "@/hooks/shared-hikes/useSharedHikeMutations";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockAccept = jest.fn();
-const mockReject = jest.fn();
+const mockAccept = jest.mocked(acceptSharedHike);
+const mockReject = jest.mocked(rejectSharedHike);
 
-jest.mock("@/api/shared-hikes", () => ({
-  acceptSharedHike: (...args: unknown[]) => mockAccept(...args),
-  rejectSharedHike: (...args: unknown[]) => mockReject(...args),
-}));
+jest.mock("@/api/shared-hikes");
 
 const MINE = ["shared-hikes", "u1"];
 const INCOMING = ["shared-hikes", "incoming", "u1"];
@@ -42,14 +39,13 @@ async function render() {
     ...rendered,
     run: async (name: keyof Mutations, arg: string) => {
       await act(() => hook[name].mutate(arg));
-      await flushUntil(() => hook[name].isError || hook[name].isSuccess);
+      await waitFor(() => expect(hook[name].isError || hook[name].isSuccess).toBeTruthy());
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockAccept.mockResolvedValue({ success: true });
   mockReject.mockResolvedValue({ success: true });
 });

@@ -31,7 +31,6 @@ function original(width: number, height: number) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockSave.mockResolvedValue({ uri: "file:///cache/resized.jpg" });
   mockRender.mockResolvedValue({ saveAsync: (...args: unknown[]) => mockSave(...args) });
   original(4032, 3024);

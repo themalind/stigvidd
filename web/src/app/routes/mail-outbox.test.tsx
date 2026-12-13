@@ -1,24 +1,19 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OutboxEmailSummaryResponse } from "@/api/generated/model";
+import { defined } from "@/testing/defined";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import MailOutboxPage from "./mail-outbox";
 
@@ -54,11 +49,11 @@ let mail = summary();
 let total = 1;
 
 function lastQuery() {
-  return new URL(api.mock.calls[api.mock.calls.length - 1].url, "http://x").searchParams;
+  return new URL(defined(api.calls.at(-1), "an API call").url, "http://x").searchParams;
 }
 
 const calls = (method: string, path: string) =>
-  api.mock.calls.filter((call) => call.method === method && call.path === path);
+  api.calls.filter((call) => call.method === method && call.path === path);
 
 function Location() {
   const { search } = useLocation();
@@ -76,28 +71,27 @@ function renderPage(url = "/mail-outbox") {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
+  api.reset();
   mail = summary();
   total = 1;
 
-  api.mock.on("GET", OUTBOX, () => {
+  api.on("GET", OUTBOX, () => {
     const status = lastQuery().get("status");
     const items = !status || status === mail.status ? [mail] : [];
     return { items, page: Number(lastQuery().get("page")), hasMore: false, totalCount: total };
   });
-  api.mock.on("GET", COUNTS, () => ({ pending: 1, sending: 0, sent: 4, failed: 2, cancelled: 0, total: 7 }));
-  api.mock.on("GET", MAIL, () => ({ email: mail }));
-  api.mock.on("GET", BODY, () => ({ identifier: "mail-1", bodyHtml: "<p>Hej Ralf</p>", bodyText: "Hej Ralf" }));
-  api.mock.on("POST", RETRY, () => {
+  api.on("GET", COUNTS, () => ({ pending: 1, sending: 0, sent: 4, failed: 2, cancelled: 0, total: 7 }));
+  api.on("GET", MAIL, () => ({ email: mail }));
+  api.on("GET", BODY, () => ({ identifier: "mail-1", bodyHtml: "<p>Hej Ralf</p>", bodyText: "Hej Ralf" }));
+  api.on("POST", RETRY, () => {
     mail = { ...mail, status: "Pending", attempts: 0 };
     return { email: mail };
   });
-  api.mock.on("POST", CANCEL, () => {
+  api.on("POST", CANCEL, () => {
     mail = { ...mail, status: "Cancelled" };
     return { email: mail };
   });
-  api.mock.on("POST", PURGE, (body) => ({
+  api.on("POST", PURGE, (body) => ({
     deleted: 3,
     olderThanDays: (body as { olderThanDays: number }).olderThanDays,
     cutoffUtc: "2026-09-11T00:00:00Z",
@@ -141,7 +135,7 @@ describe("the outbox list", () => {
     renderPage("/mail-outbox?status=Failed");
 
     expect(await screen.findByText("vandrare@example.com")).toBeInTheDocument();
-    expect(calls("GET", OUTBOX)[0].url).toContain("status=Failed");
+    expect(calls("GET", OUTBOX)[0]?.url).toContain("status=Failed");
     expect(screen.getByRole("button", { name: "Failed" })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -159,7 +153,7 @@ describe("the outbox list", () => {
   it("goes back to the first page when the filter changes", async () => {
     const user = userEvent.setup();
     total = 60;
-    api.mock.on("GET", OUTBOX, () => ({ items: [mail], page: 2, hasMore: true, totalCount: total }));
+    api.on("GET", OUTBOX, () => ({ items: [mail], page: 2, hasMore: true, totalCount: total }));
     renderPage("/mail-outbox?page=2");
 
     expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
@@ -170,7 +164,7 @@ describe("the outbox list", () => {
   });
 
   it("shows a failed load with a way to try again", async () => {
-    api.mock.on("GET", OUTBOX, () => {
+    api.on("GET", OUTBOX, () => {
       throw new Error("The outbox is down");
     });
     renderPage();
@@ -187,9 +181,9 @@ describe("one mail", () => {
     await user.click(await screen.findByTestId("retry"));
 
     await waitFor(() => expect(calls("POST", RETRY)).toHaveLength(1));
-    expect(toasts.toast.success).toHaveBeenCalledWith("Mail queued again.");
+    expect(toast.success).toHaveBeenCalledWith("Mail queued again.");
     expect(await within(screen.getByTestId("row-mail-1")).findByText("Pending")).toBeInTheDocument();
-    expect(screen.queryByTestId("retry")).toBeNull();
+    expect(screen.queryByTestId("retry")).not.toBeInTheDocument();
     expect(calls("GET", COUNTS).length).toBeGreaterThan(1);
   });
 
@@ -198,12 +192,12 @@ describe("one mail", () => {
     const user = await openMail();
 
     expect(await screen.findByTestId("cancel")).toBeInTheDocument();
-    expect(screen.queryByTestId("retry")).toBeNull();
+    expect(screen.queryByTestId("retry")).not.toBeInTheDocument();
 
     await user.click(screen.getByTestId("cancel"));
 
     expect(await within(screen.getByTestId("row-mail-1")).findByText("Cancelled")).toBeInTheDocument();
-    expect(toasts.toast.success).toHaveBeenCalledWith("Mail cancelled.");
+    expect(toast.success).toHaveBeenCalledWith("Mail cancelled.");
   });
 
   it("offers neither retry nor cancel while a mail is being sent", async () => {
@@ -211,19 +205,19 @@ describe("one mail", () => {
     await openMail();
 
     expect(await screen.findByText(/being sent right now/i)).toBeInTheDocument();
-    expect(screen.queryByTestId("retry")).toBeNull();
-    expect(screen.queryByTestId("cancel")).toBeNull();
+    expect(screen.queryByTestId("retry")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("cancel")).not.toBeInTheDocument();
   });
 
   it("reports the API's refusal and leaves the mail open", async () => {
-    api.mock.on("POST", RETRY, () => {
+    api.on("POST", RETRY, () => {
       throw new Error("This mail is being sent right now.");
     });
     const user = await openMail();
 
     await user.click(await screen.findByTestId("retry"));
 
-    await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith("This mail is being sent right now."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This mail is being sent right now."));
     expect(screen.getByTestId("retry")).toBeEnabled();
   });
 
@@ -255,14 +249,14 @@ describe("the mail body", () => {
 
     await user.click(await screen.findByTestId("reveal-body"));
 
-    await waitFor(() => expect(screen.queryByTestId("reveal-body")).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("reveal-body")).not.toBeInTheDocument());
     expect(calls("GET", BODY)).toHaveLength(1);
   });
 
   it("is not kept once the mail is closed", async () => {
     const user = await openMail();
     await user.click(await screen.findByTestId("reveal-body"));
-    await waitFor(() => expect(screen.queryByTestId("reveal-body")).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("reveal-body")).not.toBeInTheDocument());
 
     await user.keyboard("{Escape}");
     await user.click(screen.getByTestId("open-mail-1"));
@@ -272,7 +266,7 @@ describe("the mail body", () => {
   });
 
   it("says why when it cannot be read", async () => {
-    api.mock.on("GET", BODY, () => {
+    api.on("GET", BODY, () => {
       throw new Error("The body has been cleared.");
     });
     const user = await openMail();
@@ -287,7 +281,7 @@ describe("the mail body", () => {
     await openMail();
 
     expect(await screen.findByTestId("body-redacted")).toBeInTheDocument();
-    expect(screen.queryByTestId("reveal-body")).toBeNull();
+    expect(screen.queryByTestId("reveal-body")).not.toBeInTheDocument();
   });
 
   it("being cleared rules out a retry", async () => {
@@ -295,7 +289,7 @@ describe("the mail body", () => {
     await openMail();
 
     await screen.findByTestId("body-redacted");
-    expect(screen.queryByTestId("retry")).toBeNull();
+    expect(screen.queryByTestId("retry")).not.toBeInTheDocument();
   });
 });
 
@@ -324,8 +318,8 @@ describe("purging", () => {
     await waitFor(() =>
       expect(calls("POST", PURGE)).toEqual([expect.objectContaining({ body: { olderThanDays: 7, confirm: true } })]),
     );
-    expect(toasts.toast.success).toHaveBeenCalledWith("3 sent mails deleted.");
-    await waitFor(() => expect(screen.queryByTestId("purge-days")).toBeNull());
+    expect(toast.success).toHaveBeenCalledWith("3 sent mails deleted.");
+    await waitFor(() => expect(screen.queryByTestId("purge-days")).not.toBeInTheDocument());
   });
 
   it("says what a purge spares before it happens", async () => {

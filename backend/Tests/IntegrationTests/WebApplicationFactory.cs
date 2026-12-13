@@ -1,9 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core;
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using Infrastructure;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
@@ -159,7 +156,8 @@ public class StigViddWebApplicationFactory<TProgram>
                  d.ImplementationType == typeof(MediaReprocessDispatcher) ||
                  d.ImplementationType == typeof(MediaReprocessRetentionService) ||
                  d.ImplementationType == typeof(DomainEventDispatcher) ||
-                 d.ImplementationType == typeof(DomainEventRetentionService)))
+                 d.ImplementationType == typeof(DomainEventRetentionService) ||
+                 d.ImplementationType == typeof(PushReceiptCheckService)))
                 .ToList();
 
             foreach (var startupService in startupServices)

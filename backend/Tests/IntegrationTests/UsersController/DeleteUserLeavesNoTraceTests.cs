@@ -22,6 +22,7 @@ public class DeleteUserLeavesNoTraceTests : IClassFixture<StigViddWebApplication
     private const string Subject = "firebase-uid-12346";
     private const string Email = "vandrar@example.local";
     private const string NickName = "VandrarVennen";
+    private const string VandrarTicketId = "ticket-vandrar";
 
     private readonly StigViddWebApplicationFactory<Program> _factory;
 
@@ -65,6 +66,8 @@ public class DeleteUserLeavesNoTraceTests : IClassFixture<StigViddWebApplication
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         string.Join(", ", (await TracesAsync()).Select(t => $"{t.Table}.{t.Column}").Distinct()).Should().BeEmpty();
+        using var db = Db();
+        (await db.PendingPushReceipts.CountAsync(r => r.TicketId == VandrarTicketId, TestContext.Current.CancellationToken)).Should().Be(0);
     }
 
     [Fact]
@@ -148,7 +151,9 @@ public class DeleteUserLeavesNoTraceTests : IClassFixture<StigViddWebApplication
             NextAttemptAt = now,
             SentAt = now,
         });
-        db.UserPushTokens.Add(new UserPushToken { UserId = VandrarVennenId, ExpoToken = "ExponentPushToken[vandrar]", Platform = "ios" });
+        var pushToken = new UserPushToken { UserId = VandrarVennenId, ExpoToken = "ExponentPushToken[vandrar]", Platform = "ios" };
+        db.UserPushTokens.Add(pushToken);
+        db.PendingPushReceipts.Add(new PendingPushReceipt { UserPushToken = pushToken, TicketId = VandrarTicketId, SentAt = now });
         db.UserActionLogs.Add(new UserActionLog { UserId = VandrarVennenId, Action = UserAction.EventCreated });
         db.EmailVerificationTokens.Add(new EmailVerificationToken
         {

@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,17 +10,9 @@ import type { MailTemplateResponse } from "@/api/generated/model";
 import { ApiError } from "@/api/mutator";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import MailTemplatePage from "./mail-template";
 
@@ -32,7 +26,7 @@ function renderPage() {
   });
 }
 
-const savedBodies = () => api.mock.calls.filter((call) => call.method === "PUT").map((call) => call.body);
+const savedBodies = () => api.calls.filter((call) => call.method === "PUT").map((call) => call.body);
 
 // The seeded verify-email row, which is the one with a production caller.
 function template(overrides: Partial<MailTemplateResponse> = {}): MailTemplateResponse {
@@ -78,15 +72,16 @@ const saveButton = () => screen.getByRole("button", { name: /Save changes|Saving
 // the source view instead, which is a plain textarea and is the escape hatch a real operator
 // has for exactly the same reason.
 async function typeIntoSource(html: string) {
-  await userEvent.click(screen.getByRole("tab", { name: "HTML source" }));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "HTML source" }));
   const source = screen.getByLabelText("HTML source code");
-  await userEvent.clear(source);
+  await user.clear(source);
   // PASTE, not type: userEvent reads "{{" as its escape for a literal brace, so typing a
   // placeholder produces something that is not a placeholder at all -- and every assertion
   // about unknown tokens then passes or fails for the wrong reason.
   // docs/notes/userevent-type-eats-double-braces.md
-  await userEvent.click(source);
-  await userEvent.paste(html);
+  await user.click(source);
+  await user.paste(html);
   return source;
 }
 
@@ -97,10 +92,10 @@ function messageStartingWith(prefix: string) {
 }
 
 beforeEach(() => {
-  api.mock.reset();
-  api.mock.on("GET", TEMPLATE, () => template());
-  api.mock.on("PUT", TEMPLATE, (request) => ({ ...template(), ...(request as object) }));
-  api.mock.on("POST", PREVIEW, () => ({
+  api.reset();
+  api.on("GET", TEMPLATE, () => template());
+  api.on("PUT", TEMPLATE, (request) => ({ ...template(), ...(request as object) }));
+  api.on("POST", PREVIEW, () => ({
     subject: "Bekräfta din e-postadress",
     bodyHtml: "<p>Hej Ralf</p>",
     bodyText: "Hej Ralf",
@@ -135,6 +130,7 @@ describe("the guard against rewriting a template nobody edited", () => {
   });
 
   it("is still unsaveable after merely looking at the HTML source and coming back", async () => {
+    const user = userEvent.setup();
     // Reseeding the visual editor on the way back is a load, not an edit. If that seeding
     // announced itself as a change, an operator who only wanted to READ the markup would
     // leave the template dirty, and the next click of Save would write a body they never
@@ -142,42 +138,45 @@ describe("the guard against rewriting a template nobody edited", () => {
     renderPage();
     await screen.findByDisplayValue("Bekräfta din e-postadress");
 
-    await userEvent.click(screen.getByRole("tab", { name: "HTML source" }));
-    await userEvent.click(screen.getByRole("tab", { name: "Visual" }));
+    await user.click(screen.getByRole("tab", { name: "HTML source" }));
+    await user.click(screen.getByRole("tab", { name: "Visual" }));
 
     expect(saveButton()).toBeDisabled();
   });
 
   it("keeps an edit made in the source view when switching to the visual one", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByDisplayValue("Bekräfta din e-postadress");
 
     await typeIntoSource("<p>Hej {{NickName}}, nytt innehåll</p>");
-    await userEvent.click(screen.getByRole("tab", { name: "Visual" }));
+    await user.click(screen.getByRole("tab", { name: "Visual" }));
 
     // The visual editor really has to be reseeded from the edit, not merely left showing what
     // it was constructed with -- otherwise a switch back to source would silently restore the
     // old body over the operator's work.
     await waitFor(() => expect(document.querySelector(".ProseMirror")?.textContent).toContain("nytt innehåll"));
 
-    await userEvent.click(screen.getByRole("tab", { name: "HTML source" }));
+    await user.click(screen.getByRole("tab", { name: "HTML source" }));
 
-    expect((screen.getByLabelText("HTML source code") as HTMLTextAreaElement).value).toContain("nytt innehåll");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("HTML source code").value).toContain("nytt innehåll");
   });
 
   it("becomes saveable once the operator changes something", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.type(await screen.findByLabelText("Subject"), "!");
+    await user.type(await screen.findByLabelText("Subject"), "!");
 
     await waitFor(() => expect(saveButton()).toBeEnabled());
   });
 
   it("sends exactly what is on screen", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.type(await screen.findByLabelText("Subject"), "!");
-    await userEvent.click(saveButton());
+    await user.type(await screen.findByLabelText("Subject"), "!");
+    await user.click(saveButton());
 
     await waitFor(() => expect(savedBodies()).toHaveLength(1));
 
@@ -192,25 +191,27 @@ describe("the guard against rewriting a template nobody edited", () => {
 
 describe("inserting a placeholder from the palette", () => {
   it("puts it where the caret is in the subject, replacing a selection", async () => {
+    const user = userEvent.setup();
     renderPage();
-    const subject = (await screen.findByLabelText("Subject")) as HTMLInputElement;
+    const subject = await screen.findByLabelText<HTMLInputElement>("Subject");
 
-    await userEvent.click(subject);
+    await user.click(subject);
     subject.setSelectionRange(0, 8);
-    await userEvent.click(screen.getByRole("button", { name: "Insert Nickname" }));
+    await user.click(screen.getByRole("button", { name: "Insert Nickname" }));
 
     expect(subject).toHaveValue("{{NickName}} din e-postadress");
     await waitFor(() => expect(saveButton()).toBeEnabled());
   });
 
   it("puts it in the plain-text body when that was the last field in focus", async () => {
+    const user = userEvent.setup();
     renderPage();
-    await userEvent.click(await screen.findByRole("tab", { name: "Plain text" }));
-    const plain = screen.getByLabelText("Plain-text version") as HTMLTextAreaElement;
+    await user.click(await screen.findByRole("tab", { name: "Plain text" }));
+    const plain = screen.getByLabelText<HTMLTextAreaElement>("Plain-text version");
 
-    await userEvent.click(plain);
+    await user.click(plain);
     plain.setSelectionRange(0, 0);
-    await userEvent.click(screen.getByRole("button", { name: "Insert Verification code" }));
+    await user.click(screen.getByRole("button", { name: "Insert Verification code" }));
 
     expect(plain.value.startsWith("{{VerificationCode}}Hej")).toBe(true);
     expect(screen.getByLabelText("Subject")).toHaveValue("Bekräfta din e-postadress");
@@ -219,10 +220,11 @@ describe("inserting a placeholder from the palette", () => {
 
 describe("the notes field", () => {
   it("sends an emptied note as no note at all", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.clear(await screen.findByLabelText("Notes for whoever edits this next"));
-    await userEvent.click(saveButton());
+    await user.clear(await screen.findByLabelText("Notes for whoever edits this next"));
+    await user.click(saveButton());
 
     await waitFor(() => expect(savedBodies()).toHaveLength(1));
     expect(savedBodies()[0]).toMatchObject({ description: null });
@@ -231,12 +233,13 @@ describe("the notes field", () => {
 
 describe("after a save", () => {
   it("is clean again and says the next mail uses it", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.type(await screen.findByLabelText("Subject"), "!");
-    await userEvent.click(saveButton());
+    await user.type(await screen.findByLabelText("Subject"), "!");
+    await user.click(saveButton());
 
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Template saved. The next mail sent will use it."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Template saved. The next mail sent will use it."));
     expect(saveButton()).toBeDisabled();
     expect(screen.getByDisplayValue("Bekräfta din e-postadress!")).toBeInTheDocument();
   });
@@ -256,7 +259,7 @@ describe("placeholder guard rails", () => {
     // The palette says it too, so this is the page's own save-gate message specifically.
     const blockedMessage = await screen.findByText(messageStartingWith("Saving is blocked:"));
 
-    expect(blockedMessage.textContent).toContain("{{NickNmae}}");
+    expect(blockedMessage).toHaveTextContent("{{NickNmae}}");
     expect(saveButton()).toBeDisabled();
   });
 
@@ -271,6 +274,7 @@ describe("placeholder guard rails", () => {
   });
 
   it("allows a dropped placeholder but warns what the mail will no longer contain", async () => {
+    const user = userEvent.setup();
     // This renders perfectly well — the renderer ignores a model key the copy does not use.
     // It just mails somebody a verification with no way to verify, which is the operator's
     // call to make and not the page's to refuse.
@@ -281,11 +285,11 @@ describe("placeholder guard rails", () => {
     // removing it from the HTML alone is correctly NOT a missing placeholder.
     await typeIntoSource("<p>Hej {{NickName}} {{VerificationCode}}</p>");
 
-    await userEvent.click(screen.getByRole("tab", { name: "Plain text" }));
+    await user.click(screen.getByRole("tab", { name: "Plain text" }));
     const textBody = screen.getByLabelText("Plain-text version");
-    await userEvent.clear(textBody);
-    await userEvent.click(textBody);
-    await userEvent.paste("Hej {{NickName}} {{VerificationCode}}");
+    await user.clear(textBody);
+    await user.click(textBody);
+    await user.paste("Hej {{NickName}} {{VerificationCode}}");
 
     const warning = await screen.findByText(
       (_, element) =>
@@ -293,56 +297,59 @@ describe("placeholder guard rails", () => {
         (element.textContent ?? "").includes("This mail will not contain"),
     );
 
-    expect(warning.textContent).toContain("{{VerificationUrl}}");
+    expect(warning).toHaveTextContent("{{VerificationUrl}}");
     expect(saveButton()).toBeEnabled();
   });
 });
 
 describe("the preview", () => {
   it("renders the draft through the API rather than guessing locally", async () => {
+    const user = userEvent.setup();
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: /Preview/ }));
+    await user.click(await screen.findByRole("button", { name: /Preview/ }));
 
-    await waitFor(() => expect(api.mock.calls.some((call) => call.path === PREVIEW)).toBe(true));
+    await waitFor(() => expect(api.calls.some((call) => call.path === PREVIEW)).toBe(true));
 
     expect(await screen.findByTitle("Mail preview")).toBeInTheDocument();
   });
 
   it("surfaces the server's refusal instead of showing a stale preview", async () => {
-    api.mock.on("POST", PREVIEW, () => {
+    const user = userEvent.setup();
+    api.on("POST", PREVIEW, () => {
       throw new ApiError("The mail template uses the placeholder '{{Nope}}' but the model has no value for it.", 400);
     });
 
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: /Preview/ }));
+    await user.click(await screen.findByRole("button", { name: /Preview/ }));
 
-    await waitFor(() => expect(toasts.error).toHaveBeenCalled());
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(screen.queryByTitle("Mail preview")).not.toBeInTheDocument();
   });
 });
 
 describe("the plain-text body", () => {
   it("is only rewritten from the HTML when the operator asks", async () => {
+    const user = userEvent.setup();
     // BodyText is required and may well have been hand-tuned. Regenerating it on save would
     // throw that away without anybody choosing to.
     renderPage();
 
-    await userEvent.click(await screen.findByRole("tab", { name: "Plain text" }));
+    await user.click(await screen.findByRole("tab", { name: "Plain text" }));
 
-    const before = (screen.getByLabelText("Plain-text version") as HTMLTextAreaElement).value;
+    const before = screen.getByLabelText<HTMLTextAreaElement>("Plain-text version").value;
     expect(before).toContain("{{VerificationUrl}}");
 
-    await userEvent.click(screen.getByRole("button", { name: /Generate from HTML/ }));
+    await user.click(screen.getByRole("button", { name: /Generate from HTML/ }));
 
-    expect((screen.getByLabelText("Plain-text version") as HTMLTextAreaElement).value).not.toBe(before);
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Plain-text version").value).not.toBe(before);
   });
 });
 
 describe("a template no code sends", () => {
   it("says so, and does not condemn the placeholders it happens to use", async () => {
-    api.mock.on("GET", TEMPLATE, () =>
+    api.on("GET", TEMPLATE, () =>
       template({ key: "orphan", purpose: null, isKnown: false, tokens: [], missingTokens: [] }),
     );
 
@@ -357,7 +364,7 @@ describe("when the template cannot be loaded", () => {
   it("offers no editor at all rather than a blank form over live copy", async () => {
     // The trail editor once shipped a live Save button over a blank form after a failed
     // load; one click overwrote the record. Not repeating that here.
-    api.mock.on("GET", TEMPLATE, () => {
+    api.on("GET", TEMPLATE, () => {
       throw new ApiError("Not found", 404);
     });
 

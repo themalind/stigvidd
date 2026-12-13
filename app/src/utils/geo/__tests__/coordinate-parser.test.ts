@@ -12,10 +12,6 @@ describe("CoordinateParser", () => {
     jest.spyOn(console, "warn").mockImplementation(() => {});
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it("parses a valid array of coordinates into GeoJSON positions ([lng, lat])", () => {
     const data = JSON.stringify([
       { latitude: 57.7, longitude: 12.0 },

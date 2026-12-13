@@ -19,6 +19,8 @@ export interface GroupOption<T> {
 }
 
 type Props<T> = {
+  // The group's heading, read out after each option, since two groups may offer the same word ("All").
+  title: string;
   options: GroupOption<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -26,7 +28,7 @@ type Props<T> = {
   layout?: "fill" | "wrap";
 };
 
-export default function OptionGroup<T>({ options, value, onChange, layout = "fill" }: Props<T>) {
+export default function OptionGroup<T>({ title, options, value, onChange, layout = "fill" }: Props<T>) {
   const theme = useTheme();
 
   return (
@@ -39,6 +41,7 @@ export default function OptionGroup<T>({ options, value, onChange, layout = "fil
             key={option.testID}
             testID={option.testID}
             accessibilityRole="button"
+            accessibilityLabel={option.label === title ? title : `${option.label}, ${title}`}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
             style={[

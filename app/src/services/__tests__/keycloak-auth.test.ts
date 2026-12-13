@@ -17,6 +17,7 @@ jest.mock("../logger", () => ({
   logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
+import { mockFetch, sentRequest } from "@/test/fetch";
 import "@/test/keycloak-env";
 import * as SecureStore from "expo-secure-store";
 import { jwtDecode } from "jwt-decode";
@@ -48,12 +49,12 @@ const STORAGE_KEYS = {
   accessExpiresAt: "kc_access_expires_at",
 };
 
-const mockSetItem = SecureStore.setItemAsync as jest.Mock;
-const mockGetItem = SecureStore.getItemAsync as jest.Mock;
-const mockDeleteItem = SecureStore.deleteItemAsync as jest.Mock;
-const mockJwtDecode = jwtDecode as jest.Mock;
-const mockWarn = logger.warn as jest.Mock;
-const mockInfo = logger.info as jest.Mock;
+const mockSetItem = jest.mocked(SecureStore.setItemAsync);
+const mockGetItem = jest.mocked(SecureStore.getItemAsync);
+const mockDeleteItem = jest.mocked(SecureStore.deleteItemAsync);
+const mockJwtDecode = jest.mocked(jwtDecode);
+const mockWarn = jest.mocked(logger.warn);
+const mockInfo = jest.mocked(logger.info);
 
 const tokenResponse = {
   access_token: "access-1",
@@ -63,18 +64,6 @@ const tokenResponse = {
   token_type: "Bearer",
   id_token: "id-1",
 };
-
-function mockFetch(status: number, body: unknown = {}) {
-  // clone() is real here because the rejected-grant path reads the body to tell a disabled
-  // account apart from a wrong password, and does so without consuming the response.
-  const response = {
-    ok: status >= 200 && status < 300,
-    status,
-    json: jest.fn().mockResolvedValue(body),
-    clone: () => response,
-  };
-  global.fetch = jest.fn().mockResolvedValue(response as unknown as Response);
-}
 
 /** Load known tokens into the module's in-memory cache via loadTokens(). */
 function seedTokens(accessExpiresAtMs: number) {
@@ -98,16 +87,12 @@ const NOW_S = Math.floor(NOW_MS / 1000);
 
 beforeEach(async () => {
   await clearTokens(); // reset the module's in-memory token state between tests
-  jest.clearAllMocks();
+  jest.clearAllMocks(); // keep-comment: clearTokens just called the mocks
+
   mockGetItem.mockResolvedValue(null);
   mockJwtDecode.mockReturnValue({ sub: "user-1", email: "alice@example.com", preferred_username: "alice" });
   setSessionExpiredHandler(null);
   resetUnauthorizedCooldown();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks(); // restore any Date.now spies
 });
 
 describe("decodeUser", () => {
@@ -132,7 +117,7 @@ describe("passwordGrant", () => {
     mockFetch(200, tokenResponse);
     await passwordGrant("alice@example.com", "password123");
 
-    const [url, options] = (fetch as jest.Mock).mock.calls[0];
+    const { url, init: options } = sentRequest();
     expect(url).toBe(TOKEN_ENDPOINT);
     expect(options.method).toBe("POST");
     const body = options.body as string;
@@ -146,7 +131,7 @@ describe("passwordGrant", () => {
     mockFetch(200, tokenResponse);
     await passwordGrant("alice@example.com", "password123");
 
-    const body = (fetch as jest.Mock).mock.calls[0][1].body as string;
+    const body = sentRequest().body as string;
     expect(body).toContain("offline_access");
   });
 
@@ -203,11 +188,7 @@ describe("passwordGrant", () => {
   });
 
   it("falls back to InvalidCredentialsError when the body cannot be read", async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 400,
-      clone: () => ({ json: jest.fn().mockRejectedValue(new Error("not json")) }),
-    } as unknown as Response);
+    mockFetch(400, "not json");
 
     await expect(passwordGrant("alice@example.com", "wrong")).rejects.not.toBeInstanceOf(AccountNotVerifiedError);
   });
@@ -223,7 +204,7 @@ describe("passwordGrant failure logging", () => {
   const PASSWORD = "Hemligt-Lösen-42";
 
   function everythingLogged(): string {
-    return JSON.stringify(Object.values(logger).map((method) => (method as jest.Mock).mock.calls));
+    return JSON.stringify(Object.values(logger).map((method) => jest.mocked(method).mock.calls));
   }
 
   it.each([
@@ -236,9 +217,19 @@ describe("passwordGrant failure logging", () => {
     [
       "an unreachable Keycloak",
       () => {
-        global.fetch = jest.fn().mockRejectedValue(new TypeError("Network request failed"));
+        jest.spyOn(global, "fetch").mockRejectedValue(new TypeError("Network request failed"));
       },
       { outcome: "network", errorMessage: "Network request failed" },
+    ],
+    [
+      "an unreachable Keycloak through expo/fetch",
+      () => {
+        jest
+          .spyOn(global, "fetch")
+          .mockImplementation()
+          .mockRejectedValue(new Error("fetch failed: The Internet connection appears to be offline."));
+      },
+      { outcome: "network", errorMessage: "fetch failed: The Internet connection appears to be offline." },
     ],
     [
       "a Keycloak outage",
@@ -269,11 +260,12 @@ describe("passwordGrant failure logging", () => {
 
   it("logs a grant that never answers as a timeout", async () => {
     jest.useFakeTimers();
-    global.fetch = jest.fn().mockReturnValue(new Promise(() => {}));
+    jest.spyOn(global, "fetch").mockReturnValue(new Promise(() => {}));
 
-    const settled = expect(passwordGrant(EMAIL, PASSWORD)).rejects.toThrow("Keycloak request timed out");
-    await jest.advanceTimersByTimeAsync(TOKEN_REQUEST_TIMEOUT_MS);
-    await settled;
+    await Promise.all([
+      expect(passwordGrant(EMAIL, PASSWORD)).rejects.toThrow("Keycloak request timed out"),
+      jest.advanceTimersByTimeAsync(TOKEN_REQUEST_TIMEOUT_MS),
+    ]);
 
     expect(mockWarn).toHaveBeenCalledWith("Login failed", { outcome: "timeout" });
   });
@@ -281,7 +273,7 @@ describe("passwordGrant failure logging", () => {
   // The login screen branches on the error class, so logging must hand it back untouched.
   it("rethrows the very error it logged", async () => {
     const failure = new TypeError("Network request failed");
-    global.fetch = jest.fn().mockRejectedValue(failure);
+    jest.spyOn(global, "fetch").mockRejectedValue(failure);
 
     await expect(passwordGrant(EMAIL, PASSWORD)).rejects.toBe(failure);
   });
@@ -344,7 +336,7 @@ describe("refreshGrant", () => {
   it("preserves tokens and does not end the session on a network error", async () => {
     const handler = jest.fn();
     setSessionExpiredHandler(handler);
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
     const user = await refreshGrant("refresh-1");
     expect(user).toBeNull();
     expect(handler).not.toHaveBeenCalled();
@@ -352,7 +344,7 @@ describe("refreshGrant", () => {
   });
 
   it("logs a transient failure as unavailable, with the cause but no token", async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
     await refreshGrant("refresh-secret");
     expect(mockWarn).toHaveBeenCalledWith("Token refresh failed", {
       outcome: "unavailable",
@@ -388,18 +380,18 @@ describe("refreshGrant", () => {
   });
 
   it("logs a repeated identical failure once", async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
     await refreshGrant("refresh-1");
     await refreshGrant("refresh-1");
     expect(mockWarn).toHaveBeenCalledTimes(1);
   });
 
   it("logs the same failure again once a refresh has succeeded in between", async () => {
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
     await refreshGrant("refresh-1");
     mockFetch(200, tokenResponse);
     await refreshGrant("refresh-1");
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
     await refreshGrant("refresh-1");
     expect(mockWarn).toHaveBeenCalledTimes(2);
   });
@@ -420,14 +412,14 @@ describe("logoutKeycloak", () => {
     mockFetch(204);
     await logoutKeycloak();
 
-    const [url, options] = (fetch as jest.Mock).mock.calls[0];
+    const { url, init: options } = sentRequest();
     expect(url).toBe(LOGOUT_ENDPOINT);
     expect(options.body as string).toContain("refresh_token=refresh-1");
     expect(mockDeleteItem).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
   });
 
   it("skips the network revocation but still clears tokens when there is no refresh token", async () => {
-    global.fetch = jest.fn();
+    jest.spyOn(global, "fetch").mockImplementation();
     await logoutKeycloak();
     expect(fetch).not.toHaveBeenCalled();
     expect(mockDeleteItem).toHaveBeenCalledWith(STORAGE_KEYS.accessToken);
@@ -435,7 +427,7 @@ describe("logoutKeycloak", () => {
 
   it("reports a revoke that could not be sent, without the refresh token", async () => {
     await seedTokens((NOW_S + 300) * 1000);
-    global.fetch = jest.fn().mockRejectedValue(new TypeError("Network request failed"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new TypeError("Network request failed"));
     await logoutKeycloak();
     expect(mockInfo).toHaveBeenCalledWith("Logout revoke failed", {
       errorMessage: "TypeError: Network request failed",
@@ -459,7 +451,7 @@ describe("logoutKeycloak", () => {
 
   it("clears tokens even when the revocation request throws", async () => {
     await seedTokens((NOW_S + 300) * 1000);
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
     await expect(logoutKeycloak()).resolves.toBeUndefined();
     expect(mockDeleteItem).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
   });
@@ -467,15 +459,15 @@ describe("logoutKeycloak", () => {
 
 describe("getValidAccessToken", () => {
   it("returns null when there are no tokens", async () => {
-    expect(await getValidAccessToken()).toBeNull();
+    await expect(getValidAccessToken()).resolves.toBeNull();
   });
 
   it("returns the cached access token while it is still valid", async () => {
     jest.spyOn(Date, "now").mockReturnValue(NOW_MS);
     await seedTokens((NOW_S + 300) * 1000); // expires well beyond the skew window
-    global.fetch = jest.fn();
+    jest.spyOn(global, "fetch").mockImplementation();
 
-    expect(await getValidAccessToken()).toBe("access-1");
+    await expect(getValidAccessToken()).resolves.toBe("access-1");
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -484,7 +476,7 @@ describe("getValidAccessToken", () => {
     await seedTokens((NOW_S - 10) * 1000); // already expired
     mockFetch(200, { ...tokenResponse, access_token: "access-2" });
 
-    expect(await getValidAccessToken()).toBe("access-2");
+    await expect(getValidAccessToken()).resolves.toBe("access-2");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -502,7 +494,7 @@ describe("getValidAccessToken", () => {
   it("never hands out the expired token when the refresh fails transiently", async () => {
     jest.spyOn(Date, "now").mockReturnValue(NOW_MS);
     await seedTokens((NOW_S - 10) * 1000); // already expired
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
 
     await expect(getValidAccessToken()).rejects.toBeInstanceOf(SessionUnavailableError);
     expect(mockDeleteItem).not.toHaveBeenCalled();
@@ -513,21 +505,21 @@ describe("getValidAccessToken", () => {
     await seedTokens((NOW_S - 10) * 1000); // already expired
     mockFetch(400);
 
-    expect(await getValidAccessToken()).toBeNull();
+    await expect(getValidAccessToken()).resolves.toBeNull();
   });
 
   it("gives up on a refresh that never answers, and the next call tries again", async () => {
     jest.useFakeTimers({ now: NOW_MS });
     await seedTokens((NOW_S - 10) * 1000); // already expired
-    global.fetch = jest.fn().mockReturnValue(new Promise(() => {}));
+    jest.spyOn(global, "fetch").mockReturnValue(new Promise(() => {}));
 
-    const first = getValidAccessToken();
-    const settled = expect(first).rejects.toBeInstanceOf(SessionUnavailableError);
-    await jest.advanceTimersByTimeAsync(TOKEN_REQUEST_TIMEOUT_MS);
-    await settled;
+    await Promise.all([
+      expect(getValidAccessToken()).rejects.toBeInstanceOf(SessionUnavailableError),
+      jest.advanceTimersByTimeAsync(TOKEN_REQUEST_TIMEOUT_MS),
+    ]);
 
     mockFetch(200, { ...tokenResponse, access_token: "access-2" });
-    expect(await getValidAccessToken()).toBe("access-2");
+    await expect(getValidAccessToken()).resolves.toBe("access-2");
   });
 });
 
@@ -537,8 +529,8 @@ describe("handleUnauthorized", () => {
     await seedTokens((NOW_S + 300) * 1000);
     mockFetch(200, { ...tokenResponse, access_token: "access-2" });
 
-    expect(await handleUnauthorized()).toBe("refreshed");
-    expect(await getValidAccessToken()).toBe("access-2");
+    await expect(handleUnauthorized()).resolves.toBe("refreshed");
+    await expect(getValidAccessToken()).resolves.toBe("access-2");
   });
 
   it("ends the session when Keycloak rejects the refresh token", async () => {
@@ -548,7 +540,7 @@ describe("handleUnauthorized", () => {
     await seedTokens((NOW_S + 300) * 1000);
     mockFetch(400);
 
-    expect(await handleUnauthorized()).toBe("expired");
+    await expect(handleUnauthorized()).resolves.toBe("expired");
     expect(handler).toHaveBeenCalledTimes(1);
     expect(mockDeleteItem).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
   });
@@ -558,9 +550,9 @@ describe("handleUnauthorized", () => {
     setSessionExpiredHandler(handler);
     jest.spyOn(Date, "now").mockReturnValue(NOW_MS);
     await seedTokens((NOW_S + 300) * 1000);
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
 
-    expect(await handleUnauthorized()).toBe("unavailable");
+    await expect(handleUnauthorized()).resolves.toBe("unavailable");
     expect(handler).not.toHaveBeenCalled();
     expect(mockDeleteItem).not.toHaveBeenCalled();
   });
@@ -572,7 +564,7 @@ describe("handleUnauthorized", () => {
     await handleUnauthorized();
 
     now.mockReturnValue(NOW_MS + 1000);
-    expect(await handleUnauthorized()).toBe("rejected");
+    await expect(handleUnauthorized()).resolves.toBe("rejected");
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -600,7 +592,7 @@ describe("handleUnauthorized", () => {
     await handleUnauthorized();
 
     now.mockReturnValue(NOW_MS + 31_000);
-    expect(await handleUnauthorized()).toBe("refreshed");
+    await expect(handleUnauthorized()).resolves.toBe("refreshed");
     now.mockReturnValue(NOW_MS + 32_000);
     await handleUnauthorized();
 
@@ -608,8 +600,8 @@ describe("handleUnauthorized", () => {
   });
 
   it("reports expired without a network call when there is no refresh token", async () => {
-    global.fetch = jest.fn();
-    expect(await handleUnauthorized()).toBe("expired");
+    jest.spyOn(global, "fetch").mockImplementation();
+    await expect(handleUnauthorized()).resolves.toBe("expired");
     expect(fetch).not.toHaveBeenCalled();
   });
 });
@@ -617,15 +609,15 @@ describe("handleUnauthorized", () => {
 describe("restoreSession", () => {
   it("returns null when there are no stored tokens", async () => {
     mockGetItem.mockResolvedValue(null);
-    global.fetch = jest.fn();
-    expect(await restoreSession()).toBeNull();
+    jest.spyOn(global, "fetch").mockImplementation();
+    await expect(restoreSession()).resolves.toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("returns the user from a still-valid stored access token without refreshing", async () => {
     jest.spyOn(Date, "now").mockReturnValue(NOW_MS);
     await seedTokens((NOW_S + 300) * 1000); // valid well beyond the skew window
-    global.fetch = jest.fn();
+    jest.spyOn(global, "fetch").mockImplementation();
 
     const user = await restoreSession();
     expect(user).toEqual({ id: "user-1", email: "alice@example.com", username: "alice" });
@@ -645,7 +637,7 @@ describe("restoreSession", () => {
   it("stays signed in offline, keeping the tokens, when the refresh cannot reach Keycloak", async () => {
     jest.spyOn(Date, "now").mockReturnValue(NOW_MS);
     await seedTokens((NOW_S - 10) * 1000); // expired
-    global.fetch = jest.fn().mockRejectedValue(new Error("network down"));
+    jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
 
     const user = await restoreSession();
     expect(user).toEqual({ id: "user-1", email: "alice@example.com", username: "alice" });
@@ -657,7 +649,7 @@ describe("restoreSession", () => {
     await seedTokens((NOW_S - 10) * 1000); // expired
     mockFetch(400);
 
-    expect(await restoreSession()).toBeNull();
+    await expect(restoreSession()).resolves.toBeNull();
   });
 });
 
@@ -677,7 +669,7 @@ describe("loadTokens / clearTokens", () => {
   it("discards tokens issued by another realm and restores no session", async () => {
     jest.spyOn(Date, "now").mockReturnValue(NOW_MS);
     mockJwtDecode.mockReturnValue({ sub: "user-1", iss: "https://kc.test/auth/realms/stigvidd-staging" });
-    global.fetch = jest.fn();
+    jest.spyOn(global, "fetch").mockImplementation();
 
     const { refreshToken } = await seedTokens((NOW_S + 300) * 1000);
     expect(refreshToken).toBeNull();
@@ -688,7 +680,7 @@ describe("loadTokens / clearTokens", () => {
       issuer: "https://kc.test/auth/realms/stigvidd-staging",
     });
 
-    expect(await restoreSession()).toBeNull();
+    await expect(restoreSession()).resolves.toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 

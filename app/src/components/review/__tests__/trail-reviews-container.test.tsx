@@ -5,21 +5,36 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
+import { review as baseReview } from "@/test/fixtures/review";
+import { trail as baseTrail } from "@/test/fixtures/trail";
+import { getOwnReview, getReviewsByTrailIdentifier } from "@/api/reviews";
 import TrailReviewsContainer from "@/components/review/trail-reviews-container";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { PagedReviewResponse, Review, Trail } from "@/data/types";
+import { PagedReviewResponse, Review } from "@/data/types";
 import { queryByType } from "@/test/composites";
-import { flushUntil, pressWhileHeld, settle } from "@/test/flush";
+import { drainTimers, pressWhileHeld, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { ComponentRef, createRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-const mockGetReviews = jest.fn();
+const user = userEvent.setup();
+
+const mockGetReviews = jest.mocked(getReviewsByTrailIdentifier);
 const mockNavigate = jest.fn();
 
-jest.mock("@/api/reviews", () => ({
-  getReviewsByTrailIdentifier: (...args: unknown[]) => mockGetReviews(...args),
+const mockGetOwnReview = jest.mocked(getOwnReview);
+const mockModalProps = jest.fn();
+
+jest.mock("@/api/reviews");
+
+let mockCanWrite = true;
+jest.mock("@/hooks/auth/useCanWrite", () => ({
+  useCanWrite: () =>
+    mockIsAuthenticated
+      ? { canWrite: mockCanWrite, reason: mockCanWrite ? null : "banned" }
+      : { canWrite: false, reason: "unauthenticated" },
 }));
 
 let mockHasReviewed: boolean | undefined = false;
@@ -36,18 +51,28 @@ jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
 }));
 
-// The list itself has its own suite; what this container decides is which reviews reach it.
+// The list has its own suite; this container decides which reviews reach it and whether they can be edited. keep-comment: why the list is mocked
 jest.mock("@/components/review/review-section", () => {
-  const { Text } = jest.requireActual("react-native");
+  const { Pressable, Text, View } = jest.requireActual("react-native");
   const ReactActual = jest.requireActual("react");
   return {
     __esModule: true,
-    default: ({ reviews }: { reviews: { identifier: string }[] }) =>
-      ReactActual.createElement(Text, { testID: "review-section" }, reviews.map((r) => r.identifier).join(",")),
+    default: ({ reviews, onEditOwn }: { reviews: { identifier: string }[]; onEditOwn?: () => void }) =>
+      ReactActual.createElement(
+        View,
+        null,
+        ReactActual.createElement(Text, { testID: "review-section" }, reviews.map((r) => r.identifier).join(",")),
+        onEditOwn &&
+          ReactActual.createElement(
+            Pressable,
+            { testID: "edit-first-review", onPress: onEditOwn },
+            ReactActual.createElement(Text, null, "edit"),
+          ),
+      ),
   };
 });
 
-// The modal is a Portal over a form with its own suite; only the props it opens with matter.
+// The modal is a Portal over a form with its own suite; only the props it opens with matter. keep-comment: why the modal is mocked
 jest.mock("@/components/review/add/add-review-modal", () => {
   const { Text } = jest.requireActual("react-native");
   const ReactActual = jest.requireActual("react");
@@ -58,17 +83,21 @@ jest.mock("@/components/review/add/add-review-modal", () => {
       trailIdentifier,
       trailName,
       trailLength,
+      review,
+      onDismiss,
     }: {
       visible: boolean;
       trailIdentifier: string;
       trailName: string;
       trailLength: number;
+      review?: { identifier: string };
+      onDismiss: () => void;
     }) =>
-      visible
+      (mockModalProps({ visible, review }) ?? visible)
         ? ReactActual.createElement(
             Text,
-            { testID: "add-review-modal" },
-            `${trailIdentifier}|${trailName}|${trailLength}`,
+            { testID: review ? "edit-review-modal" : "add-review-modal", onPress: onDismiss },
+            `${trailIdentifier}|${trailName}|${trailLength}${review ? `|${review.identifier}` : ""}`,
           )
         : null,
   };
@@ -76,19 +105,19 @@ jest.mock("@/components/review/add/add-review-modal", () => {
 
 const TRAIL_ID = "8d2b0f4c-2a11-4a0e-9e6f-7c3b5d1a2f90";
 
-function trail(): Trail {
-  return { identifier: TRAIL_ID, name: "Kvarnstigen", trailLength: 4.2 } as Trail;
+function trail() {
+  return baseTrail({ identifier: TRAIL_ID, name: "Kvarnstigen", trailLength: 4.2 });
 }
 
-function review(identifier: string): Review {
-  return {
+function review(identifier: string) {
+  return baseReview({
     identifier,
     rating: 4,
     userName: "Alva",
     createdAt: "2026-05-01T10:00:00Z",
     userIdentifier: "u1",
     trailIdentifier: TRAIL_ID,
-  };
+  });
 }
 
 function page(overrides: Partial<PagedReviewResponse> = {}): PagedReviewResponse {
@@ -106,14 +135,14 @@ async function show(theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDef
     />,
     { theme },
   );
-  await flushUntil(() => screen.queryByText("Recensioner") ?? screen.queryByText("Något gick fel"));
+  await screen.findByText(/^(Recensioner|Något gick fel)$/);
   return rendered;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockHasReviewed = false;
   mockIsAuthenticated = true;
+  mockCanWrite = true;
   mockGetReviews.mockResolvedValue(page());
 });
 
@@ -124,8 +153,8 @@ it("asks for the first five reviews of this trail", async () => {
 });
 
 it("shows a spinner rather than an empty review list while the first page is in flight", async () => {
-  let release: (value: PagedReviewResponse) => void = () => {};
-  mockGetReviews.mockReturnValue(new Promise<PagedReviewResponse>((resolve) => (release = resolve)));
+  const response = deferred<PagedReviewResponse>();
+  mockGetReviews.mockReturnValue(response.promise);
 
   await renderWithProviders(
     <TrailReviewsContainer trail={trail()} surfaceToScrollToRef={createRef<ComponentRef<typeof View>>()} />,
@@ -133,20 +162,19 @@ it("shows a spinner rather than an empty review list while the first page is in 
   await settle();
 
   expect(queryByType(ActivityIndicator)).not.toBeNull();
-  expect(screen.queryByText("Det finns inga recensioner här ännu.")).toBeNull();
+  expect(screen.queryByText("Det finns inga recensioner här ännu.")).not.toBeOnTheScreen();
 
-  release(page());
-  await flushUntil(() => screen.queryByText("Recensioner"));
+  response.resolve(page());
+  await screen.findByText("Recensioner");
   expect(queryByType(ActivityIndicator)).toBeNull();
 });
 
-// The count is the server's total, not the number of pages fetched so far.
 it("counts every review on the trail, not the ones loaded", async () => {
   mockGetReviews.mockResolvedValue(page({ reviews: [review("r1"), review("r2")], hasMore: true, total: 17 }));
 
   await show();
 
-  expect(screen.getByText("(17)")).toBeTruthy();
+  expect(screen.getByText("(17)")).toBeOnTheScreen();
 });
 
 it("says so when the trail has no reviews yet", async () => {
@@ -154,9 +182,9 @@ it("says so when the trail has no reviews yet", async () => {
 
   await show();
 
-  expect(screen.getByText("Det finns inga recensioner här ännu.")).toBeTruthy();
-  expect(screen.getByText("(0)")).toBeTruthy();
-  expect(screen.queryByTestId("review-section")).toBeNull();
+  expect(screen.getByText("Det finns inga recensioner här ännu.")).toBeOnTheScreen();
+  expect(screen.getByText("(0)")).toBeOnTheScreen();
+  expect(screen.queryByTestId("review-section")).not.toBeOnTheScreen();
 });
 
 it("hands the loaded reviews and the total up to the screen", async () => {
@@ -174,7 +202,7 @@ it("offers no load-more button when the first page is the whole list", async () 
   await show();
 
   expect(screen.getByTestId("review-section")).toHaveTextContent("r1");
-  expect(screen.queryByText("Ladda fler")).toBeNull();
+  expect(screen.queryByText("Ladda fler")).not.toBeOnTheScreen();
 });
 
 it("appends the next page below the ones already shown", async () => {
@@ -182,32 +210,28 @@ it("appends the next page below the ones already shown", async () => {
   mockGetReviews.mockResolvedValueOnce(page({ reviews: [review("r2")], hasMore: false, page: 1, total: 2 }));
 
   await show();
-  await fireEvent.press(screen.getByText("Ladda fler"));
-  await flushUntil(() => screen.getByTestId("review-section").props.children === "r1,r2");
+  await user.press(screen.getByText("Ladda fler"));
+  await waitFor(() => expect(screen.getByTestId("review-section").props.children).toBe("r1,r2"));
 
   expect(mockGetReviews).toHaveBeenLastCalledWith(TRAIL_ID, 1, 5);
   expect(screen.getByTestId("review-section")).toHaveTextContent("r1,r2");
-  expect(screen.queryByText("Ladda fler")).toBeNull();
+  expect(screen.queryByText("Ladda fler")).not.toBeOnTheScreen();
 });
 
-// Without the disable, a second press starts the same page over again.
+// Without the disable, a second press starts the same page over again. keep-comment: what the guarded bug looks like
 it("disables the load-more button while the next page is loading", async () => {
   mockGetReviews.mockResolvedValueOnce(page({ reviews: [review("r1")], hasMore: true, total: 2 }));
-  let release: (value: PagedReviewResponse) => void = () => {};
-  mockGetReviews.mockReturnValueOnce(new Promise<PagedReviewResponse>((resolve) => (release = resolve)));
+  const response = deferred<PagedReviewResponse>();
+  mockGetReviews.mockReturnValueOnce(response.promise);
 
   await show();
   await pressWhileHeld(screen.getByText("Ladda fler"));
-  await flushUntil(() => screen.queryByText("Laddar fler..."));
-
-  expect(screen.getByText("Laddar fler...")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Laddar fler..."));
+  expect(await screen.findByText("Laddar fler...")).toBeOnTheScreen();
+  await user.press(screen.getByText("Laddar fler..."));
   expect(mockGetReviews).toHaveBeenCalledTimes(2);
 
-  release(page({ reviews: [review("r2")], hasMore: false, page: 1, total: 2 }));
-  await flushUntil(() => screen.queryByText("Laddar fler...") === null);
-
-  expect(screen.queryByText("Laddar fler...")).toBeNull();
+  response.resolve(page({ reviews: [review("r2")], hasMore: false, page: 1, total: 2 }));
+  await waitFor(() => expect(screen.queryByText("Laddar fler...")).not.toBeOnTheScreen());
 });
 
 it("shows the error view rather than an empty section when the reviews fail to load", async () => {
@@ -215,16 +239,16 @@ it("shows the error view rather than an empty section when the reviews fail to l
 
   await show();
 
-  expect(screen.getByText("Något gick fel")).toBeTruthy();
-  expect(screen.queryByText("Recensioner")).toBeNull();
+  expect(screen.getByText("Något gick fel")).toBeOnTheScreen();
+  expect(screen.queryByText("Recensioner")).not.toBeOnTheScreen();
 });
 
 it("loads the reviews again when the user retries after a failure", async () => {
   mockGetReviews.mockRejectedValueOnce(new Error("nätverket"));
 
   await show();
-  await fireEvent.press(screen.getByText("Försök igen"));
-  await flushUntil(() => screen.queryByText("Recensioner"));
+  await user.press(screen.getByText("Försök igen"));
+  await screen.findByText("Recensioner");
 
   expect(screen.getByTestId("review-section").props.children).toBe("r1");
 });
@@ -234,27 +258,104 @@ it("hides the write-review icon once the user has reviewed this trail", async ()
 
   await show();
 
-  expect(screen.queryByTestId("icon-create-outline")).toBeNull();
+  expect(screen.queryByTestId("icon-create-outline")).not.toBeOnTheScreen();
 });
 
 it("asks an anonymous visitor to log in instead of opening the form", async () => {
   mockIsAuthenticated = false;
 
   await show();
-  await fireEvent.press(screen.getByTestId("icon-create-outline"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skapa en recension" }));
 
-  expect(screen.getByText("Du behöver vara inloggad för att skriva en recension.")).toBeTruthy();
-  expect(screen.queryByTestId("add-review-modal")).toBeNull();
+  expect(screen.getByText("Du behöver vara inloggad för att skriva en recension.")).toBeOnTheScreen();
+  expect(screen.queryByTestId("add-review-modal")).not.toBeOnTheScreen();
+});
+
+it("opens the form on the review as the server has it now, not as the list cached it", async () => {
+  mockGetOwnReview.mockResolvedValue(review("r1-fresh"));
+  await show();
+  expect(screen.queryByTestId("edit-review-modal")).not.toBeOnTheScreen();
+
+  await user.press(screen.getByTestId("edit-first-review"));
+
+  expect(mockGetOwnReview).toHaveBeenCalledWith(TRAIL_ID);
+  expect(screen.getByTestId("edit-review-modal")).toHaveTextContent(`${TRAIL_ID}|Kvarnstigen|4.2|r1-fresh`);
+});
+
+it("fetches the review once when the pencil is pressed again while it loads", async () => {
+  const response = deferred<Review>();
+  mockGetOwnReview.mockReturnValue(response.promise);
+  await show();
+
+  await user.press(screen.getByTestId("edit-first-review"));
+  await user.press(screen.getByTestId("edit-first-review"));
+
+  expect(mockGetOwnReview).toHaveBeenCalledTimes(1);
+
+  await act(async () => response.resolve(review("r1")));
+  expect(await screen.findByTestId("edit-review-modal")).toHaveTextContent(`${TRAIL_ID}|Kvarnstigen|4.2|r1`);
+});
+
+it("opens no form when the review cannot be fetched", async () => {
+  mockGetOwnReview.mockRejectedValue(new Error("offline"));
+  await show();
+
+  await user.press(screen.getByTestId("edit-first-review"));
+
+  expect(screen.queryByTestId("edit-review-modal")).not.toBeOnTheScreen();
+});
+
+it("tells a banned user so instead of opening their review", async () => {
+  mockCanWrite = false;
+  await show();
+
+  await user.press(screen.getByTestId("edit-first-review"));
+
+  expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+  expect(mockGetOwnReview).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("edit-review-modal")).not.toBeOnTheScreen();
+});
+
+it("tells a banned user so instead of opening an empty review form", async () => {
+  mockCanWrite = false;
+  await show();
+
+  await user.press(screen.getByRole("button", { name: "Skapa en recension" }));
+
+  expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+  expect(screen.queryByTestId("add-review-modal")).not.toBeOnTheScreen();
+});
+
+it("closes the edit form when it is dismissed", async () => {
+  mockGetOwnReview.mockResolvedValue(review("r1"));
+  await show();
+  await user.press(screen.getByTestId("edit-first-review"));
+
+  await user.press(screen.getByTestId("edit-review-modal"));
+
+  expect(screen.queryByTestId("edit-review-modal")).not.toBeOnTheScreen();
+});
+
+// Unmounting on close drops the modal's closing animation. keep-comment: what the guarded bug looks like
+it("keeps the edit form mounted with its review while it closes", async () => {
+  mockGetOwnReview.mockResolvedValue(review("r1"));
+  await show();
+  await user.press(screen.getByTestId("edit-first-review"));
+
+  mockModalProps.mockClear();
+  await user.press(screen.getByTestId("edit-review-modal"));
+
+  expect(mockModalProps).toHaveBeenLastCalledWith(
+    expect.objectContaining({ visible: false, review: expect.objectContaining({ identifier: "r1" }) }),
+  );
 });
 
 it("opens the form on the trail being viewed", async () => {
   await show();
-  await fireEvent.press(screen.getByTestId("icon-create-outline"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skapa en recension" }));
 
   expect(screen.getByTestId("add-review-modal")).toHaveTextContent(`${TRAIL_ID}|Kvarnstigen|4.2`);
-  expect(screen.queryByText("Du behöver vara inloggad för att skriva en recension.")).toBeNull();
+  expect(screen.queryByText("Du behöver vara inloggad för att skriva en recension.")).not.toBeOnTheScreen();
 });
 
 it("keeps the reviews on a rounded, padded surface in the theme's surface colour", async () => {
@@ -276,14 +377,14 @@ it("draws the surface in the dark theme's colour too", async () => {
 
 it("keeps the reviews on screen when a later refetch fails", async () => {
   const { queryClient } = await show();
-  await flushUntil(() => screen.queryByText("Recensioner"));
+  await screen.findByText("Recensioner");
   mockGetReviews.mockRejectedValue(new TypeError("Network request failed"));
   await act(async () => {
     await queryClient.refetchQueries();
   });
   // Gives an error screen every tick it would need to replace the content. keep-comment: react-query notifies on a timer
-  await flushUntil(() => screen.queryByText("Försök igen") ?? screen.queryByText("Något gick fel"));
+  await drainTimers();
 
-  expect(screen.getByText("Recensioner")).toBeTruthy();
-  expect(screen.queryByText("Något gick fel")).toBeNull();
+  expect(screen.getByText("Recensioner")).toBeOnTheScreen();
+  expect(screen.queryByText("Något gick fel")).not.toBeOnTheScreen();
 });

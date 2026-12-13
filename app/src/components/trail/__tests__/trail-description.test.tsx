@@ -23,16 +23,16 @@ function show(description: string | null = DESCRIPTION, theme: Theme = AppDefaul
 it("heads the section and prints the trail's own description", async () => {
   await show();
 
-  expect(screen.getByText("Beskrivning")).toBeTruthy();
-  expect(screen.getByText(DESCRIPTION)).toBeTruthy();
+  expect(screen.getByText("Beskrivning")).toBeOnTheScreen();
+  expect(screen.getByText(DESCRIPTION)).toBeOnTheScreen();
 });
 
 // A trail imported without one must leave an empty section rather than crash the screen.
 it("renders the heading alone when the trail has no description", async () => {
   await show(null);
 
-  expect(screen.getByText("Beskrivning")).toBeTruthy();
-  expect(screen.queryByText(DESCRIPTION)).toBeNull();
+  expect(screen.getByText("Beskrivning")).toBeOnTheScreen();
+  expect(screen.queryByText(DESCRIPTION)).not.toBeOnTheScreen();
 });
 
 it("sets the heading apart from the body text", async () => {

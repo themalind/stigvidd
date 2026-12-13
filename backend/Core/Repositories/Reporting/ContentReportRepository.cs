@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Repositories.Reporting;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
@@ -568,7 +566,10 @@ public class ContentReportRepository : IContentReportRepository
             r.DecidedBy,
             r.DecidedAt,
             r.DecisionNote,
-            r.CreatedAt));
+            r.CreatedAt)
+        {
+            ContentPhotoUrls = r.Images.OrderBy(i => i.Id).Select(i => i.ImageUrl).ToList(),
+        });
     }
 
     private record QueueRow(ReportedContentType ContentType, int ContentId, ContentReportSummary Summary);

@@ -15,32 +15,28 @@ function show(clearStatusBar = false, theme: typeof AppDefaultTheme | typeof App
   return renderWithProviders(<OfflineBanner clearStatusBar={clearStatusBar} />, { theme });
 }
 
-afterEach(() => {
-  onlineManager.setOnline(true);
-});
-
 it("stays out of the way while online", async () => {
   await show();
 
-  expect(screen.queryByTestId("offline-banner")).toBeNull();
+  expect(screen.queryByTestId("offline-banner")).not.toBeOnTheScreen();
 });
 
 it("says there is no connection while offline", async () => {
   onlineManager.setOnline(false);
   await show();
 
-  expect(screen.getByTestId("offline-banner")).toBeTruthy();
-  expect(screen.getByText("Ingen anslutning")).toBeTruthy();
+  expect(screen.getByTestId("offline-banner")).toBeOnTheScreen();
+  expect(screen.getByText("Ingen anslutning")).toBeOnTheScreen();
 });
 
 it("comes up when the connection drops and goes when it returns", async () => {
   await show();
 
   await act(async () => onlineManager.setOnline(false));
-  expect(screen.getByTestId("offline-banner")).toBeTruthy();
+  expect(screen.getByTestId("offline-banner")).toBeOnTheScreen();
 
   await act(async () => onlineManager.setOnline(true));
-  expect(screen.queryByTestId("offline-banner")).toBeNull();
+  expect(screen.queryByTestId("offline-banner")).not.toBeOnTheScreen();
 });
 
 it("announces itself to screen readers", async () => {

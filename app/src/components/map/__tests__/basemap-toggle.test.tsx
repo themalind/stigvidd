@@ -11,16 +11,12 @@ import Map from "@/components/map/map";
 import { getMapStyle } from "@/components/map/map-style";
 import { getByType } from "@/test/composites";
 import { renderWithProviders } from "@/test/render";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen } from "@testing-library/react-native";
-import React from "react";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { ActivityIndicator } from "react-native-paper";
 
-beforeEach(async () => {
-  await AsyncStorage.clear();
-});
+const user = userEvent.setup();
 
 async function show(initial: "outdoor" | "satellite" = "outdoor") {
   await renderWithProviders(
@@ -50,7 +46,7 @@ it("covers the loading map in the chosen map's own colours, dark for satellite",
   expect(spinnerColour()).toBe("#4F5D48");
 
   await act(async () => {
-    await fireEvent.press(screen.getByTestId("basemap-toggle"));
+    await user.press(screen.getByRole("button", { name: "Visa satellitkarta" }));
   });
 
   expect(coverColour()).toBe("#26302A");
@@ -61,30 +57,30 @@ it("offers satellite while the outdoor map shows", async () => {
   await show();
 
   expect(mapStyle()).toBe(getMapStyle("outdoor"));
-  expect(screen.getByLabelText("Visa satellitkarta")).toBeTruthy();
+  expect(screen.getByLabelText("Visa satellitkarta")).toBeOnTheScreen();
 });
 
 it("switches the map to satellite and remembers it", async () => {
   await show();
 
   await act(async () => {
-    await fireEvent.press(screen.getByTestId("basemap-toggle"));
+    await user.press(screen.getByRole("button", { name: "Visa satellitkarta" }));
   });
 
   expect(mapStyle()).toBe(getMapStyle("satellite"));
-  expect(screen.getByLabelText("Visa terrängkarta")).toBeTruthy();
-  expect(await loadBasemap()).toBe("satellite");
+  expect(screen.getByLabelText("Visa terrängkarta")).toBeOnTheScreen();
+  await expect(loadBasemap()).resolves.toBe("satellite");
 });
 
 it("switches back to the outdoor map", async () => {
   await show("satellite");
 
   await act(async () => {
-    await fireEvent.press(screen.getByTestId("basemap-toggle"));
+    await user.press(screen.getByRole("button", { name: "Visa terrängkarta" }));
   });
 
   expect(mapStyle()).toBe(getMapStyle("outdoor"));
-  expect(await loadBasemap()).toBe("outdoor");
+  await expect(loadBasemap()).resolves.toBe("outdoor");
 });
 
 it("uses MapTiler's hybrid style for satellite", () => {
@@ -95,17 +91,13 @@ it("uses MapTiler's hybrid style for satellite", () => {
 // A style that was never loaded cannot be fetched offline, and the map would go blank. keep-comment: why offline is blocked
 it("keeps the current map while offline", async () => {
   onlineManager.setOnline(false);
-  try {
-    await show();
+  await show();
 
-    await act(async () => {
-      await fireEvent.press(screen.getByTestId("basemap-toggle"));
-    });
+  await act(async () => {
+    await user.press(screen.getByRole("button", { name: "Visa satellitkarta" }));
+  });
 
-    expect(mapStyle()).toBe(getMapStyle("outdoor"));
-    expect(screen.getByTestId("basemap-toggle")).toBeDisabled();
-    expect(await loadBasemap()).toBe("outdoor");
-  } finally {
-    onlineManager.setOnline(true);
-  }
+  expect(mapStyle()).toBe(getMapStyle("outdoor"));
+  expect(screen.getByTestId("basemap-toggle")).toBeDisabled();
+  await expect(loadBasemap()).resolves.toBe("outdoor");
 });

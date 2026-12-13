@@ -5,17 +5,18 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { getFriends } from "@/api/friends";
 import ShareHikeModal from "@/components/shared-hike/share-hike-modal";
 import { MAX_SHARE_RECIPIENTS } from "@/constants/constants";
 import { FriendResponse } from "@/data/types";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
-const mockGetFriends = jest.fn();
+const user = userEvent.setup();
 
-jest.mock("@/api/friends", () => ({
-  getFriends: () => mockGetFriends(),
-}));
+const mockGetFriends = jest.mocked(getFriends);
+
+jest.mock("@/api/friends");
 
 // A plain atom carries the nickname, which is what the friend list filters the sharer out by.
 jest.mock("@/atoms/user-atoms", () => {
@@ -27,72 +28,70 @@ const onShare = jest.fn();
 const onDismiss = jest.fn();
 
 function friend(nickName: string): FriendResponse {
-  return { identifier: `id-${nickName}`, nickName } as FriendResponse;
+  return { identifier: `id-${nickName}`, nickName };
 }
 
 function show(props: Partial<React.ComponentProps<typeof ShareHikeModal>> = {}) {
   return renderWithProviders(<ShareHikeModal visible onDismiss={onDismiss} onShare={onShare} {...props} />);
 }
 
-// Validation resolves on a microtask, so flushing act settles the step.
+// The step changes once the form has been validated.
 async function goToFriends() {
-  await fireEvent.press(screen.getByText("Nästa"));
-  await act(async () => {});
-  expect(screen.queryByText("Nästa")).toBeNull();
+  await user.press(screen.getByText("Nästa"));
+  await waitFor(() => expect(screen.queryByText("Nästa")).not.toBeOnTheScreen());
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockGetFriends.mockResolvedValue([friend("bertil"), friend("cissi")]);
 });
 
 it("opens on the form, not on the friend list", async () => {
   await show();
 
-  expect(screen.getByText("Dela med en vän")).toBeTruthy();
-  expect(screen.getByText("Nästa")).toBeTruthy();
-  expect(screen.queryByText("bertil")).toBeNull();
+  expect(screen.getByText("Dela med en vän")).toBeOnTheScreen();
+  expect(screen.getByText("Nästa")).toBeOnTheScreen();
+  expect(screen.queryByText("bertil")).not.toBeOnTheScreen();
 });
 
 it("goes on to the friends and back again", async () => {
   await show();
 
   await goToFriends();
-  expect(await screen.findByText("bertil")).toBeTruthy();
+  await expect(screen.findByText("bertil")).resolves.toBeTruthy();
 
-  await fireEvent.press(screen.getByText("Tillbaka"));
-  expect(screen.getByText("Nästa")).toBeTruthy();
+  await user.press(screen.getByText("Tillbaka"));
+  expect(screen.getByText("Nästa")).toBeOnTheScreen();
 });
 
 // The limits mirror the backend validator, so an over-long share never reaches the friend list.
 it("keeps an over-long field on the form", async () => {
   await show();
 
-  await fireEvent.changeText(screen.getByTestId("share-gettingThere"), "x".repeat(201));
-  await fireEvent.press(screen.getByText("Nästa"));
+  await user.paste(screen.getByLabelText("Hitta hit (valfritt)"), "x".repeat(201));
+  await user.press(screen.getByText("Nästa"));
 
-  expect(await screen.findByText("Max 200 tecken")).toBeTruthy();
-  expect(screen.getByText("Nästa")).toBeTruthy();
+  await expect(screen.findByText("Max 200 tecken")).resolves.toBeTruthy();
+  expect(screen.getByText("Nästa")).toBeOnTheScreen();
 });
 
 it("allows a description up to its own, larger limit", async () => {
   await show();
 
-  await fireEvent.changeText(screen.getByTestId("share-description"), "x".repeat(500));
+  await user.paste(screen.getByLabelText("Beskrivning (valfritt)"), "x".repeat(500));
   await goToFriends();
 
-  expect(screen.queryByText("Max 500 tecken")).toBeNull();
+  expect(screen.queryByText("Max 500 tecken")).not.toBeOnTheScreen();
 });
 
 it("shares with the friend that was ticked, carrying what the form said", async () => {
   await show();
 
-  await fireEvent.changeText(screen.getByTestId("share-parkingInfo"), "Grusplan vid vändplatsen");
-  await fireEvent.press(screen.getByText("Tillåt att mottagaren delar vidare till sina vänner"));
+  await user.type(screen.getByLabelText("Parkering (valfritt)"), "Grusplan vid vändplatsen");
+  await user.press(screen.getByText("Tillåt att mottagaren delar vidare till sina vänner"));
   await goToFriends();
 
-  await fireEvent.press(await screen.findByText("cissi"));
-  await fireEvent.press(screen.getByText("Dela med 1 vän"));
+  await user.press(await screen.findByText("cissi"));
+  await user.press(screen.getByText("Dela med 1 vän"));
 
   expect(onShare).toHaveBeenCalledWith(
     ["cissi"],
@@ -105,11 +104,11 @@ it("shares with every friend ticked, and not one ticked off again", async () => 
   await show();
 
   await goToFriends();
-  await fireEvent.press(await screen.findByText("bertil"));
-  await fireEvent.press(screen.getByText("cissi"));
-  await fireEvent.press(screen.getByText("dora"));
-  await fireEvent.press(screen.getByText("cissi"));
-  await fireEvent.press(screen.getByText("Dela med 2 vänner"));
+  await user.press(await screen.findByText("bertil"));
+  await user.press(screen.getByText("cissi"));
+  await user.press(screen.getByText("dora"));
+  await user.press(screen.getByText("cissi"));
+  await user.press(screen.getByText("Dela med 2 vänner"));
 
   expect(onShare).toHaveBeenCalledTimes(1);
   expect(onShare).toHaveBeenCalledWith(["bertil", "dora"], expect.anything());
@@ -121,14 +120,14 @@ it("stops ticking at the recipient limit and says why", async () => {
   await show();
 
   await goToFriends();
-  await screen.findByText(names[0]);
-  expect(screen.queryByText(/högst/)).toBeNull();
+  await screen.findByText("vän0");
+  expect(screen.queryByText(/högst/)).not.toBeOnTheScreen();
   for (const name of names) {
-    await fireEvent.press(screen.getByText(name));
+    await user.press(screen.getByText(name));
   }
-  await fireEvent.press(screen.getByText(`Dela med ${MAX_SHARE_RECIPIENTS} vänner`));
+  await user.press(screen.getByText(`Dela med ${MAX_SHARE_RECIPIENTS} vänner`));
 
-  expect(screen.getByText(`Du kan dela med högst ${MAX_SHARE_RECIPIENTS} vänner åt gången.`)).toBeTruthy();
+  expect(screen.getByText(`Du kan dela med högst ${MAX_SHARE_RECIPIENTS} vänner åt gången.`)).toBeOnTheScreen();
   expect(onShare).toHaveBeenCalledWith(names.slice(0, MAX_SHARE_RECIPIENTS), expect.anything());
 });
 
@@ -137,7 +136,7 @@ it("shares with no one until someone is ticked", async () => {
 
   await goToFriends();
   await screen.findByText("bertil");
-  await fireEvent.press(screen.getByText("Välj vänner"));
+  await user.press(screen.getByText("Välj vänner"));
 
   expect(onShare).not.toHaveBeenCalled();
 });
@@ -147,9 +146,9 @@ it("takes no ticks or second share while a share is in flight", async () => {
   await show({ isPending: true });
 
   await goToFriends();
-  await fireEvent.press(await screen.findByText("bertil"));
+  await user.press(await screen.findByText("bertil"));
 
-  expect(screen.queryByText("Dela med 1 vän")).toBeNull();
+  expect(screen.queryByText("Dela med 1 vän")).not.toBeOnTheScreen();
   expect(onShare).not.toHaveBeenCalled();
 });
 
@@ -160,8 +159,8 @@ it("leaves out the sharer", async () => {
 
   await goToFriends();
 
-  expect(await screen.findByText("bertil")).toBeTruthy();
-  expect(screen.queryByText("jag")).toBeNull();
+  await expect(screen.findByText("bertil")).resolves.toBeTruthy();
+  expect(screen.queryByText("jag")).not.toBeOnTheScreen();
 });
 
 it("says so when there is no one to share with", async () => {
@@ -170,7 +169,7 @@ it("says so when there is no one to share with", async () => {
 
   await goToFriends();
 
-  expect(await screen.findByText("Du har inga vänner att dela med.")).toBeTruthy();
+  await expect(screen.findByText("Du har inga vänner att dela med.")).resolves.toBeTruthy();
 });
 
 // Reopening the modal starts at the form, not the friend list of the walk just closed.
@@ -178,9 +177,9 @@ it("returns to the form when it is closed", async () => {
   const { rerender } = await show();
 
   await goToFriends();
-  await fireEvent.press(screen.getByLabelText("Stäng"));
+  await user.press(screen.getByLabelText("Stäng"));
   await waitFor(() => expect(onDismiss).toHaveBeenCalled());
 
   await rerender(<ShareHikeModal visible onDismiss={onDismiss} onShare={onShare} />);
-  expect(screen.getByText("Nästa")).toBeTruthy();
+  expect(screen.getByText("Nästa")).toBeOnTheScreen();
 });

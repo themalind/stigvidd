@@ -74,14 +74,6 @@ async function readSecondCard(items: string[]) {
   };
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
-});
-
 it("tells each card its width, its place in the list and whether it is the one showing", async () => {
   await renderWithProviders(carousel(["a", "b"], "first"));
 

@@ -42,6 +42,7 @@ export default function MapPreviewOverlay({ label, onPress, startPosition, direc
           style={[s.directions, { backgroundColor: theme.colors.surface }]}
           onPress={() => openDirectionsToStart(startPosition, t, directionsMessage)}
           hitSlop={6}
+          accessibilityRole="button"
           accessibilityLabel={t("map.directions")}
         >
           <MaterialIcons name="directions" size={16} color={theme.colors.onSurface} />

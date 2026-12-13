@@ -5,24 +5,25 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { hike as baseHike } from "@/test/fixtures/hike";
+import { deferred } from "@/test/deferred";
+import { track } from "@/services/analytics";
+import { deleteHikeImage, uploadHikeImage } from "@/api/hikes";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { Hike, HikeImage } from "@/data/types";
 import { useHikeImageMutations } from "@/hooks/hike/useHikeImageMutations";
-import { flushUntil, settle } from "@/test/flush";
+import { drainTimers, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockUpload = jest.fn();
-const mockDelete = jest.fn();
+const mockUpload = jest.mocked(uploadHikeImage);
+const mockDelete = jest.mocked(deleteHikeImage);
 
-jest.mock("@/api/hikes", () => ({
-  uploadHikeImage: (...args: unknown[]) => mockUpload(...args),
-  deleteHikeImage: (...args: unknown[]) => mockDelete(...args),
-}));
+jest.mock("@/api/hikes");
 
-const mockTrack = jest.fn();
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
 
 jest.mock("@/atoms/user-atoms", () => {
   const { atom } = jest.requireActual("jotai");
@@ -35,8 +36,8 @@ function image(n: number): HikeImage {
   return { identifier: `img-${n}`, imageUrl: `https://media.stigvidd.se/hikes/${n}.jpg` };
 }
 
-function hike(identifier: string, images: HikeImage[] = []): Hike {
-  return {
+function hike(identifier: string, images: HikeImage[] = []) {
+  return baseHike({
     identifier,
     name: identifier,
     hikeLength: 1,
@@ -44,7 +45,7 @@ function hike(identifier: string, images: HikeImage[] = []): Hike {
     createdBy: "me",
     createdAt: "2026-05-04T18:00:00Z",
     images,
-  };
+  });
 }
 
 type Mutations = ReturnType<typeof useHikeImageMutations>;
@@ -69,21 +70,14 @@ async function render(hikes: Hike[] = [hike("h1"), hike("h2")]) {
 
   const uploadAll = async (uris: string[]) => {
     await act(() => current().upload(uris));
-    await flushUntil(() => current().isUploading);
-    await flushUntil(() => !current().isUploading);
+    await drainTimers();
+    await waitFor(() => expect(current().isUploading).toBeFalsy());
   };
 
   return { ...rendered, current, imagesOf, uploadAll };
 }
 
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
-}
-
 beforeEach(() => {
-  jest.clearAllMocks();
   mockDelete.mockResolvedValue({ success: true });
 });
 
@@ -100,7 +94,7 @@ describe("uploading", () => {
     expect(mockUpload).toHaveBeenCalledWith("h1", "file:///1.jpg");
 
     await act(async () => first.resolve(image(1)));
-    await flushUntil(() => current().isUploading === false);
+    await waitFor(() => expect(current().isUploading).toBe(false));
 
     expect(mockUpload).toHaveBeenCalledTimes(2);
     expect(mockUpload).toHaveBeenLastCalledWith("h1", "file:///2.jpg");
@@ -112,13 +106,13 @@ describe("uploading", () => {
     const { current, imagesOf } = await render();
 
     await act(() => current().upload(["file:///1.jpg", "file:///2.jpg"]));
-    await flushUntil(() => imagesOf("h1")?.length === 1);
+    await waitFor(() => expect(imagesOf("h1")?.length).toBe(1));
 
     expect(imagesOf("h1")).toEqual([image(1)]);
     expect(current().uploadingCount).toBe(1);
 
     await act(async () => second.resolve(image(2)));
-    await flushUntil(() => current().isUploading === false);
+    await waitFor(() => expect(current().isUploading).toBe(false));
 
     expect(imagesOf("h1")).toEqual([image(1), image(2)]);
     expect(current().uploadingCount).toBe(0);
@@ -187,8 +181,9 @@ describe("deleting", () => {
     const { current, imagesOf } = await render([hike("h1", [image(1), image(2)])]);
 
     await act(async () => {
-      await current().deleteImage("img-1");
+      current().deleteImage("img-1");
     });
+    await waitFor(() => expect(imagesOf("h1")?.length).toBe(1));
 
     expect(mockDelete).toHaveBeenCalledWith("h1", "img-1");
     expect(imagesOf("h1")).toEqual([image(2)]);
@@ -200,10 +195,9 @@ describe("deleting", () => {
     const { current, imagesOf, store } = await render([hike("h1", [image(1)])]);
 
     await act(async () => {
-      await current()
-        .deleteImage("img-1")
-        .catch(() => {});
+      current().deleteImage("img-1");
     });
+    await waitFor(() => expect(store.get(snackbarAtom).visible).toBeTruthy());
 
     expect(imagesOf("h1")).toEqual([image(1)]);
     expect(store.get(snackbarAtom)).toMatchObject({

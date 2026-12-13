@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Core.Repositories;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
@@ -187,6 +186,28 @@ public class ContentReportRepositoryTests : TestBase
             .IgnoreQueryFilters(["Moderation"])
             .SingleAsync(r => r.Identifier == HiddenReviewIdentifier, TestContext.Current.CancellationToken);
         review.ModerationState.Should().Be(ModerationState.Visible);
+    }
+
+    [Fact]
+    public async Task DeleteAccount_AsAuthor_ClearsTheCopiedPhotosWithTheSnapshot()
+    {
+        // Arrange
+        var factory = CreateSeededFactory(db =>
+        {
+            db.Reviews.Add(Review(HiddenReviewIdentifier, ModerationState.HiddenPendingReview));
+            db.SaveChanges();
+            var reviewId = db.Reviews.IgnoreQueryFilters(["Moderation"]).Single(r => r.Identifier == HiddenReviewIdentifier).Id;
+            var report = ReportFor(reviewId, HiddenReviewIdentifier, authorUserId: 1);
+            report.Images = [new ContentReportImage { ImageUrl = "reviews/a.jpg" }];
+            db.ContentReports.Add(report);
+        });
+
+        // Act
+        await DeleteAccountAsync(factory, AuthorUserIdentifier);
+
+        // Assert
+        using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        context.ContentReportImages.Should().BeEmpty();
     }
 
     [Fact]

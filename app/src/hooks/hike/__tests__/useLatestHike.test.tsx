@@ -5,19 +5,18 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { getAllHikesByUserId } from "@/api/hikes";
 import { HIKES_STALE_TIME } from "@/constants/cache";
 import { Hike } from "@/data/types";
 import { LatestHikeState, useLatestHike } from "@/hooks/hike/useLatestHike";
-import { flushUntil, settle } from "@/test/flush";
+import { drainTimers, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { onlineManager } from "@tanstack/react-query";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockGetAllHikesByUserId = jest.fn();
+const mockGetAllHikesByUserId = jest.mocked(getAllHikesByUserId);
 
-jest.mock("@/api/hikes", () => ({
-  getAllHikesByUserId: (...args: unknown[]) => mockGetAllHikesByUserId(...args),
-}));
+jest.mock("@/api/hikes");
 
 let mockIsAuthenticated = true;
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -48,7 +47,7 @@ async function render() {
   const rendered = await renderWithProviders(<Probe />);
   return {
     ...rendered,
-    settled: () => flushUntil(() => state.kind !== "loading"),
+    settled: () => waitFor(() => expect(state.kind).not.toBe("loading")),
     // A function, not a getter: Babel's object-spread transform snapshots a getter declared
     // in the same literal as a spread, freezing it on the first render.
     state: () => state,
@@ -56,15 +55,10 @@ async function render() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockUser = { identifier: "me" };
   mockUserError = false;
   mockGetAllHikesByUserId.mockResolvedValue([]);
-});
-
-afterEach(() => {
-  onlineManager.setOnline(true);
 });
 
 describe("useLatestHike", () => {
@@ -96,7 +90,7 @@ describe("useLatestHike", () => {
   it("stays loading until the user is known", async () => {
     mockUser = undefined;
     const harness = await render();
-    await flushUntil(() => mockGetAllHikesByUserId.mock.calls.length > 0);
+    await drainTimers();
 
     expect(harness.state()).toEqual({ kind: "loading" });
     expect(mockGetAllHikesByUserId).not.toHaveBeenCalled();
@@ -107,7 +101,7 @@ describe("useLatestHike", () => {
     onlineManager.setOnline(false);
     mockGetAllHikesByUserId.mockRejectedValue(new TypeError("Network request failed"));
     const harness = await render();
-    await flushUntil(() => mockGetAllHikesByUserId.mock.calls.length > 0);
+    await waitFor(() => expect(mockGetAllHikesByUserId).toHaveBeenCalled());
 
     expect(harness.state()).toEqual({ kind: "offline" });
   });
@@ -182,7 +176,7 @@ describe("useLatestHike", () => {
     if (state.kind !== "error") throw new Error("expected an error");
     mockGetAllHikesByUserId.mockResolvedValueOnce([hike("later", "2026-09-01T10:00:00Z")]);
     await act(async () => state.retry());
-    await flushUntil(() => harness.state().kind === "hike");
+    await waitFor(() => expect(harness.state().kind).toBe("hike"));
 
     expect(mockGetAllHikesByUserId).toHaveBeenCalledTimes(2);
   });

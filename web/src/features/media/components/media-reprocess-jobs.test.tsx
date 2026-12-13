@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,17 +11,9 @@ import { QueryBoundary } from "@/components/query-boundary";
 import { failedItem, jobsPage, reprocessJob as job } from "@/testing/fixtures/media";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import MediaReprocessJobs from "./media-reprocess-jobs";
 
@@ -28,7 +22,7 @@ const settled: Partial<MediaReprocessJobSummaryResponse> = { status: "Completed"
 
 let jobs: MediaReprocessJobSummaryResponse[] = [];
 
-const listCalls = () => api.mock.calls.filter((call) => call.method === "GET" && call.path === JOBS);
+const listCalls = () => api.calls.filter((call) => call.method === "GET" && call.path === JOBS);
 
 function renderJobs(list: MediaReprocessJobSummaryResponse[]) {
   jobs = list;
@@ -44,9 +38,8 @@ function detail(identifier: string, items: MediaReprocessJobDetailResponse["item
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
-  api.mock.on("GET", JOBS, () => jobsPage(jobs));
+  api.reset();
+  api.on("GET", JOBS, () => jobsPage(jobs));
 });
 
 describe("the batch list", () => {
@@ -63,16 +56,17 @@ describe("the batch list", () => {
   });
 
   it("shows a failed load as an error with a retry, not as 'no batches yet'", async () => {
+    const user = userEvent.setup();
     let call = 0;
-    api.mock.on("GET", JOBS, () => {
+    api.on("GET", JOBS, () => {
       if (++call === 1) throw new Error("boom");
       return jobsPage([job({})]);
     });
 
     renderJobs([]);
-    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
 
-    expect(screen.queryByText(/no batches yet/i)).toBeNull();
+    expect(screen.queryByText(/no batches yet/i)).not.toBeInTheDocument();
     expect(await screen.findByText("0/2 succeeded")).toBeInTheDocument();
   });
 });
@@ -88,33 +82,36 @@ describe("cancelling", () => {
   });
 
   it("cancels the job and reloads the list", async () => {
-    api.mock.on("POST", `${JOBS}/job-1/cancel`, () => {
+    const user = userEvent.setup();
+    api.on("POST", `${JOBS}/job-1/cancel`, () => {
       jobs = [job({ ...settled, cancelledCount: 2 })];
       return jobs[0];
     });
     renderJobs([job({})]);
 
-    await userEvent.click(await screen.findByRole("button", { name: /cancel/i }));
+    await user.click(await screen.findByRole("button", { name: /cancel/i }));
 
     expect(await screen.findByText("0/2 succeeded · 2 cancelled")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /cancel/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /cancel/i })).not.toBeInTheDocument();
   });
 
   it("says so when the cancel is refused", async () => {
-    api.mock.on("POST", `${JOBS}/job-1/cancel`, () => {
+    const user = userEvent.setup();
+    api.on("POST", `${JOBS}/job-1/cancel`, () => {
       throw new Error("conflict");
     });
     renderJobs([job({})]);
 
-    await userEvent.click(await screen.findByRole("button", { name: /cancel/i }));
+    await user.click(await screen.findByRole("button", { name: /cancel/i }));
 
-    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith("Failed to cancel the batch."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to cancel the batch."));
   });
 });
 
 describe("failures", () => {
   it("shows a finished job's failures grouped by reason, largest first", async () => {
-    api.mock.on("GET", `${JOBS}/job-1`, () =>
+    const user = userEvent.setup();
+    api.on("GET", `${JOBS}/job-1`, () =>
       detail("job-1", [
         failedItem("m1", "Decode: bad header"),
         failedItem("m2", "Download: 404 Not Found"),
@@ -124,7 +121,7 @@ describe("failures", () => {
     );
     renderJobs([job({ ...settled, succeededCount: 1, failedCount: 3, totalCount: 4 })]);
 
-    await userEvent.click(await screen.findByRole("button", { name: /show failures/i }));
+    await user.click(await screen.findByRole("button", { name: /show failures/i }));
 
     const summaries = await screen.findAllByText(/×/);
     expect(summaries.map((s) => s.parentElement?.textContent)).toEqual([
@@ -134,8 +131,9 @@ describe("failures", () => {
   });
 
   it("keeps a slow answer for one job's failures out of another job's panel", async () => {
+    const user = userEvent.setup();
     let answerA: () => void = () => {};
-    api.mock.on(
+    api.on(
       "GET",
       `${JOBS}/job-a`,
       () =>
@@ -143,29 +141,31 @@ describe("failures", () => {
           answerA = () => resolve(detail("job-a", [failedItem("m-a", "Reason A")]));
         }),
     );
-    api.mock.on("GET", `${JOBS}/job-b`, () => detail("job-b", [failedItem("m-b", "Reason B")]));
+    api.on("GET", `${JOBS}/job-b`, () => detail("job-b", [failedItem("m-b", "Reason B")]));
     renderJobs([
       job({ identifier: "job-a", ...settled, failedCount: 1 }),
       job({ identifier: "job-b", ...settled, failedCount: 1 }),
     ]);
 
     const [showA, showB] = await screen.findAllByRole("button", { name: /show failures/i });
-    await userEvent.click(showA);
-    await userEvent.click(showB);
+    if (!showA || !showB) throw new Error("expected two show-failures buttons");
+    await user.click(showA);
+    await user.click(showB);
     await screen.findByText("Reason B");
     await act(async () => answerA());
 
-    expect(screen.queryByText("Reason A")).toBeNull();
+    expect(screen.queryByText("Reason A")).not.toBeInTheDocument();
     expect(screen.getByText("Reason B")).toBeInTheDocument();
   });
 
   it("says so in the panel when they cannot be loaded", async () => {
-    api.mock.on("GET", `${JOBS}/job-1`, () => {
+    const user = userEvent.setup();
+    api.on("GET", `${JOBS}/job-1`, () => {
       throw new Error("down");
     });
     renderJobs([job({ ...settled, failedCount: 1 })]);
 
-    await userEvent.click(await screen.findByRole("button", { name: /show failures/i }));
+    await user.click(await screen.findByRole("button", { name: /show failures/i }));
 
     expect(await screen.findByText("The batch's failures could not be loaded.")).toBeInTheDocument();
   });
@@ -182,46 +182,51 @@ describe("retrying", () => {
   });
 
   it("retries the job's failed items and reloads the list", async () => {
-    api.mock.on("POST", `${JOBS}/job-1/retry`, () => {
+    const user = userEvent.setup();
+    api.on("POST", `${JOBS}/job-1/retry`, () => {
       jobs = [job({ status: "Pending", pendingCount: 2, failedCount: 0 })];
       return jobs[0];
     });
     renderJobs([job({ ...settled, failedCount: 2 })]);
 
-    await userEvent.click(await screen.findByRole("button", { name: /retry failed/i }));
+    await user.click(await screen.findByRole("button", { name: /retry failed/i }));
 
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Retrying 2 failed image(s)."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Retrying 2 failed image(s)."));
     expect(await screen.findByRole("button", { name: /cancel/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /retry failed/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /retry failed/i })).not.toBeInTheDocument();
   });
 
   it("closes that job's failures panel, which no longer describes it", async () => {
-    api.mock.on("GET", `${JOBS}/job-1`, () => detail("job-1", [failedItem("m1", "Reason")]));
-    api.mock.on("POST", `${JOBS}/job-1/retry`, () => job({ pendingCount: 1, failedCount: 1 }));
+    const user = userEvent.setup();
+    api.on("GET", `${JOBS}/job-1`, () => detail("job-1", [failedItem("m1", "Reason")]));
+    api.on("POST", `${JOBS}/job-1/retry`, () => job({ pendingCount: 1, failedCount: 1 }));
     renderJobs([job({ ...settled, failedCount: 1 })]);
-    await userEvent.click(await screen.findByRole("button", { name: /show failures/i }));
+    await user.click(await screen.findByRole("button", { name: /show failures/i }));
     await screen.findByText("Reason");
 
-    await userEvent.click(screen.getByRole("button", { name: /retry failed/i }));
+    await user.click(screen.getByRole("button", { name: /retry failed/i }));
 
-    await waitFor(() => expect(screen.queryByText("Reason")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Reason")).not.toBeInTheDocument());
   });
 
   it("leaves another job's open failures alone", async () => {
-    api.mock.on("GET", `${JOBS}/job-b`, () => detail("job-b", [failedItem("m-b", "Reason B")]));
-    api.mock.on("POST", `${JOBS}/job-a/retry`, () => job({ identifier: "job-a", pendingCount: 1 }));
+    const user = userEvent.setup();
+    api.on("GET", `${JOBS}/job-b`, () => detail("job-b", [failedItem("m-b", "Reason B")]));
+    api.on("POST", `${JOBS}/job-a/retry`, () => job({ identifier: "job-a", pendingCount: 1 }));
     renderJobs([
       job({ identifier: "job-a", ...settled, failedCount: 1 }),
       job({ identifier: "job-b", ...settled, failedCount: 1 }),
     ]);
     const [, showB] = await screen.findAllByRole("button", { name: /show failures/i });
-    await userEvent.click(showB);
+    if (!showB) throw new Error("expected job B's show-failures button");
+    await user.click(showB);
     await screen.findByText("Reason B");
 
     const [retryA] = screen.getAllByRole("button", { name: /retry failed/i });
-    await userEvent.click(retryA);
+    if (!retryA) throw new Error("expected job A's retry button");
+    await user.click(retryA);
 
-    await waitFor(() => expect(toasts.success).toHaveBeenCalled());
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(screen.getByText("Reason B")).toBeInTheDocument();
   });
 });
@@ -256,7 +261,7 @@ describe("while a job is running", () => {
   it("does not start a poll while the previous one is still loading", async () => {
     renderJobs([job({})]);
     await screen.findByText("0/2 succeeded");
-    api.mock.on("GET", JOBS, () => new Promise(() => {}));
+    api.on("GET", JOBS, () => new Promise(() => {}));
 
     await act(() => vi.advanceTimersByTimeAsync(9000));
 
@@ -266,15 +271,15 @@ describe("while a job is running", () => {
   it("toasts a failing poll once, not every tick", async () => {
     renderJobs([job({})]);
     await screen.findByText("0/2 succeeded");
-    api.mock.on("GET", JOBS, () => {
+    api.on("GET", JOBS, () => {
       throw new Error("down");
     });
 
     await act(() => vi.advanceTimersByTimeAsync(9000));
 
     expect(listCalls().length).toBeGreaterThanOrEqual(4);
-    expect(toasts.error).toHaveBeenCalledTimes(1);
-    expect(toasts.error).toHaveBeenCalledWith("Failed to load batch jobs.");
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("Failed to load batch jobs.");
     expect(screen.getByText("0/2 succeeded")).toBeInTheDocument();
   });
 });

@@ -1,10 +1,7 @@
 ﻿// SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using Core.Telemetry;
-using Infrastructure.Data.Entities;
 using WebDataContracts.ResponseModels.HikeShare;
 
 namespace Core.Services.HikeShares;

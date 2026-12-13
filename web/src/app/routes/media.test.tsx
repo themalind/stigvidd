@@ -1,24 +1,20 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { Blob as NodeBlob, File as NodeFile } from "node:buffer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AdminTrailListItemResponse, FacilityResponse, MediaItemResponse } from "@/api/generated/model";
 import { saveStagedFiles, saveStagedTarget } from "@/features/media/utils/staged-media";
+import { defined } from "@/testing/defined";
 import { libraryPage, mediaItem } from "@/testing/fixtures/media";
 import { trailListItem } from "@/testing/fixtures/trails";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
 // keep-comment: jsdom's FormData refuses the Node File these tests need for IndexedDB, so the multipart calls (tested in src/api/images.test.ts) are replaced here
 const images = vi.hoisted(() => ({
@@ -37,8 +33,7 @@ vi.mock("@/features/media/utils/staged-media", async (importOriginal) => ({
   loadStagedFiles: staged.loadStagedFiles,
 }));
 
-const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 // Its cropper is pointer maths over an image jsdom never loads.
 vi.mock("@/features/media/components/image-crop", () => ({ default: () => <div data-testid="cropper" /> }));
@@ -74,7 +69,7 @@ let facilities: () => FacilityResponse[];
 let owned: MediaItemResponse[];
 
 const calls = (method: string, path: string) =>
-  api.mock.calls.filter((call) => call.method === method && call.path === path);
+  api.calls.filter((call) => call.method === method && call.path === path);
 
 const show = () => renderWithProviders(<MediaPage />, { initialEntries: ["/media"] });
 
@@ -85,8 +80,9 @@ async function settled() {
 
 /** Radix renders its listbox in a portal; the trigger has to be opened first. */
 async function pick(label: RegExp | string, option: RegExp | string) {
-  await userEvent.click(screen.getByRole("combobox", { name: label }));
-  await userEvent.click(await screen.findByRole("option", { name: option }));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox", { name: label }));
+  await user.click(await screen.findByRole("option", { name: option }));
 }
 
 const fileInput = () => screen.getByLabelText<HTMLInputElement>("Choose images");
@@ -97,9 +93,7 @@ const storedTarget = () => JSON.parse(localStorage.getItem("stigvidd:media-uploa
 let readStore: typeof import("@/features/media/utils/staged-media").loadStagedFiles;
 
 beforeEach(async () => {
-  vi.clearAllMocks();
-  vi.unstubAllGlobals();
-  api.mock.reset();
+  api.reset();
   const real = await vi.importActual<typeof import("@/features/media/utils/staged-media")>(
     "@/features/media/utils/staged-media",
   );
@@ -109,9 +103,9 @@ beforeEach(async () => {
   trails = () => [trail("t-1", "Knalleleden"), trail("t-2", "Sjuhäradsrundan")];
   facilities = () => [facility("f-1", "Vindskydd")];
   owned = [];
-  api.mock.on("GET", TRAILS, () => trails());
-  api.mock.on("GET", FACILITIES, () => facilities());
-  api.mock.on("GET", MEDIA, () => libraryPage(owned));
+  api.on("GET", TRAILS, () => trails());
+  api.on("GET", FACILITIES, () => facilities());
+  api.on("GET", MEDIA, () => libraryPage(owned));
 
   images.addTrailImages.mockResolvedValue([{}]);
   images.setTrailSymbol.mockResolvedValue({});
@@ -163,16 +157,17 @@ describe("the target that was chosen last time", () => {
   });
 
   it("is cleared even when there is no list to check it against", async () => {
+    const user = userEvent.setup();
     facilities = () => [];
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
 
     await pick("Attach to", "Facility");
-    await userEvent.upload(fileInput(), image("photo.jpg"));
-    await userEvent.click(uploadButton());
+    await user.upload(fileInput(), image("photo.jpg"));
+    await user.click(uploadButton());
 
-    expect(toasts.error).toHaveBeenCalledWith("Choose what to attach the image(s) to.");
+    expect(toast.error).toHaveBeenCalledWith("Choose what to attach the image(s) to.");
     expect(images.addFacilityImages).not.toHaveBeenCalled();
   });
 
@@ -183,7 +178,7 @@ describe("the target that was chosen last time", () => {
 
     await waitFor(() => expect(calls("GET", TRAILS)).toHaveLength(1));
     await waitFor(() => expect(screen.getByLabelText("Trail")).toHaveTextContent("Select…"));
-    expect(screen.queryByText("Existing images")).toBeNull();
+    expect(screen.queryByText("Existing images")).not.toBeInTheDocument();
   });
 
   it("is kept when it is still there", async () => {
@@ -227,6 +222,7 @@ describe("files staged before a refresh", () => {
   // outcomes are one preview, so the count says nothing — the name is what tells them
   // apart, and the upload is where it does harm.
   it("give way to anything picked while the read was in flight", async () => {
+    const user = userEvent.setup();
     let finishRead: (files: File[]) => void = () => {};
     staged.loadStagedFiles.mockReturnValue(
       new Promise<File[]>((resolve) => {
@@ -235,24 +231,25 @@ describe("files staged before a refresh", () => {
     );
 
     show();
-    await userEvent.upload(fileInput(), image("just-picked.jpg"));
+    await user.upload(fileInput(), image("just-picked.jpg"));
     await waitFor(() => expect(previews()).toHaveLength(1));
 
     await act(async () => finishRead([image("beforehand.jpg")]));
     await settled();
 
     await pick("Trail", /Knalleleden/);
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
     await waitFor(() => expect(images.addTrailImages).toHaveBeenCalledOnce());
-    expect(images.addTrailImages.mock.calls[0][1].map((f: File) => f.name)).toEqual(["just-picked.jpg"]);
+    expect(images.addTrailImages.mock.calls[0]?.[1].map((f: File) => f.name)).toEqual(["just-picked.jpg"]);
   });
 
   it("are kept in step with what is staged now", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
 
-    await userEvent.upload(fileInput(), image("photo.jpg"));
+    await user.upload(fileInput(), image("photo.jpg"));
 
     await waitFor(async () => expect((await readStore()).map((f) => f.name)).toEqual(["photo.jpg"]));
   });
@@ -271,13 +268,14 @@ describe("files staged before a refresh", () => {
   });
 
   it("can be removed one by one", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
-    await userEvent.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
+    await user.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
 
-    await userEvent.click(screen.getByRole("button", { name: "Remove a.jpg" }));
+    await user.click(screen.getByRole("button", { name: "Remove a.jpg" }));
 
-    expect(screen.queryByRole("button", { name: "Remove a.jpg" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove a.jpg" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove b.jpg" })).toBeInTheDocument();
   });
 });
@@ -293,9 +291,10 @@ describe("the symbol, which takes a single image", () => {
   });
 
   it("trims what was already staged down to one", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
-    await userEvent.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
+    await user.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
     await waitFor(() => expect(previews()).toHaveLength(2));
 
     await pick("Attach to", /Trail — symbol/);
@@ -304,19 +303,20 @@ describe("the symbol, which takes a single image", () => {
   });
 
   it("goes to the symbol endpoint, one file, not the gallery", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Attach to", /Trail — symbol/);
     await pick("Trail", /Knalleleden/);
-    await userEvent.upload(fileInput(), [image("symbol.png", "image/png"), image("other.png", "image/png")]);
+    await user.upload(fileInput(), [image("symbol.png", "image/png"), image("other.png", "image/png")]);
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
     await waitFor(() => expect(images.setTrailSymbol).toHaveBeenCalledOnce());
-    expect(images.setTrailSymbol.mock.calls[0][0]).toBe("t-1");
-    expect(images.setTrailSymbol.mock.calls[0][1]).toBeInstanceOf(File);
+    expect(images.setTrailSymbol.mock.calls[0]?.[0]).toBe("t-1");
+    expect(images.setTrailSymbol.mock.calls[0]?.[1]).toBeInstanceOf(File);
     expect(images.addTrailImages).not.toHaveBeenCalled();
-    expect(toasts.success).toHaveBeenCalledWith("Trail symbol updated.");
+    expect(toast.success).toHaveBeenCalledWith("Trail symbol updated.");
   });
 });
 
@@ -332,7 +332,7 @@ describe("the images already attached", () => {
     await pick("Trail", /Knalleleden/);
 
     await waitFor(() => expect(calls("GET", MEDIA)).toHaveLength(1));
-    expect(calls("GET", MEDIA)[0].url).toContain("OwnerIdentifier=t-1");
+    expect(calls("GET", MEDIA)[0]?.url).toContain("OwnerIdentifier=t-1");
   });
 
   it("shows the gallery images, not the trail's symbol", async () => {
@@ -342,7 +342,7 @@ describe("the images already attached", () => {
     await pick("Trail", /Knalleleden/);
 
     expect(await screen.findByAltText("alt for m1")).toHaveAttribute("src", "https://media.test/m1.webp");
-    expect(screen.queryByAltText("alt for m2")).toBeNull();
+    expect(screen.queryByAltText("alt for m2")).not.toBeInTheDocument();
   });
 
   it("shows the symbol, and offers no way to delete it", async () => {
@@ -352,53 +352,56 @@ describe("the images already attached", () => {
     await pick("Trail", /Knalleleden/);
 
     expect(await screen.findByAltText("alt for m2")).toHaveAttribute("src", "https://media.test/m2.webp");
-    expect(screen.queryByTitle("Delete image")).toBeNull();
+    expect(screen.queryByTitle("Delete image")).not.toBeInTheDocument();
   });
 
   it("asks before deleting one, then refreshes the image and trail lists", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
     const deleteButton = await screen.findByTitle("Delete image");
     owned = [];
 
-    await userEvent.click(deleteButton);
+    await user.click(deleteButton);
     expect(images.deleteTrailImage).not.toHaveBeenCalled();
-    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(images.deleteTrailImage).toHaveBeenCalledWith("m1"));
     expect(await screen.findByText(/No images attached yet/)).toBeInTheDocument();
     await waitFor(() => expect(calls("GET", TRAILS)).toHaveLength(2));
-    expect(toasts.success).toHaveBeenCalledWith("Image deleted.");
+    expect(toast.success).toHaveBeenCalledWith("Image deleted.");
   });
 
   it("does nothing when the question is answered no", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
 
-    await userEvent.click(await screen.findByTitle("Delete image"));
-    await userEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await user.click(await screen.findByTitle("Delete image"));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(images.deleteTrailImage).not.toHaveBeenCalled();
   });
 
   it("sends a facility's image to the facility endpoint", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Attach to", "Facility");
     await pick("Facility", "Vindskydd");
 
-    await userEvent.click(await screen.findByTitle("Delete image"));
-    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByTitle("Delete image"));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(images.deleteFacilityImage).toHaveBeenCalledWith("m3"));
     expect(images.deleteTrailImage).not.toHaveBeenCalled();
   });
 
   it("says so, with a retry, when they cannot be loaded", async () => {
-    api.mock.on("GET", MEDIA, () => {
+    api.on("GET", MEDIA, () => {
       throw new Error("down");
     });
     show();
@@ -412,113 +415,121 @@ describe("the images already attached", () => {
 
 describe("uploading", () => {
   it("refuses without a target rather than guessing one", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
-    await userEvent.upload(fileInput(), image("photo.jpg"));
+    await user.upload(fileInput(), image("photo.jpg"));
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
-    expect(toasts.error).toHaveBeenCalledWith("Choose what to attach the image(s) to.");
+    expect(toast.error).toHaveBeenCalledWith("Choose what to attach the image(s) to.");
     expect(images.addTrailImages).not.toHaveBeenCalled();
   });
 
   it("refuses without a file", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
-    expect(toasts.error).toHaveBeenCalledWith("Add at least one image.");
+    expect(toast.error).toHaveBeenCalledWith("Add at least one image.");
     expect(images.addTrailImages).not.toHaveBeenCalled();
   });
 
   it("sends the files and the processing options together, then refreshes the trails", async () => {
+    const user = userEvent.setup();
     images.addTrailImages.mockResolvedValue([{}, {}]);
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
-    await userEvent.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
+    await user.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
     await waitFor(() => expect(images.addTrailImages).toHaveBeenCalledOnce());
-    const [identifier, files, options] = images.addTrailImages.mock.calls[0];
+    const [identifier, files, options] = defined(images.addTrailImages.mock.calls[0], "an upload");
     expect(identifier).toBe("t-1");
     expect(files).toHaveLength(2);
     expect(options).toEqual({ maxWidth: 1920, maxHeight: 1920, quality: 82, format: "webp" });
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("2 image(s) added to trail."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("2 image(s) added to trail."));
     await waitFor(() => expect(calls("GET", TRAILS)).toHaveLength(2));
   });
 
   it("sends the chosen processing options", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
     await pick("Max resolution", "Original");
     await pick("Format", "Keep original");
-    await userEvent.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
+    await user.upload(fileInput(), [image("a.jpg"), image("b.jpg")]);
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
     await waitFor(() => expect(images.addTrailImages).toHaveBeenCalledOnce());
-    expect(images.addTrailImages.mock.calls[0][2]).toEqual({ quality: 82 });
+    expect(images.addTrailImages.mock.calls[0]?.[2]).toEqual({ quality: 82 });
   });
 
   it("clears what was staged once the upload has landed, and shows the new images", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
-    await userEvent.upload(fileInput(), image("photo.jpg"));
+    await user.upload(fileInput(), image("photo.jpg"));
     owned = [item("m-new", "t-1", "Trail")];
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
     expect(await screen.findByAltText("alt for m-new")).toBeInTheDocument();
-    expect(screen.queryByText(/Staged for upload/)).toBeNull();
+    expect(screen.queryByText(/Staged for upload/)).not.toBeInTheDocument();
   });
 
   // The bytes are the one thing the reviewer cannot get back by pressing again.
   it("keeps the files staged when the upload failed", async () => {
+    const user = userEvent.setup();
     images.addTrailImages.mockRejectedValue(new Error("413"));
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
-    await userEvent.upload(fileInput(), image("photo.jpg"));
+    await user.upload(fileInput(), image("photo.jpg"));
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
-    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith("Upload failed."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Upload failed."));
     expect(previews()).toHaveLength(1);
     expect(calls("GET", TRAILS)).toHaveLength(1);
   });
 
   it("lets go of the button again after a failure", async () => {
+    const user = userEvent.setup();
     images.addTrailImages.mockRejectedValue(new Error("413"));
     show();
     await settled();
     await pick("Trail", /Knalleleden/);
-    await userEvent.upload(fileInput(), image("photo.jpg"));
+    await user.upload(fileInput(), image("photo.jpg"));
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
-    await waitFor(() => expect(toasts.error).toHaveBeenCalled());
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(uploadButton()).toBeEnabled();
   });
 
   it("goes to the facility endpoint for a facility, and leaves the trails alone", async () => {
+    const user = userEvent.setup();
     show();
     await settled();
     await pick("Attach to", "Facility");
     await pick("Facility", "Vindskydd");
-    await userEvent.upload(fileInput(), image("photo.jpg"));
+    await user.upload(fileInput(), image("photo.jpg"));
 
-    await userEvent.click(uploadButton());
+    await user.click(uploadButton());
 
     await waitFor(() => expect(images.addFacilityImages).toHaveBeenCalledOnce());
-    expect(images.addFacilityImages.mock.calls[0][0]).toBe("f-1");
+    expect(images.addFacilityImages.mock.calls[0]?.[0]).toBe("f-1");
     expect(images.addTrailImages).not.toHaveBeenCalled();
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("1 image(s) added to facility."));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("1 image(s) added to facility."));
     expect(calls("GET", TRAILS)).toHaveLength(1);
   });
 });
@@ -534,7 +545,7 @@ describe("when a list cannot be loaded", () => {
 
     await pick("Trail", /Knalleleden/);
     expect(screen.getByLabelText("Trail")).toHaveTextContent("Knalleleden");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     await pick("Attach to", "Facility");
     expect(screen.getByRole("alert")).toHaveTextContent("The facilities could not be loaded.");

@@ -156,6 +156,7 @@ export default function ListHeaderAction({
         <Portal>
           <Pressable
             style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
             accessibilityLabel={t("common.close")}
             onPress={() => setSortOpen(false)}
           />
@@ -175,7 +176,13 @@ export default function ListHeaderAction({
             {sortFields.map((field) => {
               const active = field.key === activeField;
               return (
-                <Pressable key={field.key} onPress={() => handleSortPress(field)} style={s.popoverRow}>
+                <Pressable
+                  key={field.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => handleSortPress(field)}
+                  style={s.popoverRow}
+                >
                   <Text style={{ color: active ? theme.colors.onSurface : theme.colors.onSurfaceVariant }}>
                     {t(asTranslationKey(field.labelKey))}
                   </Text>
@@ -191,6 +198,7 @@ export default function ListHeaderAction({
             })}
             <Divider />
             <Pressable
+              accessibilityRole="button"
               onPress={() => {
                 setSortOpen(false);
                 onOpenFilters();
@@ -209,7 +217,7 @@ export default function ListHeaderAction({
           <Text variant="bodySmall" style={s.countText}>
             {showingLabel}
           </Text>
-          <Pressable onPress={onClearFilters}>
+          <Pressable accessibilityRole="button" onPress={onClearFilters}>
             <Text variant="bodySmall" style={{ color: theme.colors.tertiary }}>
               {t("trailList.clearFilters")}
             </Text>

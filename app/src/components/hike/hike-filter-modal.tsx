@@ -21,7 +21,7 @@ interface HikeFilterModalProps {
   filters: HikeFilterOptions;
   sharedByNames: string[];
   ranges: HikeFilterRanges;
-  onUpdateFilter: (key: keyof HikeFilterOptions, value: any) => void;
+  onUpdateFilter: <K extends keyof HikeFilterOptions>(key: K, value: HikeFilterOptions[K]) => void;
   onUpdateRangeFilter: (key: "length" | "duration", min: number, max: number) => void;
   onClearFilters: () => void;
 }
@@ -44,6 +44,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
         <View style={s.header}>
           <Pressable
             testID="hike-filter-clear"
+            accessibilityRole="button"
             style={[s.clearButtonWrapper, { backgroundColor: theme.colors.secondary }]}
             onPress={onClearFilters}
           >
@@ -52,6 +53,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
           <Text style={s.headerTitle}>{t("filter.title")}</Text>
           <Pressable
             testID="hike-filter-done"
+            accessibilityRole="button"
             style={[s.doneButtonWrapper, { backgroundColor: theme.colors.primary }]}
             onPress={onClose}
           >
@@ -66,6 +68,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
               <View style={s.section}>
                 <Text style={s.sectionTitle}>{t("filter.sharedBy")}</Text>
                 <SelectInput
+                  title={t("filter.sharedBy")}
                   selectedValue={filters.sharedBy ?? ""}
                   onValueChange={(value) => onUpdateFilter("sharedBy", value === "" ? undefined : value)}
                   options={[
@@ -87,7 +90,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
               minimumValue={0}
               maximumValue={ranges.lengthMax}
               step={ranges.lengthStep}
-              onValueChange={(values: number[]) => onUpdateRangeFilter("length", values[0], values[1])}
+              onValueChange={([min = 0, max = min]: number[]) => onUpdateRangeFilter("length", min, max)}
               minimumTrackTintColor={theme.colors.secondary}
               maximumTrackTintColor={theme.colors.outlineVariant}
               thumbTintColor={theme.colors.primary}
@@ -108,7 +111,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
               minimumValue={0}
               maximumValue={ranges.durationMax}
               step={ranges.durationStep}
-              onValueChange={(values: number[]) => onUpdateRangeFilter("duration", values[0], values[1])}
+              onValueChange={([min = 0, max = min]: number[]) => onUpdateRangeFilter("duration", min, max)}
               minimumTrackTintColor={theme.colors.secondary}
               maximumTrackTintColor={theme.colors.outlineVariant}
               thumbTintColor={theme.colors.primary}

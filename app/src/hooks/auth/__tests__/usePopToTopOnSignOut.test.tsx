@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
 import * as auth from "@/components/auth/auth-provider";
 import { usePopToTopOnSignOut } from "@/hooks/auth/usePopToTopOnSignOut";
 import { Stack, Tabs, router } from "expo-router";
@@ -44,7 +45,7 @@ function eventsStack(app: RenderRouterResult): string[] {
     }
     return undefined;
   };
-  return find(app.getRouterState() as NavState | undefined)?.routes.map((route) => route.name) ?? [];
+  return find(app.getRouterState())?.routes.map((route) => route.name) ?? [];
 }
 
 function GuardedPage() {
@@ -73,7 +74,7 @@ async function renderApp(initialUrl: string) {
     },
     { initialUrl },
   );
-  await act(async () => {});
+  await settle();
   return app;
 }
 
@@ -88,7 +89,7 @@ it("returns to the list when the user signs out on the screen", async () => {
 
   await act(async () => setSignedIn(false));
   expect(app.getPathname()).toBe("/events");
-  expect(screen.getByText("event list")).toBeTruthy();
+  expect(screen.getByText("event list")).toBeOnTheScreen();
 });
 
 it("returns the events tab to its list when the user signs out from another tab, without switching tab", async () => {

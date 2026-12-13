@@ -7,8 +7,10 @@
 
 import FormTextField from "@/components/form/form-text-field";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { FieldError, useForm } from "react-hook-form";
+
+const user = userEvent.setup();
 
 function Field({ error }: { error?: FieldError }) {
   const { control } = useForm<{ note: string }>({ defaultValues: { note: "hej" } });
@@ -21,7 +23,7 @@ it("binds the form value and counts it against the limit", async () => {
   expect(screen.getByTestId("note")).toHaveProp("value", "hej");
   expect(screen.getByTestId("note-count")).toHaveTextContent("3/10");
 
-  await fireEvent.changeText(screen.getByTestId("note"), "hej hopp");
+  await user.type(screen.getByLabelText("Anteckning"), " hopp");
 
   expect(screen.getByTestId("note-count")).toHaveTextContent("8/10");
 });
@@ -29,7 +31,7 @@ it("binds the form value and counts it against the limit", async () => {
 it("shows no error until one is passed in", async () => {
   await renderWithProviders(<Field />);
 
-  expect(screen.queryByTestId("note-error")).toBeNull();
+  expect(screen.queryByTestId("note-error")).not.toBeOnTheScreen();
 });
 
 it("translates the error message under the field", async () => {

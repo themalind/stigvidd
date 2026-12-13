@@ -6,22 +6,22 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import InfoHeading from "@/components/layout/info-heading";
-import { flushUntilGone } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 it("opens its explanation from the info button and closes it again", async () => {
   await renderWithProviders(
     <InfoHeading label="Rubrik" infoTitle="Om rubriken" infoIntro="Det här betyder rubriken." infoText={["Mer."]} />,
   );
-  expect(screen.queryByTestId("info-dialog")).toBeNull();
+  expect(screen.queryByTestId("info-dialog")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByLabelText("Om rubriken"));
+  await user.press(screen.getByLabelText("Om rubriken"));
   expect(screen.getByTestId("info-dialog")).toHaveTextContent(/Det här betyder rubriken\.\s*Mer\./);
 
-  await fireEvent.press(screen.getByTestId("info-dialog-ok"));
-  await flushUntilGone(() => screen.queryByTestId("info-dialog"));
-  expect(screen.queryByTestId("info-dialog")).toBeNull();
+  await user.press(screen.getByRole("button", { name: "Ok" }));
+  await waitFor(() => expect(screen.queryByTestId("info-dialog")).not.toBeOnTheScreen());
 });
 
 it("narrows the info button's touch area when asked, so it can sit close to another button", async () => {

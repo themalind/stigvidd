@@ -5,17 +5,26 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { hike, hikeSubmission } from "@/test/fixtures/hike";
+import { track } from "@/services/analytics";
+import { getOutgoingSharedHikes } from "@/api/shared-hikes";
+import { getFriends } from "@/api/friends";
+import { getMyHikeSubmissions } from "@/api/hike-submissions";
+import { pickImages } from "@/utils/image/pick-images";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import HikeDetailsScreen, { HikeFollowRoute } from "@/components/hike/hike-details-screen";
 import { MAX_PENDING_SUBMISSIONS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
 import { Hike } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { formatDate } from "@/utils/format/format-date";
+import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import { View } from "react-native";
+
+const user = userEvent.setup();
 
 const mockGetHikes = jest.fn();
 const mockDeleteHike = jest.fn();
@@ -23,14 +32,12 @@ const mockUpdateHike = jest.fn();
 const mockShareHike = jest.fn();
 const mockUploadImage = jest.fn();
 const mockDeleteImage = jest.fn();
-const mockPickImages = jest.fn();
+const mockPickImages = jest.mocked(pickImages);
 const mockNavigate = jest.fn();
 const mockBack = jest.fn();
 let mockIdentifier = "hike-1";
 let mockShareWith: string | undefined;
 let mockIsAuthenticated = true;
-let clock = 2_000_000;
-
 jest.mock("@/api/hikes", () => ({
   getAllHikesByUserId: (...args: unknown[]) => mockGetHikes(...args),
   deleteHike: (...args: unknown[]) => mockDeleteHike(...args),
@@ -41,23 +48,19 @@ jest.mock("@/api/hikes", () => ({
   hikeRouteQueryKey: (identifier: string) => ["hike-route", identifier],
 }));
 
-jest.mock("@/utils/image/pick-images", () => ({ pickImages: (...args: unknown[]) => mockPickImages(...args) }));
+jest.mock("@/utils/image/pick-images");
 
-const mockGetSubmissions = jest.fn();
-const mockCreateSubmission = jest.fn();
-jest.mock("@/api/hike-submissions", () => ({
-  getMyHikeSubmissions: () => mockGetSubmissions(),
-  createHikeSubmission: (...args: unknown[]) => mockCreateSubmission(...args),
-}));
+const mockGetSubmissions = jest.mocked(getMyHikeSubmissions);
+jest.mock("@/api/hike-submissions");
 
-const mockGetFriends = jest.fn();
-jest.mock("@/api/friends", () => ({ getFriends: () => mockGetFriends() }));
+const mockGetFriends = jest.mocked(getFriends);
+jest.mock("@/api/friends");
 
-const mockGetOutgoing = jest.fn();
-jest.mock("@/api/shared-hikes", () => ({ getOutgoingSharedHikes: () => mockGetOutgoing() }));
+const mockGetOutgoing = jest.mocked(getOutgoingSharedHikes);
+jest.mock("@/api/shared-hikes");
 
-const mockTrack = jest.fn();
-jest.mock("@/services/analytics", () => ({ track: (...args: unknown[]) => mockTrack(...args) }));
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
 
 jest.mock("@/hooks/auth/usePopToTopOnSignOut", () => ({ usePopToTopOnSignOut: () => {} }));
 
@@ -83,38 +86,21 @@ jest.mock("@/hooks/auth/useCanWrite", () => ({
 
 const PROFILE_FOLLOW: HikeFollowRoute = "/(tabs)/(profile-stack)/hike-follow/[identifier]";
 
-function hike(overrides: Partial<Hike> = {}): Hike {
-  return {
-    identifier: "hike-1",
-    name: "Kvällspromenad",
-    hikeLength: 4.2,
-    duration: 5_400_000,
-    createdBy: "me",
-    createdAt: "2026-05-04T18:00:00Z",
-    coordinates: JSON.stringify([
-      { latitude: 57.72, longitude: 12.94 },
-      { latitude: 57.73, longitude: 12.95 },
-    ]),
-    images: [],
-    ...overrides,
-  };
-}
-
 async function show(overrides: Partial<Hike> = {}, hikeFollowRoute: HikeFollowRoute = PROFILE_FOLLOW) {
   mockGetHikes.mockResolvedValue([hike({ identifier: "other", name: "Annan runda" }), hike(overrides)]);
   const rendered = await renderWithProviders(<HikeDetailsScreen hikeFollowRoute={hikeFollowRoute} />);
-  await flushUntil(() => screen.queryByTestId("hike-share") ?? screen.queryByText("Hittades inte"));
+  const loaded = () => screen.queryByTestId("hike-share") ?? screen.queryByText("Hittades inte");
+  await waitFor(() => expect(loaded()).toBeOnTheScreen());
   return rendered;
 }
 
 async function confirmDelete() {
-  await fireEvent.press(screen.getByTestId("hike-delete"));
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
   // The dialog repeats the label of the button that opened it; the confirm is the second. keep-comment: why index 1
-  await fireEvent.press(screen.getAllByText("Ta bort")[1]);
+  await user.press(defined(screen.getAllByText("Ta bort")[1], "second Ta bort"));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIdentifier = "hike-1";
   mockShareWith = undefined;
   mockIsAuthenticated = true;
@@ -125,39 +111,33 @@ beforeEach(() => {
   mockGetFriends.mockResolvedValue([]);
   mockGetOutgoing.mockResolvedValue([]);
   mockGetSubmissions.mockResolvedValue([]);
-  // keep-comment: guardedNavigate debounces on module state, so the clock only ever moves on, across tests too
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("shows the walk from the list that matches the route's identifier", async () => {
   await show();
 
   expect(mockGetHikes).toHaveBeenCalledWith("me");
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.queryByText("Annan runda")).toBeNull();
-  expect(screen.getByText("Skapad")).toBeTruthy();
-  expect(screen.getByText("2026-05-04")).toBeTruthy();
-  expect(screen.getByText("4.2 km")).toBeTruthy();
-  expect(screen.getByText("01:30:00")).toBeTruthy();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Annan runda")).not.toBeOnTheScreen();
+  expect(screen.getByText("Skapad")).toBeOnTheScreen();
+  expect(screen.getByText("2026-05-04")).toBeOnTheScreen();
+  expect(screen.getByText("4.2 km")).toBeOnTheScreen();
+  expect(screen.getByText("01:30:00")).toBeOnTheScreen();
 });
 
 it("says the walk is gone when the list does not have it", async () => {
   mockIdentifier = "deleted-elsewhere";
   await show();
 
-  expect(screen.getByText("Hittades inte")).toBeTruthy();
-  expect(screen.queryByTestId("hike-share")).toBeNull();
+  expect(screen.getByText("Hittades inte")).toBeOnTheScreen();
+  expect(screen.queryByTestId("hike-share")).not.toBeOnTheScreen();
 });
 
 it("asks for a sign-in instead of crashing once signed out", async () => {
   mockIsAuthenticated = false;
-  await show();
+  await renderWithProviders(<HikeDetailsScreen hikeFollowRoute={PROFILE_FOLLOW} />);
 
-  expect(screen.getByText("Inte inloggad")).toBeTruthy();
+  await expect(screen.findByText("Inte inloggad")).resolves.toBeOnTheScreen();
   expect(mockGetHikes).not.toHaveBeenCalled();
 });
 
@@ -165,50 +145,49 @@ it("waits with a spinner while the list is on its way", async () => {
   mockGetHikes.mockReturnValue(new Promise(() => {}));
   await renderWithProviders(<HikeDetailsScreen hikeFollowRoute={PROFILE_FOLLOW} />);
 
-  expect(screen.queryByText("Hittades inte")).toBeNull();
-  expect(screen.queryByTestId("hike-share")).toBeNull();
+  expect(screen.queryByText("Hittades inte")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("hike-share")).not.toBeOnTheScreen();
 });
 
 it("offers a retry when the list could not be fetched", async () => {
   mockGetHikes.mockRejectedValueOnce(new Error("500"));
   await renderWithProviders(<HikeDetailsScreen hikeFollowRoute={PROFILE_FOLLOW} />);
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
   mockGetHikes.mockResolvedValue([hike()]);
-  await fireEvent.press(screen.getByText("Försök igen"));
-  await flushUntil(() => screen.queryByTestId("hike-share"));
+  await user.press(screen.getByText("Försök igen"));
+  await screen.findByTestId("hike-share");
 
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
 });
 
 // The three info rows are what a shared walk carries; an empty one is a lone icon and a blank label. keep-comment: the failure the test guards
 it("shows an info row only for the fields the walk actually has", async () => {
   await show({ parkingInfo: "Grusplan vid vändplatsen" });
 
-  expect(screen.getByText("Parkering")).toBeTruthy();
-  expect(screen.getByText("Grusplan vid vändplatsen")).toBeTruthy();
-  expect(screen.queryByText("Hitta hit")).toBeNull();
-  expect(screen.queryByText("Beskrivning")).toBeNull();
+  expect(screen.getByText("Parkering")).toBeOnTheScreen();
+  expect(screen.getByText("Grusplan vid vändplatsen")).toBeOnTheScreen();
+  expect(screen.queryByText("Hitta hit")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Beskrivning")).not.toBeOnTheScreen();
 });
 
 it("shows no info rows at all for a walk without any", async () => {
   await show();
 
   for (const label of ["Hitta hit", "Parkering", "Beskrivning"]) {
-    expect(screen.queryByText(label)).toBeNull();
+    expect(screen.queryByText(label)).not.toBeOnTheScreen();
   }
-  expect(screen.getByTestId("hike-delete")).toBeTruthy();
+  expect(screen.getByTestId("hike-delete")).toBeOnTheScreen();
 });
 
 it("deletes only after confirming, then leaves the screen", async () => {
   const { store } = await show();
 
-  await fireEvent.press(screen.getByTestId("hike-delete"));
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
   expect(mockDeleteHike).not.toHaveBeenCalled();
-  expect(screen.getByText("Vill du ta bort promenaden?")).toBeTruthy();
+  expect(screen.getByText("Vill du ta bort promenaden?")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getAllByText("Ta bort")[1]);
-  await settle();
+  await user.press(defined(screen.getAllByText("Ta bort")[1], "second Ta bort"));
 
   expect(mockDeleteHike).toHaveBeenCalledWith("hike-1");
   expect(mockBack).toHaveBeenCalledTimes(1);
@@ -220,11 +199,11 @@ it("keeps drawing the deleted walk while the screen pops", async () => {
 
   mockGetHikes.mockResolvedValue([hike({ identifier: "other", name: "Annan runda" })]);
   await confirmDelete();
-  await flushUntil(() => mockGetHikes.mock.calls.length > 1);
+  await waitFor(() => expect(mockGetHikes.mock.calls.length).toBeGreaterThan(1));
   await settle();
 
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
-  expect(screen.queryByText("Hittades inte")).toBeNull();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Hittades inte")).not.toBeOnTheScreen();
 });
 
 it("stays on the walk when the delete fails", async () => {
@@ -232,17 +211,16 @@ it("stays on the walk when the delete fails", async () => {
   const { store } = await show();
 
   await confirmDelete();
-  await settle();
+  await waitFor(() => expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" }));
 
   expect(mockBack).not.toHaveBeenCalled();
-  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
 });
 
 it("keeps the walk when the confirmation is dismissed", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("hike-delete"));
-  await fireEvent.press(screen.getByText("Avbryt"));
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
+  await user.press(screen.getByText("Avbryt"));
 
   expect(mockDeleteHike).not.toHaveBeenCalled();
 });
@@ -251,15 +229,15 @@ it("renames the walk on the screen and in the cached list", async () => {
   mockUpdateHike.mockImplementation(async (request) => hike({ name: request.name, parkingInfo: request.parkingInfo }));
   const { queryClient } = await show({ parkingInfo: "Grusplan" });
 
-  await fireEvent.press(screen.getByTestId("hike-edit"));
+  await user.press(screen.getByRole("button", { name: "Redigera" }));
   expect(screen.getByTestId("edit-name").props.value).toBe("Kvällspromenad");
   expect(screen.getByTestId("edit-parkingInfo").props.value).toBe("Grusplan");
 
   // keep-comment: a refetch that never lands, so the list shows only the patched cache
   mockGetHikes.mockReturnValue(new Promise(() => {}));
-  await fireEvent.changeText(screen.getByTestId("edit-name"), "Morgonrundan");
-  await fireEvent.press(screen.getByTestId("edit-hike-save"));
-  await flushUntil(() => !screen.queryByTestId("edit-name"));
+  await user.paste(screen.getByLabelText("Promenadnamn"), "Morgonrundan");
+  await user.press(screen.getByRole("button", { name: "Spara" }));
+  await waitFor(() => expect(screen.queryByTestId("edit-name")).not.toBeOnTheScreen());
 
   expect(mockUpdateHike).toHaveBeenCalledWith({
     hikeIdentifier: "hike-1",
@@ -268,7 +246,7 @@ it("renames the walk on the screen and in the cached list", async () => {
     parkingInfo: "Grusplan",
     description: null,
   });
-  expect(screen.getByText("Morgonrundan")).toBeTruthy();
+  expect(screen.getByText("Morgonrundan")).toBeOnTheScreen();
   const cached = queryClient.getQueryData<Hike[]>(["hikes", "me"]);
   expect(cached?.map((h) => h.name)).toEqual(["Annan runda", "Morgonrundan"]);
 });
@@ -276,11 +254,11 @@ it("renames the walk on the screen and in the cached list", async () => {
 it("does not save a name shorter than three characters", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("hike-edit"));
-  await fireEvent.changeText(screen.getByTestId("edit-name"), "Ab");
-  await fireEvent.press(screen.getByTestId("edit-hike-save"));
+  await user.press(screen.getByRole("button", { name: "Redigera" }));
+  await user.paste(screen.getByLabelText("Promenadnamn"), "Ab");
+  await user.press(screen.getByRole("button", { name: "Spara" }));
 
-  expect(await screen.findByText("Namnet är för kort. Minst 3 tecken")).toBeTruthy();
+  await expect(screen.findByText("Namnet är för kort. Minst 3 tecken")).resolves.toBeTruthy();
   expect(mockUpdateHike).not.toHaveBeenCalled();
 });
 
@@ -288,34 +266,33 @@ it("keeps the edit form open when the update fails", async () => {
   mockUpdateHike.mockRejectedValue(new Error("boom"));
   await show();
 
-  await fireEvent.press(screen.getByTestId("hike-edit"));
-  await fireEvent.changeText(screen.getByTestId("edit-name"), "Morgonrundan");
-  await fireEvent.press(screen.getByTestId("edit-hike-save"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Redigera" }));
+  await user.paste(screen.getByLabelText("Promenadnamn"), "Morgonrundan");
+  await user.press(screen.getByRole("button", { name: "Spara" }));
 
   expect(mockUpdateHike).toHaveBeenCalled();
-  expect(screen.getByTestId("edit-name")).toBeTruthy();
-  expect(screen.getByText("Kvällspromenad")).toBeTruthy();
+  expect(screen.getByTestId("edit-name")).toBeOnTheScreen();
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
 });
 
 it("opens the share form for an account that may write", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("hike-share"));
+  await user.press(screen.getByRole("button", { name: "Dela" }));
 
-  expect(screen.getByText("Dela med en vän")).toBeTruthy();
-  expect(screen.queryByText("Du har blivit avstängd")).toBeNull();
+  expect(screen.getByText("Dela med en vän")).toBeOnTheScreen();
+  expect(screen.queryByText("Du har blivit avstängd")).not.toBeOnTheScreen();
 });
 
-it.each(["hike-share", "hike-edit"])("explains the ban instead of opening %s", async (testID) => {
+it.each(["Dela", "Redigera"])("explains the ban instead of opening %s", async (name) => {
   mockWriteBlocked = "banned";
   await show();
 
-  await fireEvent.press(screen.getByTestId(testID));
+  await user.press(screen.getByRole("button", { name }));
 
-  expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
-  expect(screen.queryByText("Dela med en vän")).toBeNull();
-  expect(screen.queryByTestId("edit-name")).toBeNull();
+  expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+  expect(screen.queryByText("Dela med en vän")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("edit-name")).not.toBeOnTheScreen();
 });
 
 it.each<HikeFollowRoute>([
@@ -330,7 +307,7 @@ it.each<HikeFollowRoute>([
     seeded = queryClient.getQueryData(["hike-route", "hike-1"]);
   });
 
-  await fireEvent.press(screen.getByLabelText("Visa kartvy"));
+  await user.press(await screen.findByLabelText("Visa kartvy"));
 
   expect(seeded).toBe(hike().coordinates);
   expect(mockNavigate).toHaveBeenCalledWith({
@@ -364,7 +341,7 @@ it("draws the facts and the info as cards on the surface colour", async () => {
 it("leaves the info card out when the walk has nothing to tell", async () => {
   await show();
 
-  expect(screen.queryByTestId("hike-info-card")).toBeNull();
+  expect(screen.queryByTestId("hike-info-card")).not.toBeOnTheScreen();
 });
 
 it("pins the buttons to the bottom of a short screen", async () => {
@@ -389,7 +366,7 @@ describe("images", () => {
   it("invites the owner to add images to a walk that has none", async () => {
     await show();
 
-    expect(screen.getByTestId("hike-images-empty")).toBeTruthy();
+    expect(screen.getByTestId("image-strip-empty")).toBeOnTheScreen();
   });
 
   it("picks only as many as still fit, then uploads them", async () => {
@@ -397,8 +374,8 @@ describe("images", () => {
     mockUploadImage.mockResolvedValue(photo(9));
     await show({ images: [photo(1), photo(2), photo(3)] });
 
-    await fireEvent.press(screen.getByTestId("hike-images-add"));
-    await flushUntil(() => mockUploadImage.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "Lägg till" }));
+    await waitFor(() => expect(mockUploadImage).toHaveBeenCalled());
 
     expect(mockPickImages).toHaveBeenCalledWith({ limit: 7 });
     expect(mockUploadImage).toHaveBeenCalledWith("hike-1", "file:///a.jpg");
@@ -408,8 +385,7 @@ describe("images", () => {
     mockPickImages.mockResolvedValue(null);
     await show();
 
-    await fireEvent.press(screen.getByTestId("hike-images-empty"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Lägg till bilder" }));
 
     expect(mockUploadImage).not.toHaveBeenCalled();
   });
@@ -418,25 +394,39 @@ describe("images", () => {
     mockWriteBlocked = "banned";
     await show();
 
-    await fireEvent.press(screen.getByTestId("hike-images-empty"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Lägg till bilder" }));
 
     expect(mockPickImages).not.toHaveBeenCalled();
   });
 
-  it("opens the viewer on the tapped image, and the owner can delete it there", async () => {
+  it("opens the viewer on the tapped image", async () => {
     await show({ images: [photo(1), photo(2)] });
 
-    await fireEvent.press(screen.getAllByTestId("hike-image-thumb")[1]);
-    await settle();
-    expect(screen.getByTestId("review-image-list").props.initialScrollIndex).toBe(1);
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 2 av 2" }));
 
-    await fireEvent.press(screen.getByTestId("image-viewer-delete"));
-    await settle();
-    await fireEvent.press(screen.getAllByText("Ta bort").at(-1) ?? screen.getByText("Ta bort"));
-    await flushUntil(() => mockDeleteImage.mock.calls.length > 0);
+    expect(screen.getByTestId("image-viewer-list").props.initialScrollIndex).toBe(1);
+  });
+
+  it("deletes the image whose cross is pressed, once the owner confirms", async () => {
+    await show({ images: [photo(1), photo(2)] });
+
+    await user.press(screen.getByRole("button", { name: "Ta bort bild 2 av 2" }));
+    expect(screen.getByText("Ta bort bilden?")).toBeOnTheScreen();
+    expect(mockDeleteImage).not.toHaveBeenCalled();
+
+    await user.press(screen.getAllByText("Ta bort").at(-1) ?? screen.getByText("Ta bort"));
+    await waitFor(() => expect(mockDeleteImage).toHaveBeenCalled());
 
     expect(mockDeleteImage).toHaveBeenCalledWith("hike-1", "img-2");
+  });
+
+  it("deletes nothing when the owner cancels", async () => {
+    await show({ images: [photo(1)] });
+
+    await user.press(screen.getByRole("button", { name: "Ta bort bild 1 av 1" }));
+    await user.press(screen.getByText("Avbryt"));
+
+    expect(mockDeleteImage).not.toHaveBeenCalled();
   });
 });
 
@@ -446,14 +436,13 @@ describe("sharing", () => {
     mockUpdateHike.mockResolvedValue(hike());
     const rendered = await show();
 
-    await fireEvent.press(screen.getByTestId("hike-share"));
-    await fireEvent.press(screen.getByText("Nästa"));
-    await settle();
-    for (const nickName of nickNames) await fireEvent.press(await screen.findByText(nickName));
-    await fireEvent.press(
+    await user.press(screen.getByRole("button", { name: "Dela" }));
+    await user.press(screen.getByText("Nästa"));
+    for (const nickName of nickNames) await user.press(await screen.findByText(nickName));
+    await user.press(
       screen.getByText(nickNames.length === 1 ? "Dela med 1 vän" : `Dela med ${nickNames.length} vänner`),
     );
-    await flushUntil(() => mockTrack.mock.calls.length > 0);
+    await waitFor(() => expect(mockTrack).toHaveBeenCalled());
     return rendered;
   }
 
@@ -466,12 +455,11 @@ describe("sharing", () => {
     mockUpdateHike.mockResolvedValue(hike());
     await show();
 
-    expect(screen.getByText("Dela med en vän")).toBeTruthy();
-    await fireEvent.press(screen.getByText("Nästa"));
-    await settle();
+    expect(screen.getByText("Dela med en vän")).toBeOnTheScreen();
+    await user.press(screen.getByText("Nästa"));
     await screen.findByText("bo");
-    await fireEvent.press(screen.getByText("Dela med 1 vän"));
-    await flushUntil(() => mockTrack.mock.calls.length > 0);
+    await user.press(screen.getByText("Dela med 1 vän"));
+    await waitFor(() => expect(mockTrack).toHaveBeenCalled());
 
     expect(mockShareHike).toHaveBeenCalledWith({
       hikeIdentifier: "hike-1",
@@ -489,7 +477,7 @@ describe("sharing", () => {
       allowResharing: false,
     });
     expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "success" });
-    await flushUntil(() => mockGetOutgoing.mock.calls.length > 1);
+    await waitFor(() => expect(mockGetOutgoing.mock.calls.length).toBeGreaterThan(1));
     expect(mockTrack).toHaveBeenCalledWith("hike.shared", {
       kind: "share",
       outcome: "success",
@@ -535,27 +523,27 @@ describe("sharing", () => {
   it("says who the walk was shared with, and lists them on request", async () => {
     mockGetOutgoing.mockResolvedValue([sent("other", "ola"), sent("hike-1", "anna", "bo")]);
     await show();
-    await flushUntil(() => screen.queryByTestId("share-recipients-row"));
+    await screen.findByTestId("share-recipients-row");
 
-    expect(screen.getByText("Delad med 2")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("share-recipients-row"));
+    expect(screen.getByText("Delad med 2")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Delad med 2" }));
 
     const rows = screen.getAllByTestId("share-recipient");
     expect(rows).toHaveLength(2);
-    expect(screen.getByText("anna")).toBeTruthy();
-    expect(screen.queryByText("ola")).toBeNull();
+    expect(screen.getByText("anna")).toBeOnTheScreen();
+    expect(screen.queryByText("ola")).not.toBeOnTheScreen();
     expect(screen.getAllByText(`Delad ${formatDate("2026-10-20T10:00:00Z")}`)).toHaveLength(2);
   });
 
   it("goes from the list of recipients to sharing with more", async () => {
     mockGetOutgoing.mockResolvedValue([sent("hike-1", "anna")]);
     await show();
-    await flushUntil(() => screen.queryByTestId("share-recipients-row"));
+    await screen.findByTestId("share-recipients-row");
 
-    await fireEvent.press(screen.getByTestId("share-recipients-row"));
-    await fireEvent.press(screen.getByTestId("share-more"));
+    await user.press(screen.getByRole("button", { name: "Delad med 1" }));
+    await user.press(screen.getByRole("button", { name: "Dela med fler" }));
 
-    expect(screen.getByText("Dela med en vän")).toBeTruthy();
+    expect(screen.getByText("Dela med en vän")).toBeOnTheScreen();
   });
 
   it("shows a banned account the ban rather than a form opened from the profile", async () => {
@@ -563,36 +551,36 @@ describe("sharing", () => {
     mockShareWith = "anna";
     await show();
 
-    expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
-    expect(screen.queryByText("Dela med en vän")).toBeNull();
+    expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+    expect(screen.queryByText("Dela med en vän")).not.toBeOnTheScreen();
   });
 
   it("shows a banned account the ban rather than sharing with more", async () => {
     mockWriteBlocked = "banned";
     mockGetOutgoing.mockResolvedValue([sent("hike-1", "anna")]);
     await show();
-    await flushUntil(() => screen.queryByTestId("share-recipients-row"));
+    await screen.findByTestId("share-recipients-row");
 
-    await fireEvent.press(screen.getByTestId("share-recipients-row"));
-    await fireEvent.press(screen.getByTestId("share-more"));
+    await user.press(screen.getByRole("button", { name: "Delad med 1" }));
+    await user.press(screen.getByRole("button", { name: "Dela med fler" }));
 
-    expect(screen.getByText("Du har blivit avstängd")).toBeTruthy();
-    expect(screen.queryByText("Dela med en vän")).toBeNull();
+    expect(screen.getByText("Du har blivit avstängd")).toBeOnTheScreen();
+    expect(screen.queryByText("Dela med en vän")).not.toBeOnTheScreen();
   });
 
   it("refreshes who the walk was shared with after a share", async () => {
     await shareWith("bertil");
-    await flushUntil(() => mockGetOutgoing.mock.calls.length > 1);
+    await waitFor(() => expect(mockGetOutgoing.mock.calls.length).toBeGreaterThan(1));
 
     expect(mockGetOutgoing).toHaveBeenCalledTimes(2);
   });
 
   it("refreshes the sent shares once the walk is deleted", async () => {
     await show();
-    await flushUntil(() => mockGetOutgoing.mock.calls.length > 0);
+    await waitFor(() => expect(mockGetOutgoing).toHaveBeenCalled());
 
     await confirmDelete();
-    await flushUntil(() => mockBack.mock.calls.length > 0);
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
 
     expect(mockGetOutgoing.mock.calls.length).toBeGreaterThan(1);
   });
@@ -602,7 +590,7 @@ describe("sharing", () => {
     await show();
     await settle();
 
-    expect(screen.queryByTestId("share-recipients-row")).toBeNull();
+    expect(screen.queryByTestId("share-recipients-row")).not.toBeOnTheScreen();
   });
 
   it("reports any other failure as a plain error", async () => {
@@ -618,16 +606,15 @@ describe("sharing", () => {
 
 describe("publishing", () => {
   const expandPublish = async () => {
-    await fireEvent.press(screen.getByTestId("publish-hike-accordion"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Publicera som led" }));
   };
 
   it("keeps the publish step folded away until it is opened", async () => {
     await show();
     await settle();
 
-    expect(screen.getByTestId("publish-hike-accordion")).toBeTruthy();
-    expect(screen.queryByTestId("hike-publish")).toBeNull();
+    expect(screen.getByTestId("publish-hike-accordion")).toBeOnTheScreen();
+    expect(screen.queryByTestId("hike-publish")).not.toBeOnTheScreen();
   });
 
   it("offers to publish a walk that has not been sent in", async () => {
@@ -635,8 +622,8 @@ describe("publishing", () => {
     await settle();
     await expandPublish();
 
-    expect(screen.getByTestId("hike-publish")).toBeTruthy();
-    expect(screen.queryByTestId("publish-hike-pending")).toBeNull();
+    expect(screen.getByTestId("hike-publish")).toBeOnTheScreen();
+    expect(screen.queryByTestId("publish-hike-pending")).not.toBeOnTheScreen();
   });
 
   it("says the walk is waiting instead of offering it again", async () => {
@@ -652,10 +639,8 @@ describe("publishing", () => {
       },
     ]);
     await show();
-    await flushUntil(() => screen.queryByTestId("publish-hike-pending"));
-
-    expect(screen.getByTestId("publish-hike-pending")).toBeTruthy();
-    expect(screen.queryByTestId("hike-publish")).toBeNull();
+    expect(await screen.findByTestId("publish-hike-pending")).toBeOnTheScreen();
+    expect(screen.queryByTestId("hike-publish")).not.toBeOnTheScreen();
   });
 
   it("shows when the walk was published instead of offering it again", async () => {
@@ -673,12 +658,12 @@ describe("publishing", () => {
       },
     ]);
     await show();
-    await flushUntil(() => screen.queryByTestId("publish-hike-published"));
+    await screen.findByTestId("publish-hike-published");
 
     expect(screen.getByTestId("publish-hike-published")).toHaveTextContent(
       `Publicerad ${formatDate("2026-10-05T10:00:00Z")}`,
     );
-    expect(screen.queryByTestId("publish-hike-accordion")).toBeNull();
+    expect(screen.queryByTestId("publish-hike-accordion")).not.toBeOnTheScreen();
   });
 
   it("says the limit is reached instead of offering it when enough other walks are waiting", async () => {
@@ -694,12 +679,12 @@ describe("publishing", () => {
       })),
     );
     await show();
-    await flushUntil(() => screen.queryByTestId("publish-hike-limit"));
+    await screen.findByTestId("publish-hike-limit");
 
     expect(screen.getByTestId("publish-hike-limit")).toHaveTextContent(
       `Du har redan ${MAX_PENDING_SUBMISSIONS} promenader som väntar på granskning. Du kan publicera fler när de är granskade.`,
     );
-    expect(screen.queryByTestId("publish-hike-accordion")).toBeNull();
+    expect(screen.queryByTestId("publish-hike-accordion")).not.toBeOnTheScreen();
   });
 
   it("reads the submissions again on every visit, so a review since the last one shows at once", async () => {
@@ -715,15 +700,13 @@ describe("publishing", () => {
       })),
     );
     const { rerender } = await show();
-    await flushUntil(() => screen.queryByTestId("publish-hike-limit"));
+    await screen.findByTestId("publish-hike-limit");
 
     mockGetSubmissions.mockResolvedValue([]);
     await rerender(<View />);
     await rerender(<HikeDetailsScreen hikeFollowRoute={PROFILE_FOLLOW} />);
-    await flushUntil(() => screen.queryByTestId("publish-hike-accordion"));
-
-    expect(screen.getByTestId("publish-hike-accordion")).toBeTruthy();
-    expect(screen.queryByTestId("publish-hike-limit")).toBeNull();
+    expect(await screen.findByTestId("publish-hike-accordion")).toBeOnTheScreen();
+    expect(screen.queryByTestId("publish-hike-limit")).not.toBeOnTheScreen();
   });
 
   it("treats a walk as published even when the decision date is missing", async () => {
@@ -741,10 +724,10 @@ describe("publishing", () => {
       },
     ]);
     await show();
-    await flushUntil(() => screen.queryByTestId("publish-hike-published"));
+    await screen.findByTestId("publish-hike-published");
 
     expect(screen.getByTestId("publish-hike-published")).toHaveTextContent("Publicerad");
-    expect(screen.queryByTestId("publish-hike-accordion")).toBeNull();
+    expect(screen.queryByTestId("publish-hike-accordion")).not.toBeOnTheScreen();
   });
 
   it("offers it again once the published trail has been removed", async () => {
@@ -764,8 +747,8 @@ describe("publishing", () => {
     await show();
     await settle();
 
-    expect(screen.getByTestId("publish-hike-accordion")).toBeTruthy();
-    expect(screen.queryByTestId("publish-hike-published")).toBeNull();
+    expect(screen.getByTestId("publish-hike-accordion")).toBeOnTheScreen();
+    expect(screen.queryByTestId("publish-hike-published")).not.toBeOnTheScreen();
   });
 
   it("still offers it when only another walk is pending", async () => {
@@ -784,18 +767,15 @@ describe("publishing", () => {
     await settle();
     await expandPublish();
 
-    expect(screen.getByTestId("hike-publish")).toBeTruthy();
+    expect(screen.getByTestId("hike-publish")).toBeOnTheScreen();
   });
 
   it("opens the publish form", async () => {
     await show();
-    await settle();
     await expandPublish();
 
-    await fireEvent.press(screen.getByTestId("hike-publish"));
-    await flushUntil(() => screen.queryByTestId("publish-submit"));
-
-    expect(screen.getByTestId("publish-submit")).toBeTruthy();
+    await user.press(screen.getByRole("button", { name: "Gå vidare till publicering" }));
+    expect(await screen.findByTestId("publish-submit")).toBeOnTheScreen();
   });
 
   it("keeps a banned user out of the form", async () => {
@@ -804,53 +784,43 @@ describe("publishing", () => {
     await settle();
     await expandPublish();
 
-    await fireEvent.press(screen.getByTestId("hike-publish"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Gå vidare till publicering" }));
 
-    expect(screen.queryByTestId("publish-submit")).toBeNull();
+    expect(screen.queryByTestId("publish-submit")).not.toBeOnTheScreen();
   });
 
-  const submission = (status: string) => ({
-    identifier: "s1",
-    name: "x",
-    trailLength: 1,
-    status,
-    createdAt: "",
-    sourceHikeIdentifier: "hike-1",
-    likeCount: 0,
-  });
   const submissionNote = /Ditt inskick för publicering påverkas inte/;
 
-  it.each(["Pending", "Approved"])("says a %s submission outlives the walk before deleting it", async (status) => {
-    mockGetSubmissions.mockResolvedValue([submission(status)]);
-    await show();
-    await settle();
+  it.each(["Pending", "Approved"] as const)(
+    "says a %s submission outlives the walk before deleting it",
+    async (status) => {
+      mockGetSubmissions.mockResolvedValue([hikeSubmission({ status, sourceHikeIdentifier: "hike-1" })]);
+      await show();
+      await settle();
 
-    await fireEvent.press(screen.getByTestId("hike-delete"));
+      await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
-    expect(screen.getByText(submissionNote)).toBeTruthy();
-  });
+      expect(screen.getByText(submissionNote)).toBeOnTheScreen();
+    },
+  );
 
   it("says nothing about a submission that was rejected", async () => {
-    mockGetSubmissions.mockResolvedValue([submission("Rejected")]);
+    mockGetSubmissions.mockResolvedValue([hikeSubmission({ status: "Rejected", sourceHikeIdentifier: "hike-1" })]);
     await show();
     await settle();
 
-    await fireEvent.press(screen.getByTestId("hike-delete"));
+    await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
-    expect(screen.queryByText(submissionNote)).toBeNull();
+    expect(screen.queryByText(submissionNote)).not.toBeOnTheScreen();
   });
 
   it("says a pending submission keeps its copy of a deleted photo", async () => {
-    mockGetSubmissions.mockResolvedValue([submission("Pending")]);
+    mockGetSubmissions.mockResolvedValue([hikeSubmission({ status: "Pending", sourceHikeIdentifier: "hike-1" })]);
     await show({ images: [{ identifier: "img-1", imageUrl: "https://media.stigvidd.se/hikes/1.jpg" }] });
     await settle();
 
-    await fireEvent.press(screen.getAllByTestId("hike-image-thumb")[0]);
-    await settle();
-    await fireEvent.press(screen.getByTestId("image-viewer-delete"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort bild 1 av 1" }));
 
-    expect(screen.getByText(/ligger kopian kvar där/)).toBeTruthy();
+    expect(screen.getByText(/ligger kopian kvar där/)).toBeOnTheScreen();
   });
 });

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Interfaces.Services;
-using Core.Interfaces.Repositories;
 
 namespace StigviddAPI.BackgroundServices;
 
@@ -69,7 +68,7 @@ public class MailOutboxRetentionService : BackgroundService
         {
             await RunRetentionAsync(stoppingToken);
         }
-        while (await WaitForNextTickAsync(timer, stoppingToken));
+        while (await timer.WaitForNextTickOrStopAsync(stoppingToken));
     }
 
     private async Task RunRetentionAsync(CancellationToken stoppingToken)
@@ -127,17 +126,4 @@ public class MailOutboxRetentionService : BackgroundService
     private static int ReadPositive(IConfiguration configuration, string key, int fallback)
     {
         return int.TryParse(configuration[key], out var configured) && configured > 0 ? configured : fallback;
-    }
-
-    private static async Task<bool> WaitForNextTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
-    {
-        try
-        {
-            return await timer.WaitForNextTickAsync(stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-    }
-}
+    }}

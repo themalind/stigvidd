@@ -27,7 +27,7 @@ const handlePress = (route: Href) => {
 export default function ProfileMenuItem({ text, route, icon, badge }: MenuItemProps) {
   const theme = useTheme();
   return (
-    <Pressable onPress={() => handlePress(route)}>
+    <Pressable accessibilityRole="button" onPress={() => handlePress(route)}>
       <View style={[s.containerView, { backgroundColor: theme.colors.surface }]}>
         <View testID="menu-item-label-group" style={s.userInfo}>
           {icon}

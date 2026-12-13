@@ -10,29 +10,24 @@ import type { TestInstance } from "test-renderer";
 
 // fireEvent also waits for what the handler returns, so a request the test holds open would hang it. keep-comment: RNTL 14 returns the handler's promise from an async function
 export async function pressWhileHeld(element: TestInstance) {
+  // eslint-disable-next-line no-restricted-syntax -- userEvent would await the held handler
   void fireEvent.press(element);
   await new Promise((resolve) => setTimeout(resolve, 0));
   await settle();
 }
 
-// keep-comment: use instead of waitFor (docs/notes/app-component-testing-what-layout-can-be-asserted.md)
+// keep-comment: for what is already resolved; wait for anything still on its way with findBy* or waitFor
 export async function settle() {
+  // eslint-disable-next-line testing-library/no-unnecessary-act -- the one place that flushes on purpose
   await act(async () => {});
 }
 
-// keep-comment: for chained effects (a modal mounts, then its query fetches)
-// keep-comment: macrotask ticks, since react-query settles parts of a query on a zero-delay timer
-export async function flushUntil(ready: () => unknown, maxTicks = 20) {
-  for (let tick = 0; tick < maxTicks; tick++) {
-    if (ready()) return;
+// Gives something unwanted every chance to show up before a test asserts that it did not.
+// keep-comment: macrotask ticks, since react-query notifies on a zero-delay timer
+export async function drainTimers(ticks = 20) {
+  for (let tick = 0; tick < ticks; tick++) {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
   }
-}
-
-// keep-comment: Paper unmounts when the exit animation ends, not when state hides it
-// keep-comment: pass the query, not its result, since it re-runs every tick
-export async function flushUntilGone(find: () => unknown) {
-  await flushUntil(() => !find());
 }

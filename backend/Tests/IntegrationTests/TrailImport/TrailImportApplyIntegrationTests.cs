@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.TrailImport.Apply;
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
 using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;

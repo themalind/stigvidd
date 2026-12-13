@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
 using Core.Interfaces.Services;
 
 namespace StigviddAPI.BackgroundServices;
@@ -39,7 +38,7 @@ public class DomainEventRetentionService : BackgroundService
         {
             await RunRetentionAsync(stoppingToken);
         }
-        while (await WaitForNextTickAsync(timer, stoppingToken));
+        while (await timer.WaitForNextTickOrStopAsync(stoppingToken));
     }
 
     private async Task RunRetentionAsync(CancellationToken stoppingToken)
@@ -71,17 +70,4 @@ public class DomainEventRetentionService : BackgroundService
     private static int ReadPositive(IConfiguration configuration, string key, int fallback)
     {
         return int.TryParse(configuration[key], out var configured) && configured > 0 ? configured : fallback;
-    }
-
-    private static async Task<bool> WaitForNextTickAsync(PeriodicTimer timer, CancellationToken stoppingToken)
-    {
-        try
-        {
-            return await timer.WaitForNextTickAsync(stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-    }
-}
+    }}

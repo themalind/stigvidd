@@ -313,6 +313,38 @@ namespace Infrastructure.Migrations
                     b.ToTable("ContentReports", "dbo");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.ContentReportImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ContentReportId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Identifier")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("LastUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContentReportId");
+
+                    b.ToTable("ContentReportImages", "dbo");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.DomainEventRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -1471,6 +1503,34 @@ namespace Infrastructure.Migrations
                     b.ToTable("PasswordResetTokens", "dbo");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.PendingPushReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TicketId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("UserPushTokenId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("UserPushTokenId");
+
+                    b.ToTable("PendingPushReceipts", "dbo");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.Review", b =>
                 {
                     b.Property<int>("Id")
@@ -1507,9 +1567,10 @@ namespace Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TrailId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TrailId", "UserId")
+                        .IsUnique();
 
                     b.ToTable("Reviews", "dbo");
                 });
@@ -1978,6 +2039,38 @@ namespace Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("TrailObstacles", "dbo");
+                });
+
+            modelBuilder.Entity("Infrastructure.Data.Entities.TrailObstacleImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Identifier")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImageUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("LastUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TrailObstacleId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrailObstacleId");
+
+                    b.ToTable("TrailObstacleImages", "dbo");
                 });
 
             modelBuilder.Entity("Infrastructure.Data.Entities.TrailObstacleSolvedVote", b =>
@@ -2485,6 +2578,17 @@ namespace Infrastructure.Migrations
                     b.Navigation("Reporter");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.ContentReportImage", b =>
+                {
+                    b.HasOne("Infrastructure.Data.Entities.ContentReport", "ContentReport")
+                        .WithMany("Images")
+                        .HasForeignKey("ContentReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ContentReport");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.EmailVerificationToken", b =>
                 {
                     b.HasOne("Infrastructure.Data.Entities.User", "User")
@@ -2771,6 +2875,17 @@ namespace Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.PendingPushReceipt", b =>
+                {
+                    b.HasOne("Infrastructure.Data.Entities.UserPushToken", "UserPushToken")
+                        .WithMany()
+                        .HasForeignKey("UserPushTokenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UserPushToken");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.Review", b =>
                 {
                     b.HasOne("Infrastructure.Data.Entities.Trail", "Trail")
@@ -2894,6 +3009,17 @@ namespace Infrastructure.Migrations
                     b.Navigation("Trail");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Infrastructure.Data.Entities.TrailObstacleImage", b =>
+                {
+                    b.HasOne("Infrastructure.Data.Entities.TrailObstacle", "TrailObstacle")
+                        .WithMany("Images")
+                        .HasForeignKey("TrailObstacleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TrailObstacle");
                 });
 
             modelBuilder.Entity("Infrastructure.Data.Entities.TrailObstacleSolvedVote", b =>
@@ -3034,6 +3160,11 @@ namespace Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.ContentReport", b =>
+                {
+                    b.Navigation("Images");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.Event", b =>
                 {
                     b.Navigation("Image");
@@ -3101,6 +3232,8 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Infrastructure.Data.Entities.TrailObstacle", b =>
                 {
+                    b.Navigation("Images");
+
                     b.Navigation("SolvedVotes");
                 });
 

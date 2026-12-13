@@ -5,17 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { createReview } from "@/api/reviews";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { useCreateReview } from "@/hooks/review/useCreateReview";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockCreateReview = jest.fn();
+const mockCreateReview = jest.mocked(createReview);
 
-jest.mock("@/api/reviews", () => ({
-  createReview: (...args: unknown[]) => mockCreateReview(...args),
-}));
+jest.mock("@/api/reviews");
 
 const TRAIL = "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
 const TRAIL_QUERY = ["trail", TRAIL];
@@ -43,22 +41,15 @@ async function render() {
     onSuccess,
     run: async (variables = { trailIdentifier: TRAIL, review: "Fin led", rating: 4, imageUris: [] as string[] }) => {
       await act(() => hook.mutate(variables));
-      await flushUntil(() => hook.isError || hook.isSuccess);
+      await waitFor(() => expect(hook.isError || hook.isSuccess).toBeTruthy());
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
 }
 
-let consoleError: jest.SpyInstance;
-
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockCreateReview.mockResolvedValue({ success: true });
-  consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
-});
-
-afterEach(() => {
-  consoleError.mockRestore();
+  mockCreateReview.mockResolvedValue(undefined);
+  jest.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("useCreateReview", () => {
@@ -102,31 +93,6 @@ describe("useCreateReview", () => {
       await run();
 
       expect(onSuccess).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe("when the server answers success: false", () => {
-    beforeEach(() => {
-      mockCreateReview.mockResolvedValue({ success: false });
-    });
-
-    it("reports the failure", async () => {
-      const { run, store } = await render();
-      await run();
-
-      expect(store.get(snackbarAtom)).toMatchObject({
-        visible: true,
-        type: "error",
-        message: "Kunde inte spara recensionen",
-      });
-    });
-
-    it("leaves the form open and the caches alone", async () => {
-      const { run, onSuccess, invalidated } = await render();
-      await run();
-
-      expect(onSuccess).not.toHaveBeenCalled();
-      expect(invalidated(REVIEWS_QUERY)).toBe(false);
     });
   });
 

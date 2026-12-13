@@ -5,13 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { cityArea } from "@/test/fixtures/area";
 import { CityArea, FacilityType } from "@/data/types";
 import { AreaFilters, DEFAULT_AREA_FILTERS, areaFeatures, areaMunicipalities, groupAreas } from "../area-list";
 
 const OTHER = "Övriga";
 
-function area(name: string, overrides: Partial<CityArea> = {}): CityArea {
-  return { identifier: name, name, location: "", facilities: [], trails: [], municipality: "Borås", ...overrides };
+function area(name: string, overrides: Partial<CityArea> = {}) {
+  return cityArea({ identifier: name, name, ...overrides });
 }
 
 function facility(facilityType: number, isAccessible = false) {
@@ -46,17 +47,17 @@ describe("groupAreas", () => {
   });
 
   it("searches name and municipality without caring about accents or case", () => {
-    expect(names({ search: "ALMENAS" })[0].names).toEqual(["Almenäs"]);
-    expect(names({ search: "ulricehamn" })[0].names).toEqual(["Åsunden"]);
+    expect(names({ search: "ALMENAS" })[0]?.names).toEqual(["Almenäs"]);
+    expect(names({ search: "ulricehamn" })[0]?.names).toEqual(["Åsunden"]);
   });
 
   it("keeps only the chosen municipality", () => {
-    expect(names({ municipality: "Ulricehamn" })[0].names).toEqual(["Åsunden"]);
+    expect(names({ municipality: "Ulricehamn" })[0]?.names).toEqual(["Åsunden"]);
   });
 
   it("keeps only areas that have every chosen feature", () => {
-    expect(names({ features: ["swimming"] })[0].names).toEqual(["Åsunden", "Almenäs"]);
-    expect(names({ features: ["swimming", "accessible"] })[0].names).toEqual(["Almenäs"]);
+    expect(names({ features: ["swimming"] })[0]?.names).toEqual(["Åsunden", "Almenäs"]);
+    expect(names({ features: ["swimming", "accessible"] })[0]?.names).toEqual(["Almenäs"]);
   });
 
   it("returns no groups when nothing matches", () => {

@@ -1,9 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using Core.Interfaces.Repositories;
-using Core.Interfaces.Services;
-using Core.Services.Push;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.Extensions.Logging;
@@ -406,7 +403,7 @@ public class EventService : IEventService
             _pushQueue.Enqueue(EventPushes.Cancelled(identifier, deleted.Value.Title, deleted.Value.StartsAt, deleted.Value.NotifyUserIds, loaded.Value.ViewerId));
 
         if (deleted.Value.ImageUrl is not null)
-            await EventImageFiles.DeleteAsync(_webDavService, _logger, deleted.Value.ImageUrl, identifier, "EventService: DeleteAsync");
+            await MediaFiles.DeleteAsync(_webDavService, _logger, [deleted.Value.ImageUrl], $"EventIdentifier: {identifier}", "EventService: DeleteAsync");
 
         _logger.LogInformation(
             "EventService: DeleteAsync -> User {UserId} deleted event {EventIdentifier} ({Notified} notified).",

@@ -10,7 +10,9 @@ import { createHikeSubmission } from "@/api/hike-submissions";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import RouteTrimmer, { fullRange, TrimRange, trimIndices, trimmedPath } from "@/components/map/route-trimmer";
 import DialogSection, { DialogListItem } from "@/components/dialog/dialog-section";
+import Modal from "@/components/dialog/modal";
 import FormTextField from "@/components/form/form-text-field";
+import CloseButton from "@/components/display/close-button";
 import InfoButton from "@/components/display/info-button";
 import InfoHeading from "@/components/layout/info-heading";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
@@ -32,7 +34,7 @@ import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Checkbox, Divider, Icon, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { Checkbox, Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 // keep-comment: limits mirror CreateHikeSubmissionRequestValidator
@@ -95,7 +97,7 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
   const [trim, setTrim] = useState<TrimRange>(() => fullRange(path));
   const trimLeavesPath = trimmedPath(path, trim).length >= 2;
 
-  const images = hike.images ?? [];
+  const { images } = hike;
   const [selectedImages, setSelectedImages] = useState<string[]>(() => images.map((i) => i.identifier));
   const [showName, setShowName] = useState(true);
   const [consent, setConsent] = useState(false);
@@ -122,13 +124,14 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
   const mutation = useMutation({
     mutationFn: (request: CreateHikeSubmissionRequest) => createHikeSubmission(request),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
+      void queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
       setSuccessMsg(t("publish.submitted"));
       onDismiss();
     },
     onError: (error) => {
       const status = error instanceof ApiError ? error.status : null;
-      if (status === 409 || status === 429) queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
+      if (status === 409 || status === 429)
+        void queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
       setErrorMsg(
         status === 409
           ? t("publish.alreadySubmitted")
@@ -177,15 +180,7 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
             <Text variant="titleMedium" style={[s.title, { color: theme.colors.onSurface }]}>
               {t("publish.title")}
             </Text>
-            <Pressable
-              testID="publish-close"
-              hitSlop={12}
-              onPress={onDismiss}
-              accessibilityRole="button"
-              accessibilityLabel={t("common.close")}
-            >
-              <Icon size={24} source="close" color={theme.colors.onSurface} />
-            </Pressable>
+            <CloseButton testID="publish-close" onPress={onDismiss} />
           </View>
           <Divider />
           <ModalFormScrollView style={s.scroll} contentContainerStyle={s.content}>
@@ -343,7 +338,7 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
                 {images.length > 0 ? t("publish.imagesHint") : t("publish.noImages")}
               </Text>
               <View style={s.imageRow}>
-                {images.map((image) => {
+                {images.map((image, index) => {
                   const selected = selectedImages.includes(image.identifier);
                   return (
                     <Pressable
@@ -351,6 +346,7 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
                       testID={`publish-image-${image.identifier}`}
                       onPress={() => toggleImage(image.identifier)}
                       accessibilityRole="checkbox"
+                      accessibilityLabel={t("images.imageNumber", { index: index + 1, count: images.length })}
                       accessibilityState={{ checked: selected }}
                       style={[s.thumbnail, selected && { borderColor: theme.colors.primary }]}
                     >

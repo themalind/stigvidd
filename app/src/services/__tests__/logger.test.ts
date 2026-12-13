@@ -74,12 +74,11 @@ describe("logger redaction", () => {
 
 describe("logger sink", () => {
   beforeEach(() => {
-    global.fetch = jest.fn();
+    jest.spyOn(global, "fetch").mockImplementation();
   });
 
   afterEach(() => {
     resetLogger();
-    jest.clearAllMocks();
   });
 
   it("does nothing but write to console when no sink is registered", () => {
@@ -104,9 +103,9 @@ describe("logger sink", () => {
     expect(sink).toHaveBeenCalledTimes(1);
     const [records] = sink.mock.calls[0] as [LogRecord[]];
     expect(records).toHaveLength(1);
-    expect(records[0].message).toBe("upload failed for ***@example.com");
-    expect(records[0].context).toEqual({ accessToken: "[redacted]", status: 500 });
-    expect(records[0].level).toBe("error");
+    expect(records[0]?.message).toBe("upload failed for ***@example.com");
+    expect(records[0]?.context).toEqual({ accessToken: "[redacted]", status: 500 });
+    expect(records[0]?.level).toBe("error");
   });
 
   it("keeps the batch for retry when the sink throws", async () => {
@@ -121,15 +120,13 @@ describe("logger sink", () => {
     // Same record delivered again rather than dropped on the floor.
     expect(sink).toHaveBeenCalledTimes(2);
     const [retried] = sink.mock.calls[1] as [LogRecord[]];
-    expect(retried[0].message).toBe("first");
+    expect(retried[0]?.message).toBe("first");
   });
 });
 
 describe("logger sink watchdog", () => {
   afterEach(() => {
     resetLogger();
-    jest.useRealTimers();
-    jest.restoreAllMocks();
   });
 
   it("recovers from a sink that never settles instead of wedging every later flush", async () => {
@@ -156,7 +153,7 @@ describe("logger sink watchdog", () => {
     expect(healthy).toHaveBeenCalledTimes(1);
 
     const [retried] = healthy.mock.calls[0] as [LogRecord[]];
-    expect(retried[0].message).toBe("first");
+    expect(retried[0]?.message).toBe("first");
   });
 });
 
@@ -179,22 +176,20 @@ describe("logger lifecycle", () => {
 
   beforeAll(() => {
     // startLogLifecycle() subscribes once per module instance, so the handler is captured here.
-    jest.spyOn(AppState, "addEventListener").mockImplementation(((
-      _type: string,
-      handler: (state: AppStateStatus) => void,
-    ) => {
-      background = () => handler("background" as AppStateStatus);
-      foreground = () => handler("active" as AppStateStatus);
+    jest
+      .spyOn(AppState, "addEventListener")
+      .mockImplementation((_type: string, handler: (state: AppStateStatus) => void) => {
+        background = () => handler("background");
+        foreground = () => handler("active");
 
-      return { remove: jest.fn() };
-    }) as typeof AppState.addEventListener);
+        return { remove: jest.fn() };
+      });
 
     startLogLifecycle();
   });
 
   beforeEach(async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
-    await AsyncStorage.clear();
   });
 
   afterEach(() => {
@@ -216,7 +211,7 @@ describe("logger lifecycle", () => {
     await settle();
 
     expect(sink).toHaveBeenCalledTimes(1);
-    expect(await AsyncStorage.getItem(PENDING_KEY)).toBeNull();
+    await expect(AsyncStorage.getItem(PENDING_KEY)).resolves.toBeNull();
   });
 
   it("persists the undelivered batch when the background flush fails", async () => {
@@ -232,7 +227,7 @@ describe("logger lifecycle", () => {
 
     const persisted = JSON.parse(stored as string) as LogRecord[];
     expect(persisted).toHaveLength(1);
-    expect(persisted[0].message).toBe("boom");
+    expect(persisted[0]?.message).toBe("boom");
   });
 
   it("persists a line logged after backgrounding while the flush is still in flight", async () => {
@@ -244,12 +239,12 @@ describe("logger lifecycle", () => {
     logger.info("Hike recording backgrounded");
     await settle();
 
-    expect(await persistedMessages()).toEqual(["boom", "Hike recording backgrounded"]);
+    await expect(persistedMessages()).resolves.toEqual(["boom", "Hike recording backgrounded"]);
 
     deliver();
     await settle();
 
-    expect(await persistedMessages()).toEqual(["Hike recording backgrounded"]);
+    await expect(persistedMessages()).resolves.toEqual(["Hike recording backgrounded"]);
   });
 
   it("forgets a delivered batch whose flush settles after the app is back in front", async () => {
@@ -263,7 +258,7 @@ describe("logger lifecycle", () => {
     deliver();
     await settle();
 
-    expect(await AsyncStorage.getItem(PENDING_KEY)).toBeNull();
+    await expect(AsyncStorage.getItem(PENDING_KEY)).resolves.toBeNull();
   });
 
   it("leaves storage alone for lines logged in the foreground", async () => {
@@ -273,14 +268,13 @@ describe("logger lifecycle", () => {
     logger.error("boom");
     await settle();
 
-    expect(await AsyncStorage.getItem(PENDING_KEY)).toBeNull();
+    await expect(AsyncStorage.getItem(PENDING_KEY)).resolves.toBeNull();
   });
 });
 
 describe("logger backoff", () => {
   afterEach(() => {
     resetLogger();
-    jest.restoreAllMocks();
   });
 
   it("stops hammering a failing sink once a full batch is buffered", async () => {

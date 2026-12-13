@@ -8,14 +8,16 @@
 import MapOverlayDismissButton from "@/components/map/map-overlay-dismiss-button";
 import { AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 it("is a labelled button that dismisses", async () => {
   const onPress = jest.fn();
   await renderWithProviders(<MapOverlayDismissButton onPress={onPress} />);
 
   const button = screen.getByRole("button", { name: "Stäng" });
-  await fireEvent.press(button);
+  await user.press(button);
 
   expect(onPress).toHaveBeenCalledTimes(1);
 });

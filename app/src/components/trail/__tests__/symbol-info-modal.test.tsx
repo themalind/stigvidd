@@ -9,11 +9,12 @@ import SymbolInfoModal from "@/components/trail/symbol-info-modal";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { getByType } from "@/test/composites";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import { Dimensions, StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 const { width: WIDTH, height: HEIGHT } = Dimensions.get("screen");
 const TITLE = "Ledmarkering";
@@ -21,21 +22,12 @@ const SYMBOL_URL = "https://media.stigvidd.se/symbols/bla-trekant.png";
 
 const onDismiss = jest.fn();
 
-function show({
-  imageUrl = SYMBOL_URL,
-  symbol = "Blå trekant",
-  visible = true,
-  theme = AppDefaultTheme as typeof AppDefaultTheme | typeof AppDarkTheme,
-} = {}) {
+function show({ imageUrl = SYMBOL_URL, symbol = "Blå trekant", visible = true, theme = AppDefaultTheme } = {}) {
   return renderWithProviders(
     <SymbolInfoModal imageUrl={imageUrl} symbol={symbol} visible={visible} onDismiss={onDismiss} />,
     { theme },
   );
 }
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
 
 it("shows the symbol the trail is marked with, whole", async () => {
   await show();
@@ -49,30 +41,29 @@ it("shows the symbol the trail is marked with, whole", async () => {
 it("names the symbol and explains what it is for", async () => {
   await show();
 
-  expect(screen.getByText(TITLE)).toBeTruthy();
-  expect(screen.getByText("Blå trekant")).toBeTruthy();
-  expect(screen.getByText(/^Leden är märkt i terrängen med den här symbolen/)).toBeTruthy();
+  expect(screen.getByText(TITLE)).toBeOnTheScreen();
+  expect(screen.getByText("Blå trekant")).toBeOnTheScreen();
+  expect(screen.getByText(/^Leden är märkt i terrängen med den här symbolen/)).toBeOnTheScreen();
 });
 
 // A trail can carry a symbol image without a name for it.
 it("leaves out the caption when the trail has no symbol text", async () => {
   await show({ symbol: "" });
 
-  expect(screen.queryByTestId("symbol-info-caption")).toBeNull();
-  expect(screen.getByTestId("symbol-info-image-frame")).toBeTruthy();
+  expect(screen.queryByTestId("symbol-info-caption")).not.toBeOnTheScreen();
+  expect(screen.getByTestId("symbol-info-image-frame")).toBeOnTheScreen();
 });
 
 it("stays out of sight until it is opened", async () => {
   await show({ visible: false });
 
-  expect(screen.queryByText(TITLE)).toBeNull();
+  expect(screen.queryByText(TITLE)).not.toBeOnTheScreen();
 });
 
 it("closes from the cross", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("symbol-info-close"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng" }));
 
   expect(onDismiss).toHaveBeenCalled();
 });
@@ -81,19 +72,19 @@ it("closes from the cross", async () => {
 it("badges a mock symbol as an example image", async () => {
   await show({ imageUrl: "https://inkaben.se/stigvidd/mock/mock-trail-symbol.png" });
 
-  expect(screen.getByTestId("example-image-overlay")).toBeTruthy();
+  expect(screen.getByTestId("example-image-overlay")).toBeOnTheScreen();
 });
 
 it("leaves a real symbol unbadged", async () => {
   await show();
 
-  expect(screen.queryByTestId("example-image-overlay")).toBeNull();
+  expect(screen.queryByTestId("example-image-overlay")).not.toBeOnTheScreen();
 });
 
 it("marks the dialog itself with a signpost", async () => {
   await show();
 
-  expect(screen.getByTestId("icon-sign-direction", { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByTestId("icon-sign-direction", { includeHiddenElements: true })).toBeOnTheScreen();
 });
 
 // The symbol is a flat graphic, often on white, so it needs a panel of its own.

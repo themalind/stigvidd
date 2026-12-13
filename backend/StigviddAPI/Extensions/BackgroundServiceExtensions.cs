@@ -23,6 +23,7 @@ public static class BackgroundServiceExtensions
         services.AddHostedService<MediaReprocessDispatcher>();
         services.AddHostedService<MediaReprocessRetentionService>();
         services.AddHostedService<PushDispatcher>();
+        services.AddHostedService<PushReceiptCheckService>();
 
         return services;
     }

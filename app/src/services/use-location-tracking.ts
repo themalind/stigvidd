@@ -47,6 +47,11 @@ const POLL_INTERVAL = 2000;
 // keep-comment: module scope tells a killed recording (new process) from a remount (same process)
 let recoveryAttempted = false;
 
+// For tests: false makes the next mount the first of its process, true a later one.
+export function setHikeRecoveryAttempted(attempted: boolean): void {
+  recoveryAttempted = attempted;
+}
+
 async function startLocationTask(options: Location.LocationTaskOptions): Promise<void> {
   try {
     await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, options);
@@ -148,16 +153,16 @@ export function useLocationTracking() {
     await drainNative();
 
     // keep-comment: atomic, so a task batch cannot write between the check and the finalize
-    let didFinalize = false;
+    const outcome = { finalized: false };
     const state = await mutateHikeState((current) => {
       const finalized = maybeFinalizeStaleHike(current, Date.now());
       if (finalized) {
-        didFinalize = true;
+        outcome.finalized = true;
         return finalized;
       }
       return null;
     });
-    if (didFinalize) await stopBackgroundSource();
+    if (outcome.finalized) await stopBackgroundSource();
     applyState(state);
   }, [applyState, drainNative, stopBackgroundSource]);
 
@@ -170,7 +175,7 @@ export function useLocationTracking() {
   }, [syncFromStorage]);
 
   useEffect(() => {
-    (async () => {
+    void (async () => {
       if (!recoveryAttempted) {
         recoveryAttempted = true;
         await recoverInterruptedHike().catch((error: unknown) =>
@@ -195,7 +200,7 @@ export function useLocationTracking() {
 
   useEffect(() => {
     if (isTracking) {
-      pollingRef.current = setInterval(syncSafely, POLL_INTERVAL);
+      pollingRef.current = setInterval(() => void syncSafely(), POLL_INTERVAL);
     }
     return () => {
       if (pollingRef.current) {
@@ -228,9 +233,9 @@ export function useLocationTracking() {
     }
 
     let subscription: Location.LocationSubscription | null = null;
-    let active = true;
+    const watch = { cancelled: false };
 
-    (async () => {
+    void (async () => {
       try {
         const sub = await Location.watchPositionAsync(
           { accuracy: Location.Accuracy.BestForNavigation, distanceInterval: MIN_DISTANCE },
@@ -246,7 +251,7 @@ export function useLocationTracking() {
             setLive([...liveCoordsRef.current, candidate]);
           },
         );
-        if (active) {
+        if (!watch.cancelled) {
           subscription = sub;
         } else {
           sub.remove();
@@ -257,12 +262,21 @@ export function useLocationTracking() {
     })();
 
     return () => {
-      active = false;
+      watch.cancelled = true;
       subscription?.remove();
     };
   }, [isTracking, setLive]);
 
   const startTracking = async () => {
+    try {
+      await beginTracking();
+    } catch (error) {
+      logger.error("Starting the hike recording failed", { errorMessage: String(error) });
+      setError(t("createHike.trackingError"));
+    }
+  };
+
+  const beginTracking = async () => {
     const { status: fgPermission } = await Location.requestForegroundPermissionsAsync();
     if (fgPermission !== "granted") {
       setError(t("createHike.fgPermissionDenied"));
@@ -284,7 +298,7 @@ export function useLocationTracking() {
         actions: [
           {
             label: t("createHike.bgPermissionOpenSettings"),
-            onPress: () => Linking.openSettings().catch(() => undefined),
+            onPress: () => void Linking.openSettings().catch(() => undefined),
           },
           { label: t("createHike.bgPermissionContinue"), variant: "text" },
         ],
@@ -369,8 +383,9 @@ export function useLocationTracking() {
           logSegmentEnded(state, "user");
           const endTime = Date.now();
           // keep-comment: GPS span, as recomputeTrimmedHike saves it
-          const coords = seg.coordinates;
-          const segmentDuration = coords.length > 1 ? coords[coords.length - 1].timeStamp - coords[0].timeStamp : 0;
+          const first = seg.coordinates[0];
+          const last = seg.coordinates.at(-1);
+          const segmentDuration = first && last ? last.timeStamp - first.timeStamp : 0;
           const completedSegment: Segment = { ...seg, endTime };
 
           if (completedSegment.distance >= MIN_SEGMENT_DISTANCE) {

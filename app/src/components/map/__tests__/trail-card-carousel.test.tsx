@@ -5,13 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trailCard } from "@/test/fixtures/trail";
 import TrailCardCarousel from "@/components/map/trail-card-carousel";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
 import { TrailCard } from "@/data/types";
+import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
+
+const user = userEvent.setup();
 
 const mockUseTrailCards = jest.fn();
 
@@ -31,16 +35,8 @@ const PEEK = 44;
 const CARD_WIDTH = SCREEN_WIDTH - SCREEN_PADDING * 2 - PEEK;
 const SINGLE_CARD_WIDTH = SCREEN_WIDTH - SCREEN_PADDING * 2;
 
-function card(identifier: string, overrides: Partial<TrailCard> = {}): TrailCard {
-  return {
-    identifier,
-    name: `Led ${identifier}`,
-    trailLength: 3.5,
-    classification: 1,
-    isAccessible: false,
-    averageRating: 4,
-    ...overrides,
-  };
+function card(identifier: string, overrides: Partial<TrailCard> = {}) {
+  return trailCard({ identifier, name: `Led ${identifier}`, averageRating: 4, ...overrides });
 }
 
 function state(cards: TrailCard[], overrides: Partial<ReturnType<typeof mockUseTrailCards>> = {}) {
@@ -69,7 +65,6 @@ function show(identifiers: string[], props: Partial<React.ComponentProps<typeof 
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockUseTrailCards.mockReturnValue(state([card("a"), card("b"), card("c")]));
 });
 
@@ -77,9 +72,9 @@ beforeEach(() => {
 it("shows a card per trail in the cluster, up to what the list has mounted", async () => {
   await show(["a", "b", "c"]);
 
-  expect(screen.getByText("Led a")).toBeTruthy();
-  expect(screen.getByText("Led b")).toBeTruthy();
-  expect(screen.queryByText("Led c")).toBeNull();
+  expect(screen.getByText("Led a")).toBeOnTheScreen();
+  expect(screen.getByText("Led b")).toBeOnTheScreen();
+  expect(screen.queryByText("Led c")).not.toBeOnTheScreen();
   expect(screen.getAllByText("3.5 km")).toHaveLength(2);
 });
 
@@ -127,14 +122,14 @@ it("snaps by exactly one card plus the gap between cards", async () => {
 it("marks which card is showing, and moves the mark when the list settles on another", async () => {
   await show(["a", "b", "c"]);
 
-  expect(screen.getByText("1/3")).toBeTruthy();
+  expect(screen.getByText("1/3")).toBeOnTheScreen();
 
   await swipeToSecondCard();
 
   // Only the dots follow the scroll; each card keeps its own counter.
   const dots = screen.getByTestId("carousel-list").parent;
   expect(dots).toBeTruthy();
-  expect(screen.getByText("2/3")).toBeTruthy();
+  expect(screen.getByText("2/3")).toBeOnTheScreen();
 });
 
 it("starts on the first card when another cluster is opened", async () => {
@@ -178,16 +173,16 @@ it("offers a retry only when there is something to retry", async () => {
   mockUseTrailCards.mockReturnValue(state([], { isError: true, refetch }));
   const { unmount } = await show(["a"]);
 
-  expect(screen.getByText("Kunde inte ladda den här leden")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Försök igen"));
+  expect(screen.getByText("Kunde inte ladda den här leden")).toBeOnTheScreen();
+  await user.press(screen.getByText("Försök igen"));
   expect(refetch).toHaveBeenCalledTimes(1);
 
   await unmount();
   mockUseTrailCards.mockReturnValue(state([], { notFound: new Set(["a"]) }));
   await show(["a"]);
 
-  expect(screen.getByText("Den här leden är inte längre tillgänglig")).toBeTruthy();
-  expect(screen.queryByText("Försök igen")).toBeNull();
+  expect(screen.getByText("Den här leden är inte längre tillgänglig")).toBeOnTheScreen();
+  expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
 });
 
 it("hands the pressed card's identifier to the caller", async () => {
@@ -195,8 +190,8 @@ it("hands the pressed card's identifier to the caller", async () => {
   const onShowOnMap = jest.fn();
   await show(["a", "b", "c"], { onReadMore, onShowOnMap });
 
-  await fireEvent.press(screen.getAllByText("Läs mer")[0]);
-  await fireEvent.press(screen.getAllByText("Se på karta")[0]);
+  await user.press(defined(screen.getAllByText("Läs mer")[0], "Läs mer"));
+  await user.press(defined(screen.getAllByText("Se på karta")[0], "Se på karta"));
 
   expect(onReadMore).toHaveBeenCalledWith("a");
   expect(onShowOnMap).toHaveBeenCalledWith("a");

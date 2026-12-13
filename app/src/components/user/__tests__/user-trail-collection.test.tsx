@@ -5,14 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { savedTrail } from "@/test/fixtures/trail";
+import { setPlatform } from "@/test/platform";
 import UserTrailCollection from "@/components/user/user-trail-collection";
-import { UserFavoritesTrail } from "@/data/types";
 import { getAllByType } from "@/test/composites";
+import { defined } from "@/test/defined";
 import { stubMeasureInWindow } from "@/test/measure";
 import { renderWithProviders } from "@/test/render";
 import { Slider as RangeSlider } from "@miblanchard/react-native-slider";
-import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Platform } from "react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 const mockUserLocation = jest.fn();
@@ -27,37 +30,9 @@ jest.mock("@/hooks/location/useUserLocation", () => ({
 
 const onDelete = jest.fn();
 
-let measured: Awaited<ReturnType<typeof stubMeasureInWindow>>;
-
-// The sort menu measures an anchor and the filter sheet's selects only list options on Android;
-// both have their own suites.
-beforeAll(async () => {
-  measured = await stubMeasureInWindow();
-  Platform.OS = "android";
-});
-
-afterAll(() => {
-  measured.restore();
-  Platform.OS = "ios";
-});
-
-function trail(overrides: Partial<UserFavoritesTrail> = {}): UserFavoritesTrail {
-  return {
-    identifier: "trail-1",
-    name: "Kvarnstigen",
-    trailLength: 4.2,
-    city: "Borås",
-    classification: 2,
-    accessibility: false,
-    startLatitude: 57.72,
-    startLongitude: 12.94,
-    ...overrides,
-  };
-}
-
 const TRAILS = [
-  trail(),
-  trail({ identifier: "trail-2", name: "Sjöleden", city: "Göteborg", trailLength: 9.5, classification: 1 }),
+  savedTrail(),
+  savedTrail({ identifier: "trail-2", name: "Sjöleden", city: "Göteborg", trailLength: 9.5, classification: 1 }),
 ];
 
 function show(props: Partial<React.ComponentProps<typeof UserTrailCollection>> = {}) {
@@ -73,35 +48,38 @@ function show(props: Partial<React.ComponentProps<typeof UserTrailCollection>> =
 }
 
 async function search(query: string) {
-  await fireEvent.press(screen.getByTestId("icon-search"));
-  await fireEvent.changeText(screen.getByPlaceholderText("Sök efter led eller ort..."), query);
+  await user.press(screen.getByRole("button", { name: "Sök" }));
+  await user.type(screen.getByPlaceholderText("Sök efter led eller ort..."), query);
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
+beforeEach(async () => {
+  await stubMeasureInWindow();
+  setPlatform("android");
   mockUserLocation.mockReturnValue(null);
-  // guardedNavigate debounces on module state for 500 ms.
-  let clock = 4_000_000;
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("lists what is saved, with its city, length and difficulty", async () => {
   await show();
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.getByText("Borås")).toBeTruthy();
-  expect(screen.getByText("4.2 km")).toBeTruthy();
-  expect(screen.getByText("Medel")).toBeTruthy();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.getByText("Borås")).toBeOnTheScreen();
+  expect(screen.getByText("4.2 km")).toBeOnTheScreen();
+  expect(screen.getByText("Medel")).toBeOnTheScreen();
+});
+
+it("lets a screen reader remove a trail from its card", async () => {
+  await show();
+
+  await user.accessibilityAction(screen.getByRole("button", { name: /Sjöleden/ }), "delete");
+
+  expect(onDelete).toHaveBeenCalledWith("trail-2");
+  expect(mockNavigate).not.toHaveBeenCalled();
 });
 
 it("opens the trail that was tapped", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("Sjöleden"));
+  await user.press(screen.getByText("Sjöleden"));
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
@@ -113,7 +91,7 @@ it("opens the trail that was tapped", async () => {
 it("removes a trail without opening it", async () => {
   await show();
 
-  await fireEvent.press(screen.getAllByTestId("icon-cross")[0]);
+  await user.press(defined(screen.getAllByRole("button", { name: "Ta bort" })[0], "first cross"));
 
   expect(onDelete).toHaveBeenCalledWith("trail-1");
   expect(mockNavigate).not.toHaveBeenCalled();
@@ -122,96 +100,96 @@ it("removes a trail without opening it", async () => {
 // Two empty states: nothing saved yet, and a filter that hid everything.
 it("tells an empty collection apart from a filter that matched nothing", async () => {
   const { unmount } = await show({ trails: [] });
-  expect(screen.getByText("Inga favoriter sparade än.")).toBeTruthy();
-  expect(screen.queryByText("Inga leder hittades")).toBeNull();
+  expect(screen.getByText("Inga favoriter sparade än.")).toBeOnTheScreen();
+  expect(screen.queryByText("Inga leder hittades")).not.toBeOnTheScreen();
   await unmount();
 
   await show();
   await search("finns inte");
 
-  expect(screen.getByText("Inga leder hittades")).toBeTruthy();
-  expect(screen.getByText("Prova att ändra dina filter")).toBeTruthy();
-  expect(screen.queryByText("Inga favoriter sparade än.")).toBeNull();
+  expect(screen.getByText("Inga leder hittades")).toBeOnTheScreen();
+  expect(screen.getByText("Prova att ändra dina filter")).toBeOnTheScreen();
+  expect(screen.queryByText("Inga favoriter sparade än.")).not.toBeOnTheScreen();
 });
 
 it("hides the search and filter controls while nothing is saved", async () => {
   await show({ trails: [] });
 
-  expect(screen.queryByTestId("icon-search")).toBeNull();
-  expect(screen.queryByTestId("icon-filter-list")).toBeNull();
-  expect(screen.queryByText("Tryck på en promenad för att se detaljer")).toBeNull();
+  expect(screen.queryByTestId("icon-search")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("icon-filter-list")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Tryck på en promenad för att se detaljer")).not.toBeOnTheScreen();
 });
 
 it("searches by name and by city", async () => {
   const { unmount } = await show();
   await search("sjö");
-  expect(screen.getByText("Sjöleden")).toBeTruthy();
-  expect(screen.queryByText("Kvarnstigen")).toBeNull();
+  expect(screen.getByText("Sjöleden")).toBeOnTheScreen();
+  expect(screen.queryByText("Kvarnstigen")).not.toBeOnTheScreen();
   await unmount();
 
   await show();
   await search("borås");
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.queryByText("Sjöleden")).toBeNull();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.queryByText("Sjöleden")).not.toBeOnTheScreen();
 });
 
 // The hint and the result counter share one line, and the counter wins while filtering.
 it("gives the tap hint's slot to the result counter while filtering", async () => {
   await show();
-  expect(screen.getByText(/Tryck på en promenad/)).toBeTruthy();
+  expect(screen.getByText(/Tryck på en promenad/)).toBeOnTheScreen();
 
   await search("sjö");
 
-  expect(screen.queryByText(/Tryck på en promenad/)).toBeNull();
-  expect(screen.getByText("Visar 1 av 2 leder")).toBeTruthy();
+  expect(screen.queryByText(/Tryck på en promenad/)).not.toBeOnTheScreen();
+  expect(screen.getByText("Visar 1 av 2 leder")).toBeOnTheScreen();
 });
 
 // Without a fix there is no distance, so neither the per-card line nor the sort field appears.
 it("keeps distance out of it until the position is real", async () => {
   const { unmount } = await show();
-  expect(screen.queryByText(/bort/)).toBeNull();
-  await fireEvent.press(screen.getByTestId("icon-filter-list"));
-  expect(screen.queryByText("Avstånd")).toBeNull();
+  expect(screen.queryByText(/bort/)).not.toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Filter" }));
+  expect(screen.queryByText("Avstånd")).not.toBeOnTheScreen();
   await unmount();
 
   mockUserLocation.mockReturnValue({ latitude: 57.72, longitude: 12.94 });
   await show();
   expect(screen.getAllByText(/bort/).length).toBeGreaterThan(0);
-  await fireEvent.press(screen.getByTestId("icon-filter-list"));
-  expect(screen.getByText("Avstånd")).toBeTruthy();
+  await user.press(screen.getByRole("button", { name: "Filter" }));
+  expect(screen.getByText("Avstånd")).toBeOnTheScreen();
 });
 
 // The badge counts choices, not keys: minLength and maxLength are one choice to the user.
 it("counts a length range as a single filter", async () => {
   await show();
-  expect(screen.queryByText("1")).toBeNull();
+  expect(screen.queryByText("1")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("icon-filter-list"));
-  await fireEvent.press(screen.getByText("Fler filter…"));
-  await fireEvent.press(screen.getByText("Alla orter"));
+  await user.press(screen.getByRole("button", { name: "Filter" }));
+  await user.press(screen.getByText("Fler filter…"));
+  await user.press(screen.getByText("Alla orter"));
   // The city also appears on the trail card behind the sheet; the row is the later one.
-  await fireEvent.press(screen.getAllByText("Borås").at(-1)!);
+  await user.press(defined(screen.getAllByText("Borås").at(-1), "a Borås row"));
 
   const lengthSlider = getAllByType(RangeSlider).find((node) => node.props.maximumValue === 150);
   if (!lengthSlider) throw new Error("expected the length slider");
   await act(() => lengthSlider.props.onSlidingComplete([2, 6]));
 
-  await fireEvent.press(screen.getByText("Klar"));
+  await user.press(screen.getByText("Klar"));
 
-  expect(screen.getByText("2")).toBeTruthy();
-  expect(screen.getByText("Visar 1 av 2 leder")).toBeTruthy();
+  expect(screen.getByText("2")).toBeOnTheScreen();
+  expect(screen.getByText("Visar 1 av 2 leder")).toBeOnTheScreen();
 });
 
 it("shows no difficulty for a trail that has not been classified", async () => {
-  await show({ trails: [trail({ classification: 0 })] });
+  await show({ trails: [savedTrail({ classification: 0 })] });
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.queryByText("Inte klassificerad")).toBeNull();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.queryByText("Inte klassificerad")).not.toBeOnTheScreen();
 });
 
 // The API answers with an empty array rather than omitting the field.
 it("draws no image for a trail whose image list is empty", async () => {
-  await show({ trails: [trail({ trailImages: [] })] });
+  await show({ trails: [savedTrail({ trailImages: [] })] });
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
 });

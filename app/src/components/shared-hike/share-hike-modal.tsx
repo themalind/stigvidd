@@ -6,6 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
+import Modal from "@/components/dialog/modal";
+import CloseButton from "@/components/display/close-button";
 import SlimButton from "@/components/display/slim-button";
 import FriendPicker from "@/components/shared-hike/friend-picker";
 import { BORDER_RADIUS } from "@/constants/constants";
@@ -16,7 +18,7 @@ import { useState } from "react";
 import { Control, Controller, FieldError, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Checkbox, Divider, Icon, Modal, Portal, Text, TextInput, useTheme } from "react-native-paper";
+import { Checkbox, Divider, Icon, Portal, Text, TextInput, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 // Limits mirror CreateHikeRequestValidator; the message key follows the limit. keep-comment: links to the backend validator
@@ -55,6 +57,7 @@ function FormField({ name, label, control, error }: FormFieldProps) {
             onChangeText={(text) => onChange(text || "")}
             value={value ?? ""}
             label={label}
+            accessibilityLabel={label}
             autoCapitalize="sentences"
             keyboardType="default"
             textAlignVertical="top"
@@ -122,14 +125,7 @@ export default function ShareHikeModal({
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
               {t("hike.shareWithFriend")}
             </Text>
-            <Pressable
-              hitSlop={12}
-              onPress={handleDismiss}
-              accessibilityRole="button"
-              accessibilityLabel={t("common.close")}
-            >
-              <Icon size={24} source="close" color={theme.colors.onSurface} />
-            </Pressable>
+            <CloseButton onPress={handleDismiss} />
           </View>
           <Divider />
           {step === "form" ? (
@@ -146,7 +142,12 @@ export default function ShareHikeModal({
                     name="allowResharing"
                     defaultValue={false}
                     render={({ field: { value, onChange } }) => (
-                      <Pressable style={s.checkboxRow} onPress={() => onChange(!value)}>
+                      <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: !!value }}
+                        style={s.checkboxRow}
+                        onPress={() => onChange(!value)}
+                      >
                         <Checkbox.Android
                           status={value ? "checked" : "unchecked"}
                           color={theme.colors.primary}
@@ -197,7 +198,7 @@ export default function ShareHikeModal({
             </>
           ) : (
             <>
-              <Pressable hitSlop={12} style={s.backButton} onPress={() => setStep("form")}>
+              <Pressable accessibilityRole="button" hitSlop={12} style={s.backButton} onPress={() => setStep("form")}>
                 <Icon size={18} source="arrow-left" color={theme.colors.onSurface} />
                 <Text style={{ color: theme.colors.onSurface }}>{t("hike.back")}</Text>
               </Pressable>

@@ -5,13 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
 import { loginReturnPathAtom } from "@/atoms/auth-atoms";
 import LoginScreen from "@/components/auth/login-screen";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
+
+const user = userEvent.setup();
 
 const mockLogin = jest.fn();
 const mockPush = jest.fn();
@@ -42,18 +45,17 @@ const { InvalidCredentialsError, AccountNotVerifiedError } = require("@/services
 const WIDTH = Dimensions.get("screen").width;
 
 async function fillForm({ email = "vandrare@example.com", password = "hemligt123" } = {}) {
-  await fireEvent.changeText(screen.getByTestId("login-email"), email);
-  await fireEvent.changeText(screen.getByTestId("login-password"), password);
+  await user.type(screen.getByLabelText("Epost"), email);
+  await user.type(screen.getByLabelText("Lösenord"), password);
 }
 
 // keep-comment: validation and the login call resolve on microtasks, so they are flushed, not waited for
 async function submit() {
-  await fireEvent.press(screen.getByTestId("login-submit"));
-  await act(async () => {});
+  await user.press(screen.getByRole("button", { name: "Logga in" }));
+  await settle();
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockLogin.mockResolvedValue(undefined);
 });
 
@@ -131,7 +133,7 @@ it("sends a user whose address is not yet verified to the verification screen", 
     pathname: "./verify-email",
     params: { email: "vandrare@example.com" },
   });
-  expect(screen.queryByTestId("login-error")).toBeNull();
+  expect(screen.queryByTestId("login-error")).not.toBeOnTheScreen();
 });
 
 // keep-comment: AccountNotVerifiedError extends InvalidCredentialsError, so this guards the order of the checks
@@ -152,19 +154,19 @@ it("clears the previous failure when the form is submitted again", async () => {
 
   await fillForm();
   await submit();
-  expect(screen.getByTestId("login-error")).toBeTruthy();
+  expect(screen.getByTestId("login-error")).toBeOnTheScreen();
 
   await submit();
   expect(mockLogin).toHaveBeenCalledTimes(2);
-  expect(screen.queryByTestId("login-error")).toBeNull();
+  expect(screen.queryByTestId("login-error")).not.toBeOnTheScreen();
 });
 
 it("offers a back button only where the caller asked for one", async () => {
   const { rerender } = await renderWithProviders(<LoginScreen />);
-  expect(screen.queryByTestId("back-button")).toBeNull();
+  expect(screen.queryByTestId("back-button")).not.toBeOnTheScreen();
 
   await rerender(<LoginScreen showBackButton />);
-  expect(screen.getByTestId("back-button")).toBeTruthy();
+  expect(screen.getByTestId("back-button")).toBeOnTheScreen();
 });
 
 it("keeps the error message inside the field column", async () => {

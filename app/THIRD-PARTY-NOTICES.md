@@ -94,7 +94,6 @@ optional — see `src/components/map/map.tsx` and [`../docs/map.md`](../docs/map
 | @react-native/jest-preset                 | ^0.88.1    | MIT             |
 | @tanstack/eslint-plugin-query             | ^5.91.2    | MIT             |
 | @tanstack/react-query                     | ^5.90.11   | MIT             |
-| @testing-library/jest-native              | ^5.4.3     | MIT             |
 | @testing-library/react-native             | ^14.1.0    | MIT             |
 | @types/geojson                            | ^7946.0.16 | MIT             |
 | @types/jest                               | 30.0.0     | MIT             |
@@ -102,6 +101,8 @@ optional — see `src/components/map/map.tsx` and [`../docs/map.md`](../docs/map
 | axios                                     | 1.21.0     | MIT             |
 | eslint                                    | ^9.25.0    | MIT             |
 | eslint-config-expo                        | ~58.0.4    | MIT             |
+| eslint-plugin-jest                        | ^29.17.5   | MIT             |
+| eslint-plugin-testing-library             | ^7.16.3    | MIT             |
 | expo                                      | ^58.0.0    | MIT             |
 | expo-battery                              | ~58.0.3    | MIT             |
 | expo-blur                                 | ~58.0.5    | MIT             |

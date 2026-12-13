@@ -32,7 +32,13 @@ export default defineConfig({
       VITE_OO_LOGS_URL: "",
       VITE_OO_LOGS_TOKEN: "",
     },
+    // keep-comment: a vi.fn() gets its original implementation back, so an answer one test sets never reaches the next
+    mockReset: true,
     restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+    // keep-comment: a random order per run shows a test that leans on another; rerun one with --sequence.seed=<printed seed>
+    sequence: { shuffle: { files: true, tests: true } },
     // Sets global test timeout to 30 seconds
     testTimeout: 30000,
     // Optional: Increase hook timeout (beforeEach, afterAll, etc.)

@@ -5,12 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { mapLayer, mapSource } from "@/test/maplibre";
 import AreaMap from "@/components/area/area-map";
 import { MARKER_COLORS, ROUTE_LINE_COLOR, SWIMMING_MARKER_COLORS } from "@/components/map/marker-styles";
 import { AppDarkTheme } from "@/constants/theme";
 import { CityArea, FacilityType } from "@/data/types";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const maplibre = jest.requireMock("@maplibre/maplibre-react-native");
 
@@ -77,14 +80,6 @@ const AREA: CityArea = {
   ],
 };
 
-function layer(id: string) {
-  return screen.queryAllByTestId("maplibre-Layer").find((node) => node.props.id === id);
-}
-
-function source(id: string) {
-  return screen.queryAllByTestId("maplibre-GeoJSONSource").find((node) => node.props.id === id);
-}
-
 beforeEach(() => {
   maplibre.resetHandles();
 });
@@ -92,14 +87,14 @@ beforeEach(() => {
 it("draws the boundary, the trails and a dot per facility", async () => {
   await renderWithProviders(<AreaMap area={AREA} onOpen={jest.fn()} />);
 
-  expect(source("area-boundary")?.props.data.features).toHaveLength(1);
-  expect(source("area-trails")?.props.data.features).toHaveLength(1);
-  expect(source("area-swimming")?.props.data.features).toHaveLength(1);
-  expect(source("area-firePit")?.props.data.features).toHaveLength(2);
-  expect(source("area-shelter")?.props.data.features).toHaveLength(1);
-  expect(layer("area-swimming-points")?.props.paint["circle-color"]).toBe(SWIMMING_MARKER_COLORS.fill);
-  expect(layer("area-firePit-points")?.props.paint["circle-color"]).toBe(MARKER_COLORS.firePits.fill);
-  expect(layer("area-shelter-points")?.props.paint["circle-color"]).toBe(MARKER_COLORS.shelters.fill);
+  expect(mapSource("area-boundary")?.props.data.features).toHaveLength(1);
+  expect(mapSource("area-trails")?.props.data.features).toHaveLength(1);
+  expect(mapSource("area-swimming")?.props.data.features).toHaveLength(1);
+  expect(mapSource("area-firePit")?.props.data.features).toHaveLength(2);
+  expect(mapSource("area-shelter")?.props.data.features).toHaveLength(1);
+  expect(mapLayer("area-swimming-points")?.props.paint["circle-color"]).toBe(SWIMMING_MARKER_COLORS.fill);
+  expect(mapLayer("area-firePit-points")?.props.paint["circle-color"]).toBe(MARKER_COLORS.firePits.fill);
+  expect(mapLayer("area-shelter-points")?.props.paint["circle-color"]).toBe(MARKER_COLORS.shelters.fill);
 });
 
 // keep-comment: trailheads that share a start, and facilities side by side, would otherwise stack into one untappable dot
@@ -107,18 +102,18 @@ it("clusters the trails and every kind of facility", async () => {
   await renderWithProviders(<AreaMap area={AREA} onOpen={jest.fn()} />);
 
   for (const id of ["area-trails", "area-swimming", "area-firePit", "area-shelter"]) {
-    expect(source(id)?.props.cluster).toBe(true);
-    expect(layer(`${id}-cluster-count`)).toBeTruthy();
+    expect(mapSource(id)?.props.cluster).toBe(true);
+    expect(mapLayer(`${id}-cluster-count`)).toBeTruthy();
   }
 });
 
 it("counts what is on the map in the legend", async () => {
   await renderWithProviders(<AreaMap area={AREA} onOpen={jest.fn()} />);
 
-  expect(screen.getByText("1 led")).toBeTruthy();
-  expect(screen.getByText("1 badplats")).toBeTruthy();
-  expect(screen.getByText("2 grillplatser")).toBeTruthy();
-  expect(screen.getByText("1 vindskydd")).toBeTruthy();
+  expect(screen.getByText("1 led")).toBeOnTheScreen();
+  expect(screen.getByText("1 badplats")).toBeOnTheScreen();
+  expect(screen.getByText("2 grillplatser")).toBeOnTheScreen();
+  expect(screen.getByText("1 vindskydd")).toBeOnTheScreen();
 });
 
 it("frames everything once the map has loaded", async () => {
@@ -138,7 +133,7 @@ it("opens the full map from the badge", async () => {
   const onOpen = jest.fn();
   await renderWithProviders(<AreaMap area={AREA} onOpen={onOpen} />);
 
-  fireEvent.press(screen.getByRole("button", { name: "Öppna karta" }));
+  await user.press(screen.getByRole("button", { name: "Öppna karta" }));
 
   expect(onOpen).toHaveBeenCalledTimes(1);
 });
@@ -146,7 +141,7 @@ it("opens the full map from the badge", async () => {
 it("keeps the light map colours in the dark theme", async () => {
   await renderWithProviders(<AreaMap area={AREA} onOpen={jest.fn()} />, { theme: AppDarkTheme });
 
-  expect(layer("area-boundary-line")?.props.paint["line-color"]).toBe(ROUTE_LINE_COLOR);
+  expect(mapLayer("area-boundary-line")?.props.paint["line-color"]).toBe(ROUTE_LINE_COLOR);
 });
 
 it("draws nothing when the area has nothing with a position", async () => {
@@ -154,5 +149,5 @@ it("draws nothing when the area has nothing with a position", async () => {
     <AreaMap area={{ ...AREA, boundary: null, trails: [], facilities: [] }} onOpen={jest.fn()} />,
   );
 
-  expect(screen.queryByTestId("area-map")).toBeNull();
+  expect(screen.queryByTestId("area-map")).not.toBeOnTheScreen();
 });
