@@ -4,137 +4,117 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class EmailVerificationTokenRepository : RepositoryBase, IEmailVerificationTokenRepository
+// Any exception goes on to the caller.
+public class EmailVerificationTokenRepository : IEmailVerificationTokenRepository
 {
-    public EmailVerificationTokenRepository(
-        IDbContextFactory<StigViddDbContext> dbContextFactory,
-        ILogger<EmailVerificationTokenRepository> logger)
-        : base(dbContextFactory, logger)
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+
+    public EmailVerificationTokenRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<User>> GetUserByEmailAsync(string email, CancellationToken ctoken)
+    public async Task<User?> GetUserByEmailAsync(string email, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            // Case-insensitive: Keycloak lower-cases the address it stores, and a user typing
-            // their own address back with different capitalisation is not a different person.
-            var normalized = email.Trim().ToLowerInvariant();
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var user = await context.Users
-                .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized, ctoken);
+        // Case-insensitive: Keycloak lower-cases the address it stores, and a user typing
+        // their own address back with different capitalisation is not a different person.
+        var normalized = email.Trim().ToLowerInvariant();
 
-            return user is null
-                ? RepositoryResult<User>.NotFound()
-                : RepositoryResult<User>.Success(user);
-        }, ctoken);
+        return await context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized, ctoken);
     }
 
-    public Task<RepositoryResult> ReplaceOutstandingAsync(EmailVerificationToken token, CancellationToken ctoken)
+    public async Task ReplaceOutstandingAsync(EmailVerificationToken token, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var now = DateTime.UtcNow;
+
+        var outstanding = await context.EmailVerificationTokens
+            .Where(t => t.UserId == token.UserId && t.ConsumedAt == null)
+            .ToListAsync(ctoken);
+
+        foreach (var previous in outstanding)
         {
-            var now = DateTime.UtcNow;
+            previous.ConsumedAt = now;
+            previous.LastUpdatedAt = now;
+        }
 
-            var outstanding = await context.EmailVerificationTokens
-                .Where(t => t.UserId == token.UserId && t.ConsumedAt == null)
-                .ToListAsync(ctoken);
-
-            foreach (var previous in outstanding)
-            {
-                previous.ConsumedAt = now;
-                previous.LastUpdatedAt = now;
-            }
-
-            context.EmailVerificationTokens.Add(token);
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
+        context.EmailVerificationTokens.Add(token);
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult<EmailVerificationToken>> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
+    public async Task<EmailVerificationToken?> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.EmailVerificationTokens
-                .AsNoTracking()
-                .Include(t => t.User)
-                .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return token is null
-                ? RepositoryResult<EmailVerificationToken>.NotFound()
-                : RepositoryResult<EmailVerificationToken>.Success(token);
-        }, ctoken);
+        return await context.EmailVerificationTokens
+            .AsNoTracking()
+            .Include(t => t.User)
+            .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, ctoken);
     }
 
-    public Task<RepositoryResult<EmailVerificationToken>> GetLatestForUserAsync(int userId, CancellationToken ctoken)
+    public async Task<EmailVerificationToken?> GetLatestForUserAsync(int userId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.EmailVerificationTokens
-                .AsNoTracking()
-                .Include(t => t.User)
-                .Where(t => t.UserId == userId)
-                .OrderByDescending(t => t.CreatedAt)
-                .ThenByDescending(t => t.Id)
-                .FirstOrDefaultAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return token is null
-                ? RepositoryResult<EmailVerificationToken>.NotFound()
-                : RepositoryResult<EmailVerificationToken>.Success(token);
-        }, ctoken);
+        return await context.EmailVerificationTokens
+            .AsNoTracking()
+            .Include(t => t.User)
+            .Where(t => t.UserId == userId)
+            .OrderByDescending(t => t.CreatedAt)
+            .ThenByDescending(t => t.Id)
+            .FirstOrDefaultAsync(ctoken);
     }
 
-    public Task<RepositoryResult> ConsumeAsync(int tokenId, DateTime verifiedAt, CancellationToken ctoken)
+    public async Task<bool> ConsumeAsync(int tokenId, DateTime verifiedAt, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var token = await context.EmailVerificationTokens
+            .Include(t => t.User)
+            .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
+
+        if (token is null)
+            return false;
+
+        token.ConsumedAt = verifiedAt;
+        token.LastUpdatedAt = verifiedAt;
+
+        // One save for both, so the row can never be consumed while its user still reads
+        // unverified — which would strand the user with no way to ask for another mail.
+        if (token.User is not null)
         {
-            var token = await context.EmailVerificationTokens
-                .Include(t => t.User)
-                .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
+            token.User.EmailVerifiedAt = verifiedAt;
+            token.User.LastUpdatedAt = verifiedAt;
+        }
 
-            if (token is null)
-                return RepositoryResult.NotFound();
+        // keep-comment: not cancellable, since the login is enabled only if this returns
+        await context.SaveChangesAsync(CancellationToken.None);
 
-            token.ConsumedAt = verifiedAt;
-            token.LastUpdatedAt = verifiedAt;
-
-            // One save for both, so the row can never be consumed while its user still reads
-            // unverified — which would strand the user with no way to ask for another mail.
-            if (token.User is not null)
-            {
-                token.User.EmailVerifiedAt = verifiedAt;
-                token.User.LastUpdatedAt = verifiedAt;
-            }
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
+        return true;
     }
 
-    public Task<RepositoryResult<int>> IncrementAttemptsAsync(int tokenId, CancellationToken ctoken)
+    // keep-comment: checked and counted in one statement, so parallel guesses cannot pass the limit
+    public async Task<bool> TryUseAttemptAsync(int tokenId, int maxAttempts, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.EmailVerificationTokens
-                .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        var now = DateTime.UtcNow;
 
-            if (token is null)
-                return RepositoryResult<int>.NotFound();
+        var used = await context.EmailVerificationTokens
+            .Where(t => t.Id == tokenId && t.Attempts < maxAttempts)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(t => t.Attempts, t => t.Attempts + 1)
+                    .SetProperty(t => t.LastUpdatedAt, now),
+                ctoken);
 
-            token.Attempts += 1;
-            token.LastUpdatedAt = DateTime.UtcNow;
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult<int>.Success(token.Attempts);
-        }, ctoken);
+        return used == 1;
     }
 }

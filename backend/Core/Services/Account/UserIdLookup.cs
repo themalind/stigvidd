@@ -3,7 +3,7 @@
 
 namespace Core.Services.Account;
 
-// Turns a user's identifier into their id, with one mapping to 404 and 500 for every service.
+// Turns a user's identifier into their id, with one mapping to 404 for every service.
 public static class UserIdLookup
 {
     public static async Task<Result<int>> ResolveUserIdAsync(
@@ -14,12 +14,8 @@ public static class UserIdLookup
     {
         var result = await users.GetUserIdByIdentifierAsync(identifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<int>(new Message(404, notFoundMessage));
-
-        if (!result.IsSuccess)
-            return Result.Fail<int>(new Message(500, "An error occurred while fetching the user."));
-
-        return Result.Ok(result.Value);
+        return result.IsSuccess
+            ? Result.Ok(result.Value)
+            : Result.Fail<int>(new Message(404, notFoundMessage));
     }
 }

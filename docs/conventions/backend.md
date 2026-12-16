@@ -88,7 +88,7 @@ test file. EF-generated migrations are exempt from all four style rules.
 - A repository extends `RepositoryBase`. The exceptions are listed in the test: `KeycloakAdminRepository`
   (no database), `DomainEventRepository` (handles errors per claim), and those that leave unexpected errors
   to the global exception handler, so far reviews, obstacles, hikes,
-  submitted walks and events.
+  hike shares, submitted walks, events, friends and accounts.
 - A class named `*Repository` lives in `Core/Repositories/<Domain>/`, a `*Service` in
   `Core/Services/<Domain>/`, a `*ResponseFactory` in `Core/Factories/<Domain>/`, and an
   `AbstractValidator<T>` in `Core/Validators/<Domain>/`.

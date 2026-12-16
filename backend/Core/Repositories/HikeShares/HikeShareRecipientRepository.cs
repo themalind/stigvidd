@@ -5,16 +5,18 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 
 namespace Core.Repositories.HikeShares;
 
-public class HikeShareRecipientRepository : RepositoryBase, IHikeShareRecipientRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class HikeShareRecipientRepository : IHikeShareRecipientRepository
 {
-    public HikeShareRecipientRepository(IDbContextFactory<StigViddDbContext> dbContext, ILogger<HikeShareRecipientRepository> logger)
-        : base(dbContext, logger)
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+
+    public HikeShareRecipientRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
     private static Expression<Func<HikeShare, bool>> NotFromHiddenUser(int[] hiddenUserIds)
@@ -22,130 +24,111 @@ public class HikeShareRecipientRepository : RepositoryBase, IHikeShareRecipientR
         return hs => hs.SharedById == null || !hiddenUserIds.Contains(hs.SharedById.Value);
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllHikesSharedWithUserAsync<T>(string identifier, int[] hiddenUserIds, Expression<Func<HikeShare, T>> selector, CancellationToken ctoken)
+    public async Task<IReadOnlyCollection<T>> GetAllHikesSharedWithUserAsync<T>(string identifier, int[] hiddenUserIds, Expression<Func<HikeShare, T>> selector, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var hikes = await context.HikeShares
-                .Include(hs => hs.Hike)
-                .Where(hs => hs.SharedWith!.Identifier == identifier && hs.Status == HikeShareStatus.Accepted)
-                .Where(NotFromHiddenUser(hiddenUserIds))
-                .OrderBy(hs => hs.Hike!.Name)
-                .Select(selector)
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyCollection<T>>.Success(hikes);
-        }, ctoken);
+        return await context.HikeShares
+            .Include(hs => hs.Hike)
+            .Where(hs => hs.SharedWith!.Identifier == identifier && hs.Status == HikeShareStatus.Accepted)
+            .Where(NotFromHiddenUser(hiddenUserIds))
+            .OrderBy(hs => hs.Hike!.Name)
+            .Select(selector)
+            .ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult<bool>> HasHikeSharedWithUserAsync(int userId, int hikeId, CancellationToken ctoken)
+    public async Task<bool> HasHikeSharedWithUserAsync(int userId, int hikeId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var exists = await context.HikeShares
-                .AnyAsync(hs => hs.SharedWithId == userId && hs.HikeId == hikeId, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<bool>.Success(exists);
-        }, ctoken);
+        return await context.HikeShares
+            .AnyAsync(hs => hs.SharedWithId == userId && hs.HikeId == hikeId, ctoken);
     }
 
-    public Task<RepositoryResult<bool>> IsAllowedToReshareHikeAsync(int userId, int hikeId, CancellationToken ctoken)
+    public async Task<bool> IsAllowedToReshareHikeAsync(int userId, int hikeId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var isAllowed = await context.HikeShares
-                .Where(hs => hs.SharedWithId == userId && hs.HikeId == hikeId && hs.Status == HikeShareStatus.Accepted)
-                .Select(hs => hs.AllowResharing)
-                .FirstOrDefaultAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<bool>.Success(isAllowed);
-        }, ctoken);
+        return await context.HikeShares
+            .Where(hs => hs.SharedWithId == userId && hs.HikeId == hikeId && hs.Status == HikeShareStatus.Accepted)
+            .Select(hs => hs.AllowResharing)
+            .FirstOrDefaultAsync(ctoken);
     }
 
-    public Task<RepositoryResult> DeleteHikeShareAsync(int hikeId, int userId, CancellationToken ctoken)
+    public async Task DeleteHikeShareAsync(int hikeId, int userId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var shares = await context.HikeShares
-                .Where(hs => hs.SharedWithId == userId && hs.HikeId == hikeId && hs.Status == HikeShareStatus.Accepted)
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            context.HikeShares.RemoveRange(shares);
-            await context.SaveChangesAsync(ctoken);
+        var shares = await context.HikeShares
+            .Where(hs => hs.SharedWithId == userId && hs.HikeId == hikeId && hs.Status == HikeShareStatus.Accepted)
+            .ToListAsync(ctoken);
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        context.HikeShares.RemoveRange(shares);
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetPendingSharesForUserAsync<T>(int sharedWithId, int[] hiddenUserIds, Expression<Func<HikeShare, T>> selector, CancellationToken ctoken)
+    public async Task<IReadOnlyCollection<T>> GetPendingSharesForUserAsync<T>(int sharedWithId, int[] hiddenUserIds, Expression<Func<HikeShare, T>> selector, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var pendingShares = await context.HikeShares
-                .AsNoTracking()
-                .Include(hs => hs.Hike) // exclude coordinates?
-                .Include(hs => hs.SharedBy)
-                .Where(hs => hs.SharedWithId == sharedWithId && hs.Status == HikeShareStatus.Pending)
-                .Where(NotFromHiddenUser(hiddenUserIds))
-                .OrderByDescending(hs => hs.CreatedAt)
-                .Select(selector)
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyCollection<T>>.Success(pendingShares);
-        }, ctoken);
+        return await context.HikeShares
+            .AsNoTracking()
+            .Include(hs => hs.Hike) // exclude coordinates?
+            .Include(hs => hs.SharedBy)
+            .Where(hs => hs.SharedWithId == sharedWithId && hs.Status == HikeShareStatus.Pending)
+            .Where(NotFromHiddenUser(hiddenUserIds))
+            .OrderByDescending(hs => hs.CreatedAt)
+            .Select(selector)
+            .ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult<T>> GetPendingShareByIdentifierAsync<T>(int sharedWithId, string hikeIdentifier, int[] hiddenUserIds, Expression<Func<HikeShare, T>> selector, CancellationToken ctoken)
+    public async Task<RepositoryResult<T>> GetPendingShareByIdentifierAsync<T>(int sharedWithId, string hikeIdentifier, int[] hiddenUserIds, Expression<Func<HikeShare, T>> selector, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var share = await context.HikeShares
-                .AsNoTracking()
-                .Include(hs => hs.Hike)
-                .Include(hs => hs.SharedBy)
-                .Where(hs => hs.SharedWithId == sharedWithId && hs.Hike!.Identifier == hikeIdentifier && hs.Status == HikeShareStatus.Pending)
-                .Where(NotFromHiddenUser(hiddenUserIds))
-                .Select(selector)
-                .FirstOrDefaultAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (share == null)
-                return RepositoryResult<T>.NotFound();
+        var share = await context.HikeShares
+            .AsNoTracking()
+            .Include(hs => hs.Hike)
+            .Include(hs => hs.SharedBy)
+            .Where(hs => hs.SharedWithId == sharedWithId && hs.Hike!.Identifier == hikeIdentifier && hs.Status == HikeShareStatus.Pending)
+            .Where(NotFromHiddenUser(hiddenUserIds))
+            .Select(selector)
+            .FirstOrDefaultAsync(ctoken);
 
-            return RepositoryResult<T>.Success(share);
-        }, ctoken);
+        return share is null
+            ? RepositoryResult<T>.NotFound()
+            : RepositoryResult<T>.Success(share);
     }
 
-    public Task<RepositoryResult> AcceptHikeShareAsync(int hikeId, int sharedWithId, CancellationToken ctoken)
+    public async Task<RepositoryResult> AcceptHikeShareAsync(int hikeId, int sharedWithId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var sharedRequest = await context.HikeShares
-                .FirstOrDefaultAsync(hs => hs.HikeId == hikeId && hs.SharedWithId == sharedWithId && hs.Status == HikeShareStatus.Pending, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (sharedRequest == null)
-                return RepositoryResult.NotFound();
+        var sharedRequest = await context.HikeShares
+            .FirstOrDefaultAsync(hs => hs.HikeId == hikeId && hs.SharedWithId == sharedWithId && hs.Status == HikeShareStatus.Pending, ctoken);
 
-            sharedRequest.Status = HikeShareStatus.Accepted;
-            await context.SaveChangesAsync(ctoken);
+        if (sharedRequest == null)
+            return RepositoryResult.NotFound();
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        sharedRequest.Status = HikeShareStatus.Accepted;
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult.Success();
     }
 
-    public Task<RepositoryResult> RejectHikeShareAsync(int hikeId, int sharedWithId, CancellationToken ctoken)
+    public async Task<RepositoryResult> RejectHikeShareAsync(int hikeId, int sharedWithId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var sharedRequest = await context.HikeShares
-                .FirstOrDefaultAsync(hs => hs.HikeId == hikeId && hs.SharedWithId == sharedWithId && hs.Status == HikeShareStatus.Pending, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (sharedRequest == null)
-                return RepositoryResult.NotFound();
+        var sharedRequest = await context.HikeShares
+            .FirstOrDefaultAsync(hs => hs.HikeId == hikeId && hs.SharedWithId == sharedWithId && hs.Status == HikeShareStatus.Pending, ctoken);
 
-            context.HikeShares.Remove(sharedRequest);
-            await context.SaveChangesAsync(ctoken);
+        if (sharedRequest == null)
+            return RepositoryResult.NotFound();
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        context.HikeShares.Remove(sharedRequest);
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult.Success();
     }
 }

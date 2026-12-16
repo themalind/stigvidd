@@ -31,7 +31,6 @@ public class ExpoPushService : IPushNotificationService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
 
-
     public ExpoPushService(
         IUserPushTokenRepository userPushTokenRepository,
         IPendingPushReceiptRepository pendingReceiptRepository,
@@ -79,13 +78,8 @@ public class ExpoPushService : IPushNotificationService
             var recipients = userIds.Distinct().ToList();
             var requested = recipients.Count;
 
-            // Fails open: a failed block lookup still sends. keep-comment: deliberate
             if (fromUserId is int senderId && recipients.Count > 0)
-            {
-                var blockersResult = await _userBlockRepository.GetUsersWhoBlockedAsync(senderId, recipients, ctoken);
-                if (blockersResult.IsSuccess)
-                    recipients = recipients.Except(blockersResult.Value).ToList();
-            }
+                recipients = recipients.Except(await GetBlockersAsync(senderId, recipients, ctoken)).ToList();
 
             if (recipients.Count == 0)
                 return Result.Ok();
@@ -109,6 +103,20 @@ public class ExpoPushService : IPushNotificationService
         {
             _logger.LogError(ex, "ExpoPushService: SendToUsersAsync -> An unexpected error occurred while sending push notifications to {Count} users.", userIds.Count);
             return Result.Fail(new Message(500, "An error occurred while sending push notifications."));
+        }
+    }
+
+    // Fails open: a failed block lookup still sends. keep-comment: deliberate
+    private async Task<int[]> GetBlockersAsync(int senderId, IReadOnlyCollection<int> recipients, CancellationToken ctoken)
+    {
+        try
+        {
+            return await _userBlockRepository.GetUsersWhoBlockedAsync(senderId, recipients, ctoken);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "ExpoPushService: could not read who has blocked user {UserId}; sending to everyone.", senderId);
+            return [];
         }
     }
 

@@ -52,7 +52,7 @@ public class ExpoPushServiceTests
 
         var defaultBlockRepo = new Mock<IUserBlockRepository>();
         defaultBlockRepo.Setup(r => r.HasBlockedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
+            .ReturnsAsync(false);
 
         return new ExpoPushService(
             tokenRepoMock?.Object ?? new Mock<IUserPushTokenRepository>().Object,
@@ -148,22 +148,6 @@ public class ExpoPushServiceTests
     }
 
     [Fact]
-    public async Task RegisterTokenAsync_WhenUserRepoErrors_Returns500()
-    {
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepoMock: userRepoMock);
-
-        var result = await service.RegisterTokenAsync("identifier", "token", "ios", TestContext.Current.CancellationToken);
-
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task RegisterTokenAsync_WhenUpsertFails_Returns500()
     {
         var tokenRepoMock = new Mock<IUserPushTokenRepository>();
@@ -210,22 +194,6 @@ public class ExpoPushServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
-    public async Task UnregisterTokenAsync_WhenUserRepoErrors_Returns500()
-    {
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepoMock: userRepoMock);
-
-        var result = await service.UnregisterTokenAsync("identifier", "token", TestContext.Current.CancellationToken);
-
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -348,7 +316,7 @@ public class ExpoPushServiceTests
         var tokenRepoMock = TokensFor(Token(1, "t1"));
         var blockRepoMock = new Mock<IUserBlockRepository>();
         blockRepoMock.Setup(r => r.GetUsersWhoBlockedAsync(99, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int[]>.Success([2]));
+            .ReturnsAsync([2]);
         var service = Build(tokenRepoMock: tokenRepoMock, blockRepoMock: blockRepoMock);
 
         var result = await service.SendToUsersAsync([1, 2], "title", "body", new Dictionary<string, object>(), TestContext.Current.CancellationToken, fromUserId: 99);
@@ -364,7 +332,7 @@ public class ExpoPushServiceTests
         var tokenRepoMock = TokensFor();
         var blockRepoMock = new Mock<IUserBlockRepository>();
         blockRepoMock.Setup(r => r.GetUsersWhoBlockedAsync(99, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int[]>.Success([1, 2]));
+            .ReturnsAsync([1, 2]);
         var service = Build(tokenRepoMock: tokenRepoMock, blockRepoMock: blockRepoMock);
 
         var result = await service.SendToUsersAsync([1, 2], "title", "body", new Dictionary<string, object>(), TestContext.Current.CancellationToken, fromUserId: 99);
@@ -379,7 +347,7 @@ public class ExpoPushServiceTests
         var tokenRepoMock = TokensFor(Token(1, "t1"), Token(2, "t2"));
         var blockRepoMock = new Mock<IUserBlockRepository>();
         blockRepoMock.Setup(r => r.GetUsersWhoBlockedAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int[]>.Error());
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
         var service = Build(tokenRepoMock: tokenRepoMock, blockRepoMock: blockRepoMock);
 
         var result = await service.SendToUsersAsync([1, 2], "title", "body", new Dictionary<string, object>(), TestContext.Current.CancellationToken, fromUserId: 99);

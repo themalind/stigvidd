@@ -44,9 +44,6 @@ public class AdminUserService : IAdminUserService
         if (status == RepositoryResultStatus.Conflict)
             return Result.Fail(new Message(409, conflictMessage));
 
-        if (status != RepositoryResultStatus.Success)
-            return Result.Fail(new Message(500, $"An error occurred while the user was being {action}."));
-
         _logger.LogInformation("AdminUserService: user {identifier} was {action} by {moderator}.", identifier, action, moderator);
 
         return Result.Ok();

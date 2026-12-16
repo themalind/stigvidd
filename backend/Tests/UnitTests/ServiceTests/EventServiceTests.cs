@@ -42,7 +42,7 @@ public class EventServiceTests : TestBase
             repository,
             new EventLoader(
                 new EventRepository(factory),
-                new UserRepository(factory, NullLogger<UserRepository>.Instance),
+                new UserRepository(factory),
                 Utilities.MockFactory.UserBlockServiceHiding(hiddenUserIds).Object),
             Utilities.MockFactory.UserBlockServiceHiding(hiddenUserIds).Object,
             _pushQueue.Object,

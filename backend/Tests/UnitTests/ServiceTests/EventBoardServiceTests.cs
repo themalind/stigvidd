@@ -30,7 +30,7 @@ public class EventBoardServiceTests : TestBase
         return new EventBoardService(
             new EventLoader(
                 new EventRepository(factory),
-                new UserRepository(factory, NullLogger<UserRepository>.Instance),
+                new UserRepository(factory),
                 blocks),
             new EventPostRepository(factory),
             _pushQueue.Object,

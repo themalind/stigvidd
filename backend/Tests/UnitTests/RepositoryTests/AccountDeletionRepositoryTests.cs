@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace UnitTests.RepositoryTests;
@@ -14,7 +13,7 @@ public class AccountDeletionRepositoryTests : TestBase
     {
         // Arrange
         var keycloak = new Mock<IKeycloakAdminRepository>();
-        var repo = new AccountDeletionRepository(CreateSeededFactory(), keycloak.Object, Utilities.ReportHandlers(), [new EventAccountDeletionStep()], NullLogger<AccountDeletionRepository>.Instance);
+        var repo = new AccountDeletionRepository(CreateSeededFactory(), keycloak.Object, Utilities.ReportHandlers(), [new EventAccountDeletionStep()]);
 
         // Act
         var result = await repo.DeleteAccountAsync("no-such-user", TestContext.Current.CancellationToken);

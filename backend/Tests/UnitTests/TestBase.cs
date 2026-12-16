@@ -4,7 +4,6 @@
 using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace UnitTests;
@@ -45,7 +44,7 @@ public abstract class TestBase
 
     protected static Task<RepositoryResult<DeletedAccount>> DeleteAccountAsync(IDbContextFactory<StigViddDbContext> factory, string userIdentifier)
     {
-        return new AccountDeletionRepository(factory, Mock.Of<IKeycloakAdminRepository>(), Utilities.ReportHandlers(), [new EventAccountDeletionStep()], NullLogger<AccountDeletionRepository>.Instance)
+        return new AccountDeletionRepository(factory, Mock.Of<IKeycloakAdminRepository>(), Utilities.ReportHandlers(), [new EventAccountDeletionStep()])
             .DeleteAccountAsync(userIdentifier, TestContext.Current.CancellationToken);
     }
 }

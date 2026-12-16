@@ -170,18 +170,6 @@ public class ReviewServiceTests
     }
 
     [Fact]
-    public async Task AddReviewAsync_WhenTheUserLookupFails_ReturnsInternalServerError()
-    {
-        // Act
-        var result = await Build(userRepo: Utilities.MockFactory.UserRepositoryFailingById())
-            .AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, null, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task AddReview_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange

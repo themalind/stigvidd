@@ -39,22 +39,14 @@ public class HikeShareDistributor
         {
             var recipientResult = await _userRepository.GetUserByNickNameAsync(name, u => new ReceiverProjection(u.Id), ctoken);
 
-            if (recipientResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<int>(new Message(500, "Something went wrong when fetching the recipient."));
-
-            if (!recipientResult.IsSuccess || recipientResult.Value is null)
+            if (!recipientResult.IsSuccess)
                 return Result.Fail<int>(RecipientNotFound());
 
             if (recipientResult.Value.Id == senderId)
                 return Result.Fail<int>(new Message(400, "You cannot share a hike with yourself."));
 
-            var areFriendsResult = await _friendRepository.FriendshipExistsAsync(senderId, recipientResult.Value.Id, ctoken);
-
-            if (!areFriendsResult.IsSuccess)
-                return Result.Fail<int>(new Message(500, "Something went wrong when checking friendship status."));
-
             // keep-comment: same answer as an unknown name, so a share request cannot probe which nicknames exist
-            if (!areFriendsResult.Value)
+            if (!await _friendRepository.FriendshipExistsAsync(senderId, recipientResult.Value.Id, ctoken))
                 return Result.Fail<int>(RecipientNotFound());
 
             if (recipients.All(r => r.Id != recipientResult.Value.Id))
@@ -69,12 +61,7 @@ public class HikeShareDistributor
             if (hike.UserId == recipient.Id)
                 continue;
 
-            var alreadySharedResult = await _hikeShareRepository.IsAlreadySharedAsync(hike.Id, recipient.Id, ctoken);
-
-            if (!alreadySharedResult.IsSuccess)
-                return Result.Fail<int>(new Message(500, "Something went wrong when checking if the hike is already shared."));
-
-            if (!alreadySharedResult.Value)
+            if (!await _hikeShareRepository.IsAlreadySharedAsync(hike.Id, recipient.Id, ctoken))
                 newRecipients.Add(recipient);
         }
 
@@ -93,10 +80,7 @@ public class HikeShareDistributor
             AllowResharing = allowResharing,
         }).ToList();
 
-        var insertResult = await _hikeShareRepository.ShareHikesAsync(hikeShares, ctoken);
-
-        if (!insertResult.IsSuccess)
-            return Result.Fail<int>(new Message(500, "Something went wrong when sharing the hike."));
+        await _hikeShareRepository.ShareHikesAsync(hikeShares, ctoken);
 
         _pushQueue.Enqueue(new PushMessage(
             newRecipients.Select(r => r.Id).ToList(), "Ny delad vandring",

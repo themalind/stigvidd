@@ -26,7 +26,7 @@ public class MailTemplateCatalogTests
         var tokens = new Mock<IEmailVerificationTokenRepository>();
         tokens
             .Setup(repo => repo.ReplaceOutstandingAsync(It.IsAny<Infrastructure.Data.Entities.EmailVerificationToken>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // What the service passed to the outbox, which is the thing under test.
         IReadOnlyDictionary<string, string?>? model = null;
@@ -87,13 +87,13 @@ public class MailTemplateCatalogTests
         var tokens = new Mock<IPasswordResetTokenRepository>();
         tokens
             .Setup(repo => repo.GetUserByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Infrastructure.Data.Entities.User>.Success(user));
+            .ReturnsAsync(user);
         tokens
             .Setup(repo => repo.GetLatestForUserAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Infrastructure.Data.Entities.PasswordResetToken>.NotFound());
+            .ReturnsAsync((Infrastructure.Data.Entities.PasswordResetToken?)null);
         tokens
             .Setup(repo => repo.ReplaceOutstandingAsync(It.IsAny<Infrastructure.Data.Entities.PasswordResetToken>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // What the service passed to the outbox, which is the thing under test.
         IReadOnlyDictionary<string, string?>? model = null;

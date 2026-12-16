@@ -70,13 +70,22 @@ public class CoreStructureTests
         // keep-comment: no database; handles errors per claim; the rest leave unexpected errors to the global exception handler
         Type[] exceptions =
         [
+            typeof(Core.Repositories.Account.AccountDeletionRepository),
+            typeof(Core.Repositories.Account.EmailVerificationTokenRepository),
             typeof(Core.Repositories.Account.KeycloakAdminRepository),
+            typeof(Core.Repositories.Account.PasswordResetTokenRepository),
+            typeof(Core.Repositories.Account.UserBlockRepository),
+            typeof(Core.Repositories.Account.UserKeycloakMappingRepository),
+            typeof(Core.Repositories.Account.UserRepository),
             typeof(Core.Repositories.DomainEvents.DomainEventRepository),
             typeof(Core.Repositories.Events.EventImageRepository),
             typeof(Core.Repositories.Events.EventInvitationRepository),
             typeof(Core.Repositories.Events.EventParticipantRepository),
             typeof(Core.Repositories.Events.EventPostRepository),
             typeof(Core.Repositories.Events.EventRepository),
+            typeof(Core.Repositories.Friends.FriendRepository),
+            typeof(Core.Repositories.HikeShares.HikeShareRecipientRepository),
+            typeof(Core.Repositories.HikeShares.HikeShareRepository),
             typeof(Core.Repositories.Hikes.HikeRepository),
             typeof(Core.Repositories.Hikes.HikeSubmissionRepository),
             typeof(Core.Repositories.Trails.ReviewRepository),

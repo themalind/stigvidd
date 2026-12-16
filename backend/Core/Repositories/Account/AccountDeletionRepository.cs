@@ -5,81 +5,81 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class AccountDeletionRepository : RepositoryBase, IAccountDeletionRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class AccountDeletionRepository : IAccountDeletionRepository
 {
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
     private readonly IKeycloakAdminRepository _keycloakAdminRepository;
     private readonly ReportableContentHandlers _reportHandlers;
     private readonly IEnumerable<IAccountDeletionStep> _steps;
 
-    public AccountDeletionRepository(IDbContextFactory<StigViddDbContext> context, IKeycloakAdminRepository keycloakAdminRepository, ReportableContentHandlers reportHandlers, IEnumerable<IAccountDeletionStep> steps, ILogger<AccountDeletionRepository> logger)
-        : base(context, logger)
+    public AccountDeletionRepository(IDbContextFactory<StigViddDbContext> contextFactory, IKeycloakAdminRepository keycloakAdminRepository, ReportableContentHandlers reportHandlers, IEnumerable<IAccountDeletionStep> steps)
     {
+        _contextFactory = contextFactory;
         _keycloakAdminRepository = keycloakAdminRepository;
         _reportHandlers = reportHandlers;
         _steps = steps;
     }
 
-    public Task<RepositoryResult<DeletedAccount>> DeleteAccountAsync(string identifier, CancellationToken ctoken)
+    public async Task<RepositoryResult<DeletedAccount>> DeleteAccountAsync(string identifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var user = await context.Users
+            .FirstOrDefaultAsync(u => u.Identifier == identifier, ctoken);
+
+        if (user is null)
+            return RepositoryResult<DeletedAccount>.NotFound();
+
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+
+        // keep-comment: URLs are read before their rows go, and only for rows that really go.
+        var fileUrls = await GetDeletableHikeImageUrlsAsync(context, user.Id, ctoken);
+        fileUrls.AddRange(await GetReviewImageUrlsAsync(context, user.Id, ctoken));
+        fileUrls.AddRange(await UserObstacleImages(context, user.Id).Select(image => image.ImageUrl).ToListAsync(ctoken));
+
+        await DeleteUnsharedHikesAsync(context, user.Id, ctoken);
+        await AnonymizeSharedHikesAsync(context, user.Id, ctoken);
+        await DeleteReceivedHikeSharesAsync(context, user.Id, ctoken);
+        fileUrls.AddRange(await DeleteHikeSubmissionsAsync(context, user.Id, ctoken));
+        await AnonymizeReviewsAsync(context, user.Id, ctoken);
+        await AnonymizeObstaclesAsync(context, user.Id, ctoken);
+        await SettleContentReportsAsync(context, user.Id, ctoken);
+        await DeleteFriendRequestsAsync(context, user.Id, ctoken);
+        await EraseOutboxMailAsync(context, user.Email, ctoken);
+
+        var pushes = new List<PushMessage>();
+        foreach (var step in _steps)
         {
-            var user = await context.Users
-                .FirstOrDefaultAsync(u => u.Identifier == identifier, ctoken);
+            var effects = await step.RunAsync(context, user.Id, ctoken);
+            fileUrls.AddRange(effects.FileUrls);
+            pushes.AddRange(effects.Pushes);
+        }
 
-            if (user is null)
-                return RepositoryResult<DeletedAccount>.NotFound();
-
-            using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-
-            // keep-comment: URLs are read before their rows go, and only for rows that really go.
-            var fileUrls = await GetDeletableHikeImageUrlsAsync(context, user.Id, ctoken);
-            fileUrls.AddRange(await GetReviewImageUrlsAsync(context, user.Id, ctoken));
-            fileUrls.AddRange(await UserObstacleImages(context, user.Id).Select(image => image.ImageUrl).ToListAsync(ctoken));
-
-            await DeleteUnsharedHikesAsync(context, user.Id, ctoken);
-            await AnonymizeSharedHikesAsync(context, user.Id, ctoken);
-            await DeleteReceivedHikeSharesAsync(context, user.Id, ctoken);
-            fileUrls.AddRange(await DeleteHikeSubmissionsAsync(context, user.Id, ctoken));
-            await AnonymizeReviewsAsync(context, user.Id, ctoken);
-            await AnonymizeObstaclesAsync(context, user.Id, ctoken);
-            await SettleContentReportsAsync(context, user.Id, ctoken);
-            await DeleteFriendRequestsAsync(context, user.Id, ctoken);
-            await EraseOutboxMailAsync(context, user.Email, ctoken);
-
-            var pushes = new List<PushMessage>();
-            foreach (var step in _steps)
-            {
-                var effects = await step.RunAsync(context, user.Id, ctoken);
-                fileUrls.AddRange(effects.FileUrls);
-                pushes.AddRange(effects.Pushes);
-            }
-
-            context.UserBlocks.RemoveRange(context.UserBlocks
-                .Where(ub => ub.BlockerUserId == user.Id || ub.BlockedUserId == user.Id));
-            context.FriendNotes.RemoveRange(context.FriendNotes
-                .Where(fn => fn.OwnerUserId == user.Id || fn.FriendUserId == user.Id));
-            context.UserActionLogs.RemoveRange(context.UserActionLogs.Where(l => l.UserId == user.Id));
-            // No foreign key to Users, and the row carries the email and nickname. keep-comment: why it is not cascaded
-            context.UserKeycloakMappings.RemoveRange(context.UserKeycloakMappings
-                .Where(m => m.PackageUserId == user.Id || m.KeycloakSubjectId == user.SubjectId));
-            context.Users.Remove(user);
+        context.UserBlocks.RemoveRange(context.UserBlocks
+            .Where(ub => ub.BlockerUserId == user.Id || ub.BlockedUserId == user.Id));
+        context.FriendNotes.RemoveRange(context.FriendNotes
+            .Where(fn => fn.OwnerUserId == user.Id || fn.FriendUserId == user.Id));
+        context.UserActionLogs.RemoveRange(context.UserActionLogs.Where(l => l.UserId == user.Id));
+        // No foreign key to Users, and the row carries the email and nickname. keep-comment: why it is not cascaded
+        context.UserKeycloakMappings.RemoveRange(context.UserKeycloakMappings
+            .Where(m => m.PackageUserId == user.Id || m.KeycloakSubjectId == user.SubjectId));
+        context.Users.Remove(user);
 #if !WINDOWS
-            // keep-comment: in-memory SQLite on Linux does not cascade these.
-            context.TrailObstacleSolvedVotes.RemoveRange(context.TrailObstacleSolvedVotes.Where(v => v.UserId == user.Id));
+        // keep-comment: in-memory SQLite on Linux does not cascade these.
+        context.TrailObstacleSolvedVotes.RemoveRange(context.TrailObstacleSolvedVotes.Where(v => v.UserId == user.Id));
 #endif
-            await context.SaveChangesAsync(ctoken);
+        await context.SaveChangesAsync(ctoken);
 
-            // keep-comment: last before commit, so a Keycloak failure rolls back every row above.
-            await _keycloakAdminRepository.DeleteUserAsync(user.SubjectId, ctoken);
+        // keep-comment: last before commit, so a Keycloak failure rolls back every row above.
+        // keep-comment: neither is cancellable, or a hang-up could take the login and leave the rows.
+        await _keycloakAdminRepository.DeleteUserAsync(user.SubjectId, CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
 
-            await transaction.CommitAsync(ctoken);
-
-            return RepositoryResult<DeletedAccount>.Success(new DeletedAccount(user.Id, fileUrls, pushes));
-        }, ctoken);
+        return RepositoryResult<DeletedAccount>.Success(new DeletedAccount(user.Id, fileUrls, pushes));
     }
 
     // keep-comment: a shared hike is kept for its recipients, so the URL read and the delete must agree on this set.

@@ -80,7 +80,6 @@ public class ServiceMetricsTests
     }
 
     [Theory]
-    [InlineData(RepositoryResultStatus.Error, "error")]
     [InlineData(RepositoryResultStatus.NotFound, "not_found")]
     [InlineData(RepositoryResultStatus.Conflict, "conflict")]
     public async Task AddingToFavorites_StillRecordsExactlyOnce_WhenTheRepositoryRefuses(
@@ -92,7 +91,6 @@ public class ServiceMetricsTests
 
         var repo = AddToFavoritesReturning(status switch
         {
-            RepositoryResultStatus.Error => RepositoryResult<UserFavoritesTrailResponse>.Error(),
             RepositoryResultStatus.NotFound => RepositoryResult<UserFavoritesTrailResponse>.NotFound(),
             _ => RepositoryResult<UserFavoritesTrailResponse>.Conflict(),
         });
@@ -103,6 +101,23 @@ public class ServiceMetricsTests
         var measurements = recorded.For(MetricNames.TrailFavoritesChanged);
         measurements.Should().ContainSingle("a failed change is still a change that happened");
         measurements[0].Tags.Should().Contain("outcome", expectedOutcome);
+    }
+
+    [Fact]
+    public async Task AddingToFavorites_RecordsAnErrorOnce_WhenTheRepositoryThrows()
+    {
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        var repo = new Mock<IUserRepository>();
+        repo.Setup(r => r.AddTrailToUserFavoritesListAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Expression<Func<Trail, UserFavoritesTrailResponse>>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        var add = () => BuildUserService(repo, metrics).AddTrailToUserFavoritesListAsync(
+            Utilities.Identifiers.User, Utilities.Identifiers.Trail1, TestContext.Current.CancellationToken);
+
+        await add.Should().ThrowAsync<InvalidOperationException>();
+        recorded.For(MetricNames.TrailFavoritesChanged).Should().ContainSingle().Which.Tags.Should().Contain("outcome", "error");
     }
 
     [Fact]

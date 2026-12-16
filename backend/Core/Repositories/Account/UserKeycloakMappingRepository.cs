@@ -4,90 +4,84 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class UserKeycloakMappingRepository : RepositoryBase, IUserKeycloakMappingRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class UserKeycloakMappingRepository : IUserKeycloakMappingRepository
 {
-    public UserKeycloakMappingRepository(IDbContextFactory<StigViddDbContext> context, ILogger<UserKeycloakMappingRepository> logger)
-        : base(context, logger)
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+
+    public UserKeycloakMappingRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<IReadOnlyList<UserKeycloakMapping>>> ListMappingsAsync(CancellationToken ctoken)
+    public async Task<IReadOnlyList<UserKeycloakMapping>> ListMappingsAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var mappings = await context.UserKeycloakMappings
-                .AsNoTracking()
-                .OrderBy(m => m.PackageUserId)
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyList<UserKeycloakMapping>>.Success(mappings);
-        }, ctoken);
+        return await context.UserKeycloakMappings
+            .AsNoTracking()
+            .OrderBy(m => m.PackageUserId)
+            .ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult<IReadOnlyList<MappableUser>>> ListUsersAsync(CancellationToken ctoken)
+    public async Task<IReadOnlyList<MappableUser>> ListUsersAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var users = await context.Users
-                .AsNoTracking()
-                .OrderBy(u => u.Id)
-                .Select(u => new MappableUser(
-                    u.Id,
-                    u.NickName,
-                    u.Email,
-                    context.Hikes.Count(h => h.UserId == u.Id)))
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyList<MappableUser>>.Success(users);
-        }, ctoken);
+        return await context.Users
+            .AsNoTracking()
+            .OrderBy(u => u.Id)
+            .Select(u => new MappableUser(
+                u.Id,
+                u.NickName,
+                u.Email,
+                context.Hikes.Count(h => h.UserId == u.Id)))
+            .ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult> SaveAsync(UserKeycloakMapping mapping, CancellationToken ctoken)
+    public async Task<RepositoryResult> SaveAsync(UserKeycloakMapping mapping, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var clash = await context.UserKeycloakMappings.AnyAsync(m =>
+            m.PackageUserId != mapping.PackageUserId
+            && (m.KeycloakSubjectId == mapping.KeycloakSubjectId || m.NickName == mapping.NickName), ctoken);
+        if (clash)
+            return RepositoryResult.Conflict();
+
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+
+        var existing = await context.UserKeycloakMappings.FindAsync([mapping.PackageUserId], ctoken);
+        if (existing is null)
         {
-            var clash = await context.UserKeycloakMappings.AnyAsync(m =>
-                m.PackageUserId != mapping.PackageUserId
-                && (m.KeycloakSubjectId == mapping.KeycloakSubjectId || m.NickName == mapping.NickName), ctoken);
-            if (clash)
-                return RepositoryResult.Conflict();
+            context.UserKeycloakMappings.Add(mapping);
+        }
+        else
+        {
+            existing.KeycloakSubjectId = mapping.KeycloakSubjectId;
+            existing.KeycloakUsername = mapping.KeycloakUsername;
+            existing.NickName = mapping.NickName;
+            existing.Email = mapping.Email;
+        }
 
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await context.SaveChangesAsync(ctoken);
+        await UserKeycloakMappingApplier.ApplyOneAsync(context, mapping, ctoken);
+        await transaction.CommitAsync(ctoken);
 
-            var existing = await context.UserKeycloakMappings.FindAsync([mapping.PackageUserId], ctoken);
-            if (existing is null)
-            {
-                context.UserKeycloakMappings.Add(mapping);
-            }
-            else
-            {
-                existing.KeycloakSubjectId = mapping.KeycloakSubjectId;
-                existing.KeycloakUsername = mapping.KeycloakUsername;
-                existing.NickName = mapping.NickName;
-                existing.Email = mapping.Email;
-            }
-
-            await context.SaveChangesAsync(ctoken);
-            await UserKeycloakMappingApplier.ApplyOneAsync(context, mapping, ctoken);
-            await transaction.CommitAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
+        return RepositoryResult.Success();
     }
 
-    public Task<RepositoryResult> DeleteAsync(int packageUserId, CancellationToken ctoken)
+    public async Task<RepositoryResult> DeleteAsync(int packageUserId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var deleted = await context.UserKeycloakMappings
-                .Where(m => m.PackageUserId == packageUserId)
-                .ExecuteDeleteAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return deleted == 0 ? RepositoryResult.NotFound() : RepositoryResult.Success();
-        }, ctoken);
+        var deleted = await context.UserKeycloakMappings
+            .Where(m => m.PackageUserId == packageUserId)
+            .ExecuteDeleteAsync(ctoken);
+
+        return deleted == 0 ? RepositoryResult.NotFound() : RepositoryResult.Success();
     }
 }

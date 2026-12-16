@@ -47,7 +47,7 @@ public class HikeSubmissionServiceTests : TestBase
         return new HikeSubmissionService(
             new HikeSubmissionRepository(factory),
             new HikeRepository(factory),
-            new UserRepository(factory, NullLogger<UserRepository>.Instance),
+            new UserRepository(factory),
             new Mock<ITrailService>().Object,
             _webDav.Object,
             Utilities.MockFactory.MediaUploadService().Object,

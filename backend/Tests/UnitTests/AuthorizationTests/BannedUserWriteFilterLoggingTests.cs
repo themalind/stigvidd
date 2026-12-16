@@ -20,12 +20,12 @@ public class BannedUserWriteFilterLoggingTests
 {
     private const string SubjectId = "keycloak-sub-1";
 
-    private static async Task<(ActionExecutingContext Context, RecordingLogger<BannedUserWriteFilter> Logger)> RunAsync(bool banned)
+    private static async Task<(ActionExecutingContext Context, RecordingLogger<BannedUserWriteFilter> Logger)> RunAsync(Func<RepositoryResult<bool>> lookup)
     {
         var repository = new Mock<IUserRepository>();
         repository
             .Setup(r => r.GetUserBySubjectAsync(SubjectId, It.IsAny<Expression<Func<User, bool>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(banned));
+            .ReturnsAsync(lookup);
 
         var httpContext = new DefaultHttpContext
         {
@@ -50,7 +50,7 @@ public class BannedUserWriteFilterLoggingTests
     public async Task BannedWrite_IsRefusedAndLogged()
     {
         // Act
-        var (context, logger) = await RunAsync(banned: true);
+        var (context, logger) = await RunAsync(() => RepositoryResult<bool>.Success(true));
 
         // Assert
         context.Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
@@ -64,10 +64,26 @@ public class BannedUserWriteFilterLoggingTests
     public async Task WriteByAnUnbannedUser_LogsNothing()
     {
         // Act
-        var (context, logger) = await RunAsync(banned: false);
+        var (context, logger) = await RunAsync(() => RepositoryResult<bool>.Success(false));
 
         // Assert
         context.Result.Should().BeNull();
         logger.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WriteWhoseBanLookupFails_IsLetThroughAndLogged()
+    {
+        // Arrange
+        var broken = new InvalidOperationException("The database is gone.");
+
+        // Act
+        var (context, logger) = await RunAsync(() => throw broken);
+
+        // Assert
+        context.Result.Should().BeNull();
+        var entry = logger.Entries.Should().ContainSingle().Subject;
+        entry.Level.Should().Be(LogLevel.Error);
+        entry.Exception.Should().Be(broken);
     }
 }

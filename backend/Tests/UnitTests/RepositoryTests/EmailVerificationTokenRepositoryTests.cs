@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -16,7 +15,7 @@ public class EmailVerificationTokenRepositoryTests : TestBase
 
     private static EmailVerificationTokenRepository Build(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<EmailVerificationTokenRepository>.Instance);
+        return new(factory);
     }
 
     private static EmailVerificationToken MakeToken(
@@ -57,13 +56,12 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var result = await Build(factory).GetUserByEmailAsync("NATUR@Example.Local", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Id.Should().Be(SeededUserId);
+        result.Should().NotBeNull();
+        result.Id.Should().Be(SeededUserId);
     }
 
     [Fact]
-    public async Task GetUserByEmailAsync_WhenNoSuchAddress_ReturnsNotFound()
+    public async Task GetUserByEmailAsync_WhenNoSuchAddress_ReturnsNull()
     {
         // Arrange
         var factory = CreateSeededFactory();
@@ -72,7 +70,7 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var result = await Build(factory).GetUserByEmailAsync("nobody@test.local", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Status.Should().Be(RepositoryResultStatus.NotFound);
+        result.Should().BeNull();
     }
 
     [Fact]
@@ -82,12 +80,10 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var factory = CreateSeededFactory(Seed(MakeToken(1, "old-hash")));
 
         // Act
-        var result = await Build(factory).ReplaceOutstandingAsync(
+        await Build(factory).ReplaceOutstandingAsync(
             MakeToken(2, "new-hash"), TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         db.EmailVerificationTokens.Single(t => t.Id == 1).ConsumedAt.Should().NotBeNull();
         db.EmailVerificationTokens.Single(t => t.Id == 2).ConsumedAt.Should().BeNull();
@@ -104,10 +100,9 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var result = await Build(factory).GetByTokenHashAsync("the-hash", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.User.Should().NotBeNull();
-        result.Value.User.Id.Should().Be(SeededUserId);
+        result.Should().NotBeNull();
+        result.User.Should().NotBeNull();
+        result.User.Id.Should().Be(SeededUserId);
     }
 
     [Fact]
@@ -120,9 +115,8 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var result = await Build(factory).GetByTokenHashAsync("the-hash", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.ConsumedAt.Should().NotBeNull();
+        result.Should().NotBeNull();
+        result.ConsumedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -137,9 +131,8 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var result = await Build(factory).GetLatestForUserAsync(SeededUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Id.Should().Be(2);
+        result.Should().NotBeNull();
+        result.Id.Should().Be(2);
     }
 
     [Fact]
@@ -154,7 +147,7 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var result = await Build(factory).ConsumeAsync(1, verifiedAt, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.Should().BeTrue();
 
         using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         db.EmailVerificationTokens.Single(t => t.Id == 1).ConsumedAt.Should().Be(verifiedAt);
@@ -162,7 +155,7 @@ public class EmailVerificationTokenRepositoryTests : TestBase
     }
 
     [Fact]
-    public async Task ConsumeAsync_WhenTheTokenIsGone_ReturnsNotFound()
+    public async Task ConsumeAsync_WhenTheTokenIsGone_ReturnsFalse()
     {
         // Arrange
         var factory = CreateSeededFactory();
@@ -171,23 +164,6 @@ public class EmailVerificationTokenRepositoryTests : TestBase
         var result = await Build(factory).ConsumeAsync(404, DateTime.UtcNow, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Status.Should().Be(RepositoryResultStatus.NotFound);
-    }
-
-    [Fact]
-    public async Task IncrementAttemptsAsync_CountsUpAndReturnsTheNewTotal()
-    {
-        // Arrange
-        var factory = CreateSeededFactory(Seed(MakeToken(1, "the-hash", attempts: 2)));
-
-        // Act
-        var result = await Build(factory).IncrementAttemptsAsync(1, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(3);
-
-        using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
-        db.EmailVerificationTokens.Single(t => t.Id == 1).Attempts.Should().Be(3);
+        result.Should().BeFalse();
     }
 }

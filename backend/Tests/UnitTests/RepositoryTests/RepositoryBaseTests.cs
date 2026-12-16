@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using Core.Repositories;
 using Infrastructure.Data;
-using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -12,7 +12,20 @@ namespace UnitTests.RepositoryTests;
 
 public class RepositoryBaseTests : TestBase
 {
-    private readonly RecordingLogger<FriendRepository> _logger = new();
+    private sealed class Probe(IDbContextFactory<StigViddDbContext> contextFactory, ILogger<Probe> logger) : RepositoryBase(contextFactory, logger)
+    {
+        public async Task<RepositoryResult<int>> ReadAsync(CancellationToken ctoken)
+        {
+            return await QueryAsync(async context => RepositoryResult<int>.Success(await context.Users.CountAsync(ctoken)), ctoken);
+        }
+
+        public async Task<RepositoryResult> WriteAsync(CancellationToken ctoken)
+        {
+            return await QueryAsync(_ => Task.FromResult(RepositoryResult.Success()), ctoken);
+        }
+    }
+
+    private readonly RecordingLogger<Probe> _logger = new();
 
     [Fact]
     public async Task AFailure_IsLoggedWithItsExceptionAndReturnedAsAnError()
@@ -21,29 +34,29 @@ public class RepositoryBaseTests : TestBase
         var broken = new InvalidOperationException("the database is gone");
         var factory = new Mock<IDbContextFactory<StigViddDbContext>>();
         factory.Setup(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>())).ThrowsAsync(broken);
-        var repo = new FriendRepository(factory.Object, _logger);
+        var repo = new Probe(factory.Object, _logger);
 
         // Act
-        var friends = await repo.GetFriendsAsync(1, [], (User u) => u.NickName, TestContext.Current.CancellationToken);
-        var removed = await repo.RemoveFriendShipOrFriendRequestAsync(1, 2, TestContext.Current.CancellationToken);
+        var read = await repo.ReadAsync(TestContext.Current.CancellationToken);
+        var written = await repo.WriteAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        friends.Status.Should().Be(RepositoryResultStatus.Error);
-        removed.Status.Should().Be(RepositoryResultStatus.Error);
+        read.Status.Should().Be(RepositoryResultStatus.Error);
+        written.Status.Should().Be(RepositoryResultStatus.Error);
         _logger.Entries.Should().HaveCount(2).And.OnlyContain(e => e.Level == LogLevel.Error && e.Exception == broken);
         _logger.Entries.Select(e => e.Values["Operation"]).Should().Equal(
-            nameof(FriendRepository.GetFriendsAsync), nameof(FriendRepository.RemoveFriendShipOrFriendRequestAsync));
-        _logger.Entries.Should().OnlyContain(e => Equals(e.Values["Repository"], nameof(FriendRepository)));
+            nameof(Probe.ReadAsync), nameof(Probe.WriteAsync));
+        _logger.Entries.Should().OnlyContain(e => Equals(e.Values["Repository"], nameof(Probe)));
     }
 
     [Fact]
     public async Task ACancelledCall_ReturnsAnErrorWithoutLoggingOne()
     {
         // Arrange
-        var repo = new FriendRepository(CreateSeededFactory(), _logger);
+        var repo = new Probe(CreateSeededFactory(), _logger);
 
         // Act
-        var result = await repo.FriendshipExistsAsync(1, 2, new CancellationToken(canceled: true));
+        var result = await repo.ReadAsync(new CancellationToken(canceled: true));
 
         // Assert
         result.Status.Should().Be(RepositoryResultStatus.Error);

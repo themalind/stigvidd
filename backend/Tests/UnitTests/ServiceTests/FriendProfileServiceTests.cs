@@ -30,7 +30,7 @@ public class FriendProfileServiceTests
 
         var friends = new Mock<IFriendRepository>();
         friends.Setup(r => r.FriendshipExistsAsync(MeId, FriendId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(areFriends));
+            .ReturnsAsync(areFriends);
 
         _reviews.Setup(r => r.GetReviewsByUserIdAsync(FriendId, It.IsAny<Expression<Func<Review, FriendReviewResponse>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([new FriendReviewResponse { Identifier = "r1", TrailIdentifier = "t1", TrailName = "Rya åsar", Rating = 4 }]);

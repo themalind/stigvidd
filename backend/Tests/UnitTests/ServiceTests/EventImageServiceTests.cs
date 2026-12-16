@@ -31,7 +31,7 @@ public class EventImageServiceTests : TestBase
         return new EventImageService(
             new EventLoader(
                 new EventRepository(factory),
-                new UserRepository(factory, NullLogger<UserRepository>.Instance),
+                new UserRepository(factory),
                 Utilities.MockFactory.UserBlockServiceHiding().Object),
             imageRepository ?? new EventImageRepository(factory),
             _media.Object,

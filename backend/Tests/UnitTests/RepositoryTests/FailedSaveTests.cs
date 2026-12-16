@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace UnitTests.RepositoryTests;
 
@@ -15,8 +14,6 @@ public class FailedSaveTests : TestBase
     private const string UniqueViolationState = "23505";
     private const string ForeignKeyViolationState = "23503";
     private const string ContributedTrail = "con-1a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d";
-
-    private readonly RecordingLogger<UserRepository> _userLogger = new();
 
     private static IDbContextFactory<StigViddDbContext> Failing(string sqlState)
     {
@@ -44,22 +41,56 @@ public class FailedSaveTests : TestBase
         result.Status.Should().Be(expected);
     }
 
-    [Theory]
-    [InlineData(UniqueViolationState, RepositoryResultStatus.Conflict)]
-    [InlineData(ForeignKeyViolationState, RepositoryResultStatus.Error)]
-    public async Task AddTrailToFavoritesAndWishList(string sqlState, RepositoryResultStatus expected)
+    [Fact]
+    public async Task AddTrailToFavoritesAndWishList_WhenAnotherRequestWonTheRace_IsAConflict()
     {
-        // Arrange
-        var repo = new UserRepository(Failing(sqlState), _userLogger);
+        var repo = new UserRepository(Failing(UniqueViolationState));
 
-        // Act
         var favorite = await repo.AddTrailToUserFavoritesListAsync(Utilities.Identifiers.User, ContributedTrail, t => t.Name, TestContext.Current.CancellationToken);
         var wish = await repo.AddTrailToUserWishListAsync(Utilities.Identifiers.User, ContributedTrail, t => t.Name, TestContext.Current.CancellationToken);
 
-        // Assert
-        favorite.Status.Should().Be(expected);
-        wish.Status.Should().Be(expected);
-        _userLogger.Entries.Count(e => e.Level == LogLevel.Error).Should().Be(expected == RepositoryResultStatus.Error ? 2 : 0);
+        favorite.Status.Should().Be(RepositoryResultStatus.Conflict);
+        wish.Status.Should().Be(RepositoryResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task AddTrailToFavoritesAndWishList_PassesAnyOtherErrorOn()
+    {
+        var repo = new UserRepository(Failing(ForeignKeyViolationState));
+
+        var favorite = () => repo.AddTrailToUserFavoritesListAsync(Utilities.Identifiers.User, ContributedTrail, t => t.Name, TestContext.Current.CancellationToken);
+        var wish = () => repo.AddTrailToUserWishListAsync(Utilities.Identifiers.User, ContributedTrail, t => t.Name, TestContext.Current.CancellationToken);
+
+        await favorite.Should().ThrowAsync<DbUpdateException>();
+        await wish.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Theory]
+    [InlineData(UniqueViolationState, true)]
+    [InlineData(ForeignKeyViolationState, false)]
+    public async Task CreateUser_AnswersConflictOnlyForALostRace(string sqlState, bool isLostRace)
+    {
+        var user = new User { Identifier = "new-user", SubjectId = "new-subject", NickName = "Ny", Email = "ny@example.local" };
+
+        var create = () => new UserRepository(Failing(sqlState)).CreateUserAsync(user, TestContext.Current.CancellationToken);
+
+        if (isLostRace)
+            (await create()).Status.Should().Be(RepositoryResultStatus.Conflict);
+        else
+            await create.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Theory]
+    [InlineData(UniqueViolationState, true)]
+    [InlineData(ForeignKeyViolationState, false)]
+    public async Task SendFriendRequest_AnswersConflictOnlyForALostRace(string sqlState, bool isLostRace)
+    {
+        var send = () => new FriendRepository(Failing(sqlState)).SendRequestAsync(1, 5, TestContext.Current.CancellationToken);
+
+        if (isLostRace)
+            (await send()).Status.Should().Be(RepositoryResultStatus.Conflict);
+        else
+            await send.Should().ThrowAsync<DbUpdateException>();
     }
 
     [Fact]
@@ -73,18 +104,14 @@ public class FailedSaveTests : TestBase
     }
 
     [Fact]
-    public async Task BanAndBlock_ThatWereNeverSaved_AreErrors()
+    public async Task BanAndBlock_ThatWereNeverSaved_PassTheErrorOn()
     {
-        // Arrange
         var factory = Failing(UniqueViolationState);
 
-        // Act
-        var ban = await new UserRepository(factory, _userLogger).BanUserAsync(Utilities.Identifiers.User, "admin", null, TestContext.Current.CancellationToken);
-        var block = await new UserBlockRepository(factory, new RecordingLogger<UserBlockRepository>()).BlockAsync(1, 5, TestContext.Current.CancellationToken);
+        var ban = () => new UserRepository(factory).BanUserAsync(Utilities.Identifiers.User, "admin", null, TestContext.Current.CancellationToken);
+        var block = () => new UserBlockRepository(factory).BlockAsync(1, 5, TestContext.Current.CancellationToken);
 
-        // Assert
-        ban.Status.Should().Be(RepositoryResultStatus.Error);
-        block.Status.Should().Be(RepositoryResultStatus.Error);
-        _userLogger.Entries.Should().ContainSingle().Which.Exception.Should().BeOfType<DbUpdateException>();
+        await ban.Should().ThrowAsync<DbUpdateException>();
+        await block.Should().ThrowAsync<DbUpdateException>();
     }
 }

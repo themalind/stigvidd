@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -19,7 +18,7 @@ public class UserRepositoryTests : TestBase
 
     private UserRepository BuildRepo()
     {
-        return new(CreateSeededFactory(), NullLogger<UserRepository>.Instance);
+        return new(CreateSeededFactory());
     }
 
     [Fact]
@@ -66,7 +65,7 @@ public class UserRepositoryTests : TestBase
             var past = EventRepositoryTests.NewEvent(3, organizerId: banned, startsInDays: -5);
             db.Events.AddRange(withCoHost, alone, past);
         });
-        var repo = new UserRepository(factory, NullLogger<UserRepository>.Instance);
+        var repo = new UserRepository(factory);
 
         // Act
         var result = await repo.BanUserAsync(NaturElskarenIdentifier, "moderator", "spam", TestContext.Current.CancellationToken);
@@ -266,8 +265,7 @@ public class UserRepositoryTests : TestBase
         var result = await repo.GetFavoritesByUserIdentifierAsync(VandrarVennenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(2);
+        result.Should().HaveCount(2);
     }
 
     [Fact]
@@ -281,8 +279,7 @@ public class UserRepositoryTests : TestBase
         var result = await repo.GetFavoritesByUserIdentifierAsync(NaturElskarenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -296,8 +293,7 @@ public class UserRepositoryTests : TestBase
         var result = await repo.GetWishListByUserIdentifierAsync(NaturElskarenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(2);
+        result.Should().HaveCount(2);
     }
 
     [Fact]
@@ -311,8 +307,7 @@ public class UserRepositoryTests : TestBase
         var result = await repo.GetWishListByUserIdentifierAsync(VandrarVennenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -320,7 +315,7 @@ public class UserRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new UserRepository(factory, NullLogger<UserRepository>.Instance);
+        var repo = new UserRepository(factory);
         var newUser = new User
         {
             Identifier = Guid.NewGuid().ToString(),
@@ -336,8 +331,6 @@ public class UserRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.NickName.Should().Be("Glenn");
 
         var verify = await repo.GetUserBySubjectAsync("brand-new-firebase-uid", u => u.Identifier, TestContext.Current.CancellationToken);
         verify.IsSuccess.Should().BeTrue();
@@ -545,29 +538,28 @@ public class UserRepositoryTests : TestBase
     }
 
     [Fact]
-    public async Task CheckUserNicknameAvailability_WhenAvailable_ReturnsSuccess()
+    public async Task NickNameExistsAsync_WhenAvailable_ReturnsFalse()
     {
         // Arrange
         var repo = BuildRepo();
 
         // Act
-        var result = await repo.CheckUserNicknameAvaliability("BrandNewNickname", TestContext.Current.CancellationToken);
+        var result = await repo.NickNameExistsAsync("BrandNewNickname", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.Should().BeFalse();
     }
 
     [Fact]
-    public async Task CheckUserNicknameAvailability_WhenTaken_ReturnsConflict()
+    public async Task NickNameExistsAsync_WhenTaken_ReturnsTrue()
     {
         // Arrange
         var repo = BuildRepo();
 
         // Act
-        var result = await repo.CheckUserNicknameAvaliability("NaturElskaren", TestContext.Current.CancellationToken);
+        var result = await repo.NickNameExistsAsync("NaturElskaren", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.Status.Should().Be(RepositoryResultStatus.Conflict);
+        result.Should().BeTrue();
     }
 }

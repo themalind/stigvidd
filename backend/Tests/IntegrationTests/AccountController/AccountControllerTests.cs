@@ -475,4 +475,25 @@ public class AccountControllerTests : IClassFixture<StigViddWebApplicationFactor
         using var db = Db();
         db.OutboxEmails.Any(e => e.ToAddress == "nobody@test.local").Should().BeFalse();
     }
+
+    [Fact]
+    public async Task VerifyEmailByLink_WhenTheLookupThrows_ShowsTheErrorPage()
+    {
+        // Arrange
+        var broken = new Mock<IEmailVerificationService>();
+        broken.Setup(s => s.VerifyByTokenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+        var client = _factory
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddScoped(_ => broken.Object)))
+            .CreateClient();
+
+        // Act
+        var response = await client.GetAsync($"{VerifyEmailUrl}?token=abc", TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType.MediaType.Should().Be("text/html");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().NotBeEmpty();
+    }
 }

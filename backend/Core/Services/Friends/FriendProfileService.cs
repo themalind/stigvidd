@@ -43,14 +43,11 @@ public class FriendProfileService : IFriendProfileService
             return Result.Fail<FriendProfileResponse>(friendIdResult.Message);
 
         var friendId = friendIdResult.Value;
-        var areFriendsResult = await _friendRepository.FriendshipExistsAsync(currentUserIdResult.Value, friendId, ctoken);
-        if (!areFriendsResult.IsSuccess)
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while checking friendship status."));
-
+        var areFriends = await _friendRepository.FriendshipExistsAsync(currentUserIdResult.Value, friendId, ctoken);
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(currentUserIdentifier, ctoken);
 
         // keep-comment: same answer for a stranger, a blocked friend and an unknown user, so the endpoint cannot probe either
-        if (!areFriendsResult.Value || hiddenUserIds.Contains(friendId))
+        if (!areFriends || hiddenUserIds.Contains(friendId))
             return Result.Fail<FriendProfileResponse>(new Message(404, "Friend not found."));
 
         var reviews = await _reviewRepository.GetReviewsByUserIdAsync(friendId, r => new FriendReviewResponse

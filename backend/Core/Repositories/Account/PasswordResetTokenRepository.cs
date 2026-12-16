@@ -4,112 +4,93 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class PasswordResetTokenRepository : RepositoryBase, IPasswordResetTokenRepository
+// Any exception goes on to the caller.
+public class PasswordResetTokenRepository : IPasswordResetTokenRepository
 {
-    public PasswordResetTokenRepository(
-        IDbContextFactory<StigViddDbContext> dbContextFactory,
-        ILogger<PasswordResetTokenRepository> logger)
-        : base(dbContextFactory, logger)
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+
+    public PasswordResetTokenRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<User>> GetUserByEmailAsync(string email, CancellationToken ctoken)
+    public async Task<User?> GetUserByEmailAsync(string email, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            // Case-insensitive: Keycloak lower-cases the address it stores, and a user typing
-            // their own address back with different capitalisation is not a different person.
-            var normalized = email.Trim().ToLowerInvariant();
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var user = await context.Users
-                .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized, ctoken);
+        // Case-insensitive: Keycloak lower-cases the address it stores, and a user typing
+        // their own address back with different capitalisation is not a different person.
+        var normalized = email.Trim().ToLowerInvariant();
 
-            return user is null
-                ? RepositoryResult<User>.NotFound()
-                : RepositoryResult<User>.Success(user);
-        }, ctoken);
+        return await context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == normalized, ctoken);
     }
 
-    public Task<RepositoryResult> ReplaceOutstandingAsync(PasswordResetToken token, CancellationToken ctoken)
+    public async Task ReplaceOutstandingAsync(PasswordResetToken token, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var now = DateTime.UtcNow;
+
+        var outstanding = await context.PasswordResetTokens
+            .Where(t => t.UserId == token.UserId && t.ConsumedAt == null)
+            .ToListAsync(ctoken);
+
+        foreach (var previous in outstanding)
         {
-            var now = DateTime.UtcNow;
+            previous.ConsumedAt = now;
+            previous.LastUpdatedAt = now;
+        }
 
-            var outstanding = await context.PasswordResetTokens
-                .Where(t => t.UserId == token.UserId && t.ConsumedAt == null)
-                .ToListAsync(ctoken);
+        context.PasswordResetTokens.Add(token);
 
-            foreach (var previous in outstanding)
-            {
-                previous.ConsumedAt = now;
-                previous.LastUpdatedAt = now;
-            }
-
-            context.PasswordResetTokens.Add(token);
-
-            // One save: retiring the old links and issuing the new one must not be separable,
-            // or a crash between them leaves two live links or none.
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
+        // One save: retiring the old links and issuing the new one must not be separable,
+        // or a crash between them leaves two live links or none.
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult<PasswordResetToken>> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
+    public async Task<PasswordResetToken?> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.PasswordResetTokens
-                .AsNoTracking()
-                .Include(t => t.User)
-                .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return token is null
-                ? RepositoryResult<PasswordResetToken>.NotFound()
-                : RepositoryResult<PasswordResetToken>.Success(token);
-        }, ctoken);
+        return await context.PasswordResetTokens
+            .AsNoTracking()
+            .Include(t => t.User)
+            .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, ctoken);
     }
 
-    public Task<RepositoryResult<PasswordResetToken>> GetLatestForUserAsync(int userId, CancellationToken ctoken)
+    public async Task<PasswordResetToken?> GetLatestForUserAsync(int userId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.PasswordResetTokens
-                .AsNoTracking()
-                .Include(t => t.User)
-                .Where(t => t.UserId == userId)
-                .OrderByDescending(t => t.CreatedAt)
-                .ThenByDescending(t => t.Id)
-                .FirstOrDefaultAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return token is null
-                ? RepositoryResult<PasswordResetToken>.NotFound()
-                : RepositoryResult<PasswordResetToken>.Success(token);
-        }, ctoken);
+        return await context.PasswordResetTokens
+            .AsNoTracking()
+            .Include(t => t.User)
+            .Where(t => t.UserId == userId)
+            .OrderByDescending(t => t.CreatedAt)
+            .ThenByDescending(t => t.Id)
+            .FirstOrDefaultAsync(ctoken);
     }
 
-    public Task<RepositoryResult> ConsumeAsync(int tokenId, DateTime consumedAt, CancellationToken ctoken)
+    public async Task<bool> ConsumeAsync(int tokenId, DateTime consumedAt, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.PasswordResetTokens
-                .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (token is null)
-                return RepositoryResult.NotFound();
+        var token = await context.PasswordResetTokens
+            .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
 
-            token.ConsumedAt = consumedAt;
-            token.LastUpdatedAt = consumedAt;
+        if (token is null)
+            return false;
 
-            await context.SaveChangesAsync(ctoken);
+        token.ConsumedAt = consumedAt;
+        token.LastUpdatedAt = consumedAt;
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+
+        return true;
     }
 }

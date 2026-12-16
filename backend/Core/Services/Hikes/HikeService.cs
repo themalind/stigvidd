@@ -48,12 +48,7 @@ public class HikeService : IHikeService
         var userResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => new UserProjection(u.Id, u.NickName), ctoken);
 
         if (!userResult.IsSuccess)
-        {
-            if (userResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the user."));
-
             return Result.Fail<HikeResponse>(new Message(404, "User not found"));
-        }
 
         // Name/HikeLength/Duration/Coordinates are validated by CreateHikeRequestValidator,
         // which SharpGrip auto-validation runs before this service is reached.
@@ -93,20 +88,11 @@ public class HikeService : IHikeService
         {
             var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-            if (userIdResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
-
             // No user row: authenticated, but unknown here, so no share can point at them.
             if (!userIdResult.IsSuccess)
                 return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
 
-            var shareResult = await _hikeShareRecipientRepository.HasHikeSharedWithUserAsync(userIdResult.Value, result.Value.Id, ctoken);
-
-            // Success or Error only — this one never reports NotFound.
-            if (!shareResult.IsSuccess)
-                return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
-
-            if (!shareResult.Value)
+            if (!await _hikeShareRecipientRepository.HasHikeSharedWithUserAsync(userIdResult.Value, result.Value.Id, ctoken))
                 return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
         }
 
@@ -155,9 +141,6 @@ public class HikeService : IHikeService
     {
         var userIdResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the user."));
-
         if (!userIdResult.IsSuccess)
             return Result.Fail<HikeResponse>(new Message(404, "User not found"));
 
@@ -187,9 +170,6 @@ public class HikeService : IHikeService
     public async Task<Result> DeleteHikeAsync(string hikeIdentifier, string userIdentifier, CancellationToken ctoken)
     {
         var userResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u, ctoken);
-
-        if (userResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting the hike."));
 
         if (!userResult.IsSuccess || userResult.Value is null)
             return Result.Fail<HikeResponse>(new Message(404, "User not found"));

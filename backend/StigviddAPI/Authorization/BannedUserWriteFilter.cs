@@ -48,17 +48,7 @@ public class BannedUserWriteFilter : IAsyncActionFilter
         if (string.IsNullOrEmpty(subjectId))
             return false;
 
-        var result = await _userRepository.GetUserBySubjectAsync(
-            subjectId, u => u.Bans.Any(b => b.LiftedAt == null), context.HttpContext.RequestAborted);
-
-        // A failed lookup lets the write through; a database blip must not stop every user writing.
-        if (result.Status == RepositoryResultStatus.Error)
-        {
-            _logger.LogWarning("BannedUserWriteFilter: could not read the ban state for subject {subjectId}.", subjectId);
-            return false;
-        }
-
-        if (!result.IsSuccess || !result.Value)
+        if (!await IsBannedAsync(subjectId, context.HttpContext.RequestAborted))
             return false;
 
         _logger.LogInformation(
@@ -68,5 +58,22 @@ public class BannedUserWriteFilter : IAsyncActionFilter
             subjectId);
 
         return true;
+    }
+
+    // A failed lookup lets the write through; a database blip must not stop every user writing.
+    private async Task<bool> IsBannedAsync(string subjectId, CancellationToken ctoken)
+    {
+        try
+        {
+            var result = await _userRepository.GetUserBySubjectAsync(
+                subjectId, u => u.Bans.Any(b => b.LiftedAt == null), ctoken);
+
+            return result.IsSuccess && result.Value;
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "BannedUserWriteFilter: could not read the ban state for subject {SubjectId}.", subjectId);
+            return false;
+        }
     }
 }

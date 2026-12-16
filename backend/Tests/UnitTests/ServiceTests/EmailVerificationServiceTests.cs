@@ -48,7 +48,7 @@ public class EmailVerificationServiceTests
         var tokens = new Mock<IEmailVerificationTokenRepository>();
 
         tokens.Setup(t => t.ReplaceOutstandingAsync(It.IsAny<EmailVerificationToken>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         return tokens;
     }
@@ -94,7 +94,7 @@ public class EmailVerificationServiceTests
 
         tokens.Setup(t => t.ReplaceOutstandingAsync(It.IsAny<EmailVerificationToken>(), It.IsAny<CancellationToken>()))
             .Callback<EmailVerificationToken, CancellationToken>((t, _) => stored = t)
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         mail.Setup(m => m.EnqueueAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IReadOnlyDictionary<string, string?>>(),
@@ -193,7 +193,7 @@ public class EmailVerificationServiceTests
         EmailVerificationToken? stored = null;
         tokens.Setup(t => t.ReplaceOutstandingAsync(It.IsAny<EmailVerificationToken>(), It.IsAny<CancellationToken>()))
             .Callback<EmailVerificationToken, CancellationToken>((t, _) => stored = t)
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         await Build(tokens, mail: mail).IssueAndSendAsync(UserId, Email, NickName, BaseUrl, TestContext.Current.CancellationToken);
 
@@ -221,9 +221,9 @@ public class EmailVerificationServiceTests
         var (stored, url, _) = await IssueAsync(tokens);
 
         tokens.Setup(t => t.GetByTokenHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
         tokens.Setup(t => t.ConsumeAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync(true);
 
         // Act
         var result = await Build(tokens, keycloak)
@@ -247,7 +247,7 @@ public class EmailVerificationServiceTests
         var welcome = new Mock<IWelcomeMailService>();
 
         tokens.Setup(t => t.GetByTokenHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
 
         // Act
         var result = await Build(tokens, keycloak, welcome: welcome)
@@ -269,9 +269,9 @@ public class EmailVerificationServiceTests
         var (stored, url, _) = await IssueAsync(tokens);
 
         tokens.Setup(t => t.GetByTokenHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
         tokens.Setup(t => t.ConsumeAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync(true);
 
         // Act
         var result = await Build(tokens, welcome: welcome)
@@ -293,9 +293,9 @@ public class EmailVerificationServiceTests
         var (stored, url, _) = await IssueAsync(tokens);
 
         tokens.Setup(t => t.GetByTokenHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
         tokens.Setup(t => t.ConsumeAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync(true);
         keycloak.Setup(k => k.ActivateVerifiedUserAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("Keycloak is down."));
 
@@ -320,7 +320,7 @@ public class EmailVerificationServiceTests
         stored.User = TestUser(verifiedAt: DateTime.UtcNow.AddSeconds(-5));
 
         tokens.Setup(t => t.GetByTokenHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
 
         // Act
         var result = await Build(tokens).VerifyByTokenAsync(TokenFromUrl(url), TestContext.Current.CancellationToken);
@@ -342,7 +342,7 @@ public class EmailVerificationServiceTests
         stored.User = TestUser(verifiedAt: DateTime.UtcNow.AddSeconds(-5));
 
         tokens.Setup(t => t.GetByTokenHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
 
         // Act
         await Build(tokens, welcome: welcome).VerifyByTokenAsync(TokenFromUrl(url), TestContext.Current.CancellationToken);
@@ -362,7 +362,7 @@ public class EmailVerificationServiceTests
         stored.User = TestUser();
 
         tokens.Setup(t => t.GetByTokenHashAsync(stored.TokenHash, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
 
         // Act
         var result = await Build(tokens).VerifyByTokenAsync(TokenFromUrl(url), TestContext.Current.CancellationToken);
@@ -377,7 +377,7 @@ public class EmailVerificationServiceTests
         // Arrange
         var tokens = new Mock<IEmailVerificationTokenRepository>();
         tokens.Setup(t => t.GetByTokenHashAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.NotFound());
+            .ReturnsAsync((EmailVerificationToken?)null);
 
         // Act
         var result = await Build(tokens).VerifyByTokenAsync("nonsense", TestContext.Current.CancellationToken);
@@ -388,6 +388,12 @@ public class EmailVerificationServiceTests
 
     // ---- Verifying by code ----------------------------------------------------------
 
+    private static void AllowAttempts(Mock<IEmailVerificationTokenRepository> tokens)
+    {
+        tokens.Setup(t => t.TryUseAttemptAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+    }
+
     [Fact]
     public async Task VerifyByCodeAsync_WithTheIssuedCode_Verifies()
     {
@@ -395,13 +401,14 @@ public class EmailVerificationServiceTests
         var tokens = new Mock<IEmailVerificationTokenRepository>();
         var keycloak = new Mock<IKeycloakAdminRepository>();
         var (stored, _, code) = await IssueAsync(tokens);
+        AllowAttempts(tokens);
 
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser()));
+            .ReturnsAsync(TestUser());
         tokens.Setup(t => t.GetLatestForUserAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
         tokens.Setup(t => t.ConsumeAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync(true);
 
         // Act
         var result = await Build(tokens, keycloak).VerifyByCodeAsync(Email, code, TestContext.Current.CancellationToken);
@@ -418,13 +425,14 @@ public class EmailVerificationServiceTests
         var tokens = new Mock<IEmailVerificationTokenRepository>();
         var welcome = new Mock<IWelcomeMailService>();
         var (stored, _, code) = await IssueAsync(tokens);
+        AllowAttempts(tokens);
 
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser()));
+            .ReturnsAsync(TestUser());
         tokens.Setup(t => t.GetLatestForUserAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
         tokens.Setup(t => t.ConsumeAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync(true);
 
         // Act
         var result = await Build(tokens, welcome: welcome).VerifyByCodeAsync(Email, code, TestContext.Current.CancellationToken);
@@ -443,11 +451,10 @@ public class EmailVerificationServiceTests
         var (stored, _, code) = await IssueAsync(tokens);
 
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser()));
+            .ReturnsAsync(TestUser());
         tokens.Setup(t => t.GetLatestForUserAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
-        tokens.Setup(t => t.IncrementAttemptsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+            .ReturnsAsync(stored);
+        AllowAttempts(tokens);
 
         var wrong = code == "000000" ? "111111" : "000000";
         var welcome = new Mock<IWelcomeMailService>();
@@ -457,7 +464,7 @@ public class EmailVerificationServiceTests
 
         // Assert
         result.Value.Should().Be(EmailVerificationOutcome.Invalid);
-        tokens.Verify(t => t.IncrementAttemptsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Once);
+        tokens.Verify(t => t.TryUseAttemptAsync(stored.Id, 5, It.IsAny<CancellationToken>()), Times.Once);
         keycloak.Verify(k => k.ActivateVerifiedUserAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         welcome.Verify(w => w.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -470,12 +477,10 @@ public class EmailVerificationServiceTests
         var keycloak = new Mock<IKeycloakAdminRepository>();
         var (stored, _, code) = await IssueAsync(tokens);
 
-        stored.Attempts = 5;
-
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser()));
+            .ReturnsAsync(TestUser());
         tokens.Setup(t => t.GetLatestForUserAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(stored));
+            .ReturnsAsync(stored);
 
         // Act
         var result = await Build(tokens, keycloak).VerifyByCodeAsync(Email, code, TestContext.Current.CancellationToken);
@@ -491,7 +496,7 @@ public class EmailVerificationServiceTests
         // Arrange
         var tokens = new Mock<IEmailVerificationTokenRepository>();
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser(verifiedAt: DateTime.UtcNow)));
+            .ReturnsAsync(TestUser(verifiedAt: DateTime.UtcNow));
 
         // Act
         var result = await Build(tokens).VerifyByCodeAsync(Email, "123456", TestContext.Current.CancellationToken);
@@ -506,7 +511,7 @@ public class EmailVerificationServiceTests
         // Arrange
         var tokens = new Mock<IEmailVerificationTokenRepository>();
         tokens.Setup(t => t.GetUserByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.NotFound());
+            .ReturnsAsync((User?)null);
 
         // Act
         var result = await Build(tokens).VerifyByCodeAsync("nobody@test.local", "123456", TestContext.Current.CancellationToken);
@@ -525,7 +530,7 @@ public class EmailVerificationServiceTests
         var mail = SucceedingMail();
 
         tokens.Setup(t => t.GetUserByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.NotFound());
+            .ReturnsAsync((User?)null);
 
         // Act
         var result = await Build(tokens, mail: mail).ResendAsync("nobody@test.local", BaseUrl, TestContext.Current.CancellationToken);
@@ -545,16 +550,16 @@ public class EmailVerificationServiceTests
         var mail = SucceedingMail();
 
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser()));
+            .ReturnsAsync(TestUser());
         tokens.Setup(t => t.GetLatestForUserAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(new EmailVerificationToken
+            .ReturnsAsync(new EmailVerificationToken
             {
                 TokenHash = "hash",
                 CodeHash = "hash",
                 UserId = UserId,
                 CreatedAt = DateTime.UtcNow.AddSeconds(-5),
                 ExpiresAt = DateTime.UtcNow.AddHours(24),
-            }));
+            });
 
         // Act
         var result = await Build(tokens, mail: mail).ResendAsync(Email, BaseUrl, TestContext.Current.CancellationToken);
@@ -574,16 +579,16 @@ public class EmailVerificationServiceTests
         var mail = SucceedingMail();
 
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser()));
+            .ReturnsAsync(TestUser());
         tokens.Setup(t => t.GetLatestForUserAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<EmailVerificationToken>.Success(new EmailVerificationToken
+            .ReturnsAsync(new EmailVerificationToken
             {
                 TokenHash = "hash",
                 CodeHash = "hash",
                 UserId = UserId,
                 CreatedAt = DateTime.UtcNow.AddMinutes(-10),
                 ExpiresAt = DateTime.UtcNow.AddHours(24),
-            }));
+            });
 
         // Act
         var result = await Build(tokens, mail: mail).ResendAsync(Email, BaseUrl, TestContext.Current.CancellationToken);
@@ -603,7 +608,7 @@ public class EmailVerificationServiceTests
         var mail = SucceedingMail();
 
         tokens.Setup(t => t.GetUserByEmailAsync(Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(TestUser(verifiedAt: DateTime.UtcNow)));
+            .ReturnsAsync(TestUser(verifiedAt: DateTime.UtcNow));
 
         // Act
         var result = await Build(tokens, mail: mail).ResendAsync(Email, BaseUrl, TestContext.Current.CancellationToken);
