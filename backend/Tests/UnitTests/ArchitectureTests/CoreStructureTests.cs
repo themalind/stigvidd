@@ -72,7 +72,13 @@ public class CoreStructureTests
         [
             typeof(Core.Repositories.Account.KeycloakAdminRepository),
             typeof(Core.Repositories.DomainEvents.DomainEventRepository),
+            typeof(Core.Repositories.Events.EventImageRepository),
+            typeof(Core.Repositories.Events.EventInvitationRepository),
+            typeof(Core.Repositories.Events.EventParticipantRepository),
+            typeof(Core.Repositories.Events.EventPostRepository),
+            typeof(Core.Repositories.Events.EventRepository),
             typeof(Core.Repositories.Hikes.HikeRepository),
+            typeof(Core.Repositories.Hikes.HikeSubmissionRepository),
             typeof(Core.Repositories.Trails.ReviewRepository),
             typeof(Core.Repositories.Trails.TrailObstacleRepository),
         ];

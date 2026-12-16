@@ -63,7 +63,17 @@ public class FailedSaveTests : TestBase
     }
 
     [Fact]
-    public async Task BanBlockAndInterest_ThatWereNeverSaved_AreErrors()
+    public async Task Interest_ThatWasNeverSaved_PassesTheErrorOn()
+    {
+        var repo = new EventParticipantRepository(Failing(UniqueViolationState), new RecordingLogger<EventParticipantRepository>());
+
+        var mark = () => repo.MarkInterestedAsync(99, 1, TestContext.Current.CancellationToken);
+
+        await mark.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task BanAndBlock_ThatWereNeverSaved_AreErrors()
     {
         // Arrange
         var factory = Failing(UniqueViolationState);
@@ -71,12 +81,10 @@ public class FailedSaveTests : TestBase
         // Act
         var ban = await new UserRepository(factory, _userLogger).BanUserAsync(Utilities.Identifiers.User, "admin", null, TestContext.Current.CancellationToken);
         var block = await new UserBlockRepository(factory, new RecordingLogger<UserBlockRepository>()).BlockAsync(1, 5, TestContext.Current.CancellationToken);
-        var interest = await new EventParticipantRepository(factory, new RecordingLogger<EventParticipantRepository>()).MarkInterestedAsync(99, 1, TestContext.Current.CancellationToken);
 
         // Assert
         ban.Status.Should().Be(RepositoryResultStatus.Error);
         block.Status.Should().Be(RepositoryResultStatus.Error);
-        interest.Status.Should().Be(RepositoryResultStatus.Error);
         _userLogger.Entries.Should().ContainSingle().Which.Exception.Should().BeOfType<DbUpdateException>();
     }
 }

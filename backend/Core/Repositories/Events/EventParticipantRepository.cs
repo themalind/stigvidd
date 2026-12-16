@@ -9,13 +9,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Events;
 
-public class EventParticipantRepository : RepositoryBase, IEventParticipantRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class EventParticipantRepository : IEventParticipantRepository
 {
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
     private readonly ILogger<EventParticipantRepository> _logger;
 
-    public EventParticipantRepository(IDbContextFactory<StigViddDbContext> context, ILogger<EventParticipantRepository> logger)
-        : base(context, logger)
+    public EventParticipantRepository(IDbContextFactory<StigViddDbContext> contextFactory, ILogger<EventParticipantRepository> logger)
     {
+        _contextFactory = contextFactory;
         _logger = logger;
     }
 
@@ -32,261 +34,245 @@ public class EventParticipantRepository : RepositoryBase, IEventParticipantRepos
     }
 
     // A pending invitation becomes Accepted either way, so joining an open event you were invited to clears the badge. keep-comment: why join touches invitations
-    private Task<RepositoryResult> TakeSpotAsync(int eventId, int userId, DateTime now, bool viaInvitation, CancellationToken ctoken)
+    private async Task<RepositoryResult> TakeSpotAsync(int eventId, int userId, DateTime now, bool viaInvitation, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            try
-            {
-                await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-                var taken = await context.Events
-                    .Where(e => e.Id == eventId
-                        && e.Status == EventStatus.Published
-                        && (viaInvitation || e.ModerationState == ModerationState.Visible)
-                        && e.PastAfter > now
-                        && (e.RegistrationDeadline == null || e.RegistrationDeadline >= now)
-                        && (e.MaxParticipants == null || e.ParticipantCount < e.MaxParticipants))
-                    .ExecuteUpdateAsync(s => s.SetProperty(e => e.ParticipantCount, e => e.ParticipantCount + 1), ctoken);
-
-                if (taken == 0)
-                    return RepositoryResult.Conflict();
-
-                var invitation = await context.EventInvitations
-                    .FirstOrDefaultAsync(i => i.EventId == eventId && i.InvitedUserId == userId && i.Status == EventInvitationStatus.Pending, ctoken);
-
-                // Revoked or declined since the service checked; the rollback gives the spot back. keep-comment: the transaction is not committed here
-                if (viaInvitation && invitation is null)
-                    return RepositoryResult.Conflict();
-
-                if (invitation is not null)
-                    invitation.Status = EventInvitationStatus.Accepted;
-
-                var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
-
-                if (existing is null)
-                {
-                    context.EventParticipants.Add(new EventParticipant { EventId = eventId, UserId = userId, JoinedAt = now });
-                }
-                else if (existing.Status == EventParticipantStatus.Interested)
-                {
-                    existing.Status = EventParticipantStatus.Joined;
-                    existing.JoinedAt = now;
-                }
-                else if (existing.Status == EventParticipantStatus.Removed
-                    && invitation is not null
-                    && await EventHosts.IsHostAsync(context, eventId, invitation.InvitedByUserId, ctoken))
-                {
-                    existing.Status = EventParticipantStatus.Joined;
-                    existing.Role = EventParticipantRole.Participant;
-                    existing.JoinedAt = now;
-                }
-                else
-                {
-                    // Joined or removed in a race since the service checked; the rollback gives the spot back. keep-comment: the transaction is not committed here
-                    return existing.Status == EventParticipantStatus.Joined
-                        ? RepositoryResult.Success()
-                        : RepositoryResult.NotFound();
-                }
-
-                await context.SaveChangesAsync(ctoken);
-                await transaction.CommitAsync(ctoken);
-
-                return RepositoryResult.Success();
-            }
-            catch (DbUpdateException ex)
-            {
-                if (!await HasStatusAsync(context, eventId, userId, EventParticipantStatus.Joined, ctoken))
-                    throw;
-
-                _logger.LogInformation(ex, "EventParticipantRepository: JoinAsync -> User {UserId} joined event {EventId} twice at once.", userId, eventId);
-                return RepositoryResult.Success();
-            }
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult> MarkInterestedAsync(int eventId, int userId, CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            try
-            {
-                var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
-
-                if (existing is not null)
-                {
-                    return existing.Status == EventParticipantStatus.Interested
-                        ? RepositoryResult.Success()
-                        : RepositoryResult.Conflict();
-                }
-
-                context.EventParticipants.Add(new EventParticipant { EventId = eventId, UserId = userId, Status = EventParticipantStatus.Interested });
-                await context.SaveChangesAsync(ctoken);
-
-                return RepositoryResult.Success();
-            }
-            catch (DbUpdateException ex)
-            {
-                if (!await HasStatusAsync(context, eventId, userId, EventParticipantStatus.Interested, ctoken))
-                    throw;
-
-                _logger.LogInformation(ex, "EventParticipantRepository: MarkInterestedAsync -> User {UserId} marked event {EventId} twice at once.", userId, eventId);
-                return RepositoryResult.Success();
-            }
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult> UnmarkInterestedAsync(int eventId, int userId, CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            var existing = await context.EventParticipants
-                .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Interested, ctoken);
-
-            if (existing is null)
-                return RepositoryResult.Success();
-
-            context.EventParticipants.Remove(existing);
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
-    }
-
-    // A removed row stays, so leaving cannot be used to rejoin. keep-comment: Removed blocks rejoining
-    public Task<RepositoryResult<LeftEvent>> LeaveAsync(int eventId, int userId, CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
+        try
         {
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-            await EventCounts.LockAsync(context, eventId, ctoken);
+
+            var taken = await context.Events
+                .Where(e => e.Id == eventId
+                    && e.Status == EventStatus.Published
+                    && (viaInvitation || e.ModerationState == ModerationState.Visible)
+                    && e.PastAfter > now
+                    && (e.RegistrationDeadline == null || e.RegistrationDeadline >= now)
+                    && (e.MaxParticipants == null || e.ParticipantCount < e.MaxParticipants))
+                .ExecuteUpdateAsync(s => s.SetProperty(e => e.ParticipantCount, e => e.ParticipantCount + 1), ctoken);
+
+            if (taken == 0)
+                return RepositoryResult.Conflict();
+
+            var invitation = await context.EventInvitations
+                .FirstOrDefaultAsync(i => i.EventId == eventId && i.InvitedUserId == userId && i.Status == EventInvitationStatus.Pending, ctoken);
+
+            // Revoked or declined since the service checked; the rollback gives the spot back. keep-comment: the transaction is not committed here
+            if (viaInvitation && invitation is null)
+                return RepositoryResult.Conflict();
+
+            if (invitation is not null)
+                invitation.Status = EventInvitationStatus.Accepted;
 
             var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
 
-            if (existing is null || existing.Status == EventParticipantStatus.Removed)
-                return RepositoryResult<LeftEvent>.Success(new LeftEvent(null));
-
-            HandOverOutcome? handOver = null;
-
-            if (existing.Role == EventParticipantRole.Organizer)
+            if (existing is null)
             {
-                handOver = await EventHandOver.RunAsync(context, eventId, userId, ctoken);
+                context.EventParticipants.Add(new EventParticipant { EventId = eventId, UserId = userId, JoinedAt = now });
+            }
+            else if (existing.Status == EventParticipantStatus.Interested)
+            {
+                existing.Status = EventParticipantStatus.Joined;
+                existing.JoinedAt = now;
+            }
+            else if (existing.Status == EventParticipantStatus.Removed
+                && invitation is not null
+                && await EventHosts.IsHostAsync(context, eventId, invitation.InvitedByUserId, ctoken))
+            {
+                existing.Status = EventParticipantStatus.Joined;
+                existing.Role = EventParticipantRole.Participant;
+                existing.JoinedAt = now;
             }
             else
             {
-                context.EventParticipants.Remove(existing);
-                await context.SaveChangesAsync(ctoken);
-                await EventCounts.RecountAsync(context, eventId, ctoken);
-                await context.SaveChangesAsync(ctoken);
+                // Joined or removed in a race since the service checked; the rollback gives the spot back. keep-comment: the transaction is not committed here
+                return existing.Status == EventParticipantStatus.Joined
+                    ? RepositoryResult.Success()
+                    : RepositoryResult.NotFound();
             }
 
+            await context.SaveChangesAsync(ctoken);
             await transaction.CommitAsync(ctoken);
 
-            return RepositoryResult<LeftEvent>.Success(new LeftEvent(handOver));
-        }, ctoken);
+            return RepositoryResult.Success();
+        }
+        catch (DbUpdateException ex)
+        {
+            if (!await HasStatusAsync(context, eventId, userId, EventParticipantStatus.Joined, ctoken))
+                throw;
+
+            _logger.LogInformation(ex, "EventParticipantRepository: JoinAsync -> User {UserId} joined event {EventId} twice at once.", userId, eventId);
+            return RepositoryResult.Success();
+        }
     }
 
-    public Task<RepositoryResult<EventParticipantRow>> GetAsync(int eventId, string userIdentifier, CancellationToken ctoken)
+    public async Task<RepositoryResult> MarkInterestedAsync(int eventId, int userId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var row = await context.EventParticipants
-                .AsNoTracking()
-                .Where(p => p.EventId == eventId && p.User != null && p.User.Identifier == userIdentifier)
-                .Select(Row())
-                .FirstOrDefaultAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return row is null
-                ? RepositoryResult<EventParticipantRow>.NotFound()
-                : RepositoryResult<EventParticipantRow>.Success(row);
-        }, ctoken);
+        var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
+
+        if (existing is not null)
+        {
+            return existing.Status == EventParticipantStatus.Interested
+                ? RepositoryResult.Success()
+                : RepositoryResult.Conflict();
+        }
+
+        context.EventParticipants.Add(new EventParticipant { EventId = eventId, UserId = userId, Status = EventParticipantStatus.Interested });
+
+        try
+        {
+            await context.SaveChangesAsync(ctoken);
+        }
+        catch (DbUpdateException ex)
+        {
+            if (!await HasStatusAsync(context, eventId, userId, EventParticipantStatus.Interested, ctoken))
+                throw;
+
+            _logger.LogInformation(ex, "EventParticipantRepository: MarkInterestedAsync -> User {UserId} marked event {EventId} twice at once.", userId, eventId);
+        }
+
+        return RepositoryResult.Success();
     }
 
-    public Task<RepositoryResult<IReadOnlyList<EventParticipantRow>>> GetJoinedAsync(int eventId, CancellationToken ctoken)
+    public async Task UnmarkInterestedAsync(int eventId, int userId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var rows = await context.EventParticipants
-                .AsNoTracking()
-                .Where(p => p.EventId == eventId && p.Status == EventParticipantStatus.Joined && p.User != null)
-                .OrderBy(p => p.Role)
-                .ThenBy(p => p.JoinedAt)
-                .ThenBy(p => p.UserId)
-                .Select(Row())
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyList<EventParticipantRow>>.Success(rows);
-        }, ctoken);
+        var existing = await context.EventParticipants
+            .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Interested, ctoken);
+
+        if (existing is null)
+            return;
+
+        context.EventParticipants.Remove(existing);
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult> RemoveAsync(int eventId, int userId, IReadOnlyCollection<EventParticipantRole> removableRoles, CancellationToken ctoken)
+    // A removed row stays, so leaving cannot be used to rejoin. keep-comment: Removed blocks rejoining
+    public async Task<LeftEvent> LeaveAsync(int eventId, int userId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await EventCounts.LockAsync(context, eventId, ctoken);
+
+        var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
+
+        if (existing is null || existing.Status == EventParticipantStatus.Removed)
+            return new LeftEvent(null);
+
+        HandOverOutcome? handOver = null;
+
+        if (existing.Role == EventParticipantRole.Organizer)
         {
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-            await EventCounts.LockAsync(context, eventId, ctoken);
-
-            var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
-
-            if (existing is null)
-                return RepositoryResult.NotFound();
-
-            if (existing.Status == EventParticipantStatus.Removed)
-                return RepositoryResult.Success();
-
-            if (!removableRoles.Contains(existing.Role))
-                return RepositoryResult.Conflict();
-
-            existing.Status = EventParticipantStatus.Removed;
-            existing.Role = EventParticipantRole.Participant;
+            handOver = await EventHandOver.RunAsync(context, eventId, userId, ctoken);
+        }
+        else
+        {
+            context.EventParticipants.Remove(existing);
             await context.SaveChangesAsync(ctoken);
             await EventCounts.RecountAsync(context, eventId, ctoken);
             await context.SaveChangesAsync(ctoken);
-            await transaction.CommitAsync(ctoken);
+        }
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        await transaction.CommitAsync(ctoken);
+
+        return new LeftEvent(handOver);
     }
 
-    public Task<RepositoryResult> SetRoleAsync(int eventId, int userId, EventParticipantRole role, CancellationToken ctoken)
+    public async Task<RepositoryResult<EventParticipantRow>> GetAsync(int eventId, string userIdentifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-            await EventCounts.LockAsync(context, eventId, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var existing = await context.EventParticipants
-                .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
+        var row = await context.EventParticipants
+            .AsNoTracking()
+            .Where(p => p.EventId == eventId && p.User != null && p.User.Identifier == userIdentifier)
+            .Select(Row())
+            .FirstOrDefaultAsync(ctoken);
 
-            if (existing is null)
-                return RepositoryResult.NotFound();
-
-            if (existing.Role == EventParticipantRole.Organizer)
-                return RepositoryResult.Conflict();
-
-            existing.Role = role;
-            await context.SaveChangesAsync(ctoken);
-            await transaction.CommitAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
+        return row is null
+            ? RepositoryResult<EventParticipantRow>.NotFound()
+            : RepositoryResult<EventParticipantRow>.Success(row);
     }
 
-    public Task<RepositoryResult> SetMutedAsync(int eventId, int userId, bool muted, CancellationToken ctoken)
+    public async Task<IReadOnlyList<EventParticipantRow>> GetJoinedAsync(int eventId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var existing = await context.EventParticipants
-                .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (existing is null)
-                return RepositoryResult.NotFound();
+        return await context.EventParticipants
+            .AsNoTracking()
+            .Where(p => p.EventId == eventId && p.Status == EventParticipantStatus.Joined && p.User != null)
+            .OrderBy(p => p.Role)
+            .ThenBy(p => p.JoinedAt)
+            .ThenBy(p => p.UserId)
+            .Select(Row())
+            .ToListAsync(ctoken);
+    }
 
-            existing.MutePosts = muted;
-            await context.SaveChangesAsync(ctoken);
+    public async Task<RepositoryResult> RemoveAsync(int eventId, int userId, IReadOnlyCollection<EventParticipantRole> removableRoles, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await EventCounts.LockAsync(context, eventId, ctoken);
 
+        var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
+
+        if (existing is null)
+            return RepositoryResult.NotFound();
+
+        if (existing.Status == EventParticipantStatus.Removed)
             return RepositoryResult.Success();
-        }, ctoken);
+
+        if (!removableRoles.Contains(existing.Role))
+            return RepositoryResult.Conflict();
+
+        existing.Status = EventParticipantStatus.Removed;
+        existing.Role = EventParticipantRole.Participant;
+        await context.SaveChangesAsync(ctoken);
+        await EventCounts.RecountAsync(context, eventId, ctoken);
+        await context.SaveChangesAsync(ctoken);
+        await transaction.CommitAsync(ctoken);
+
+        return RepositoryResult.Success();
+    }
+
+    public async Task<RepositoryResult> SetRoleAsync(int eventId, int userId, EventParticipantRole role, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await EventCounts.LockAsync(context, eventId, ctoken);
+
+        var existing = await context.EventParticipants
+            .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
+
+        if (existing is null)
+            return RepositoryResult.NotFound();
+
+        if (existing.Role == EventParticipantRole.Organizer)
+            return RepositoryResult.Conflict();
+
+        existing.Role = role;
+        await context.SaveChangesAsync(ctoken);
+        await transaction.CommitAsync(ctoken);
+
+        return RepositoryResult.Success();
+    }
+
+    public async Task<RepositoryResult> SetMutedAsync(int eventId, int userId, bool muted, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var existing = await context.EventParticipants
+            .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
+
+        if (existing is null)
+            return RepositoryResult.NotFound();
+
+        existing.MutePosts = muted;
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult.Success();
     }
 
     // A failed insert is a lost race only if the row it lost to is there; anything else (a deleted event or user) is an error. keep-comment: why the catch re-reads

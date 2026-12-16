@@ -38,10 +38,10 @@ public class EventInvitationServiceTests : TestBase
 
         return new EventInvitationService(
             new EventLoader(
-                new EventRepository(factory, NullLogger<EventRepository>.Instance),
+                new EventRepository(factory),
                 new UserRepository(factory, NullLogger<UserRepository>.Instance),
                 blocks),
-            new EventInvitationRepository(factory, NullLogger<EventInvitationRepository>.Instance),
+            new EventInvitationRepository(factory),
             new EventParticipantRepository(factory, NullLogger<EventParticipantRepository>.Instance),
             blocks,
             queue.Object,

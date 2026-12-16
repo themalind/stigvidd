@@ -26,7 +26,7 @@ public class EventServiceTests : TestBase
 
     private EventService Service(IDbContextFactory<StigViddDbContext> factory, params int[] hiddenUserIds)
     {
-        return ServiceWith(factory, new EventRepository(factory, NullLogger<EventRepository>.Instance), hiddenUserIds);
+        return ServiceWith(factory, new EventRepository(factory), hiddenUserIds);
     }
 
     private EventService ServiceWith(IDbContextFactory<StigViddDbContext> factory, IEventRepository repository, params int[] hiddenUserIds)
@@ -41,7 +41,7 @@ public class EventServiceTests : TestBase
         return new EventService(
             repository,
             new EventLoader(
-                new EventRepository(factory, NullLogger<EventRepository>.Instance),
+                new EventRepository(factory),
                 new UserRepository(factory, NullLogger<UserRepository>.Instance),
                 Utilities.MockFactory.UserBlockServiceHiding(hiddenUserIds).Object),
             Utilities.MockFactory.UserBlockServiceHiding(hiddenUserIds).Object,

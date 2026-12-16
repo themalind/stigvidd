@@ -305,12 +305,11 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         var key = Guid.NewGuid();
         var winner = NewEvent(key);
         winner.Participants.Add(new EventParticipant { UserId = NaturElskaren, Role = EventParticipantRole.Organizer, Status = EventParticipantStatus.Joined });
-        var repo = new EventRepository(Racing(winner), NullLogger<EventRepository>.Instance);
+        var repo = new EventRepository(Racing(winner));
 
-        var result = await repo.CreateAsync(NewEvent(key), NaturElskaren, TimeSpan.FromDays(1), Token);
+        var identifier = await repo.CreateAsync(NewEvent(key), NaturElskaren, TimeSpan.FromDays(1), Token);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(winner.Identifier);
+        identifier.Should().Be(winner.Identifier);
         (await CountAsync(db => db.Events.Where(e => e.ClientRequestId == key))).Should().Be(1);
     }
 
@@ -366,7 +365,7 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
             _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>(),
             new CompeteOnFirstSave(() => AddAsync(new EventPost { EventId = eventId, UserId = NaturElskaren, Body = "Vi ses", ClientRequestId = key })),
             new RestoreAfterRollback(() => AddAsync(winner)));
-        var repo = new EventPostRepository(racing, NullLogger<EventPostRepository>.Instance);
+        var repo = new EventPostRepository(racing);
 
         var result = await repo.CreateAsync(eventId, NaturElskaren, "Vi ses", key, DateTime.UtcNow, TimeSpan.Zero, Token);
 

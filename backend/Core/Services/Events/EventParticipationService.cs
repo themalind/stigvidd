@@ -54,12 +54,9 @@ public class EventParticipationService : IEventParticipationService
 
         if (!joined.IsSuccess)
         {
-            return joined.Status switch
-            {
-                RepositoryResultStatus.Conflict => await NoSpotTakenAsync(userIdentifier, identifier, ctoken),
-                RepositoryResultStatus.NotFound => Result.Fail(new Message(409, "You cannot join this event.", EventErrorCodes.RemovedFromEvent)),
-                _ => Result.Fail(new Message(500, "An error occurred while joining the event.")),
-            };
+            return joined.Status == RepositoryResultStatus.Conflict
+                ? await NoSpotTakenAsync(userIdentifier, identifier, ctoken)
+                : Result.Fail(new Message(409, "You cannot join this event.", EventErrorCodes.RemovedFromEvent));
         }
 
         _logger.LogInformation(
@@ -97,12 +94,9 @@ public class EventParticipationService : IEventParticipationService
 
         var marked = await _participantRepository.MarkInterestedAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, ctoken);
 
-        return marked.Status switch
-        {
-            RepositoryResultStatus.Success => Result.Ok(),
-            RepositoryResultStatus.Conflict => Result.Fail(new Message(409, "You have already joined.")),
-            _ => Result.Fail(new Message(500, "An error occurred while saving your interest.")),
-        };
+        return marked.IsSuccess
+            ? Result.Ok()
+            : Result.Fail(new Message(409, "You have already joined."));
     }
 
     // Undo actions answer 204 when the event or the row is already gone. keep-comment: stale-state rule, the app just drops the row
@@ -116,11 +110,9 @@ public class EventParticipationService : IEventParticipationService
         if (loaded.Message is not null || loaded.Value is null)
             return Result.Fail(loaded.Message ?? EventErrors.Gone());
 
-        var unmarked = await _participantRepository.UnmarkInterestedAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, ctoken);
+        await _participantRepository.UnmarkInterestedAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, ctoken);
 
-        return unmarked.IsSuccess
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while removing your interest."));
+        return Result.Ok();
     }
 
     public async Task<Result> LeaveAsync(string userIdentifier, string identifier, CancellationToken ctoken)
@@ -138,18 +130,15 @@ public class EventParticipationService : IEventParticipationService
 
         var left = await _participantRepository.LeaveAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, ctoken);
 
-        if (!left.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while leaving the event."));
-
-        if (left.Value.HandOver is not null)
+        if (left.HandOver is not null)
         {
-            foreach (var push in EventPushes.ForHandOver(left.Value.HandOver))
+            foreach (var push in EventPushes.ForHandOver(left.HandOver))
                 _pushQueue.Enqueue(push);
         }
 
         _logger.LogInformation(
             "EventParticipationService: LeaveAsync -> User {UserId} left event {EventIdentifier} (organizer hand-over {HandedOver}, new organizer {NewOrganizerUserId}).",
-            loaded.Value.ViewerId, identifier, left.Value.HandOver is not null, left.Value.HandOver?.NewOrganizerUserId);
+            loaded.Value.ViewerId, identifier, left.HandOver is not null, left.HandOver?.NewOrganizerUserId);
 
         return Result.Ok();
     }
@@ -173,14 +162,11 @@ public class EventParticipationService : IEventParticipationService
 
         var rows = await _participantRepository.GetJoinedAsync(detail.Event.Id, ctoken);
 
-        if (!rows.IsSuccess || rows.Value is null)
-            return Result.Fail<EventParticipantsResponse>(new Message(500, "An error occurred while fetching the participants."));
-
         var hidden = loaded.Value.Membership.SeesBlockedParticipants()
             ? []
             : await _userBlockService.GetHiddenUserIdsForReadAsync(loaded.Value.ViewerId, ctoken);
 
-        response.Participants = rows.Value
+        response.Participants = rows
             .Where(r => !hidden.Contains(r.UserId))
             .Select(r => new EventParticipantResponse
             {
@@ -193,10 +179,7 @@ public class EventParticipationService : IEventParticipationService
 
         var invitees = await _invitationRepository.GetPendingForEventAsync(detail.Event.Id, ctoken);
 
-        if (!invitees.IsSuccess || invitees.Value is null)
-            return Result.Fail<EventParticipantsResponse>(new Message(500, "An error occurred while fetching the invitations."));
-
-        response.Invited = invitees.Value
+        response.Invited = invitees
             .Where(i => !hidden.Contains(i.UserId))
             .Select(i => new EventInviteeResponse
             {
@@ -226,11 +209,8 @@ public class EventParticipationService : IEventParticipationService
         var eventId = loaded.Value.Detail.Event.Id;
         var target = await _participantRepository.GetAsync(eventId, participantIdentifier, ctoken);
 
-        if (target.Status == RepositoryResultStatus.NotFound || target.Value?.Status == EventParticipantStatus.Removed)
+        if (!target.IsSuccess || target.Value.Status == EventParticipantStatus.Removed)
             return Result.Ok();
-
-        if (!target.IsSuccess || target.Value is null)
-            return Result.Fail(new Message(500, "An error occurred while fetching the participant."));
 
         if (target.Value.UserId == loaded.Value.ViewerId)
             return Result.Fail(new Message(400, "Leave the event instead of removing yourself."));
@@ -253,9 +233,7 @@ public class EventParticipationService : IEventParticipationService
                 loaded.Value.ViewerId, target.Value.UserId, identifier);
         }
 
-        return removed.IsSuccess || removed.Status == RepositoryResultStatus.NotFound
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while removing the participant."));
+        return Result.Ok();
     }
 
     public async Task<Result> SetRoleAsync(string userIdentifier, string identifier, string participantIdentifier, EventRoleRequest request, CancellationToken ctoken)
@@ -273,13 +251,7 @@ public class EventParticipationService : IEventParticipationService
         var e = loaded.Value.Detail.Event;
         var target = await _participantRepository.GetAsync(e.Id, participantIdentifier, ctoken);
 
-        if (target.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(new Message(404, "Participant not found."));
-
-        if (!target.IsSuccess || target.Value is null)
-            return Result.Fail(new Message(500, "An error occurred while fetching the participant."));
-
-        if (target.Value.Status != EventParticipantStatus.Joined)
+        if (!target.IsSuccess || target.Value.Status != EventParticipantStatus.Joined)
             return Result.Fail(new Message(404, "Participant not found."));
 
         if (target.Value.Role == EventParticipantRole.Organizer)
@@ -292,14 +264,11 @@ public class EventParticipationService : IEventParticipationService
 
         var changed = await _participantRepository.SetRoleAsync(e.Id, target.Value.UserId, role, ctoken);
 
-        if (changed.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(new Message(404, "Participant not found."));
-
         if (changed.Status == RepositoryResultStatus.Conflict)
             return Result.Fail(OrganizerRoleRefusal());
 
         if (!changed.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while changing the role."));
+            return Result.Fail(new Message(404, "Participant not found."));
 
         if (role == EventParticipantRole.CoHost)
             _pushQueue.Enqueue(EventPushes.PromotedToCoHost(e.Identifier, e.Title, target.Value.UserId, loaded.Value.ViewerId));
@@ -328,11 +297,8 @@ public class EventParticipationService : IEventParticipationService
 
         var muted = await _participantRepository.SetMutedAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, request.Muted, ctoken);
 
-        if (muted.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(EventErrors.NotAllowed());
-
         return muted.IsSuccess
             ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while saving the setting."));
+            : Result.Fail(EventErrors.NotAllowed());
     }
 }

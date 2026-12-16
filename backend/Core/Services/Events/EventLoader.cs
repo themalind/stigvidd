@@ -45,11 +45,8 @@ public class EventLoader
     {
         var detail = await _eventRepository.GetDetailAsync(identifier, viewerId, ctoken);
 
-        if (detail.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<LoadedEvent>(EventErrors.Gone());
-
         if (!detail.IsSuccess)
-            return Result.Fail<LoadedEvent>(new Message(500, "An error occurred while fetching the event."));
+            return Result.Fail<LoadedEvent>(EventErrors.Gone());
 
         var membership = EventMembership.Of(detail.Value, DateTime.UtcNow);
 

@@ -61,15 +61,22 @@ public class EventImageService : IEventImageService
         if (upload.IsFailure || upload.Value is null)
             return Result.Fail<EventImageResponse>(new Message(500, "Could not upload the image. Try again later."));
 
-        var replaced = await _imageRepository.ReplaceAsync(loaded.Value.Detail.Event.Id, upload.Value.Path, ctoken);
+        RepositoryResult<ReplacedEventImage> replaced;
 
-        if (!replaced.IsSuccess || replaced.Value is null)
+        try
+        {
+            replaced = await _imageRepository.ReplaceAsync(loaded.Value.Detail.Event.Id, upload.Value.Path, ctoken);
+        }
+        catch
         {
             await DeleteFileAsync(upload.Value.Path, identifier);
+            throw;
+        }
 
-            return replaced.Status == RepositoryResultStatus.NotFound
-                ? Result.Fail<EventImageResponse>(EventErrors.Gone())
-                : Result.Fail<EventImageResponse>(new Message(500, "An error occurred while saving the image."));
+        if (!replaced.IsSuccess)
+        {
+            await DeleteFileAsync(upload.Value.Path, identifier);
+            return Result.Fail<EventImageResponse>(EventErrors.Gone());
         }
 
         if (replaced.Value.RemovedImageUrl is string removed)
@@ -88,12 +95,7 @@ public class EventImageService : IEventImageService
         if (loaded.Value.Membership.EditRefusal() is Message refusal)
             return Result.Fail(refusal);
 
-        var deleted = await _imageRepository.DeleteAsync(loaded.Value.Detail.Event.Id, ctoken);
-
-        if (!deleted.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while deleting the image."));
-
-        if (deleted.Value is string removed)
+        if (await _imageRepository.DeleteAsync(loaded.Value.Detail.Event.Id, ctoken) is string removed)
             await DeleteFileAsync(removed, identifier);
 
         return Result.Ok();

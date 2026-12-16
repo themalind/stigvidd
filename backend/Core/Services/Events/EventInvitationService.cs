@@ -64,11 +64,8 @@ public class EventInvitationService : IEventInvitationService
         var names = request.NickNames.Select(n => n.Trim()).Distinct(StringComparer.Ordinal).ToList();
         var found = await _invitationRepository.FindByNickNamesAsync(names, ctoken);
 
-        if (!found.IsSuccess || found.Value is null)
-            return Result.Fail(new Message(500, "An error occurred while looking up the invitees."));
-
         // The app drops these chips and keeps the rest; users/search already tells whether a nickname exists. keep-comment: why naming them leaks nothing new
-        var unknown = names.Where(n => found.Value.All(u => u.NickName != n)).ToList();
+        var unknown = names.Where(n => found.All(u => u.NickName != n)).ToList();
 
         if (unknown.Count > 0)
         {
@@ -81,14 +78,11 @@ public class EventInvitationService : IEventInvitationService
         var now = DateTime.UtcNow;
         var sent = await _invitationRepository.CountInvitedSinceAsync(loaded.Value.ViewerId, now - _limits.InvitedPerDayWindow, ctoken);
 
-        if (!sent.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while counting your invitations."));
-
         var invited = await _invitationRepository.InviteAsync(
             e.Id,
             loaded.Value.ViewerId,
-            found.Value.Select(u => u.UserId).ToList(),
-            Math.Max(0, _limits.InvitedPerDay - sent.Value),
+            found.Select(u => u.UserId).ToList(),
+            Math.Max(0, _limits.InvitedPerDay - sent),
             now,
             _limits.InvitedPerDayWindow,
             ctoken);
@@ -96,11 +90,8 @@ public class EventInvitationService : IEventInvitationService
         if (invited.Status == RepositoryResultStatus.Conflict)
             return Result.Fail(new Message(429, $"You can invite at most {_limits.InvitedPerDay} people a day.", EventErrorCodes.TooManyInvites));
 
-        if (invited.Status == RepositoryResultStatus.NotFound)
+        if (!invited.IsSuccess)
             return Result.Fail(await ClosedSinceAsync(userIdentifier, identifier, ctoken));
-
-        if (!invited.IsSuccess || invited.Value is null)
-            return Result.Fail(new Message(500, "An error occurred while sending the invitations."));
 
         if (invited.Value.NotifyUserIds.Count > 0)
             _pushQueue.Enqueue(EventPushes.Invited(e.Identifier, e.Title, invited.Value.InviterNickName, invited.Value.NotifyUserIds, loaded.Value.ViewerId));
@@ -133,10 +124,7 @@ public class EventInvitationService : IEventInvitationService
         var hidden = await _userBlockService.GetHiddenUserIdsForReadAsync(viewer.Value, ctoken);
         var pending = await _invitationRepository.GetPendingForUserAsync(viewer.Value, hidden, DateTime.UtcNow, MaxPendingListed, ctoken);
 
-        if (!pending.IsSuccess || pending.Value is null)
-            return Result.Fail<IReadOnlyList<EventInvitationResponse>>(new Message(500, "An error occurred while fetching your invitations."));
-
-        IReadOnlyList<EventInvitationResponse> response = pending.Value
+        IReadOnlyList<EventInvitationResponse> response = pending
             .Select(i => new EventInvitationResponse
             {
                 Event = _factory.CreateSummary(i.Event, distanceMeters: null),
@@ -171,12 +159,9 @@ public class EventInvitationService : IEventInvitationService
 
         if (!accepted.IsSuccess)
         {
-            return accepted.Status switch
-            {
-                RepositoryResultStatus.Conflict => await NotAcceptedAsync(userIdentifier, identifier, ctoken),
-                RepositoryResultStatus.NotFound => Result.Fail(new Message(409, "You cannot join this event.", EventErrorCodes.RemovedFromEvent)),
-                _ => Result.Fail(new Message(500, "An error occurred while accepting the invitation.")),
-            };
+            return accepted.Status == RepositoryResultStatus.Conflict
+                ? await NotAcceptedAsync(userIdentifier, identifier, ctoken)
+                : Result.Fail(new Message(409, "You cannot join this event.", EventErrorCodes.RemovedFromEvent));
         }
 
         _logger.LogInformation(
@@ -210,11 +195,9 @@ public class EventInvitationService : IEventInvitationService
         if (loaded.Message is not null || loaded.Value is null)
             return Result.Fail(loaded.Message ?? EventErrors.Gone());
 
-        var declined = await _invitationRepository.DeclineAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, ctoken);
+        await _invitationRepository.DeclineAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, ctoken);
 
-        return declined.IsSuccess
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while declining the invitation."));
+        return Result.Ok();
     }
 
     public async Task<Result> RevokeAsync(string userIdentifier, string identifier, string inviteeIdentifier, CancellationToken ctoken)
@@ -230,19 +213,14 @@ public class EventInvitationService : IEventInvitationService
         var eventId = loaded.Value.Detail.Event.Id;
         var row = await _invitationRepository.GetPendingAsync(eventId, inviteeIdentifier, ctoken);
 
-        if (row.Status == RepositoryResultStatus.NotFound)
+        if (row is null)
             return Result.Ok();
 
-        if (!row.IsSuccess || row.Value is null)
-            return Result.Fail(new Message(500, "An error occurred while fetching the invitation."));
-
-        if (!loaded.Value.Membership.CanRevokeInvitation(row.Value.InvitedByUserId == loaded.Value.ViewerId))
+        if (!loaded.Value.Membership.CanRevokeInvitation(row.InvitedByUserId == loaded.Value.ViewerId))
             return Result.Fail(EventErrors.NotAllowed());
 
-        var revoked = await _invitationRepository.RevokeAsync(eventId, row.Value.InvitedUserId, ctoken);
+        await _invitationRepository.RevokeAsync(eventId, row.InvitedUserId, ctoken);
 
-        return revoked.IsSuccess
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while revoking the invitation."));
+        return Result.Ok();
     }
 }

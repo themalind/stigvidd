@@ -51,12 +51,9 @@ public class HikeSubmissionService : IHikeSubmissionService
 
     public async Task<Result<HikeSubmissionResponse>> CreateAsync(CreateHikeSubmissionRequest request, string userIdentifier, CancellationToken ctoken)
     {
-        var consentResult = await _submissionRepository.GetConsentTextIdAsync(request.ConsentVersion, request.ConsentLocale, ctoken);
+        var consentTextId = await _submissionRepository.GetConsentTextIdAsync(request.ConsentVersion, request.ConsentLocale, ctoken);
 
-        if (consentResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<HikeSubmissionResponse>(new Message(500, "An error occurred while fetching the consent text."));
-
-        if (!consentResult.IsSuccess)
+        if (consentTextId is null)
             return Result.Fail<HikeSubmissionResponse>(new Message(400, "Unknown consent language."));
 
         var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
@@ -74,28 +71,13 @@ public class HikeSubmissionService : IHikeSubmissionService
         if (hike.UserId != userIdResult.Value)
             return Result.Fail<HikeSubmissionResponse>(new Message(403, "Hike does not belong to the user"));
 
-        var pendingResult = await _submissionRepository.HasPendingForHikeAsync(hike.Id, ctoken);
+        if (await _submissionRepository.HasPendingForHikeAsync(hike.Id, ctoken))
+            return Result.Fail<HikeSubmissionResponse>(AlreadyWaiting());
 
-        if (!pendingResult.IsSuccess)
-            return Result.Fail<HikeSubmissionResponse>(new Message(500, "An error occurred while checking earlier submissions."));
-
-        if (pendingResult.Value)
-            return Result.Fail<HikeSubmissionResponse>(new Message(409, "This hike is already waiting for review."));
-
-        var publishedResult = await _submissionRepository.HasPublishedForHikeAsync(hike.Id, ctoken);
-
-        if (!publishedResult.IsSuccess)
-            return Result.Fail<HikeSubmissionResponse>(new Message(500, "An error occurred while checking earlier submissions."));
-
-        if (publishedResult.Value)
+        if (await _submissionRepository.HasPublishedForHikeAsync(hike.Id, ctoken))
             return Result.Fail<HikeSubmissionResponse>(new Message(409, "This hike is already published as a trail."));
 
-        var pendingCountResult = await _submissionRepository.CountPendingByUserAsync(userIdResult.Value, ctoken);
-
-        if (!pendingCountResult.IsSuccess)
-            return Result.Fail<HikeSubmissionResponse>(new Message(500, "An error occurred while checking earlier submissions."));
-
-        if (pendingCountResult.Value >= HikeSubmissionLimits.PendingPerUser)
+        if (await _submissionRepository.CountPendingByUserAsync(userIdResult.Value, ctoken) >= HikeSubmissionLimits.PendingPerUser)
             return Result.Fail<HikeSubmissionResponse>(new Message(429, $"At most {HikeSubmissionLimits.PendingPerUser} walks can wait for review at a time."));
 
         var path = PathTrim.Trim(hike.GeoPath, request.TrimStartIndex, request.TrimEndIndex);
@@ -137,19 +119,26 @@ public class HikeSubmissionService : IHikeSubmissionService
             City = request.City.Trim(),
             ShowSubmitterName = request.ShowSubmitterName,
             TransferAcceptedAt = DateTime.UtcNow,
-            ConsentTextId = consentResult.Value,
+            ConsentTextId = consentTextId.Value,
             Images = copied,
         };
 
-        var addResult = await _submissionRepository.AddAsync(submission, ctoken);
+        RepositoryResult addResult;
+
+        try
+        {
+            addResult = await _submissionRepository.AddAsync(submission, ctoken);
+        }
+        catch
+        {
+            await DeleteFilesAsync(copied.Select(c => c.ImageUrl), $"Rollback of a submission for hike {hike.Identifier}");
+            throw;
+        }
 
         if (!addResult.IsSuccess)
         {
             await DeleteFilesAsync(copied.Select(c => c.ImageUrl), $"Rollback of a submission for hike {hike.Identifier}");
-
-            return addResult.Status == RepositoryResultStatus.Conflict
-                ? Result.Fail<HikeSubmissionResponse>(new Message(409, "This hike is already waiting for review."))
-                : Result.Fail<HikeSubmissionResponse>(new Message(500, "An error occurred while saving the submission."));
+            return Result.Fail<HikeSubmissionResponse>(AlreadyWaiting());
         }
 
         _logger.LogInformation(
@@ -171,6 +160,11 @@ public class HikeSubmissionService : IHikeSubmissionService
         });
     }
 
+    private static Message AlreadyWaiting()
+    {
+        return new Message(409, "This hike is already waiting for review.");
+    }
+
     public async Task<Result<IReadOnlyCollection<HikeSubmissionResponse>>> GetMineAsync(string userIdentifier, CancellationToken ctoken)
     {
         var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
@@ -178,7 +172,7 @@ public class HikeSubmissionService : IHikeSubmissionService
         if (userIdResult.Message is not null)
             return Result.Fail<IReadOnlyCollection<HikeSubmissionResponse>>(userIdResult.Message);
 
-        var result = await _submissionRepository.GetByUserIdAsync(
+        var submissions = await _submissionRepository.GetByUserIdAsync(
             userIdResult.Value,
             s => new
             {
@@ -195,10 +189,7 @@ public class HikeSubmissionService : IHikeSubmissionService
             },
             ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<HikeSubmissionResponse>>(new Message(500, "An error occurred while fetching submissions."));
-
-        var published = result.Value
+        var published = submissions
             .Select(s => s.PublishedTrailIdentifier)
             .OfType<string>()
             .ToList();
@@ -210,7 +201,7 @@ public class HikeSubmissionService : IHikeSubmissionService
         var cardByIdentifier = cards.ToDictionary(c => c.Identifier);
         var baseUrl = _trailResponseFactory.PresentableBaseUrl;
 
-        IReadOnlyCollection<HikeSubmissionResponse> responses = result.Value
+        IReadOnlyCollection<HikeSubmissionResponse> responses = submissions
             .Select(s =>
             {
                 var card = s.PublishedTrailIdentifier != null && cardByIdentifier.TryGetValue(s.PublishedTrailIdentifier, out var c) ? c : null;
@@ -247,11 +238,8 @@ public class HikeSubmissionService : IHikeSubmissionService
         if (result.Status == RepositoryResultStatus.Conflict)
             return Result.Fail(new Message(409, "A published submission belongs to Stigvidd and cannot be withdrawn."));
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(new Message(404, "Submission not found"));
-
         if (!result.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while withdrawing the submission."));
+            return Result.Fail(new Message(404, "Submission not found"));
 
         await DeleteFilesAsync(result.Value, $"Withdrawn submission {identifier}");
 
@@ -272,7 +260,7 @@ public class HikeSubmissionService : IHikeSubmissionService
             filter = parsed;
         }
 
-        var result = await _submissionRepository.GetByStatusAsync(
+        var submissions = await _submissionRepository.GetByStatusAsync(
             filter,
             s => new
             {
@@ -288,10 +276,7 @@ public class HikeSubmissionService : IHikeSubmissionService
             },
             ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<AdminHikeSubmissionListItemResponse>>(new Message(500, "An error occurred while fetching submissions."));
-
-        IReadOnlyCollection<AdminHikeSubmissionListItemResponse> items = result.Value
+        IReadOnlyCollection<AdminHikeSubmissionListItemResponse> items = submissions
             .Select(s => new AdminHikeSubmissionListItemResponse
             {
                 Identifier = s.Identifier,
@@ -361,9 +346,6 @@ public class HikeSubmissionService : IHikeSubmissionService
             },
             ctoken);
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<AdminHikeSubmissionResponse>(new Message(500, "An error occurred while fetching the submission."));
-
         if (!result.IsSuccess)
             return Result.Fail<AdminHikeSubmissionResponse>(new Message(404, "Submission not found"));
 
@@ -422,11 +404,9 @@ public class HikeSubmissionService : IHikeSubmissionService
             request.LastUpdatedAt,
             ctoken);
 
-        var failure = ToFailure(result.Status, identifier);
-
-        return failure is null
+        return result.IsSuccess
             ? await GetForAdminAsync(identifier, ctoken)
-            : Result.Fail<AdminHikeSubmissionResponse>(failure);
+            : Result.Fail<AdminHikeSubmissionResponse>(ToFailure(result.Status, identifier));
     }
 
     public async Task<Result<AdminHikeSubmissionResponse>> UpdateGeometryAsync(string identifier, UpdateHikeSubmissionGeometryRequest request, CancellationToken ctoken)
@@ -438,22 +418,18 @@ public class HikeSubmissionService : IHikeSubmissionService
 
         var result = await _submissionRepository.UpdateGeometryAsync(
             identifier, path, PathMetrics.LengthKm(path), PathMetrics.LongestGapMetres(path), ctoken);
-        var failure = ToFailure(result.Status, identifier);
 
-        return failure is null
+        return result.IsSuccess
             ? await GetForAdminAsync(identifier, ctoken)
-            : Result.Fail<AdminHikeSubmissionResponse>(failure);
+            : Result.Fail<AdminHikeSubmissionResponse>(ToFailure(result.Status, identifier));
     }
 
     public async Task<Result> DeleteImageAsync(string identifier, string imageIdentifier, CancellationToken ctoken)
     {
         var result = await _submissionRepository.DeleteImageAsync(identifier, imageIdentifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(new Message(404, "Image not found"));
-
         if (!result.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while deleting the image."));
+            return Result.Fail(new Message(404, "Image not found"));
 
         await DeleteFilesAsync([result.Value], $"Submission {identifier}, image {imageIdentifier}");
 
@@ -463,10 +439,9 @@ public class HikeSubmissionService : IHikeSubmissionService
     public async Task<Result<string>> ApproveAsync(string identifier, string decidedBy, CancellationToken ctoken)
     {
         var result = await _submissionRepository.ApproveAsync(identifier, decidedBy, _placeholderImagePaths, ctoken);
-        var failure = ToFailure(result.Status, identifier);
 
-        if (failure is not null || !result.IsSuccess)
-            return Result.Fail<string>(failure ?? new Message(500, "An error occurred while approving the submission."));
+        if (!result.IsSuccess)
+            return Result.Fail<string>(ToFailure(result.Status, identifier));
 
         await DeleteFilesAsync(result.Value.DiscardedImageUrls, $"Approved submission {identifier}, photos hidden on the hike");
 
@@ -476,10 +451,9 @@ public class HikeSubmissionService : IHikeSubmissionService
     public async Task<Result> RejectAsync(string identifier, RejectHikeSubmissionRequest request, string decidedBy, CancellationToken ctoken)
     {
         var result = await _submissionRepository.RejectAsync(identifier, request.Reason.Trim(), decidedBy, ctoken);
-        var failure = ToFailure(result.Status, identifier);
 
-        if (failure is not null || !result.IsSuccess)
-            return Result.Fail(failure ?? new Message(500, "An error occurred while rejecting the submission."));
+        if (!result.IsSuccess)
+            return Result.Fail(ToFailure(result.Status, identifier));
 
         await DeleteFilesAsync(result.Value, $"Rejected submission {identifier}");
 
@@ -493,9 +467,6 @@ public class HikeSubmissionService : IHikeSubmissionService
             s => new { s.GeoPath, Published = s.PublishedTrail != null ? s.PublishedTrail.GeoPath : null },
             ctoken);
 
-        if (walkResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<IReadOnlyCollection<SimilarTrailResponse>>(new Message(500, "An error occurred while fetching the submission."));
-
         if (!walkResult.IsSuccess)
             return Result.Fail<IReadOnlyCollection<SimilarTrailResponse>>(new Message(404, "Submission not found"));
 
@@ -504,10 +475,7 @@ public class HikeSubmissionService : IHikeSubmissionService
 
         var routes = await _submissionRepository.GetComparableRoutesAsync(identifier, ctoken);
 
-        if (!routes.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<SimilarTrailResponse>>(new Message(500, "An error occurred while fetching the trails to compare with."));
-
-        return Result.Ok(RankSimilar(walk, routes.Value));
+        return Result.Ok(RankSimilar(walk, routes));
     }
 
     // keep-comment: wider than the import's 15 m, since a phone's GPS wanders further than a drawn trail
@@ -541,15 +509,11 @@ public class HikeSubmissionService : IHikeSubmissionService
             .ToList();
     }
 
-    private static Message? ToFailure(RepositoryResultStatus status, string identifier)
+    private static Message ToFailure(RepositoryResultStatus status, string identifier)
     {
-        return status switch
-        {
-            RepositoryResultStatus.Success => null,
-            RepositoryResultStatus.NotFound => new Message(404, $"Submission {identifier} not found."),
-            RepositoryResultStatus.Conflict => new Message(409, "The submission has been decided or changed elsewhere. Reload it and try again."),
-            _ => new Message(500, "An error occurred while updating the submission."),
-        };
+        return status == RepositoryResultStatus.NotFound
+            ? new Message(404, $"Submission {identifier} not found.")
+            : new Message(409, "The submission has been decided or changed elsewhere. Reload it and try again.");
     }
 
     private async Task<HikeSubmissionImage?> CopyImageAsync(HikeImage source)
@@ -585,22 +549,8 @@ public class HikeSubmissionService : IHikeSubmissionService
         }
     }
 
-    // keep-comment: best-effort like HikeService: a leftover file is recoverable, a failed request after the rows changed is not
-    private async Task DeleteFilesAsync(IEnumerable<string> urls, string context, [CallerMemberName] string operation = "")
+    private Task DeleteFilesAsync(IEnumerable<string> urls, string context, [CallerMemberName] string operation = "")
     {
-        foreach (var url in urls)
-        {
-            try
-            {
-                var result = await _webDavService.DeleteFileAsync(url);
-
-                if (result.IsFailure)
-                    _logger.LogError("{Operation}: WebDAV refused to delete submission image {Url}. {Context}", operation, url, context);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "{Operation}: Failed to delete submission image {Url}. {Context}", operation, url, context);
-            }
-        }
+        return MediaFiles.DeleteAsync(_webDavService, _logger, urls, context, $"HikeSubmissionService: {operation}");
     }
 }
