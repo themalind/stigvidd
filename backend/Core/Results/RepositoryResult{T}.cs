@@ -33,9 +33,4 @@ public class RepositoryResult<T>
     {
         return new(default, RepositoryResultStatus.Conflict);
     }
-
-    public static RepositoryResult<T> Error()
-    {
-        return new(default, RepositoryResultStatus.Error);
-    }
 }

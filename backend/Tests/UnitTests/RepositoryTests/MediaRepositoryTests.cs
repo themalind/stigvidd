@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using WebDataContracts.RequestModels.Media;
 using Infrastructure.Data.Entities;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -61,32 +60,29 @@ public class MediaRepositoryTests : TestBase
     public async Task GetMediaPagedAsync_ReturnsTrailFacilityAndSymbolMedia()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var result = await repo.GetMediaPagedAsync(new MediaLibraryQuery { PageSize = 200 }, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Items.Should().Contain(m => m.Identifier == SeededTrailImageIdentifier && m.OwnerType == "Trail");
-        result.Value.Items.Should().Contain(m => m.Identifier == SeededFacilityImageIdentifier && m.OwnerType == "Facility");
-        result.Value.Items.Should().Contain(m => m.OwnerType == "TrailSymbol");
+        result.Items.Should().Contain(m => m.Identifier == SeededTrailImageIdentifier && m.OwnerType == "Trail");
+        result.Items.Should().Contain(m => m.Identifier == SeededFacilityImageIdentifier && m.OwnerType == "Facility");
+        result.Items.Should().Contain(m => m.OwnerType == "TrailSymbol");
     }
 
     [Fact]
     public async Task GetMediaPagedAsync_ProjectsOwnerNameFromRelatedEntity()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var result = await repo.GetMediaPagedAsync(new MediaLibraryQuery { PageSize = 200 }, TestContext.Current.CancellationToken);
-        result.Value.Should().NotBeNull();
 
         // Assert — the trail/facility owner name is projected through the navigation.
-        result.Value.Items.Should().Contain(m => m.Identifier == SeededTrailImageIdentifier && m.OwnerName == "Tiveden");
-        result.Value.Items.Should().Contain(m => m.Identifier == SeededFacilityImageIdentifier && m.OwnerName == "Grillplats Tiveden");
+        result.Items.Should().Contain(m => m.Identifier == SeededTrailImageIdentifier && m.OwnerName == "Tiveden");
+        result.Items.Should().Contain(m => m.Identifier == SeededFacilityImageIdentifier && m.OwnerName == "Grillplats Tiveden");
     }
 
     [Fact]
@@ -250,81 +246,76 @@ public class MediaRepositoryTests : TestBase
     public async Task GetMediaPagedAsync_WithAMetadataFilter_ExcludesTrailSymbols()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var result = await repo.GetMediaPagedAsync(
             new MediaLibraryQuery { MinWidth = 0, PageSize = 200 }, TestContext.Current.CancellationToken);
-        result.Value.Should().NotBeNull();
 
         // Assert
-        result.Value.Items.Should().NotContain(m => m.OwnerType == "TrailSymbol");
+        result.Items.Should().NotContain(m => m.OwnerType == "TrailSymbol");
     }
 
     [Fact]
     public async Task GetMediaPagedAsync_ReprocessableCountNeverCountsTrailSymbols()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var result = await repo.GetMediaPagedAsync(
             new MediaLibraryQuery { PageSize = 200 }, TestContext.Current.CancellationToken);
-        result.Value.Should().NotBeNull();
 
         // Assert
-        var symbols = result.Value.Items.Count(m => m.OwnerType == "TrailSymbol");
+        var symbols = result.Items.Count(m => m.OwnerType == "TrailSymbol");
         symbols.Should().BeGreaterThan(0);
-        result.Value.ReprocessableCount.Should().Be(result.Value.TotalCount - symbols);
+        result.ReprocessableCount.Should().Be(result.TotalCount - symbols);
     }
 
     [Fact]
     public async Task GetMediaPagedAsync_PagesAndReportsHasMore()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var first = await repo.GetMediaPagedAsync(
             new MediaLibraryQuery { Page = 1, PageSize = 1 }, TestContext.Current.CancellationToken);
         var second = await repo.GetMediaPagedAsync(
             new MediaLibraryQuery { Page = 2, PageSize = 1 }, TestContext.Current.CancellationToken);
-        first.Value.Should().NotBeNull();
-        second.Value.Should().NotBeNull();
 
         // Assert
-        first.Value.Items.Should().ContainSingle();
-        first.Value.HasMore.Should().BeTrue();
-        second.Value.Items.Should().ContainSingle();
-        second.Value.Items.First().Identifier.Should().NotBe(first.Value.Items.First().Identifier);
+        first.Items.Should().ContainSingle();
+        first.HasMore.Should().BeTrue();
+        second.Items.Should().ContainSingle();
+        second.Items.First().Identifier.Should().NotBe(first.Items.First().Identifier);
     }
 
     [Fact]
     public async Task GetMatchingAsync_NeverReturnsATrailSymbol()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var result = await repo.GetMatchingAsync(new MediaFilter(), 1000, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeEmpty();
-        result.Value.Should().OnlyContain(m => m.OwnerType == "Trail" || m.OwnerType == "Facility");
+        result.Should().NotBeEmpty();
+        result.Should().OnlyContain(m => m.OwnerType == "Trail" || m.OwnerType == "Facility");
     }
 
     [Fact]
     public async Task GetMatchingAsync_StopsAtTheLimit()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var result = await repo.GetMatchingAsync(new MediaFilter(), 1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().ContainSingle();
+        result.Should().ContainSingle();
     }
 
     [Fact]
@@ -332,7 +323,7 @@ public class MediaRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory(SeedFacilityImage);
-        var repo = new MediaRepository(factory, NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(factory);
 
         // Act
         var update = await repo.UpdateImageMetadataAsync(SeededTrailImageIdentifier, "updated alt", "updated caption", TestContext.Current.CancellationToken);
@@ -341,8 +332,7 @@ public class MediaRepositoryTests : TestBase
         update.IsSuccess.Should().BeTrue();
 
         var all = await repo.GetMediaPagedAsync(new MediaLibraryQuery { PageSize = 200 }, TestContext.Current.CancellationToken);
-        all.Value.Should().NotBeNull();
-        all.Value.Items.Should().Contain(m =>
+        all.Items.Should().Contain(m =>
             m.Identifier == SeededTrailImageIdentifier && m.AltText == "updated alt" && m.Caption == "updated caption");
     }
 
@@ -351,7 +341,7 @@ public class MediaRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory(SeedFacilityImage);
-        var repo = new MediaRepository(factory, NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(factory);
 
         // Act
         var update = await repo.UpdateImageMetadataAsync(SeededFacilityImageIdentifier, "fac alt", "fac caption", TestContext.Current.CancellationToken);
@@ -360,8 +350,7 @@ public class MediaRepositoryTests : TestBase
         update.IsSuccess.Should().BeTrue();
 
         var all = await repo.GetMediaPagedAsync(new MediaLibraryQuery { PageSize = 200 }, TestContext.Current.CancellationToken);
-        all.Value.Should().NotBeNull();
-        all.Value.Items.Should().Contain(m =>
+        all.Items.Should().Contain(m =>
             m.Identifier == SeededFacilityImageIdentifier && m.AltText == "fac alt" && m.Caption == "fac caption");
     }
 
@@ -370,7 +359,7 @@ public class MediaRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory(SeedFacilityImage);
-        var repo = new MediaRepository(factory, NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(factory);
         await repo.UpdateImageMetadataAsync(SeededTrailImageIdentifier, "first alt", "kept caption", TestContext.Current.CancellationToken);
 
         // Act
@@ -380,8 +369,7 @@ public class MediaRepositoryTests : TestBase
         update.IsSuccess.Should().BeTrue();
 
         var all = await repo.GetMediaPagedAsync(new MediaLibraryQuery { PageSize = 200 }, TestContext.Current.CancellationToken);
-        all.Value.Should().NotBeNull();
-        all.Value.Items.Should().Contain(m =>
+        all.Items.Should().Contain(m =>
             m.Identifier == SeededTrailImageIdentifier && m.AltText == "second alt" && m.Caption == "kept caption");
     }
 
@@ -390,7 +378,7 @@ public class MediaRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory(SeedFacilityImage);
-        var repo = new MediaRepository(factory, NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(factory);
         await repo.UpdateImageMetadataAsync(SeededFacilityImageIdentifier, "alt", "caption", TestContext.Current.CancellationToken);
 
         // Act
@@ -398,8 +386,7 @@ public class MediaRepositoryTests : TestBase
 
         // Assert
         var all = await repo.GetMediaPagedAsync(new MediaLibraryQuery { PageSize = 200 }, TestContext.Current.CancellationToken);
-        all.Value.Should().NotBeNull();
-        all.Value.Items.Should().Contain(m =>
+        all.Items.Should().Contain(m =>
             m.Identifier == SeededFacilityImageIdentifier && m.AltText == "alt" && m.Caption == null);
     }
 
@@ -407,7 +394,7 @@ public class MediaRepositoryTests : TestBase
     public async Task UpdateImageMetadataAsync_WhenImageMissing_ReturnsNotFound()
     {
         // Arrange
-        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage), NullLogger<MediaRepository>.Instance);
+        var repo = new MediaRepository(CreateSeededFactory(SeedFacilityImage));
 
         // Act
         var result = await repo.UpdateImageMetadataAsync("no-such-image", null, null, TestContext.Current.CancellationToken);

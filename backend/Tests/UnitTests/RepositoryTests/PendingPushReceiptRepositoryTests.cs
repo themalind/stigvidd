@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -22,7 +21,7 @@ public class PendingPushReceiptRepositoryTests : TestBase
 
     private static PendingPushReceiptRepository BuildRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<PendingPushReceiptRepository>.Instance);
+        return new(factory);
     }
 
     [Fact]
@@ -34,12 +33,12 @@ public class PendingPushReceiptRepositoryTests : TestBase
         await repo.AddAsync([new PushTicket(10, "old-a"), new PushTicket(11, "old-b")], Now.AddMinutes(-20), ctoken);
         await repo.AddAsync([new PushTicket(10, "fresh")], Now.AddMinutes(-5), ctoken);
 
-        var all = (await repo.GetDueAsync(Now.AddMinutes(-15), 0, 1000, ctoken)).Value;
+        var all = await repo.GetDueAsync(Now.AddMinutes(-15), 0, 1000, ctoken);
         all.Should().NotBeNull();
         all.Select(r => (r.TicketId, r.ExpoToken, r.UserId)).Should().BeEquivalentTo(
             [("old-a", "token-a", 1), ("old-b", "token-b", 2)]);
 
-        var afterFirst = (await repo.GetDueAsync(Now.AddMinutes(-15), all.Min(r => r.Id), 1000, ctoken)).Value;
+        var afterFirst = await repo.GetDueAsync(Now.AddMinutes(-15), all.Min(r => r.Id), 1000, ctoken);
         afterFirst.Should().NotBeNull();
         afterFirst.Select(r => r.TicketId).Should().Equal("old-b");
     }

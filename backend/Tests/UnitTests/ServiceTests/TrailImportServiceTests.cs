@@ -59,13 +59,13 @@ public class TrailImportServiceTests
     private void DecisionsAtRisk(int count)
     {
         _repository.Setup(r => r.GetDiscardableDecisionCountAsync(SessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(count));
+            .ReturnsAsync(count);
     }
 
     private void ProposalsCheckOutAs(int found, int withoutSuggestion)
     {
         _repository.Setup(r => r.CheckProposalsAsync(SessionId, It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ProposalIdCheck>.Success(new ProposalIdCheck(found, withoutSuggestion)));
+            .ReturnsAsync(new ProposalIdCheck(found, withoutSuggestion));
     }
 
     private static Stream Content(string text = "{\"type\":\"FeatureCollection\"}")
@@ -90,29 +90,6 @@ public class TrailImportServiceTests
     }
 
     [Fact]
-    public async Task CreateSessionAsync_WhenTheSessionRowCannotBeWritten_ShouldDeleteTheStoredFile()
-    {
-        // Arrange — the file is only findable through the row, so an orphan is not left behind.
-        _fileStore.Setup(f => f.SaveAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new StoredImportFile("/tmp/stored.geojson", new string('b', 64), 21_500_000));
-
-        _repository.Setup(r => r.GetSessionsByFileHashAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailImportSession>>.Success([]));
-
-        _repository.Setup(r => r.AddSessionAsync(It.IsAny<TrailImportSession>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailImportSession>.Error());
-
-        var service = CreateService();
-
-        // Act
-        var result = await service.CreateSessionAsync(Content(), "spar_leder.json", null, Reviewer, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.IsFailure.Should().BeTrue();
-        _fileStore.Verify(f => f.Delete("/tmp/stored.geojson"), Times.Once);
-    }
-
-    [Fact]
     public async Task CreateSessionAsync_WhenTheSameFileHasBeenUploadedBefore_ShouldSaySoWithoutRefusing()
     {
         // Arrange
@@ -120,11 +97,10 @@ public class TrailImportServiceTests
             .ReturnsAsync(new StoredImportFile("/tmp/stored.geojson", new string('b', 64), 21_500_000));
 
         _repository.Setup(r => r.GetSessionsByFileHashAsync("boras-stad", It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailImportSession>>.Success(
-                [Session(ImportSessionStatus.Applied)]));
+            .ReturnsAsync([Session(ImportSessionStatus.Applied)]);
 
         _repository.Setup(r => r.AddSessionAsync(It.IsAny<TrailImportSession>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((TrailImportSession s, CancellationToken _) => RepositoryResult<TrailImportSession>.Success(s));
+            .Returns(Task.CompletedTask);
 
         var service = CreateService();
 
@@ -202,7 +178,7 @@ public class TrailImportServiceTests
             TrailImportSession? saved = null;
             _repository.Setup(r => r.UpdateSessionAsync(It.IsAny<TrailImportSession>(), It.IsAny<CancellationToken>()))
                 .Callback((TrailImportSession s, CancellationToken _) => saved = s)
-                .ReturnsAsync(RepositoryResult.Success());
+                .Returns(Task.CompletedTask);
 
             var service = CreateService();
 
@@ -312,7 +288,7 @@ public class TrailImportServiceTests
             .Callback((int _, IReadOnlyCollection<int> _, ProposalDecision _, int? _,
                        TrailSourceLinkRole _, string? _, ProposalOverrides? overrides, string _,
                        CancellationToken _) => stored = overrides)
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+            .ReturnsAsync(1);
 
         var service = CreateService();
 
@@ -429,7 +405,7 @@ public class TrailImportServiceTests
 
         _repository.Setup(r => r.SetDecisionAsync(SessionId, It.IsAny<IReadOnlyCollection<int>>(),
                 ProposalDecision.Accept, null, TrailSourceLinkRole.Segment, null, It.IsAny<ProposalOverrides?>(), Reviewer, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(2));
+            .ReturnsAsync(2);
 
         var service = CreateService();
 
@@ -452,7 +428,7 @@ public class TrailImportServiceTests
 
         _repository.Setup(r => r.SetDecisionAsync(SessionId, It.IsAny<IReadOnlyCollection<int>>(),
                 ProposalDecision.Accept, null, TrailSourceLinkRole.Duplicate, null, It.IsAny<ProposalOverrides?>(), Reviewer, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+            .ReturnsAsync(1);
 
         var service = CreateService();
 
@@ -496,7 +472,7 @@ public class TrailImportServiceTests
                 It.IsAny<string>(), It.IsAny<ProposalOverrides?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback((int _, IReadOnlyCollection<int> _, ProposalDecision _, int? _,
                        TrailSourceLinkRole role, string? _, ProposalOverrides? _, string _, CancellationToken _) => stored = role)
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+            .ReturnsAsync(1);
 
         var service = CreateService();
 
@@ -598,8 +574,8 @@ public class TrailImportServiceTests
     private void PlanIs(ApplyPlanRow[] rows, int[] withExistingSegment, int[] withBaseline)
     {
         _repository.Setup(r => r.GetApplyPlanAsync(SessionId, "boras-stad", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ApplyPlan>.Success(new ApplyPlan(
-                rows, withExistingSegment.ToHashSet(), withBaseline.ToHashSet())));
+            .ReturnsAsync(new ApplyPlan(
+                rows, withExistingSegment.ToHashSet(), withBaseline.ToHashSet()));
 
         // The diff runs the real planner over the same rows, so what the preview reports is
         // what an apply would write rather than what the decisions look like.
@@ -625,11 +601,11 @@ public class TrailImportServiceTests
                 string.Empty, Line()));
 
         _repository.Setup(r => r.GetApplyInputAsync(SessionId, "boras-stad", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ApplyInput>.Success(new ApplyInput(
+            .ReturnsAsync(new ApplyInput(
                 features,
                 targets,
                 links.ToDictionary(l => l.Fingerprint, l => l.Link, StringComparer.Ordinal),
-                withBaseline.ToHashSet())));
+                withBaseline.ToHashSet()));
     }
 
     [Fact]
@@ -772,5 +748,28 @@ public class TrailImportServiceTests
         result.Value.Should().NotBeNull();
         result.Value.CanApply.Should().BeFalse();
         result.Value.BlockedReason.Should().Contain("already been applied");
+    }
+
+    [Fact]
+    public async Task CreateSessionAsync_WhenTheSessionRowCannotBeWritten_ShouldDeleteTheStoredFile()
+    {
+        // Arrange — the file is only findable through the row, so an orphan is not left behind.
+        _fileStore.Setup(f => f.SaveAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new StoredImportFile("/tmp/stored.geojson", new string('b', 64), 21_500_000));
+
+        _repository.Setup(r => r.GetSessionsByFileHashAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        _repository.Setup(r => r.AddSessionAsync(It.IsAny<TrailImportSession>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        var service = CreateService();
+
+        // Act
+        var create = () => service.CreateSessionAsync(Content(), "spar_leder.json", null, Reviewer, TestContext.Current.CancellationToken);
+
+        // Assert
+        await create.Should().ThrowAsync<InvalidOperationException>();
+        _fileStore.Verify(f => f.Delete("/tmp/stored.geojson"), Times.Once);
     }
 }

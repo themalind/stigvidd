@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -22,41 +21,38 @@ public class UserPushTokenRepositoryTests : TestBase
 
     private static UserPushTokenRepository BuildRepo(IDbContextFactory<StigViddDbContext>? factory = null)
     {
-        return new(factory ?? CreateSeededFactory(), NullLogger<UserPushTokenRepository>.Instance);
+        return new(factory ?? CreateSeededFactory());
     }
 
     [Fact]
-    public async Task GetByTokenAndUserAsync_WhenFound_ReturnsSuccessWithToken()
+    public async Task GetByTokenAndUserAsync_WhenFound_ReturnsTheToken()
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
         var result = await repo.GetByTokenAndUserAsync(ExistingToken, ExistingUserId, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.ExpoToken.Should().Be(ExistingToken);
+        result.Should().NotBeNull();
+        result.ExpoToken.Should().Be(ExistingToken);
     }
 
     [Fact]
-    public async Task GetByTokenAndUserAsync_WhenTokenNotFound_ReturnsSuccessWithNull()
+    public async Task GetByTokenAndUserAsync_WhenTokenNotFound_ReturnsNull()
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
         var result = await repo.GetByTokenAndUserAsync("nonexistent-token", ExistingUserId, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeNull();
+        result.Should().BeNull();
     }
 
     [Fact]
-    public async Task GetByTokenAndUserAsync_WhenTokenBelongsToDifferentUser_ReturnsSuccessWithNull()
+    public async Task GetByTokenAndUserAsync_WhenTokenBelongsToDifferentUser_ReturnsNull()
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
         var result = await repo.GetByTokenAndUserAsync(ExistingToken, 999, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeNull();
+        result.Should().BeNull();
     }
 
     [Fact]
@@ -66,8 +62,7 @@ public class UserPushTokenRepositoryTests : TestBase
 
         var result = await repo.GetTokensForUsersAsync([ExistingUserId], TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(1);
+        result.Should().HaveCount(1);
     }
 
     [Fact]
@@ -77,8 +72,7 @@ public class UserPushTokenRepositoryTests : TestBase
 
         var result = await repo.GetTokensForUsersAsync([999], TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -87,14 +81,11 @@ public class UserPushTokenRepositoryTests : TestBase
         const string newToken = "ExponentPushToken[new-token]";
         var repo = BuildRepo(CreateSeededFactory());
 
-        var result = await repo.UpsertAsync(ExistingUserId, newToken, "android", TestContext.Current.CancellationToken);
-
-        result.IsSuccess.Should().BeTrue();
+        await repo.UpsertAsync(ExistingUserId, newToken, "android", TestContext.Current.CancellationToken);
 
         var verify = await repo.GetByTokenAndUserAsync(newToken, ExistingUserId, TestContext.Current.CancellationToken);
-        verify.IsSuccess.Should().BeTrue();
-        verify.Value.Should().NotBeNull();
-        verify.Value.Platform.Should().Be("android");
+        verify.Should().NotBeNull();
+        verify.Platform.Should().Be("android");
     }
 
     [Fact]
@@ -102,14 +93,11 @@ public class UserPushTokenRepositoryTests : TestBase
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
-        var result = await repo.UpsertAsync(ExistingUserId, ExistingToken, "android", TestContext.Current.CancellationToken);
-
-        result.IsSuccess.Should().BeTrue();
+        await repo.UpsertAsync(ExistingUserId, ExistingToken, "android", TestContext.Current.CancellationToken);
 
         var verify = await repo.GetByTokenAndUserAsync(ExistingToken, ExistingUserId, TestContext.Current.CancellationToken);
-        verify.IsSuccess.Should().BeTrue();
-        verify.Value.Should().NotBeNull();
-        verify.Value.Platform.Should().Be("android");
+        verify.Should().NotBeNull();
+        verify.Platform.Should().Be("android");
     }
 
     [Fact]
@@ -118,34 +106,32 @@ public class UserPushTokenRepositoryTests : TestBase
         const int newUserId = 2;
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
-        var result = await repo.UpsertAsync(newUserId, ExistingToken, "ios", TestContext.Current.CancellationToken);
-
-        result.IsSuccess.Should().BeTrue();
+        await repo.UpsertAsync(newUserId, ExistingToken, "ios", TestContext.Current.CancellationToken);
 
         var newOwner = await repo.GetTokensForUsersAsync([newUserId], TestContext.Current.CancellationToken);
-        newOwner.Value.Should().ContainSingle(t => t.ExpoToken == ExistingToken);
+        newOwner.Should().ContainSingle(t => t.ExpoToken == ExistingToken);
 
         var oldOwner = await repo.GetTokensForUsersAsync([ExistingUserId], TestContext.Current.CancellationToken);
-        oldOwner.Value.Should().BeEmpty();
+        oldOwner.Should().BeEmpty();
     }
 
     [Fact]
-    public async Task DeleteByTokenAsync_WhenFound_ReturnsSuccess()
+    public async Task DeleteByTokenAsync_WhenFound_RemovesIt()
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
-        var result = await repo.DeleteByTokenAsync(ExistingToken, TestContext.Current.CancellationToken);
+        await repo.DeleteByTokenAsync(ExistingToken, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
+        (await repo.GetByTokenAndUserAsync(ExistingToken, ExistingUserId, TestContext.Current.CancellationToken)).Should().BeNull();
     }
 
     [Fact]
-    public async Task DeleteByTokenAsync_WhenNotFound_ReturnsError()
+    public async Task DeleteByTokenAsync_WhenNotFound_LeavesTheOthers()
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
-        var result = await repo.DeleteByTokenAsync("nonexistent-token", TestContext.Current.CancellationToken);
+        await repo.DeleteByTokenAsync("nonexistent-token", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeFalse();
+        (await repo.GetByTokenAndUserAsync(ExistingToken, ExistingUserId, TestContext.Current.CancellationToken)).Should().NotBeNull();
     }
 }

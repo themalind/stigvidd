@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -13,7 +12,7 @@ public class MailTemplateRepositoryTests : TestBase
 {
     private static MailTemplateRepository Build(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<MailTemplateRepository>.Instance);
+        return new(factory);
     }
 
     private static MailTemplate MakeTemplate(int id, string key, string language)
@@ -93,9 +92,7 @@ public class MailTemplateRepositoryTests : TestBase
         var result = await repo.GetAllAsync(TestContext.Current.CancellationToken);
 
         // Assert - the languages of one template stay together in the list an operator reads.
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Select(template => $"{template.Key}/{template.Language}")
+        result.Select(template => $"{template.Key}/{template.Language}")
             .Should().Equal("verify-email/sv", "welcome/en", "welcome/sv");
     }
 

@@ -465,7 +465,7 @@ public class ContentReportServiceTests
                 It.IsAny<ReportedContentType>(), It.IsAny<int>(), It.IsAny<ReportStatus>(),
                 It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ReportedContentType _, int _, ReportStatus decision, string _, string? _, CancellationToken _) =>
-                
+
                     new DecisionOutcome(decision, deletedImageUrls ?? [], reportsSettled, pushes ?? []));
 
         return repo;

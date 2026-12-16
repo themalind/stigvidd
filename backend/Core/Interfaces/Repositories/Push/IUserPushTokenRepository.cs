@@ -7,8 +7,8 @@ namespace Core.Interfaces.Repositories.Push;
 
 public interface IUserPushTokenRepository
 {
-    Task<RepositoryResult> UpsertAsync(int userId, string expoToken, string platform, CancellationToken ctoken);
-    Task<RepositoryResult<IReadOnlyCollection<UserPushToken>>> GetTokensForUsersAsync(IReadOnlyCollection<int> userIds, CancellationToken ctoken);
-    Task<RepositoryResult<UserPushToken?>> GetByTokenAndUserAsync(string expoToken, int userId, CancellationToken ctoken);
-    Task<RepositoryResult> DeleteByTokenAsync(string expoToken, CancellationToken ctoken);
+    Task UpsertAsync(int userId, string expoToken, string platform, CancellationToken ctoken);
+    Task<IReadOnlyCollection<UserPushToken>> GetTokensForUsersAsync(IReadOnlyCollection<int> userIds, CancellationToken ctoken);
+    Task<UserPushToken?> GetByTokenAndUserAsync(string expoToken, int userId, CancellationToken ctoken);
+    Task DeleteByTokenAsync(string expoToken, CancellationToken ctoken);
 }

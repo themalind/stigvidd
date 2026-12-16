@@ -88,11 +88,9 @@ public class TrailImportRepositoryIntegrationTests : IClassFixture<StigViddWebAp
         var proposals = Enumerable.Range(1, MoreThanOneBatch).Select(Proposal).ToList();
 
         // Act
-        var result = await repository.ReplaceProposalsAsync(sessionId, proposals, TestContext.Current.CancellationToken);
+        await repository.ReplaceProposalsAsync(sessionId, proposals, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         var written = await context.TrailImportProposals
             .AsNoTracking()
             .Where(p => p.SessionId == sessionId)
@@ -115,12 +113,10 @@ public class TrailImportRepositoryIntegrationTests : IClassFixture<StigViddWebAp
             [.. Enumerable.Range(1, MoreThanOneBatch).Select(Proposal)], TestContext.Current.CancellationToken);
 
         // Act — a shorter second run, so leftovers from the first would be visible.
-        var result = await repository.ReplaceProposalsAsync(sessionId,
+        await repository.ReplaceProposalsAsync(sessionId,
             [.. Enumerable.Range(100, 3).Select(Proposal)], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         var written = await context.TrailImportProposals
             .AsNoTracking()
             .Where(p => p.SessionId == sessionId)
@@ -169,8 +165,7 @@ public class TrailImportRepositoryIntegrationTests : IClassFixture<StigViddWebAp
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
 
         var rows = await context.TrailImportSessions
             .AsNoTracking()
@@ -197,8 +192,7 @@ public class TrailImportRepositoryIntegrationTests : IClassFixture<StigViddWebAp
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(0);
+        result.Should().Be(0);
     }
 
     [Fact]
@@ -224,9 +218,8 @@ public class TrailImportRepositoryIntegrationTests : IClassFixture<StigViddWebAp
         var result = await repository.GetExcludedFingerprintsAsync("boras-stad", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain(excluded);
-        result.Value.Should().NotContain([linked, otherSource]);
+        result.Should().Contain(excluded);
+        result.Should().NotContain([linked, otherSource]);
     }
 
     private static TrailSourceLink Link(string source, string fingerprint, TrailSourceLinkRole role)

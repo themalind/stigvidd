@@ -6,178 +6,168 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Mail;
 
-public class MailOutboxRepository : RepositoryBase, IMailOutboxRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class MailOutboxRepository : IMailOutboxRepository
 {
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
     // 1, 2, 4, 8, 16 minutes. Capped so a long outage cannot push the next attempt past the
     // point anyone still wants the mail.
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(16);
 
     public MailOutboxRepository(
-        IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<MailOutboxRepository> logger)
-        : base(dbContextFactory, logger)
+        IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<OutboxEmail>> AddAsync(OutboxEmail email, CancellationToken ctoken)
+    public async Task AddAsync(OutboxEmail email, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            context.OutboxEmails.Add(email);
-            await context.SaveChangesAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<OutboxEmail>.Success(email);
-        }, ctoken);
+        context.OutboxEmails.Add(email);
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult<OutboxEmail>> ClaimAsync(int id, CancellationToken ctoken)
+    public async Task<RepositoryResult<OutboxEmail>> ClaimAsync(int id, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            // Tracked, not AsNoTracking: this read is the first half of the claim.
-            var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (email is null)
-                return RepositoryResult<OutboxEmail>.NotFound();
+        // Tracked, not AsNoTracking: this read is the first half of the claim.
+        var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
 
-            // Already claimed, already sent, or already given up on. This is the normal path
-            // for a duplicate queue signal, not an error.
-            if (email.Status != OutboxEmailStatus.Pending)
-                return RepositoryResult<OutboxEmail>.Conflict();
+        if (email is null)
+            return RepositoryResult<OutboxEmail>.NotFound();
 
-            email.Status = OutboxEmailStatus.Sending;
-            email.LastUpdatedAt = DateTime.UtcNow;
+        // Already claimed, already sent, or already given up on. This is the normal path
+        // for a duplicate queue signal, not an error.
+        if (email.Status != OutboxEmailStatus.Pending)
+            return RepositoryResult<OutboxEmail>.Conflict();
 
-            await context.SaveChangesAsync(ctoken);
+        email.Status = OutboxEmailStatus.Sending;
+        email.LastUpdatedAt = DateTime.UtcNow;
 
-            return RepositoryResult<OutboxEmail>.Success(email);
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult<OutboxEmail>.Success(email);
     }
 
-    public Task<RepositoryResult> ReleaseAsync(int id, CancellationToken ctoken)
+    public async Task<RepositoryResult> ReleaseAsync(int id, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
-            if (email is null)
-                return RepositoryResult.NotFound();
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            // Attempts, NextAttemptAt and LastError are deliberately untouched: this row was
-            // claimed and handed straight back, not tried.
-            email.Status = OutboxEmailStatus.Pending;
-            email.LastUpdatedAt = DateTime.UtcNow;
+        var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
+        if (email is null)
+            return RepositoryResult.NotFound();
 
-            await context.SaveChangesAsync(ctoken);
+        // Attempts, NextAttemptAt and LastError are deliberately untouched: this row was
+        // claimed and handed straight back, not tried.
+        email.Status = OutboxEmailStatus.Pending;
+        email.LastUpdatedAt = DateTime.UtcNow;
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult.Success();
     }
 
-    public Task<RepositoryResult> MarkSentAsync(int id, CancellationToken ctoken)
+    public async Task<RepositoryResult> MarkSentAsync(int id, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
-            if (email is null)
-                return RepositoryResult.NotFound();
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            email.Status = OutboxEmailStatus.Sent;
-            email.SentAt = DateTime.UtcNow;
-            email.LastError = null;
+        var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
+        if (email is null)
+            return RepositoryResult.NotFound();
 
-            // A sent mail can never be retried -- RequeueAsync takes Failed and Cancelled only --
-            // so nothing needs the body from here on, while it still holds a nickname and, for
-            // verify-email and reset-password, a live token URL. Clearing it here rather than in
-            // the sweep means there is never a window in which a delivered mail's body is sitting
-            // in the table waiting for a timer.
-            //
-            // Plain assignments, not ExecuteUpdateAsync: this method is unit-tested against the EF
-            // InMemory provider, which has no ExecuteUpdate. It is still the one UPDATE it was.
-            Redact(email);
+        email.Status = OutboxEmailStatus.Sent;
+        email.SentAt = DateTime.UtcNow;
+        email.LastError = null;
 
-            email.LastUpdatedAt = DateTime.UtcNow;
+        // A sent mail can never be retried -- RequeueAsync takes Failed and Cancelled only --
+        // so nothing needs the body from here on, while it still holds a nickname and, for
+        // verify-email and reset-password, a live token URL. Clearing it here rather than in
+        // the sweep means there is never a window in which a delivered mail's body is sitting
+        // in the table waiting for a timer.
+        //
+        // Plain assignments, not ExecuteUpdateAsync: this method is unit-tested against the EF
+        // InMemory provider, which has no ExecuteUpdate. It is still the one UPDATE it was.
+        Redact(email);
 
-            await context.SaveChangesAsync(ctoken);
+        email.LastUpdatedAt = DateTime.UtcNow;
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult.Success();
     }
 
-    public Task<RepositoryResult<OutboxEmail>> MarkFailedAsync(
+    public async Task<RepositoryResult<OutboxEmail>> MarkFailedAsync(
         int id, string error, bool permanent, int maxAttempts, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
-            if (email is null)
-                return RepositoryResult<OutboxEmail>.NotFound();
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            email.Attempts += 1;
-            email.LastError = error;
+        var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
+        if (email is null)
+            return RepositoryResult<OutboxEmail>.NotFound();
+
+        email.Attempts += 1;
+        email.LastError = error;
+        email.LastUpdatedAt = DateTime.UtcNow;
+
+        if (permanent || email.Attempts >= maxAttempts)
+        {
+            // Park it. A 5xx reply means the server has told us the message itself is
+            // unacceptable, so further attempts buy the same answer more slowly.
+            email.Status = OutboxEmailStatus.Failed;
+
+            // Only on this branch. The row below is going back to Pending and has not
+            // settled at all; stamping it there would start a retention clock on a mail
+            // that is still going to be sent.
+            email.SettledAt = DateTime.UtcNow;
+        }
+        else
+        {
+            email.Status = OutboxEmailStatus.Pending;
+            email.NextAttemptAt = DateTime.UtcNow + BackoffFor(email.Attempts);
+        }
+
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult<OutboxEmail>.Success(email);
+    }
+
+    public async Task<int> ResetInterruptedAsync(CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var interrupted = await context.OutboxEmails
+            .Where(e => e.Status == OutboxEmailStatus.Sending)
+            .ToListAsync(ctoken);
+
+        foreach (var email in interrupted)
+        {
+            email.Status = OutboxEmailStatus.Pending;
             email.LastUpdatedAt = DateTime.UtcNow;
+        }
 
-            if (permanent || email.Attempts >= maxAttempts)
-            {
-                // Park it. A 5xx reply means the server has told us the message itself is
-                // unacceptable, so further attempts buy the same answer more slowly.
-                email.Status = OutboxEmailStatus.Failed;
+        await context.SaveChangesAsync(ctoken);
 
-                // Only on this branch. The row below is going back to Pending and has not
-                // settled at all; stamping it there would start a retention clock on a mail
-                // that is still going to be sent.
-                email.SettledAt = DateTime.UtcNow;
-            }
-            else
-            {
-                email.Status = OutboxEmailStatus.Pending;
-                email.NextAttemptAt = DateTime.UtcNow + BackoffFor(email.Attempts);
-            }
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult<OutboxEmail>.Success(email);
-        }, ctoken);
+        return interrupted.Count;
     }
 
-    public Task<RepositoryResult<int>> ResetInterruptedAsync(CancellationToken ctoken)
+    public async Task<IReadOnlyCollection<int>> GetPendingIdsAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var interrupted = await context.OutboxEmails
-                .Where(e => e.Status == OutboxEmailStatus.Sending)
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            foreach (var email in interrupted)
-            {
-                email.Status = OutboxEmailStatus.Pending;
-                email.LastUpdatedAt = DateTime.UtcNow;
-            }
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult<int>.Success(interrupted.Count);
-        }, ctoken);
+        return await context.OutboxEmails
+            .AsNoTracking()
+            .Where(e => e.Status == OutboxEmailStatus.Pending)
+            .OrderBy(e => e.Id)
+            .Select(e => e.Id)
+            .ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<int>>> GetPendingIdsAsync(CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            var ids = await context.OutboxEmails
-                .AsNoTracking()
-                .Where(e => e.Status == OutboxEmailStatus.Pending)
-                .OrderBy(e => e.Id)
-                .Select(e => e.Id)
-                .ToListAsync(ctoken);
-
-            return RepositoryResult<IReadOnlyCollection<int>>.Success(ids);
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult<PagedResult<OutboxEmailSummary>>> GetPagedAsync(
+    public async Task<PagedResult<OutboxEmailSummary>> GetPagedAsync(
         OutboxEmailStatus? status,
         string? templateKey,
         string? recipient,
@@ -185,162 +175,156 @@ public class MailOutboxRepository : RepositoryBase, IMailOutboxRepository
         int pageSize,
         CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var query = context.OutboxEmails.AsNoTracking();
+
+        if (status.HasValue)
+            query = query.Where(e => e.Status == status.Value);
+
+        if (!string.IsNullOrWhiteSpace(templateKey))
+            query = query.Where(e => e.TemplateKey == templateKey);
+
+        if (!string.IsNullOrWhiteSpace(recipient))
         {
-            var query = context.OutboxEmails.AsNoTracking();
+            // ToLower on both sides rather than a bare Contains: LIKE is case-SENSITIVE on
+            // Postgres and case-INSENSITIVE on SQLite, so a bare Contains would behave one
+            // way in the test suite and another in production. EF.Functions.ILike would fix
+            // Postgres and throw on SQLite, which is worse.
+            var needle = recipient.Trim().ToLower();
+            query = query.Where(e => e.ToAddress.ToLower().Contains(needle));
+        }
 
-            if (status.HasValue)
-                query = query.Where(e => e.Status == status.Value);
+        var total = await query.CountAsync(ctoken);
 
-            if (!string.IsNullOrWhiteSpace(templateKey))
-                query = query.Where(e => e.TemplateKey == templateKey);
+        var items = await query
+            .OrderByDescending(e => e.CreatedAt)
+            .ThenByDescending(e => e.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(e => new OutboxEmailSummary(
+                e.Identifier,
+                e.ToAddress,
+                e.ToName,
+                e.Subject,
+                e.TemplateKey,
+                e.Status,
+                e.Attempts,
+                e.NextAttemptAt,
+                e.SentAt,
+                e.LastError,
+                e.SettledAt,
+                e.RedactedAt,
+                e.CreatedAt,
+                e.LastUpdatedAt))
+            .ToListAsync(ctoken);
 
-            if (!string.IsNullOrWhiteSpace(recipient))
-            {
-                // ToLower on both sides rather than a bare Contains: LIKE is case-SENSITIVE on
-                // Postgres and case-INSENSITIVE on SQLite, so a bare Contains would behave one
-                // way in the test suite and another in production. EF.Functions.ILike would fix
-                // Postgres and throw on SQLite, which is worse.
-                var needle = recipient.Trim().ToLower();
-                query = query.Where(e => e.ToAddress.ToLower().Contains(needle));
-            }
-
-            var total = await query.CountAsync(ctoken);
-
-            var items = await query
-                .OrderByDescending(e => e.CreatedAt)
-                .ThenByDescending(e => e.Id)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(e => new OutboxEmailSummary(
-                    e.Identifier,
-                    e.ToAddress,
-                    e.ToName,
-                    e.Subject,
-                    e.TemplateKey,
-                    e.Status,
-                    e.Attempts,
-                    e.NextAttemptAt,
-                    e.SentAt,
-                    e.LastError,
-                    e.SettledAt,
-                    e.RedactedAt,
-                    e.CreatedAt,
-                    e.LastUpdatedAt))
-                .ToListAsync(ctoken);
-
-            return RepositoryResult<PagedResult<OutboxEmailSummary>>.Success(
-                new PagedResult<OutboxEmailSummary>(items, page, (page * pageSize) < total, total));
-        }, ctoken);
+        return new PagedResult<OutboxEmailSummary>(items, page, (page * pageSize) < total, total);
     }
 
-    public Task<RepositoryResult<OutboxEmail>> GetByIdentifierAsync(
+    public async Task<RepositoryResult<OutboxEmail>> GetByIdentifierAsync(
         string identifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var email = await context.OutboxEmails
-                .AsNoTracking()
-                .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return email is null
-                ? RepositoryResult<OutboxEmail>.NotFound()
-                : RepositoryResult<OutboxEmail>.Success(email);
-        }, ctoken);
+        var email = await context.OutboxEmails
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
+
+        return email is null
+            ? RepositoryResult<OutboxEmail>.NotFound()
+            : RepositoryResult<OutboxEmail>.Success(email);
     }
 
-    public Task<RepositoryResult<IReadOnlyDictionary<OutboxEmailStatus, int>>> GetCountsByStatusAsync(
+    public async Task<IReadOnlyDictionary<OutboxEmailStatus, int>> GetCountsByStatusAsync(
         CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var rows = await context.OutboxEmails
-                .AsNoTracking()
-                .GroupBy(e => e.Status)
-                .Select(g => new { Status = g.Key, Count = g.Count() })
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var counts = rows.ToDictionary(r => r.Status, r => r.Count);
+        var rows = await context.OutboxEmails
+            .AsNoTracking()
+            .GroupBy(e => e.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToListAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyDictionary<OutboxEmailStatus, int>>.Success(counts);
-        }, ctoken);
+        var counts = rows.ToDictionary(r => r.Status, r => r.Count);
+
+        return counts;
     }
 
-    public Task<RepositoryResult<OutboxEmail>> RequeueAsync(string identifier, CancellationToken ctoken)
+    public async Task<RepositoryResult<OutboxEmail>> RequeueAsync(string identifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var email = await context.OutboxEmails
-                .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (email is null)
-                return RepositoryResult<OutboxEmail>.NotFound();
+        var email = await context.OutboxEmails
+            .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
 
-            // Sending is the one that matters: a worker holds that row right now.
-            if (email.Status is not (OutboxEmailStatus.Failed or OutboxEmailStatus.Cancelled))
-                return RepositoryResult<OutboxEmail>.Conflict();
+        if (email is null)
+            return RepositoryResult<OutboxEmail>.NotFound();
 
-            // The body has been cleared under the retention rule, so there is nothing left to
-            // send. This is the only path by which a redacted row could reach a recipient, and
-            // delivering a blank mail is worse than refusing to try.
-            if (email.RedactedAt is not null)
-                return RepositoryResult<OutboxEmail>.Conflict();
+        // Sending is the one that matters: a worker holds that row right now.
+        if (email.Status is not (OutboxEmailStatus.Failed or OutboxEmailStatus.Cancelled))
+            return RepositoryResult<OutboxEmail>.Conflict();
 
-            email.Status = OutboxEmailStatus.Pending;
+        // The body has been cleared under the retention rule, so there is nothing left to
+        // send. This is the only path by which a redacted row could reach a recipient, and
+        // delivering a blank mail is worse than refusing to try.
+        if (email.RedactedAt is not null)
+            return RepositoryResult<OutboxEmail>.Conflict();
 
-            // The operator clicking retry IS the decision that now is the time. Leaving a spent
-            // backoff in place would make the dispatcher release the row and start a timer, so
-            // the click would appear to do nothing.
-            email.NextAttemptAt = DateTime.UtcNow;
+        email.Status = OutboxEmailStatus.Pending;
 
-            // A Failed row sits at the attempt cap. Leave it there and retry buys exactly one
-            // attempt with no ladder at all, which is not what retry means to someone who has
-            // just fixed DNS.
-            email.Attempts = 0;
+        // The operator clicking retry IS the decision that now is the time. Leaving a spent
+        // backoff in place would make the dispatcher release the row and start a timer, so
+        // the click would appear to do nothing.
+        email.NextAttemptAt = DateTime.UtcNow;
 
-            email.SentAt = null;
+        // A Failed row sits at the attempt cap. Leave it there and retry buys exactly one
+        // attempt with no ladder at all, which is not what retry means to someone who has
+        // just fixed DNS.
+        email.Attempts = 0;
 
-            // Cleared for the same reason as SentAt: the row is leaving the terminal state, so
-            // the moment it settled is no longer true. Leave it and a row that fails again keeps
-            // its FIRST settle time, and the sweep deletes it early -- counting from a failure
-            // the operator has already responded to.
-            email.SettledAt = null;
+        email.SentAt = null;
 
-            // LastError is deliberately KEPT. It is the only record of why this failed, the
-            // retry has not produced a new one yet, and the field is self-cleaning:
-            // MarkSentAsync nulls it on success and MarkFailedAsync overwrites it on the next
-            // failure.
-            email.LastUpdatedAt = DateTime.UtcNow;
+        // Cleared for the same reason as SentAt: the row is leaving the terminal state, so
+        // the moment it settled is no longer true. Leave it and a row that fails again keeps
+        // its FIRST settle time, and the sweep deletes it early -- counting from a failure
+        // the operator has already responded to.
+        email.SettledAt = null;
 
-            await context.SaveChangesAsync(ctoken);
+        // LastError is deliberately KEPT. It is the only record of why this failed, the
+        // retry has not produced a new one yet, and the field is self-cleaning:
+        // MarkSentAsync nulls it on success and MarkFailedAsync overwrites it on the next
+        // failure.
+        email.LastUpdatedAt = DateTime.UtcNow;
 
-            return RepositoryResult<OutboxEmail>.Success(email);
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult<OutboxEmail>.Success(email);
     }
 
-    public Task<RepositoryResult<OutboxEmail>> CancelAsync(string identifier, CancellationToken ctoken)
+    public async Task<RepositoryResult<OutboxEmail>> CancelAsync(string identifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var email = await context.OutboxEmails
-                .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (email is null)
-                return RepositoryResult<OutboxEmail>.NotFound();
+        var email = await context.OutboxEmails
+            .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
 
-            // Only an unclaimed row can be stopped. A Sending row may already be on the wire,
-            // and MarkSentAsync would overwrite the cancellation a moment later.
-            if (email.Status != OutboxEmailStatus.Pending)
-                return RepositoryResult<OutboxEmail>.Conflict();
+        if (email is null)
+            return RepositoryResult<OutboxEmail>.NotFound();
 
-            email.Status = OutboxEmailStatus.Cancelled;
-            email.SettledAt = DateTime.UtcNow;
-            email.LastUpdatedAt = DateTime.UtcNow;
+        // Only an unclaimed row can be stopped. A Sending row may already be on the wire,
+        // and MarkSentAsync would overwrite the cancellation a moment later.
+        if (email.Status != OutboxEmailStatus.Pending)
+            return RepositoryResult<OutboxEmail>.Conflict();
 
-            await context.SaveChangesAsync(ctoken);
+        email.Status = OutboxEmailStatus.Cancelled;
+        email.SettledAt = DateTime.UtcNow;
+        email.LastUpdatedAt = DateTime.UtcNow;
 
-            return RepositoryResult<OutboxEmail>.Success(email);
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult<OutboxEmail>.Success(email);
     }
 
     /// <summary>
@@ -362,19 +346,16 @@ public class MailOutboxRepository : RepositoryBase, IMailOutboxRepository
         return e => e.Status == OutboxEmailStatus.Sent && e.SentAt != null && e.SentAt < cutoffUtc;
     }
 
-    public Task<RepositoryResult<int>> PurgeSentBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
+    public async Task<int> PurgeSentBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            // ExecuteDelete rather than loading and RemoveRange: the rows carry whole rendered
-            // mail bodies, so materialising a large purge would pull hundreds of megabytes into
-            // the change tracker to then issue one DELETE each.
-            var deleted = await context.OutboxEmails
-                .Where(Purgeable(cutoffUtc))
-                .ExecuteDeleteAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<int>.Success(deleted);
-        }, ctoken);
+        // ExecuteDelete rather than loading and RemoveRange: the rows carry whole rendered
+        // mail bodies, so materialising a large purge would pull hundreds of megabytes into
+        // the change tracker to then issue one DELETE each.
+        return await context.OutboxEmails
+            .Where(Purgeable(cutoffUtc))
+            .ExecuteDeleteAsync(ctoken);
     }
 
     /// <summary>
@@ -410,38 +391,32 @@ public class MailOutboxRepository : RepositoryBase, IMailOutboxRepository
              && e.SettledAt != null && e.SettledAt < cutoffUtc;
     }
 
-    public Task<RepositoryResult<int>> PurgeSettledBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
+    public async Task<int> PurgeSettledBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var deleted = await context.OutboxEmails
-                .Where(PurgeableSettled(cutoffUtc))
-                .ExecuteDeleteAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<int>.Success(deleted);
-        }, ctoken);
+        return await context.OutboxEmails
+            .Where(PurgeableSettled(cutoffUtc))
+            .ExecuteDeleteAsync(ctoken);
     }
 
-    public Task<RepositoryResult<int>> RedactBodiesBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
+    public async Task<int> RedactBodiesBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var now = DateTime.UtcNow;
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            // LastUpdatedAt is deliberately NOT touched. It is not this row's retention clock --
-            // SettledAt is -- but leaving it alone keeps "when did a human or the dispatcher
-            // last act on this" answerable, which is the question it exists for.
-            var redacted = await context.OutboxEmails
-                .Where(RedactableBody(cutoffUtc))
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(e => e.BodyHtml, string.Empty)
-                        .SetProperty(e => e.BodyText, string.Empty)
-                        .SetProperty(e => e.RedactedAt, now),
-                    ctoken);
+        var now = DateTime.UtcNow;
 
-            return RepositoryResult<int>.Success(redacted);
-        }, ctoken);
+        // LastUpdatedAt is deliberately NOT touched. It is not this row's retention clock --
+        // SettledAt is -- but leaving it alone keeps "when did a human or the dispatcher
+        // last act on this" answerable, which is the question it exists for.
+        return await context.OutboxEmails
+            .Where(RedactableBody(cutoffUtc))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(e => e.BodyHtml, string.Empty)
+                    .SetProperty(e => e.BodyText, string.Empty)
+                    .SetProperty(e => e.RedactedAt, now),
+                ctoken);
     }
 
     // Clears the rendered bodies in place and records that it happened. RedactedAt, not the

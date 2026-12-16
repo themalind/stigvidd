@@ -120,9 +120,8 @@ public class DomainEventRepositoryTests : TestBase
     {
         var factory = CreateSeededFactory();
 
-        var result = await Build(factory).AddAsync(MakeRecord(1), TestContext.Current.CancellationToken);
+        await Build(factory).AddAsync(MakeRecord(1), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
         (await ReadAsync(factory, 1)).EventType.Should().Be("test.ping");
     }
 
@@ -135,7 +134,7 @@ public class DomainEventRepositoryTests : TestBase
             MakeRecord(2, DomainEventStatus.Handled),
             MakeRecord(4, nextAttemptAt: DateTime.UtcNow.AddHours(1))));
 
-        var batch = Ok(await Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken));
+        var batch = await Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken);
 
         batch.Claimed.Select(e => e.Id).Should().Equal(1, 3);
         batch.DueCount.Should().Be(2);
@@ -150,7 +149,7 @@ public class DomainEventRepositoryTests : TestBase
     {
         var factory = CreateSeededFactory(Seed(MakeRecord(1, nextAttemptAt: DateTime.UtcNow.AddMinutes(5), attempts: 2)));
 
-        var batch = Ok(await Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken));
+        var batch = await Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken);
 
         batch.Claimed.Should().BeEmpty();
         var row = await ReadAsync(factory, 1);
@@ -163,7 +162,7 @@ public class DomainEventRepositoryTests : TestBase
     {
         var factory = CreateSeededFactory(Seed(MakeRecord(1), MakeRecord(2), MakeRecord(3)));
 
-        var batch = Ok(await Build(factory).ClaimDueAsync(2, TestContext.Current.CancellationToken));
+        var batch = await Build(factory).ClaimDueAsync(2, TestContext.Current.CancellationToken);
 
         batch.Claimed.Select(e => e.Id).Should().Equal(1, 2);
         batch.DueCount.Should().Be(2);
@@ -194,7 +193,7 @@ public class DomainEventRepositoryTests : TestBase
         var (repository, interceptor, reader) = BuildRacy(MakeRecord(1), DomainEventStatus.Cancelled);
         interceptor.Armed = true;
 
-        var batch = Ok(await repository.ClaimDueAsync(10, TestContext.Current.CancellationToken));
+        var batch = await repository.ClaimDueAsync(10, TestContext.Current.CancellationToken);
 
         batch.Claimed.Should().BeEmpty();
         batch.DueCount.Should().Be(1);
@@ -306,7 +305,7 @@ public class DomainEventRepositoryTests : TestBase
             MakeRecord(3, DomainEventStatus.Failed),
             MakeRecord(4, DomainEventStatus.Pending, nextAttemptAt: DateTime.UtcNow.AddHours(1))));
 
-        var reset = Ok(await Build(factory).ResetInterruptedAsync(5, TestContext.Current.CancellationToken));
+        var reset = await Build(factory).ResetInterruptedAsync(5, TestContext.Current.CancellationToken);
 
         reset.Should().Be(1);
         (await ReadAsync(factory, 1)).Status.Should().Be(DomainEventStatus.Pending);
@@ -385,20 +384,20 @@ public class DomainEventRepositoryTests : TestBase
     {
         var factory = FactoryThatFailsOnSave(2, MakeRecord(1), MakeRecord(2), MakeRecord(3));
 
-        var batch = Ok(await Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken));
+        var batch = await Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken);
 
         batch.Claimed.Select(e => e.Id).Should().Equal(1);
         batch.DueCount.Should().Be(3);
     }
 
     [Fact]
-    public async Task ClaimDueAsync_WhenTheFirstRowFailsToSave_ReturnsErrorSoTheDrainDoesNotSpin()
+    public async Task ClaimDueAsync_WhenTheFirstRowFailsToSave_ThrowsSoTheDrainDoesNotSpin()
     {
         var factory = FactoryThatFailsOnSave(1, MakeRecord(1), MakeRecord(2));
 
-        var result = await Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken);
+        var claim = () => Build(factory).ClaimDueAsync(10, TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(RepositoryResultStatus.Error);
+        await claim.Should().ThrowAsync<Exception>();
     }
 
     [Theory]

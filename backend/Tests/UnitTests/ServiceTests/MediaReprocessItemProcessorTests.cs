@@ -32,8 +32,7 @@ public class MediaReprocessItemProcessorTests
             }));
 
         _media.Setup(m => m.GetByIdentifiersAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Success(
-                [new MediaLookupProjection("media-1", "Trail", SourcePath)]));
+            .ReturnsAsync([new MediaLookupProjection("media-1", "Trail", SourcePath)]);
 
         _webDav.Setup(w => w.DownloadAsync(SourcePath))
             .ReturnsAsync(() => Result.Ok<Stream>(new MemoryStream([1, 2, 3])));
@@ -94,28 +93,6 @@ public class MediaReprocessItemProcessorTests
 
         // Assert
         _webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
-    }
-
-    [Theory]
-    [InlineData(RepositoryResultStatus.Error, "Save: could not record the result.")]
-    [InlineData(RepositoryResultStatus.NotFound, "Save: the image was removed while processing.")]
-    public async Task ProcessAsync_WhenTheSuccessCannotBeRecorded_DiscardsTheUpload_KeepsTheSource_AndFailsTheItem(
-        RepositoryResultStatus status, string expectedError)
-    {
-        // Arrange
-        _reprocess.Setup(r => r.MarkSucceededAsync(
-                It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(status == RepositoryResultStatus.NotFound
-                ? RepositoryResult<MediaReprocessSuccess>.NotFound()
-                : RepositoryResult<MediaReprocessSuccess>.Error());
-
-        // Act
-        await Build().ProcessAsync(ItemId, TestContext.Current.CancellationToken);
-
-        // Assert
-        _webDav.Verify(w => w.DeleteFileAsync(NewPath), Times.Once);
-        _webDav.Verify(w => w.DeleteFileAsync(SourcePath), Times.Never);
-        _reprocess.Verify(r => r.MarkFailedAsync(ItemId, expectedError, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -191,5 +168,39 @@ public class MediaReprocessItemProcessorTests
 
         // Assert
         directory.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenTheSaveThrows_DiscardsTheUpload_KeepsTheSource_AndFailsTheItem()
+    {
+        // Arrange
+        _reprocess.Setup(r => r.MarkSucceededAsync(
+                It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        // Act
+        await Build().ProcessAsync(ItemId, TestContext.Current.CancellationToken);
+
+        // Assert
+        _webDav.Verify(w => w.DeleteFileAsync(NewPath), Times.Once);
+        _webDav.Verify(w => w.DeleteFileAsync(SourcePath), Times.Never);
+        _reprocess.Verify(r => r.MarkFailedAsync(ItemId, It.Is<string>(e => e.StartsWith("Save: ")), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenTheImageWasRemoved_DiscardsTheUpload_KeepsTheSource_AndFailsTheItem()
+    {
+        // Arrange
+        _reprocess.Setup(r => r.MarkSucceededAsync(
+                It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<MediaReprocessSuccess>.NotFound());
+
+        // Act
+        await Build().ProcessAsync(ItemId, TestContext.Current.CancellationToken);
+
+        // Assert
+        _webDav.Verify(w => w.DeleteFileAsync(NewPath), Times.Once);
+        _webDav.Verify(w => w.DeleteFileAsync(SourcePath), Times.Never);
+        _reprocess.Verify(r => r.MarkFailedAsync(ItemId, "Save: the image was removed while processing.", It.IsAny<CancellationToken>()), Times.Once);
     }
 }

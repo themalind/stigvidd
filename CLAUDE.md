@@ -61,7 +61,7 @@ StigviddAPI/Controllers/  thin; admin ones in Admin/ with [Authorize(Policy = "A
 WebDataContracts/         DTOs = the contract
 Core/Interfaces/          {Repositories,Services}/<Domain>/ interfaces only; their records, enums and filters in Models/ below
 Core/Services/            logic, returns Result / RepositoryResult
-Core/Repositories/        EF queries in `QueryAsync` (RepositoryBase), incl. ordering/scoring (take a `selector`)
+Core/Repositories/        EF queries, incl. ordering/scoring (take a `selector`); unexpected errors go on to the global handler
 Core/Factories/           entity -> response
 Core/Validators/          auto-registered by assembly scan
 Core/TrailImport/         own namespaces, NOT global using (Core/Results, Core/Spatial are)

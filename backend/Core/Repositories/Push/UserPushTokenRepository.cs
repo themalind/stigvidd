@@ -4,76 +4,64 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Push;
 
-public class UserPushTokenRepository : RepositoryBase, IUserPushTokenRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class UserPushTokenRepository : IUserPushTokenRepository
 {
-    public UserPushTokenRepository(IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<UserPushTokenRepository> logger)
-        : base(dbContextFactory, logger)
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+
+    public UserPushTokenRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<UserPushToken?>> GetByTokenAndUserAsync(string expoToken, int userId, CancellationToken ctoken)
+    public async Task<UserPushToken?> GetByTokenAndUserAsync(string expoToken, int userId, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.UserPushTokens
-                .FirstOrDefaultAsync(t => t.ExpoToken == expoToken && t.UserId == userId, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<UserPushToken?>.Success(token);
-        }, ctoken);
+        return await context.UserPushTokens
+            .FirstOrDefaultAsync(t => t.ExpoToken == expoToken && t.UserId == userId, ctoken);
     }
 
-    public Task<RepositoryResult> DeleteByTokenAsync(string expoToken, CancellationToken ctoken)
+    public async Task DeleteByTokenAsync(string expoToken, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var token = await context.UserPushTokens
-                .FirstOrDefaultAsync(t => t.ExpoToken == expoToken, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (token == null)
-            {
-                return RepositoryResult.Error();
-            }
+        var token = await context.UserPushTokens
+            .FirstOrDefaultAsync(t => t.ExpoToken == expoToken, ctoken);
 
-            context.UserPushTokens.Remove(token);
-            await context.SaveChangesAsync(ctoken);
+        if (token is null)
+            return;
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        context.UserPushTokens.Remove(token);
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<UserPushToken>>> GetTokensForUsersAsync(IReadOnlyCollection<int> userIds, CancellationToken ctoken)
+    public async Task<IReadOnlyCollection<UserPushToken>> GetTokensForUsersAsync(IReadOnlyCollection<int> userIds, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var tokens = await context.UserPushTokens
-                .Where(t => userIds.Contains(t.UserId))
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyCollection<UserPushToken>>.Success(tokens);
-        }, ctoken);
+        return await context.UserPushTokens
+            .Where(t => userIds.Contains(t.UserId))
+            .ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult> UpsertAsync(int userId, string expoToken, string platform, CancellationToken ctoken)
+    public async Task UpsertAsync(int userId, string expoToken, string platform, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            try
-            {
-                await SaveTokenAsync(context, userId, expoToken, platform, ctoken);
-            }
-            catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
-            {
-                // keep-comment: unique ExpoToken; a concurrent request inserted it first, so the retry updates that row.
-                context.ChangeTracker.Clear();
-                await SaveTokenAsync(context, userId, expoToken, platform, ctoken);
-            }
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult.Success();
-        }, ctoken);
+        try
+        {
+            await SaveTokenAsync(context, userId, expoToken, platform, ctoken);
+        }
+        catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
+        {
+            // keep-comment: unique ExpoToken; a concurrent request inserted it first, so the retry updates that row.
+            context.ChangeTracker.Clear();
+            await SaveTokenAsync(context, userId, expoToken, platform, ctoken);
+        }
     }
 
     private static async Task SaveTokenAsync(StigViddDbContext context, int userId, string expoToken, string platform, CancellationToken ctoken)

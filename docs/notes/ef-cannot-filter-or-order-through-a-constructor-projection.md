@@ -35,9 +35,8 @@ beside it does not.
 ## Why none of this shows up until an integration test runs
 
 `Tests/UnitTests` is EF InMemory (`TestBase.cs`), which is LINQ-to-objects — it evaluates all
-six forms happily. The repository catches its own exceptions and returns
-`RepositoryResult.Error()`, so the only symptom is a **500 with an empty `Value`**, and the
-message lives in a log line the test never prints. Thirteen unit tests over the predicate were
+six forms happily. The exception goes on to the global handler, so the only
+symptom is a **500**, and the message lives in a log line the test never prints. Thirteen unit tests over the predicate were
 green while the endpoint could not serve a single filtered request.
 
 The same split as [[executedelete-cannot-be-unit-tested-here]]: InMemory proves the *rule*,

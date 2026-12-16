@@ -53,17 +53,10 @@ public class DomainEventDispatchLoop
 
             var reset = await repository.ResetInterruptedAsync(_maxAttempts, ctoken);
 
-            if (reset.IsSuccess)
-            {
-                _recovered = true;
+            _recovered = true;
 
-                if (reset.Value > 0)
-                    _logger.LogInformation("DomainEventDispatchLoop: Reset {count} event(s) interrupted by a restart.", reset.Value);
-            }
-            else
-            {
-                _logger.LogError("DomainEventDispatchLoop: Startup recovery did not complete ({status}); it is retried on the next pass.", reset.Status);
-            }
+            if (reset > 0)
+                _logger.LogInformation("DomainEventDispatchLoop: Reset {count} event(s) interrupted by a restart.", reset);
         }
         catch (OperationCanceledException) when (ctoken.IsCancellationRequested)
         {

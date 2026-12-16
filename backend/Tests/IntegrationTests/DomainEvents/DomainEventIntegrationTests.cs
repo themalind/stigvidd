@@ -72,9 +72,8 @@ public class DomainEventIntegrationTests : IClassFixture<StigViddWebApplicationF
 
         using (var scope = host.Services.CreateScope())
         {
-            var published = await scope.ServiceProvider.GetRequiredService<IDomainEventPublisher>()
+            await scope.ServiceProvider.GetRequiredService<IDomainEventPublisher>()
                 .PublishAsync(new IntegrationPing(7), TestContext.Current.CancellationToken, "user:7");
-            published.Success.Should().BeTrue();
         }
 
         var pending = await SingleRowAsync(host);
@@ -156,8 +155,7 @@ public class DomainEventIntegrationTests : IClassFixture<StigViddWebApplicationF
         {
             var result = await scope.ServiceProvider.GetRequiredService<IDomainEventRepository>()
                 .PurgeSettledBeforeAsync(DateTime.UtcNow.AddDays(-90), TestContext.Current.CancellationToken);
-            result.IsSuccess.Should().BeTrue();
-            deleted = result.Value;
+            deleted = result;
         }
 
         deleted.Should().Be(2);

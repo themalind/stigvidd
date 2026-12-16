@@ -259,7 +259,7 @@ public class FacilityServiceTests
             .Callback(() => moved = true);
         var service = Build(repo, cityAreas: cityAreas);
         repo.Setup(r => r.GetAreaNamesAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => 
+            .ReturnsAsync(() =>
                 new Dictionary<int, IReadOnlyCollection<string>> { [7] = moved ? ["Kypegården"] : [] });
 
         // Act

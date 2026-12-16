@@ -61,12 +61,7 @@ public class ExpoPushService : IPushNotificationService
         if (userResult.Message is not null)
             return Result.Fail(userResult.Message);
 
-        var upsertResult = await _userPushTokenRepository.UpsertAsync(userResult.Value, expoToken, platform, ctoken);
-        if (!upsertResult.IsSuccess)
-        {
-            _logger.LogError("ExpoPushService: RegisterTokenAsync -> Failed to register push token for user {UserId}. Status: {Status}", userResult.Value, upsertResult.Status);
-            return Result.Fail(new Message(500, "An error occurred while registering the push token."));
-        }
+        await _userPushTokenRepository.UpsertAsync(userResult.Value, expoToken, platform, ctoken);
 
         return Result.Ok();
     }
@@ -84,18 +79,13 @@ public class ExpoPushService : IPushNotificationService
             if (recipients.Count == 0)
                 return Result.Ok();
 
-            var tokensResult = await _userPushTokenRepository.GetTokensForUsersAsync(recipients, ctoken);
-            if (!tokensResult.IsSuccess)
-            {
-                _logger.LogError("ExpoPushService: SendToUsersAsync -> Failed to get push tokens for {Count} users. Status: {Status}", recipients.Count, tokensResult.Status);
-                return Result.Fail(new Message(500, "Failed to get push tokens"));
-            }
+            var tokens = await _userPushTokenRepository.GetTokensForUsersAsync(recipients, ctoken);
 
             _logger.LogInformation(
                 "ExpoPushService: SendToUsersAsync -> {PushType} to {Recipients} recipients, {SkippedBlocked} skipped as blockers, {Tokens} devices",
-                data.GetValueOrDefault("type"), recipients.Count, requested - recipients.Count, tokensResult.Value.Count);
+                data.GetValueOrDefault("type"), recipients.Count, requested - recipients.Count, tokens.Count);
 
-            await SendToTokensAsync(tokensResult.Value, title, body, data, ctoken);
+            await SendToTokensAsync(tokens, title, body, data, ctoken);
 
             return Result.Ok();
         }
@@ -126,26 +116,22 @@ public class ExpoPushService : IPushNotificationService
         {
             var now = _timeProvider.GetUtcNow().UtcDateTime;
 
-            var expired = await _pendingReceiptRepository.DeleteSentBeforeAsync(now - ReceiptLifetime, ctoken);
-            if (expired.IsSuccess && expired.Value > 0)
-                _logger.LogWarning("ExpoPushService: CheckReceiptsAsync -> {Count} push receipts never arrived within a day and were dropped.", expired.Value);
+            await DropExpiredReceiptsAsync(now, ctoken);
 
             var afterId = 0;
             while (true)
             {
                 var due = await _pendingReceiptRepository.GetDueAsync(now - ReceiptDelay, afterId, ReceiptBatchSize, ctoken);
-                if (!due.IsSuccess)
-                    return Result.Fail(new Message(500, "Failed to read pending push receipts"));
 
-                if (due.Value.Count == 0)
+                if (due.Count == 0)
                     break;
 
-                await ReadReceiptsAsync(due.Value, ctoken);
+                await ReadReceiptsAsync(due, ctoken);
 
-                if (due.Value.Count < ReceiptBatchSize)
+                if (due.Count < ReceiptBatchSize)
                     break;
 
-                afterId = due.Value.Max(r => r.Id);
+                afterId = due.Max(r => r.Id);
             }
 
             return Result.Ok();
@@ -199,11 +185,34 @@ public class ExpoPushService : IPushNotificationService
             }
 
             if (accepted.Count > 0)
-            {
-                var saved = await _pendingReceiptRepository.AddAsync(accepted, _timeProvider.GetUtcNow().UtcDateTime, ctoken);
-                if (!saved.IsSuccess)
-                    _logger.LogWarning("ExpoPushService: {Count} push tickets were not saved, so their receipts will not be read.", accepted.Count);
-            }
+                await SaveTicketsAsync(accepted, ctoken);
+        }
+    }
+
+    // A failure is only logged, so the remaining batches are still sent.
+    private async Task SaveTicketsAsync(List<PushTicket> accepted, CancellationToken ctoken)
+    {
+        try
+        {
+            await _pendingReceiptRepository.AddAsync(accepted, _timeProvider.GetUtcNow().UtcDateTime, ctoken);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "ExpoPushService: {Count} push tickets were not saved, so their receipts will not be read.", accepted.Count);
+        }
+    }
+
+    // A failure is only logged; Expo reports the token again at the next push.
+    private async Task RemoveStaleTokenAsync(string expoToken, int userId, CancellationToken ctoken)
+    {
+        try
+        {
+            await _userPushTokenRepository.DeleteByTokenAsync(expoToken, ctoken);
+            _logger.LogInformation("ExpoPushService: Removed a stale push token for user {UserId}", userId);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "ExpoPushService: Could not remove a stale push token for user {UserId}.", userId);
         }
     }
 
@@ -237,10 +246,34 @@ public class ExpoPushService : IPushNotificationService
         }
 
         if (read.Count > 0)
+            await DeleteReadReceiptsAsync(read, ctoken);
+    }
+
+    // A failure is only logged, so the receipts are still read.
+    private async Task DropExpiredReceiptsAsync(DateTime now, CancellationToken ctoken)
+    {
+        try
         {
-            var deleted = await _pendingReceiptRepository.DeleteAsync(read, ctoken);
-            if (!deleted.IsSuccess)
-                _logger.LogWarning("ExpoPushService: {Count} read push receipts were not deleted and will be read again.", read.Count);
+            var expired = await _pendingReceiptRepository.DeleteSentBeforeAsync(now - ReceiptLifetime, ctoken);
+            if (expired > 0)
+                _logger.LogWarning("ExpoPushService: {Count} push receipts never arrived within a day and were dropped.", expired);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "ExpoPushService: Expired push receipts could not be dropped.");
+        }
+    }
+
+    // A failure is only logged, so the next batch is still read.
+    private async Task DeleteReadReceiptsAsync(List<int> read, CancellationToken ctoken)
+    {
+        try
+        {
+            await _pendingReceiptRepository.DeleteAsync(read, ctoken);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "ExpoPushService: {Count} read push receipts were not deleted and will be read again.", read.Count);
         }
     }
 
@@ -249,8 +282,7 @@ public class ExpoPushService : IPushNotificationService
         if (failure.Details?.Error == "DeviceNotRegistered")
         {
             // The app was uninstalled or the token revoked. keep-comment: what DeviceNotRegistered means
-            await _userPushTokenRepository.DeleteByTokenAsync(expoToken, ctoken);
-            _logger.LogInformation("ExpoPushService: Removed a stale push token for user {UserId}", userId);
+            await RemoveStaleTokenAsync(expoToken, userId, ctoken);
             return;
         }
 
@@ -324,26 +356,14 @@ public class ExpoPushService : IPushNotificationService
         if (userIdResult.Message is not null)
             return Result.Fail(userIdResult.Message);
 
-        var tokensResult = await _userPushTokenRepository.GetByTokenAndUserAsync(expoToken, userIdResult.Value, ctoken);
-        if (!tokensResult.IsSuccess)
-        {
-            if (tokensResult.Status == RepositoryResultStatus.Error)
-                _logger.LogError("ExpoPushService: UnregisterTokenAsync -> Failed to get push token for user {UserId}. Status: {Status}", userIdResult.Value, tokensResult.Status);
-                return Result.Fail(new Message(500, "Failed to get push token"));
-        }
-
-        if (tokensResult.Value == null)
+        var token = await _userPushTokenRepository.GetByTokenAndUserAsync(expoToken, userIdResult.Value, ctoken);
+        if (token is null)
         {
             _logger.LogWarning("ExpoPushService: UnregisterTokenAsync -> Attempted to unregister a push token for user {UserId}, but it was not found.", userIdResult.Value);
             return Result.Fail(new Message(404, "Push token not found for user."));
-        };
-
-        var deleteResult = await _userPushTokenRepository.DeleteByTokenAsync(expoToken, ctoken);
-        if (!deleteResult.IsSuccess)
-        {
-            _logger.LogError("ExpoPushService: UnregisterTokenAsync -> Failed to unregister push token for user {UserId}. Status: {Status}", userIdResult.Value, deleteResult.Status);
-            return Result.Fail(new Message(500, "An error occurred while unregistering the push token."));
         }
+
+        await _userPushTokenRepository.DeleteByTokenAsync(expoToken, ctoken);
 
         return Result.Ok();
     }

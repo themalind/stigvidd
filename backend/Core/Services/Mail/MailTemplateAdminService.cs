@@ -35,14 +35,7 @@ public class MailTemplateAdminService : IMailTemplateAdminService
     {
         var result = await _repository.GetAllAsync(ctoken);
 
-        if (!result.IsSuccess)
-        {
-            _logger.LogError("MailTemplateAdminService: ListAsync -> Failed to list mail templates.");
-            return Result.Fail<List<MailTemplateListItemResponse>>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while loading the mail templates."));
-        }
-
-        return Result.Ok(result.Value
+        return Result.Ok(result
             .Select(template => _factory.CreateListItem(template, _catalog.Find(template.Key)))
             .ToList());
     }
@@ -51,15 +44,8 @@ public class MailTemplateAdminService : IMailTemplateAdminService
     {
         var result = await _repository.GetByIdentifierAsync(identifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return NotFound<MailTemplateResponse>(identifier);
-
         if (!result.IsSuccess)
-        {
-            _logger.LogError("MailTemplateAdminService: GetAsync -> Failed to load mail template {identifier}.", identifier);
-            return Result.Fail<MailTemplateResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while loading the mail template."));
-        }
+            return NotFound<MailTemplateResponse>(identifier);
 
         return Result.Ok(_factory.Create(result.Value, _catalog.Find(result.Value.Key)));
     }
@@ -72,15 +58,8 @@ public class MailTemplateAdminService : IMailTemplateAdminService
         // UpdateMailTemplateRequestValidator, which only ever sees the body.
         var existing = await _repository.GetByIdentifierAsync(identifier, ctoken);
 
-        if (existing.Status == RepositoryResultStatus.NotFound)
-            return NotFound<MailTemplateResponse>(identifier);
-
         if (!existing.IsSuccess)
-        {
-            _logger.LogError("MailTemplateAdminService: UpdateAsync -> Failed to load mail template {identifier}.", identifier);
-            return Result.Fail<MailTemplateResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while loading the mail template."));
-        }
+            return NotFound<MailTemplateResponse>(identifier);
 
         // The draft as it would be stored, so the same code that reports unknown placeholders
         // in the response is the code that decides whether to refuse the save.
@@ -112,15 +91,8 @@ public class MailTemplateAdminService : IMailTemplateAdminService
         var updated = await _repository.UpdateAsync(
             identifier, request.Subject, request.BodyHtml, request.BodyText, request.Description, ctoken);
 
-        if (updated.Status == RepositoryResultStatus.NotFound)
-            return NotFound<MailTemplateResponse>(identifier);
-
         if (!updated.IsSuccess)
-        {
-            _logger.LogError("MailTemplateAdminService: UpdateAsync -> Failed to update mail template {identifier}.", identifier);
-            return Result.Fail<MailTemplateResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while saving the mail template."));
-        }
+            return NotFound<MailTemplateResponse>(identifier);
 
         _logger.LogInformation(
             "MailTemplateAdminService: UpdateAsync -> Mail template {key}/{language} was edited.",
@@ -134,15 +106,8 @@ public class MailTemplateAdminService : IMailTemplateAdminService
     {
         var existing = await _repository.GetByIdentifierAsync(identifier, ctoken);
 
-        if (existing.Status == RepositoryResultStatus.NotFound)
-            return NotFound<MailTemplatePreviewResponse>(identifier);
-
         if (!existing.IsSuccess)
-        {
-            _logger.LogError("MailTemplateAdminService: PreviewAsync -> Failed to load mail template {identifier}.", identifier);
-            return Result.Fail<MailTemplatePreviewResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while loading the mail template."));
-        }
+            return NotFound<MailTemplatePreviewResponse>(identifier);
 
         var definition = _catalog.Find(existing.Value.Key);
 

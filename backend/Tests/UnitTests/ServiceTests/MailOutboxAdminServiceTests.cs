@@ -88,40 +88,6 @@ public class MailOutboxAdminServiceTests
         queue.Enqueued.Should().BeEquivalentTo([42]);
     }
 
-    [Theory]
-    [InlineData(RepositoryResultStatus.Conflict, 409)]
-    [InlineData(RepositoryResultStatus.NotFound, 404)]
-    [InlineData(RepositoryResultStatus.Error, 500)]
-    public async Task RetryAsync_WhenTheRepositoryRefuses_DoesNotSignalTheQueue(
-        RepositoryResultStatus status, int expectedStatusCode)
-    {
-        // A signal for a row that was not requeued is a dispatcher wake-up for nothing at best,
-        // and at worst hides that the retry silently failed.
-        // Arrange
-        var queue = new RecordingQueue();
-        var repository = new Mock<IMailOutboxRepository>();
-
-        repository
-            .Setup(r => r.RequeueAsync("mail-42", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(status switch
-            {
-                RepositoryResultStatus.Conflict => RepositoryResult<OutboxEmail>.Conflict(),
-                RepositoryResultStatus.NotFound => RepositoryResult<OutboxEmail>.NotFound(),
-                _ => RepositoryResult<OutboxEmail>.Error(),
-            });
-
-        var service = Build(repository, queue);
-
-        // Act
-        var result = await service.RetryAsync("mail-42", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(expectedStatusCode);
-        queue.Enqueued.Should().BeEmpty();
-    }
-
     [Fact]
     public async Task GetBodyAsync_ReturnsTheRenderedBodies()
     {
@@ -261,8 +227,8 @@ public class MailOutboxAdminServiceTests
         repository
             .Setup(r => r.GetPagedAsync(
                 null, null, null, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<OutboxEmailSummary>>.Success(
-                new PagedResult<OutboxEmailSummary>([], 1, false, 0)));
+            .ReturnsAsync(
+                new PagedResult<OutboxEmailSummary>([], 1, false, 0));
 
         var service = Build(repository, new RecordingQueue());
 
@@ -284,7 +250,7 @@ public class MailOutboxAdminServiceTests
         repository
             .Setup(r => r.PurgeSentBeforeAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .Callback((DateTime cutoff, CancellationToken _) => asked = cutoff)
-            .ReturnsAsync(RepositoryResult<int>.Success(3));
+            .ReturnsAsync(3);
 
         var service = Build(repository, new RecordingQueue());
 
@@ -298,5 +264,35 @@ public class MailOutboxAdminServiceTests
         result.Value.Should().NotBeNull();
         result.Value.Deleted.Should().Be(3);
         asked.Should().BeCloseTo(DateTime.UtcNow.AddDays(-30), TimeSpan.FromMinutes(1));
+    }
+
+    [Theory]
+    [InlineData(RepositoryResultStatus.Conflict, 409)]
+    [InlineData(RepositoryResultStatus.NotFound, 404)]
+    public async Task RetryAsync_WhenTheRepositoryRefuses_DoesNotSignalTheQueue(
+        RepositoryResultStatus status, int expectedStatusCode)
+    {
+        // A signal for a row that was not requeued is a dispatcher wake-up for nothing at best,
+        // and at worst hides that the retry silently failed.
+        // Arrange
+        var queue = new RecordingQueue();
+        var repository = new Mock<IMailOutboxRepository>();
+
+        repository
+            .Setup(r => r.RequeueAsync("mail-42", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(status == RepositoryResultStatus.Conflict
+                ? RepositoryResult<OutboxEmail>.Conflict()
+                : RepositoryResult<OutboxEmail>.NotFound());
+
+        var service = Build(repository, queue);
+
+        // Act
+        var result = await service.RetryAsync("mail-42", TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Success.Should().BeFalse();
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(expectedStatusCode);
+        queue.Enqueued.Should().BeEmpty();
     }
 }

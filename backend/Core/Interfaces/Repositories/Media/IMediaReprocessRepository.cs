@@ -7,7 +7,7 @@ namespace Core.Interfaces.Repositories.Media;
 
 public interface IMediaReprocessRepository
 {
-    Task<RepositoryResult<MediaReprocessJob>> CreateJobAsync(
+    Task<MediaReprocessJob> CreateJobAsync(
         string optionsJson,
         IReadOnlyCollection<(string MediaIdentifier, string OwnerType)> targets,
         CancellationToken ctoken);
@@ -24,16 +24,16 @@ public interface IMediaReprocessRepository
 
     Task<RepositoryResult> MarkFailedAsync(int itemId, string error, CancellationToken ctoken);
 
-    Task<RepositoryResult<int>> ResetInterruptedAsync(CancellationToken ctoken);
+    Task<int> ResetInterruptedAsync(CancellationToken ctoken);
 
-    Task<RepositoryResult<IReadOnlyCollection<int>>> GetPendingItemIdsAsync(CancellationToken ctoken);
+    Task<IReadOnlyCollection<int>> GetPendingItemIdsAsync(CancellationToken ctoken);
 
     Task<RepositoryResult<int>> CancelPendingItemsAsync(string jobIdentifier, CancellationToken ctoken);
 
     /// <summary>Moves a job's Failed items back to Pending and returns their ids for the queue.</summary>
     Task<RepositoryResult<IReadOnlyCollection<int>>> RetryFailedItemsAsync(string jobIdentifier, CancellationToken ctoken);
 
-    Task<RepositoryResult<PagedResult<MediaReprocessJobCounts>>> GetJobsPagedAsync(
+    Task<PagedResult<MediaReprocessJobCounts>> GetJobsPagedAsync(
         int page, int pageSize, CancellationToken ctoken);
 
     Task<RepositoryResult<MediaReprocessJobCounts>> GetJobCountsAsync(string identifier, CancellationToken ctoken);
@@ -41,5 +41,5 @@ public interface IMediaReprocessRepository
     Task<RepositoryResult<IReadOnlyCollection<MediaReprocessItemDetail>>> GetJobItemsAsync(
         string jobIdentifier, CancellationToken ctoken);
 
-    Task<RepositoryResult<int>> PurgeSettledJobsBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
+    Task<int> PurgeSettledJobsBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
 }

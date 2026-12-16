@@ -42,11 +42,7 @@ public class MailOutboxAdminService : IMailOutboxAdminService
         var result = await _repository.GetPagedAsync(
             parsedStatus, templateKey, recipient, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<PagedResult<OutboxEmailSummaryResponse>>(
-                new Message(500, "The outbox could not be listed."));
-
-        var paged = result.Value;
+        var paged = result;
 
         return Result.Ok(new PagedResult<OutboxEmailSummaryResponse>(
             _factory.Create(paged.Items), paged.Page, paged.HasMore, paged.TotalCount));
@@ -57,11 +53,8 @@ public class MailOutboxAdminService : IMailOutboxAdminService
     {
         var result = await _repository.GetByIdentifierAsync(identifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return NotFound<OutboxEmailDetailResponse>();
-
         if (!result.IsSuccess)
-            return Result.Fail<OutboxEmailDetailResponse>(new Message(500, "The mail could not be read."));
+            return NotFound<OutboxEmailDetailResponse>();
 
         return Result.Ok(_factory.Create(result.Value));
     }
@@ -71,11 +64,8 @@ public class MailOutboxAdminService : IMailOutboxAdminService
     {
         var result = await _repository.GetByIdentifierAsync(identifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return NotFound<OutboxEmailBodyResponse>();
-
         if (!result.IsSuccess)
-            return Result.Fail<OutboxEmailBodyResponse>(new Message(500, "The mail could not be read."));
+            return NotFound<OutboxEmailBodyResponse>();
 
         // A redacted row has no body to serve. 404 rather than an empty one: an empty body is
         // indistinguishable from a broken render, and the summary's RedactedAt already tells the
@@ -93,10 +83,7 @@ public class MailOutboxAdminService : IMailOutboxAdminService
     {
         var result = await _repository.GetCountsByStatusAsync(ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<MailOutboxCountsResponse>(new Message(500, "The outbox could not be counted."));
-
-        return Result.Ok(_factory.Create(result.Value));
+        return Result.Ok(_factory.Create(result));
     }
 
     public async Task<Result<OutboxEmailDetailResponse>> RetryAsync(
@@ -107,16 +94,13 @@ public class MailOutboxAdminService : IMailOutboxAdminService
         if (result.Status == RepositoryResultStatus.NotFound)
             return NotFound<OutboxEmailDetailResponse>();
 
-        if (result.Status == RepositoryResultStatus.Conflict)
+        if (!result.IsSuccess)
             return Result.Fail<OutboxEmailDetailResponse>(new Message(
                 409,
                 "This mail cannot be retried. Only mail that has failed or been cancelled can "
                     + "be, and only while its rendered body is still held: mail that is being "
                     + "sent right now has to finish first, and mail whose body has been cleared "
                     + "under the retention policy can no longer be sent at all."));
-
-        if (!result.IsSuccess)
-            return Result.Fail<OutboxEmailDetailResponse>(new Message(500, "The mail could not be retried."));
 
         // Write, THEN signal -- the same ordering EnqueueAsync uses, and for the same reason.
         // Signalling first would hand the dispatcher an id whose row is still Failed, ClaimAsync
@@ -140,14 +124,11 @@ public class MailOutboxAdminService : IMailOutboxAdminService
         if (result.Status == RepositoryResultStatus.NotFound)
             return NotFound<OutboxEmailDetailResponse>();
 
-        if (result.Status == RepositoryResultStatus.Conflict)
+        if (!result.IsSuccess)
             return Result.Fail<OutboxEmailDetailResponse>(new Message(
                 409,
                 "Only mail that is still waiting can be cancelled. Mail that is being sent, has "
                     + "been sent, has failed or is already cancelled cannot."));
-
-        if (!result.IsSuccess)
-            return Result.Fail<OutboxEmailDetailResponse>(new Message(500, "The mail could not be cancelled."));
 
         // No queue signal. A signal for this id may already be sitting in the channel and there
         // is no way to retract it -- nor any need, because claiming is a Pending -> Sending
@@ -164,14 +145,11 @@ public class MailOutboxAdminService : IMailOutboxAdminService
 
         var result = await _repository.PurgeSentBeforeAsync(cutoff, ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<MailOutboxPurgeResponse>(new Message(500, "The outbox could not be purged."));
-
         _logger.LogWarning(
             "{Deleted} sent mail(s) older than {Cutoff} were purged from the admin outbox.",
-            result.Value, cutoff);
+            result, cutoff);
 
-        return Result.Ok(MailOutboxPurgeResponse.Create(result.Value, request.OlderThanDays, cutoff));
+        return Result.Ok(MailOutboxPurgeResponse.Create(result, request.OlderThanDays, cutoff));
     }
 
     private static Result<T> NotFound<T>()

@@ -76,25 +76,18 @@ public class MailOutboxDispatcher : BackgroundService
             var repository = scope.ServiceProvider.GetRequiredService<IMailOutboxRepository>();
 
             // A row left Sending has no worker holding it: the queue died with the process.
-            var reset = await repository.ResetInterruptedAsync(stoppingToken);
-            if (reset.IsSuccess && reset.Value > 0)
-                _logger.LogInformation("MailOutboxDispatcher: Reset {count} mail(s) interrupted by a restart.", reset.Value);
+            await ResetInterruptedAsync(repository, stoppingToken);
 
             // Re-signal everything outstanding — interrupted, never signalled, or part way
             // through a backoff when the process died. Rows not yet due are rescheduled
             // rather than sent, in ProcessAsync.
             var pending = await repository.GetPendingIdsAsync(stoppingToken);
-            if (!pending.IsSuccess)
-            {
-                _logger.LogError("MailOutboxDispatcher: Could not list pending mail at startup; queued mail will wait for the next restart.");
-                return;
-            }
 
-            foreach (var id in pending.Value)
+            foreach (var id in pending)
                 _queue.Enqueue(id);
 
-            if (pending.Value.Count > 0)
-                _logger.LogInformation("MailOutboxDispatcher: Re-queued {count} pending mail(s) from the outbox.", pending.Value.Count);
+            if (pending.Count > 0)
+                _logger.LogInformation("MailOutboxDispatcher: Re-queued {count} pending mail(s) from the outbox.", pending.Count);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -103,7 +96,22 @@ public class MailOutboxDispatcher : BackgroundService
         catch (Exception ex)
         {
             // Never let recovery stop the dispatcher: new mail must still go out.
-            _logger.LogError(ex, "MailOutboxDispatcher: Startup recovery failed.");
+            _logger.LogError(ex, "MailOutboxDispatcher: Startup recovery failed; queued mail will wait for the next restart.");
+        }
+    }
+
+    // A failure is only logged, so the pending rows are still queued.
+    private async Task ResetInterruptedAsync(IMailOutboxRepository repository, CancellationToken stoppingToken)
+    {
+        try
+        {
+            var reset = await repository.ResetInterruptedAsync(stoppingToken);
+            if (reset > 0)
+                _logger.LogInformation("MailOutboxDispatcher: Reset {count} mail(s) interrupted by a restart.", reset);
+        }
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "MailOutboxDispatcher: Could not reset the mail(s) interrupted by a restart.");
         }
     }
 
@@ -147,10 +155,7 @@ public class MailOutboxDispatcher : BackgroundService
 
         if (sent.Success)
         {
-            var marked = await repository.MarkSentAsync(id, stoppingToken);
-            if (!marked.IsSuccess)
-                _logger.LogError("MailOutboxDispatcher: Mail {id} was sent but could not be marked as sent; a restart may send it again.", id);
-
+            await MarkSentAsync(repository, id);
             return;
         }
 
@@ -172,6 +177,23 @@ public class MailOutboxDispatcher : BackgroundService
         }
 
         ScheduleRetry(id, failed.Value.NextAttemptAt - DateTime.UtcNow, stoppingToken);
+    }
+
+    // Not cancellable: the mail is already sent, and an unmarked one is sent again at the next start.
+    private async Task MarkSentAsync(IMailOutboxRepository repository, int id)
+    {
+        const string NotMarked = "MailOutboxDispatcher: Mail {id} was sent but could not be marked as sent; a restart may send it again.";
+
+        try
+        {
+            var marked = await repository.MarkSentAsync(id, CancellationToken.None);
+            if (!marked.IsSuccess)
+                _logger.LogError(NotMarked, id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, NotMarked, id);
+        }
     }
 
     // Best-effort in-process timer. If the process dies before it fires nothing is lost: the

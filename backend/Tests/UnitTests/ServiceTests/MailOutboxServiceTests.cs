@@ -81,11 +81,11 @@ public class MailOutboxServiceTests
     {
         var repo = new Mock<IMailOutboxRepository>();
         repo.Setup(r => r.AddAsync(It.IsAny<OutboxEmail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((OutboxEmail email, CancellationToken _) =>
+            .Callback((OutboxEmail email, CancellationToken _) =>
             {
                 email.Id = assignedId;
-                return RepositoryResult<OutboxEmail>.Success(email);
-            });
+            })
+            .Returns(Task.CompletedTask);
 
         return repo;
     }
@@ -102,12 +102,12 @@ public class MailOutboxServiceTests
         var outbox = OutboxRepoThatSaves();
         OutboxEmail? saved = null;
         outbox.Setup(r => r.AddAsync(It.IsAny<OutboxEmail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((OutboxEmail email, CancellationToken _) =>
+            .Callback((OutboxEmail email, CancellationToken _) =>
             {
                 email.Id = 42;
                 saved = email;
-                return RepositoryResult<OutboxEmail>.Success(email);
-            });
+            })
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(outbox: outbox).EnqueueAsync("welcome", Recipient, Model(), TestContext.Current.CancellationToken);
@@ -145,12 +145,12 @@ public class MailOutboxServiceTests
         var queueWasEmptyDuringSave = false;
 
         outbox.Setup(r => r.AddAsync(It.IsAny<OutboxEmail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((OutboxEmail email, CancellationToken _) =>
+            .Callback((OutboxEmail email, CancellationToken _) =>
             {
                 queueWasEmptyDuringSave = queue.Enqueued.Count == 0;
                 email.Id = 42;
-                return RepositoryResult<OutboxEmail>.Success(email);
-            });
+            })
+            .Returns(Task.CompletedTask);
 
         // Act
         await Build(outbox: outbox, queue: queue).EnqueueAsync("welcome", Recipient, Model(), TestContext.Current.CancellationToken);
@@ -207,6 +207,24 @@ public class MailOutboxServiceTests
     }
 
     [Fact]
+    public async Task EnqueueAsync_WhenTheRowCannotBeSaved_PassesItOnAndDoesNotSignal()
+    {
+        // Arrange - nothing durable exists, so a signal would point at nothing.
+        var outbox = new Mock<IMailOutboxRepository>();
+        outbox.Setup(r => r.AddAsync(It.IsAny<OutboxEmail>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+        var queue = new RecordingQueue();
+
+        // Act
+        var enqueue = () => Build(outbox: outbox, queue: queue)
+            .EnqueueAsync("welcome", Recipient, Model(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await enqueue.Should().ThrowAsync<InvalidOperationException>();
+        queue.Enqueued.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task EnqueueAsync_WhenTheTemplateIsUnknown_Returns404()
     {
         // Arrange
@@ -224,22 +242,6 @@ public class MailOutboxServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
         queue.Enqueued.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task EnqueueAsync_WhenTheTemplateLookupErrors_Returns500()
-    {
-        // Arrange
-        var templates = new Mock<IMailTemplateRepository>();
-        templates.Setup(r => r.GetByKeyAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<MailTemplate>.Error());
-
-        // Act
-        var result = await Build(templates: templates).EnqueueAsync("welcome", Recipient, Model(), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -275,37 +277,18 @@ public class MailOutboxServiceTests
     }
 
     [Fact]
-    public async Task EnqueueAsync_WhenTheRowCannotBeSaved_Returns500AndDoesNotSignal()
-    {
-        // Arrange - nothing durable exists, so a signal would point at nothing.
-        var outbox = new Mock<IMailOutboxRepository>();
-        outbox.Setup(r => r.AddAsync(It.IsAny<OutboxEmail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<OutboxEmail>.Error());
-        var queue = new RecordingQueue();
-
-        // Act
-        var result = await Build(outbox: outbox, queue: queue)
-            .EnqueueAsync("welcome", Recipient, Model(), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        queue.Enqueued.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task EnqueueAsync_WhenARecipientNameIsGiven_KeepsItOnTheRow()
     {
         // Arrange
         OutboxEmail? saved = null;
         var outbox = new Mock<IMailOutboxRepository>();
         outbox.Setup(r => r.AddAsync(It.IsAny<OutboxEmail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((OutboxEmail email, CancellationToken _) =>
+            .Callback((OutboxEmail email, CancellationToken _) =>
             {
                 email.Id = 42;
                 saved = email;
-                return RepositoryResult<OutboxEmail>.Success(email);
-            });
+            })
+            .Returns(Task.CompletedTask);
 
         // Act
         await Build(outbox: outbox).EnqueueAsync("welcome", Recipient, Model(), TestContext.Current.CancellationToken, toName: "Ralf Lindberg");

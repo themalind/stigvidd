@@ -85,11 +85,6 @@ test file. EF-generated migrations are exempt from all four style rules.
 - Domain folders use only the names in `Domains`.
 - No record or enum lives under `Core/Services/` or `Core/Repositories/`, except one nested `private`
   in its class; they go in `Models/`.
-- A repository extends `RepositoryBase`. The exceptions are listed in the test: `KeycloakAdminRepository`
-  (no database), `DomainEventRepository` (handles errors per claim), and those that leave unexpected errors
-  to the global exception handler, so far reviews, obstacles, hikes,
-  hike shares, submitted walks, events, friends, accounts, trails, areas, facilities, municipalities,
-  reports and the dashboard.
 - A class named `*Repository` lives in `Core/Repositories/<Domain>/`, a `*Service` in
   `Core/Services/<Domain>/`, a `*ResponseFactory` in `Core/Factories/<Domain>/`, and an
   `AbstractValidator<T>` in `Core/Validators/<Domain>/`.
@@ -123,17 +118,15 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
 - A controller action is thin: it validates, calls one service and maps the `Result`. Admin
   controllers live in `Controllers/Admin/` with `[Authorize(Policy = "AdminOnly")]`.
 - Services return `Result`, and repositories return `RepositoryResult`. Neither throws for an expected failure.
-- A repository method is `return QueryAsync(async context => { … }, ctoken);` from `RepositoryBase`. It
-  opens the context, turns an exception into `RepositoryResult.Error()` and logs it as
-  `<Repository>.<Method> failed.`, or at Debug when the caller hung up. Write your own `try` only to
-  give an exception a meaning of its own, such as a unique index that becomes `Conflict`.
-- Repositories move off `RepositoryBase` one domain at a time; `ReviewRepository` and `ReviewService` are the
-  model. Only expected outcomes are a `RepositoryResult`, a method with a single outcome returns its value, and
-  every other exception reaches `UseStigviddExceptionHandler`. A service catches only to undo its own work, such
-  as uploaded files, and rethrows. A background job catches its own errors, since that handler never sees them.
-  A caller that hangs up ends as a 499 with no error log. Commit with `CancellationToken.None` (or pass it to the
-  save, when that is the only write) if the service deletes files depending on whether the method threw, or a
-  cancelled commit can leave rows and files out of step.
+- A repository opens its own context (`await using var context = await _contextFactory.CreateDbContextAsync(ctoken);`)
+  and catches only what it can name, such as `UniqueViolation.Is(ex)`. Any other exception goes on to the global
+  exception handler, which logs it and answers 500 (a caller that hung up gets a 499 and no error log). `RepositoryResult` is for several expected outcomes
+  (found, NotFound, Conflict); a method with one outcome returns the value, or `Task`.
+- A service catches only to undo its own work (delete uploaded files), then `throw;`. What it does after a save,
+  or undoes when one throws, needs that save uncancellable: pass `CancellationToken.None`. The examples are
+  `ReviewRepository` and `ReviewService`.
+- The handler sees requests only. A background job catches and logs for itself, per item or step, so one
+  failure does not stop the rest; so does work that must not fail the request, such as a push.
 - A service finds the signed-in user with `ResolveUserIdAsync` (`Core/Services/Account/UserIdLookup.cs`)
   and passes its `Message` on. Never answer 404 for every failed lookup: a database error is a 500.
 - A request `DateTime` goes through `UtcDates.ToUtc`. Geometry is built only through `GeoPointFactory.FromLonLat`.

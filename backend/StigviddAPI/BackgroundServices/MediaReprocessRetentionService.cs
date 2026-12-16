@@ -56,10 +56,8 @@ public class MediaReprocessRetentionService : BackgroundService
             var cutoff = DateTime.UtcNow.AddDays(-_settledRetentionDays);
             var purged = await repository.PurgeSettledJobsBeforeAsync(cutoff, stoppingToken);
 
-            if (!purged.IsSuccess)
-                _logger.LogWarning("MediaReprocessRetentionService: Purging settled jobs failed. Retrying at the next interval.");
-            else if (purged.Value > 0)
-                _logger.LogInformation("MediaReprocessRetentionService: Deleted {count} settled batch reprocess job(s) past the retention period.", purged.Value);
+            if (purged > 0)
+                _logger.LogInformation("MediaReprocessRetentionService: Deleted {count} settled batch reprocess job(s) past the retention period.", purged);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

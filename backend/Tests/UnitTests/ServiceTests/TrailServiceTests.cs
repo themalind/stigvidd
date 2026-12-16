@@ -716,7 +716,7 @@ public class TrailServiceTests
                 It.IsAny<Expression<Func<Trail, TrailCardProjection>>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<string> ids, Expression<Func<Trail, TrailCardProjection>> _, CancellationToken _) =>
-                
+
                     ids.Select(id => new TrailCardProjection(id, id, 3M, 1, false, 0M, null)).ToList());
         var service = Build(repo);
         var ct = TestContext.Current.CancellationToken;

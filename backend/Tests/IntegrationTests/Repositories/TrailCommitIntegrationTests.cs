@@ -91,6 +91,17 @@ public class TrailCommitIntegrationTests : IClassFixture<StigViddWebApplicationF
     }
 
     [Fact]
+    public async Task AddImportSession_WhenTheCallerHangsUpAtTheSave_StillSaves()
+    {
+        var session = new TrailImportSession { Source = "boras-stad", FileName = "a.geojson", FileHash = "hash", StoredPath = "a.geojson", UploadedBy = "admin" };
+
+        await new TrailImportRepository(HangingUp(), NullLogger<TrailImportRepository>.Instance).AddSessionAsync(session, _caller.Token);
+
+        _caller.IsCancellationRequested.Should().BeTrue();
+        session.Id.Should().BePositive();
+    }
+
+    [Fact]
     public async Task ApplyDecision_WhenTheCallerHangsUpAtTheSave_StillHandsBackTheFiles()
     {
         // Arrange
