@@ -20,10 +20,7 @@ public class MunicipalityService : IMunicipalityService
 
     public async Task<Result<IReadOnlyCollection<MunicipalityResponse>>> GetAllAsync(CancellationToken ctoken)
     {
-        var result = await _municipalityRepository.GetAllAsync(ctoken);
-
-        if (!result.IsSuccess || result.Value is not { } municipalities)
-            return Result.Fail<IReadOnlyCollection<MunicipalityResponse>>(new Message(500, "Could not read the municipalities."));
+        var municipalities = await _municipalityRepository.GetAllAsync(ctoken);
 
         return Result.Ok<IReadOnlyCollection<MunicipalityResponse>>(municipalities.Select(_responseFactory.Create).ToList());
     }
@@ -35,11 +32,10 @@ public class MunicipalityService : IMunicipalityService
 
         var result = await _municipalityRepository.CreateAsync(municipality, ctoken);
 
-        if (result.Status == RepositoryResultStatus.Conflict)
+        if (!result.IsSuccess)
             return Result.Fail<MunicipalityResponse>(new Message(409, $"{name} already exists."));
 
-        if (!result.IsSuccess || result.Value is not { } created)
-            return Result.Fail<MunicipalityResponse>(new Message(500, "Could not add the municipality."));
+        var created = result.Value;
 
         return Result.Ok(_responseFactory.Create(created));
     }

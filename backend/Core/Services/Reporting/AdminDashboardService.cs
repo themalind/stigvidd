@@ -22,9 +22,6 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var counts = await _repository.GetCountsAsync(DateTime.UtcNow.AddDays(-RecentDays), ctoken);
 
-        if (!counts.IsSuccess)
-            return Result.Fail<AdminDashboardResponse>(new Message(500, "The dashboard counts could not be read."));
-
         var latest = await _repository.GetLatestReviewsAsync(
             LatestReviewCount,
             r => new AdminDashboardReviewResponse
@@ -41,16 +38,13 @@ public class AdminDashboardService : IAdminDashboardService
             },
             ctoken);
 
-        if (!latest.IsSuccess)
-            return Result.Fail<AdminDashboardResponse>(new Message(500, "The latest reviews could not be read."));
-
         return Result.Ok(new AdminDashboardResponse
         {
-            UserCount = counts.Value.UserCount,
-            NewUsersLast7Days = counts.Value.NewUsers,
-            ReviewCount = counts.Value.ReviewCount,
-            ReviewsLast7Days = counts.Value.NewReviews,
-            LatestReviews = latest.Value,
+            UserCount = counts.UserCount,
+            NewUsersLast7Days = counts.NewUsers,
+            ReviewCount = counts.ReviewCount,
+            ReviewsLast7Days = counts.NewReviews,
+            LatestReviews = latest,
         });
     }
 
@@ -58,15 +52,12 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var counts = await _repository.GetAttentionCountsAsync(ctoken);
 
-        if (!counts.IsSuccess)
-            return Result.Fail<AdminAttentionResponse>(new Message(500, "The work waiting for an admin could not be counted."));
-
         return Result.Ok(new AdminAttentionResponse
         {
-            PendingHikeSubmissions = counts.Value.PendingHikeSubmissions,
-            PendingReports = counts.Value.PendingReports,
-            FailedMails = counts.Value.FailedMails,
-            ImportsAwaitingReview = counts.Value.ImportsAwaitingReview,
+            PendingHikeSubmissions = counts.PendingHikeSubmissions,
+            PendingReports = counts.PendingReports,
+            FailedMails = counts.FailedMails,
+            ImportsAwaitingReview = counts.ImportsAwaitingReview,
         });
     }
 }

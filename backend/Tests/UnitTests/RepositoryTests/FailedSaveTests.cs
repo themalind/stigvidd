@@ -30,15 +30,22 @@ public class FailedSaveTests : TestBase
             new FailingSave(new DbUpdateException("save failed", new FakeDbException(sqlState))));
     }
 
-    [Theory]
-    [InlineData(UniqueViolationState, RepositoryResultStatus.Success)]
-    [InlineData(ForeignKeyViolationState, RepositoryResultStatus.Error)]
-    public async Task SetTrailLike(string sqlState, RepositoryResultStatus expected)
+    [Fact]
+    public async Task SetTrailLike_WhenAnotherRequestWonTheRace_Succeeds()
     {
-        var result = await new TrailRepository(Failing(sqlState), new RecordingLogger<TrailRepository>())
+        var result = await new TrailRepository(Failing(UniqueViolationState))
             .SetTrailLikeAsync(ContributedTrail, Utilities.Identifiers.User, true, TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(expected);
+        result.Status.Should().Be(RepositoryResultStatus.Success);
+    }
+
+    [Fact]
+    public async Task SetTrailLike_PassesAnyOtherErrorOn()
+    {
+        var like = () => new TrailRepository(Failing(ForeignKeyViolationState))
+            .SetTrailLikeAsync(ContributedTrail, Utilities.Identifiers.User, true, TestContext.Current.CancellationToken);
+
+        await like.Should().ThrowAsync<DbUpdateException>();
     }
 
     [Fact]

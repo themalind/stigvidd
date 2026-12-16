@@ -166,23 +166,6 @@ public class TrailServiceTests
     }
 
     [Fact]
-    public async Task GetTrailByIdentifier_WhenExceptionThrown_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetTrailByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<Trail, TrailWithContributionProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailWithContributionProjection>.Error());
-
-        // Act
-        var result = await Build(repo).GetTrailByIdentifierWithoutCoordinatesAsync(Utilities.Identifiers.Trail4, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task GetCoordinates_WhenFound_ReturnsCoordinates()
     {
         // Arrange
@@ -222,7 +205,7 @@ public class TrailServiceTests
         // Arrange
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Trail t, CancellationToken _) => RepositoryResult<Trail>.Success(t));
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
@@ -239,11 +222,8 @@ public class TrailServiceTests
         // Arrange
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Trail t, CancellationToken _) =>
-            {
-                t.Id = 42;
-                return RepositoryResult<Trail>.Success(t);
-            });
+            .Callback<Trail, CancellationToken>((t, _) => t.Id = 42)
+            .Returns(Task.CompletedTask);
         var cityAreas = new Mock<ICityAreaMembershipService>();
 
         // Act
@@ -251,7 +231,7 @@ public class TrailServiceTests
 
         // Assert
         cityAreas.Verify(c => c.TrailsMovedAsync(
-            It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 42 })), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 42 }))), Times.Once);
     }
 
     [Fact]
@@ -262,7 +242,7 @@ public class TrailServiceTests
         Trail? saved = null;
         repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
             .Callback((Trail t, CancellationToken _) => saved = t)
-            .ReturnsAsync((Trail t, CancellationToken _) => RepositoryResult<Trail>.Success(t));
+            .Returns(Task.CompletedTask);
 
         // Act
         await Build(repo).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
@@ -283,7 +263,7 @@ public class TrailServiceTests
         // Arrange
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Trail t, CancellationToken _) => RepositoryResult<Trail>.Success(t));
+            .Returns(Task.CompletedTask);
 
         var webDav = Utilities.MockFactory.WebDavService();
         var mediaUpload = Utilities.MockFactory.MediaUploadService();
@@ -337,7 +317,7 @@ public class TrailServiceTests
     }
 
     [Fact]
-    public async Task AddTrail_WhenUploadThrowsException_ReturnsInternalServerError()
+    public async Task AddTrail_WhenUploadThrowsException_PassesItOn()
     {
         // Arrange — throw on the very first upload, so uploadedUrls is empty and no cleanup is expected
         var webDav = Utilities.MockFactory.WebDavService();
@@ -346,12 +326,10 @@ public class TrailServiceTests
             .ThrowsAsync(new Exception("network error"));
 
         // Act
-        var result = await Build(webDav: webDav, mediaUpload: mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
+        var add = () => Build(webDav: webDav, mediaUpload: mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        await add.Should().ThrowAsync<Exception>();
         webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
@@ -367,12 +345,10 @@ public class TrailServiceTests
             .ThrowsAsync(new Exception("disk full"));
 
         // Act
-        var result = await Build(repo, webDav, mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
+        var add = () => Build(repo, webDav, mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        await add.Should().ThrowAsync<Exception>();
         webDav.Verify(w => w.DeleteFileAsync("symbols/symbol.jpg"), Times.Once);
     }
 
@@ -398,30 +374,12 @@ public class TrailServiceTests
     }
 
     [Fact]
-    public async Task AddTrail_WhenRepositoryFails_ReturnsInternalServerError()
+    public async Task AddTrail_WhenTheSaveThrows_DeletesTheUploadedFilesAndPassesItOn()
     {
         // Arrange
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Trail>.Error());
-
-        // Act
-        var result = await Build(repo).AddTrailAsync(ValidRequest(), null, null, "user-id", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task AddTrail_WhenRepositoryFails_CleansUpUploadedImages()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Trail>.Error());
-
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
         var webDav = Utilities.MockFactory.WebDavService();
         var mediaUpload = new Mock<IMediaUploadService>();
         mediaUpload.SetupSequence(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
@@ -430,11 +388,10 @@ public class TrailServiceTests
             .ReturnsAsync(Result.Ok(new UploadedMedia("trails/img2.jpg", 800, 600, 3456)));
 
         // Act
-        var result = await Build(repo, webDav, mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
+        var add = () => Build(repo, webDav, mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        await add.Should().ThrowAsync<InvalidOperationException>();
         webDav.Verify(w => w.DeleteFileAsync("symbols/symbol.jpg"), Times.Once);
         webDav.Verify(w => w.DeleteFileAsync("trails/img1.jpg"), Times.Once);
         webDav.Verify(w => w.DeleteFileAsync("trails/img2.jpg"), Times.Once);
@@ -448,7 +405,7 @@ public class TrailServiceTests
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
             .Callback<Trail, CancellationToken>((t, _) => capturedTrail = t)
-            .ReturnsAsync((Trail t, CancellationToken _) => RepositoryResult<Trail>.Success(t));
+            .Returns(Task.CompletedTask);
 
         var mediaUpload = new Mock<IMediaUploadService>();
         mediaUpload.SetupSequence(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
@@ -477,7 +434,7 @@ public class TrailServiceTests
         // Arrange
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.AddTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Trail t, CancellationToken _) => RepositoryResult<Trail>.Success(t));
+            .Returns(Task.CompletedTask);
 
         var mediaUpload = new Mock<IMediaUploadService>();
         mediaUpload.Setup(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
@@ -505,7 +462,7 @@ public class TrailServiceTests
         ];
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.GetPopularTrailOverviewsAsync(It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Expression<Func<Trail, TrailOverviewProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailOverviewProjection>>.Success(overviews));
+            .ReturnsAsync(overviews);
 
         // Act
         var result = await Build(repo).GetPopularTrailOverviewsAsync(null, null, TestContext.Current.CancellationToken);
@@ -513,23 +470,6 @@ public class TrailServiceTests
         // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().HaveCount(1);
-    }
-
-    [Fact]
-    public async Task GetPopularTrailOverviews_WhenExceptionThrown_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetPopularTrailOverviewsAsync(It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Expression<Func<Trail, TrailOverviewProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailOverviewProjection>>.Error());
-
-        // Act
-        var result = await Build(repo).GetPopularTrailOverviewsAsync(57.0, 12.0, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -542,7 +482,7 @@ public class TrailServiceTests
         ];
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.GetAllTrailsWithBasicInfoAsync(It.IsAny<Expression<Func<Trail, TrailShortInfoProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailShortInfoProjection>>.Success(trails));
+            .ReturnsAsync(trails);
 
         // Act
         var result = await Build(repo).GetAllTrailsWithBasicInfoAsync(TestContext.Current.CancellationToken);
@@ -552,23 +492,6 @@ public class TrailServiceTests
         result.Value.Should().HaveCount(1);
         result.Value.First().AverageRating.Should().Be(4.5M);
         result.Value.First().IsContribution.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task GetAllTrailsWithBasicInfo_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetAllTrailsWithBasicInfoAsync(It.IsAny<Expression<Func<Trail, TrailShortInfoProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailShortInfoProjection>>.Error());
-
-        // Act
-        var result = await Build(repo).GetAllTrailsWithBasicInfoAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -583,23 +506,6 @@ public class TrailServiceTests
         await Build(repo)
             .Invoking(s => s.GetAllTrailsWithBasicInfoAsync(TestContext.Current.CancellationToken))
             .Should().ThrowAsync<InvalidOperationException>();
-    }
-
-    [Fact]
-    public async Task GetAllTrailsForAdmin_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetAllTrailsForAdminAsync(It.IsAny<Expression<Func<AdminTrailSource, AdminTrailListItemResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<AdminTrailListItemResponse>>.Error());
-
-        // Act
-        var result = await Build(repo).GetAllTrailsForAdminAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -671,23 +577,6 @@ public class TrailServiceTests
     }
 
     [Fact]
-    public async Task SetTrailVerified_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.SetTrailVerifiedAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(repo).SetTrailVerifiedAsync("any", true, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task GetAllTrailMarkers_WhenSuccess_ReturnsMarkers()
     {
         // Arrange
@@ -697,7 +586,7 @@ public class TrailServiceTests
         ];
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.GetAllTrailMarkersAsync(It.IsAny<Expression<Func<Trail, TrailMarkerProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailMarkerProjection>>.Success(markers));
+            .ReturnsAsync(markers);
 
         // Act
         var result = await Build(repo).GetAllTrailMarkersAsync(TestContext.Current.CancellationToken);
@@ -705,23 +594,6 @@ public class TrailServiceTests
         // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().HaveCount(1);
-    }
-
-    [Fact]
-    public async Task GetAllTrailMarkers_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetAllTrailMarkersAsync(It.IsAny<Expression<Func<Trail, TrailMarkerProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailMarkerProjection>>.Error());
-
-        // Act
-        var result = await Build(repo).GetAllTrailMarkersAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -756,26 +628,6 @@ public class TrailServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
-    public async Task GetTrailCard_WhenRepositoryErrors_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetTrailByIdentifierAsync(
-                It.IsAny<string>(),
-                It.IsAny<Expression<Func<Trail, TrailCardProjection>>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailCardProjection>.Error());
-
-        // Act
-        var result = await Build(repo).GetTrailCardByIdentifierAsync("any-trail", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -855,18 +707,17 @@ public class TrailServiceTests
         // Arrange
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.GetContributionRankingInputsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<ContributionRankingInput>>.Success(
-            [
+            .ReturnsAsync([
                 new ContributionRankingInput("kiruna", [new RankedReview(5m, DateTime.UtcNow)], [], 67.8558, 20.2253),
                 new ContributionRankingInput("gothenburg", [], [], 57.7089, 11.9746),
-            ]));
+            ]);
         repo.Setup(r => r.GetTrailsByIdentifiersAsync(
                 It.IsAny<IReadOnlyCollection<string>>(),
                 It.IsAny<Expression<Func<Trail, TrailCardProjection>>>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<string> ids, Expression<Func<Trail, TrailCardProjection>> _, CancellationToken _) =>
-                RepositoryResult<IReadOnlyCollection<TrailCardProjection>>.Success(
-                    ids.Select(id => new TrailCardProjection(id, id, 3M, 1, false, 0M, null)).ToList()));
+                
+                    ids.Select(id => new TrailCardProjection(id, id, 3M, 1, false, 0M, null)).ToList());
         var service = Build(repo);
         var ct = TestContext.Current.CancellationToken;
 
@@ -898,7 +749,7 @@ public class TrailServiceTests
                 It.IsAny<IReadOnlyCollection<string>>(),
                 It.IsAny<Expression<Func<Trail, TrailCardProjection>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailCardProjection>>.Success(projections));
+            .ReturnsAsync(projections);
 
         // Act
         var result = await Build(repo).GetTrailCardsByIdentifiersAsync(
@@ -911,26 +762,6 @@ public class TrailServiceTests
     }
 
     [Fact]
-    public async Task GetTrailCards_WhenRepositoryErrors_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetTrailsByIdentifiersAsync(
-                It.IsAny<IReadOnlyCollection<string>>(),
-                It.IsAny<Expression<Func<Trail, TrailCardProjection>>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailCardProjection>>.Error());
-
-        // Act
-        var result = await Build(repo).GetTrailCardsByIdentifiersAsync(["any-trail"], TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task GetTrailCards_WhenNoneFound_ReturnsEmptyCollection()
     {
         // Arrange
@@ -939,7 +770,7 @@ public class TrailServiceTests
                 It.IsAny<IReadOnlyCollection<string>>(),
                 It.IsAny<Expression<Func<Trail, TrailCardProjection>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailCardProjection>>.Success([]));
+            .ReturnsAsync([]);
 
         // Act
         var result = await Build(repo).GetTrailCardsByIdentifiersAsync(["no-trail"], TestContext.Current.CancellationToken);
@@ -964,7 +795,7 @@ public class TrailServiceTests
                 It.IsAny<IReadOnlyCollection<string>>(),
                 It.IsAny<Expression<Func<Trail, TrailCardProjection>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailCardProjection>>.Success(projections));
+            .ReturnsAsync(projections);
 
         // Act
         var result = await Build(repo).GetTrailCardsByIdentifiersAsync(
@@ -976,23 +807,6 @@ public class TrailServiceTests
         var image = result.Value.First().Image;
         image.Should().NotBeNull();
         image.ImageUrl.Should().Be("http://stigvidd.se/testing/trails/img.jpg");
-    }
-
-    [Fact]
-    public async Task GetCoordinates_WhenError_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetCoordinatesByTrailIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<string>.Error());
-
-        // Act
-        var result = await Build(repo).GetCoordinatesByTrailIdentifierAsync(Utilities.Identifiers.Trail4, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -1033,23 +847,6 @@ public class TrailServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
-    public async Task UpdateTrail_WhenError_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.UpdateTrailAsync(It.IsAny<Trail>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Trail>.Error());
-
-        // Act
-        var result = await Build(repo).UpdateTrailAsync(ValidUpdateRequest(), Utilities.Identifiers.Trail4, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -1114,23 +911,83 @@ public class TrailServiceTests
         result.Message.StatusCode.Should().Be(500);
     }
 
-    [Fact]
-    public async Task AddTrailImages_WhenRepositoryFails_ReturnsInternalServerError()
+    private static Mock<ITrailRepository> TrailFound()
     {
-        // Arrange
         var repo = new Mock<ITrailRepository>();
         repo.Setup(r => r.GetTrailIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.Success(4));
-        repo.Setup(r => r.AddTrailImagesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImage>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailImage>>.Error());
+
+        return repo;
+    }
+
+    [Fact]
+    public async Task AddTrailImages_WhenTheSecondUploadFails_DeletesTheFirst()
+    {
+        // Arrange
+        var webDav = Utilities.MockFactory.WebDavService();
+        var mediaUpload = new Mock<IMediaUploadService>();
+        mediaUpload.SetupSequence(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
+            .ReturnsAsync(Result.Ok(new UploadedMedia("trails/img1.jpg", 800, 600, 2345)))
+            .ReturnsAsync(Result.Fail<UploadedMedia>(new Message(500, "Upload failed")));
 
         // Act
-        var result = await Build(repo).AddTrailImagesAsync(Utilities.Identifiers.Trail4, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
+        var result = await Build(TrailFound(), webDav, mediaUpload).AddTrailImagesAsync(Utilities.Identifiers.Trail4, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
+        webDav.Verify(w => w.DeleteFileAsync("trails/img1.jpg"), Times.Once);
+    }
+
+    [Fact]
+    public async Task AddTrailImages_WhenTheSaveThrows_DeletesTheUploadedFilesAndPassesItOn()
+    {
+        // Arrange
+        var repo = TrailFound();
+        repo.Setup(r => r.AddTrailImagesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImage>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+        var webDav = Utilities.MockFactory.WebDavService();
+
+        // Act
+        var add = () => Build(repo, webDav).AddTrailImagesAsync(Utilities.Identifiers.Trail4, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await add.Should().ThrowAsync<InvalidOperationException>();
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task SetTrailSymbol_WhenTheTrailIsGone_DeletesTheUploadedFile()
+    {
+        // Arrange
+        var repo = new Mock<ITrailRepository>();
+        repo.Setup(r => r.UpdateTrailSymbolAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult.NotFound());
+        var webDav = Utilities.MockFactory.WebDavService();
+
+        // Act
+        var result = await Build(repo, webDav).SetTrailSymbolAsync("no-trail", Utilities.Stubs.FakeFile(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
+
+        // Assert
         result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        result.Message.StatusCode.Should().Be(404);
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SetTrailSymbol_WhenTheSaveThrows_DeletesTheUploadedFileAndPassesItOn()
+    {
+        // Arrange
+        var repo = new Mock<ITrailRepository>();
+        repo.Setup(r => r.UpdateTrailSymbolAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+        var webDav = Utilities.MockFactory.WebDavService();
+
+        // Act
+        var set = () => Build(repo, webDav).SetTrailSymbolAsync("trail", Utilities.Stubs.FakeFile(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await set.Should().ThrowAsync<InvalidOperationException>();
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Once);
     }
 
     [Fact]
@@ -1163,22 +1020,5 @@ public class TrailServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
-    public async Task DeleteTrailImage_WhenError_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.DeleteTrailImageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(repo).DeleteTrailImageAsync("img-aras-1", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

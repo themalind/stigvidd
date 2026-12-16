@@ -6,7 +6,6 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using NetTopologySuite.Geometries;
 
 namespace UnitTests.RepositoryTests;
@@ -90,7 +89,7 @@ public class CityAreaBoundaryRepositoryTests : TestBase
     {
         var factory = CreateSeededFactory(Seed);
 
-        return (new CityAreaRepository(factory, NullLogger<CityAreaRepository>.Instance), factory);
+        return (new CityAreaRepository(factory), factory);
     }
 
     private static async Task<HashSet<int>> LinkedAsync(IDbContextFactory<StigViddDbContext> factory, string table, string key)
@@ -152,7 +151,7 @@ public class CityAreaBoundaryRepositoryTests : TestBase
             AddLink(db, "CityAreaTrail", "TrailId", ContributionTrail, manual: false);
             AddLink(db, "CityAreaFacility", "FacilityId", InsideFacility, manual: true);
         });
-        var repo = new CityAreaRepository(factory, NullLogger<CityAreaRepository>.Instance);
+        var repo = new CityAreaRepository(factory);
 
         // Act
         var result = await repo.GetBoundarySuggestionSourcesAsync(AreaIdentifier, TestContext.Current.CancellationToken);
@@ -198,7 +197,7 @@ public class CityAreaBoundaryRepositoryTests : TestBase
             Seed(db);
             db.CityAreaTrailExclusions.Add(new CityAreaTrailExclusion { CityAreaId = AreaId, TrailId = InsideTrail });
         });
-        var repo = new CityAreaRepository(factory, NullLogger<CityAreaRepository>.Instance);
+        var repo = new CityAreaRepository(factory);
 
         // Act
         var result = await repo.PreviewBoundaryAsync(AreaIdentifier, Square(), TestContext.Current.CancellationToken);
@@ -250,7 +249,7 @@ public class CityAreaBoundaryRepositoryTests : TestBase
             Seed(db);
             AddLink(db, "CityAreaTrail", "TrailId", ContributionTrail, manual: false);
         });
-        var repo = new CityAreaRepository(factory, NullLogger<CityAreaRepository>.Instance);
+        var repo = new CityAreaRepository(factory);
         var ct = TestContext.Current.CancellationToken;
 
         // Act
@@ -381,10 +380,9 @@ public class CityAreaBoundaryRepositoryTests : TestBase
         }
 
         // Act
-        var result = await repo.RecalculateFacilitiesAsync([OutsideFacility], ct);
+        await repo.RecalculateFacilitiesAsync([OutsideFacility], ct);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         (await LinkedFacilitiesAsync(factory)).Should().Contain(OutsideFacility);
     }
 
@@ -414,8 +412,7 @@ public class CityAreaBoundaryRepositoryTests : TestBase
         var result = await repo.GetAllForAdminAsync(ct);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        var area = result.Value.Should().ContainSingle(a => a.Identifier == AreaIdentifier).Subject;
+        var area = result.Should().ContainSingle(a => a.Identifier == AreaIdentifier).Subject;
         (area.Boundary is not null).Should().BeTrue();
         area.Trails.Should().Contain(t => t.Identifier == $"trail-{ManualFarTrail}" && t.IsManual);
         area.Trails.Should().Contain(t => t.Identifier == $"trail-{InsideTrail}" && !t.IsManual);

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using System.Runtime.CompilerServices;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.AspNetCore.Http;
@@ -45,48 +46,33 @@ public class FacilityService : IFacilityService
         var facility = new Facility { Name = string.Empty };
         Apply(facility, request);
 
-        var result = await _facilityRepository.CreateFacilityAsync(facility, ctoken);
+        await _facilityRepository.CreateFacilityAsync(facility, ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<AdminFacilityResponse>(new Message(500, "Failed to create the facility."));
+        await _cityAreaMembership.FacilitiesMovedAsync([facility.Id]);
 
-        await _cityAreaMembership.FacilitiesMovedAsync([result.Value.Id], ctoken);
-
-        return Result.Ok(await AdminResponseAsync(result.Value, ctoken));
+        return Result.Ok(await AdminResponseAsync(facility, ctoken));
     }
 
     public async Task<Result<IReadOnlyCollection<FacilityResponse>>> GetAllAsync(CancellationToken ctoken)
     {
         var result = await _facilityRepository.GetAllAsync(ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<FacilityResponse>>(new Message(500, "An error occurred while retrieving facilities."));
-
-        return Result.Ok(_facilityResponseFactory.Create(result.Value));
+        return Result.Ok(_facilityResponseFactory.Create(result));
     }
 
     public async Task<Result<IReadOnlyCollection<AdminFacilityResponse>>> GetAllIncludingUnmappedAsync(CancellationToken ctoken)
     {
         var result = await _facilityRepository.GetAllIncludingUnmappedAsync(ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<AdminFacilityResponse>>(new Message(500, "An error occurred while retrieving facilities."));
-
         var areaNames = await _facilityRepository.GetAllAreaNamesAsync(ctoken);
 
-        if (!areaNames.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<AdminFacilityResponse>>(new Message(500, "An error occurred while retrieving facilities."));
-
         return Result.Ok<IReadOnlyCollection<AdminFacilityResponse>>(
-            [.. result.Value.Select(f => _facilityResponseFactory.CreateAdmin(f, areaNames.Value.GetValueOrDefault(f.Id, [])))]);
+            [.. result.Select(f => _facilityResponseFactory.CreateAdmin(f, areaNames.GetValueOrDefault(f.Id, [])))]);
     }
 
     public async Task<Result<FacilityResponse>> GetByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
         var result = await _facilityRepository.GetByIdentifierAsync(identifier, ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<FacilityResponse>(new Message(500, "An error occurred while retrieving the facility."));
 
         if (!result.IsSuccess)
             return Result.Fail<FacilityResponse>(new Message(404, $"No facility found with identifier: {identifier}"));
@@ -98,31 +84,34 @@ public class FacilityService : IFacilityService
     {
         var facility = await _facilityRepository.GetByIdentifierAsync(facilityIdentifier, ctoken);
 
-        if (facility.Status == RepositoryResultStatus.Error)
-            return Result.Fail<AdminFacilityResponse>(new Message(500, "An error occurred while retrieving the facility."));
-
         if (!facility.IsSuccess)
             return Result.Fail<AdminFacilityResponse>(new Message(404, $"No facility found with identifier: {facilityIdentifier}"));
 
         var existingFacility = facility.Value;
         Apply(existingFacility, request);
 
-        var updateResult = await _facilityRepository.UpdateAsync(existingFacility, ctoken);
+        await _facilityRepository.UpdateAsync(existingFacility, ctoken);
 
-        if (!updateResult.IsSuccess)
-            return Result.Fail<AdminFacilityResponse>(new Message(500, "Failed to update the facility."));
+        await _cityAreaMembership.FacilitiesMovedAsync([existingFacility.Id]);
 
-        await _cityAreaMembership.FacilitiesMovedAsync([updateResult.Value.Id], ctoken);
-
-        return Result.Ok(await AdminResponseAsync(updateResult.Value, ctoken));
+        return Result.Ok(await AdminResponseAsync(existingFacility, ctoken));
     }
 
     // keep-comment: read after FacilitiesMovedAsync, which puts a saved facility in its areas; the save already
-    // keep-comment: succeeded, so a failed read (logged by the repository) shows no areas instead of failing it
+    // keep-comment: succeeded, so a failed read shows no areas instead of failing it
     private async Task<AdminFacilityResponse> AdminResponseAsync(Facility facility, CancellationToken ctoken)
     {
-        var areaNames = await _facilityRepository.GetAreaNamesAsync([facility.Id], ctoken);
-        var names = areaNames.IsSuccess ? areaNames.Value.GetValueOrDefault(facility.Id, []) : [];
+        IReadOnlyCollection<string> names = [];
+
+        try
+        {
+            var areaNames = await _facilityRepository.GetAreaNamesAsync([facility.Id], ctoken);
+            names = areaNames.GetValueOrDefault(facility.Id, []);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "FacilityService: Could not read the areas of facility {FacilityIdentifier}.", facility.Identifier);
+        }
 
         return _facilityResponseFactory.CreateAdmin(facility, names);
     }
@@ -148,16 +137,10 @@ public class FacilityService : IFacilityService
     {
         var facilityResult = await _facilityRepository.GetByIdentifierAsync(facilityIdentifier, ctoken);
 
-        if (facilityResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while retrieving the facility."));
-
         if (!facilityResult.IsSuccess)
             return Result.Fail(new Message(404, $"No facility found with identifier: {facilityIdentifier}"));
 
-        var deleteResult = await _facilityRepository.DeleteAsync(facilityResult.Value, ctoken);
-
-        if (!deleteResult.IsSuccess)
-            return Result.Fail(new Message(500, "Failed to delete the facility."));
+        await _facilityRepository.DeleteAsync(facilityResult.Value, ctoken);
 
         return Result.Ok();
     }
@@ -168,70 +151,58 @@ public class FacilityService : IFacilityService
         ImageProcessingOptions options,
         CancellationToken ctoken)
     {
-        var uploadedUrls = new List<string>();
+        var facilityResult = await _facilityRepository.GetByIdentifierAsync(facilityIdentifier, ctoken);
+
+        if (!facilityResult.IsSuccess)
+            return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(404, $"No facility found with identifier: {facilityIdentifier}"));
+
+        var facilityImages = new List<FacilityImage>();
+        RepositoryResult<IReadOnlyCollection<FacilityImage>> addResult;
 
         try
         {
-            var facilityResult = await _facilityRepository.GetByIdentifierAsync(facilityIdentifier, ctoken);
-
-            if (facilityResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(500, "An error occurred while fetching the facility."));
-
-            if (!facilityResult.IsSuccess)
-                return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(404, $"No facility found with identifier: {facilityIdentifier}"));
-
-            var facilityImages = new List<FacilityImage>();
-
-            foreach (var image in images)
+            var uploaded = await MediaFiles.UploadAsync(_mediaUploadService, images, "facilities", options, media => facilityImages.Add(new FacilityImage
             {
-                var uploadResult = await _mediaUploadService.ProcessAndUploadAsync(image.OpenReadStream(), "facilities", options);
+                ImageUrl = media.Path,
+                Width = media.Width,
+                Height = media.Height,
+                SizeBytes = media.SizeBytes,
+            }));
 
-                if (uploadResult.IsFailure || uploadResult.Value == null)
-                    return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(500, "Something went wrong uploading images. Try again later."));
-
-                uploadedUrls.Add(uploadResult.Value.Path);
-                facilityImages.Add(new FacilityImage
-                {
-                    ImageUrl = uploadResult.Value.Path,
-                    Width = uploadResult.Value.Width,
-                    Height = uploadResult.Value.Height,
-                    SizeBytes = uploadResult.Value.SizeBytes
-                });
+            if (!uploaded)
+            {
+                await DeleteFilesAsync(facilityImages.Select(i => i.ImageUrl), $"Rollback of images for facility {facilityIdentifier}");
+                return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(500, "Something went wrong uploading images. Try again later."));
             }
 
-            var addResult = await _facilityRepository.AddFacilityImagesAsync(facilityResult.Value.Id, facilityImages, ctoken);
-
-            if (!addResult.IsSuccess)
-                return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(500, "An error occurred while saving images."));
-
-            IReadOnlyCollection<FacilityImageResponse> response = addResult.Value
-                .Select(img => FacilityImageResponse.Create(
-                    _presentableBaseUrl, img.Identifier, img.ImageUrl,
-                    img.AltText, img.Caption, img.Width, img.Height, img.SizeBytes))
-                .ToList();
-
-            return Result.Ok(response);
+            addResult = await _facilityRepository.AddFacilityImagesAsync(facilityResult.Value.Id, facilityImages, ctoken);
         }
-        catch (Exception ex)
+        catch
         {
-            _logger.LogError(ex, "FacilityService: AddFacilityImagesAsync -> Error adding images to facility {FacilityIdentifier}", facilityIdentifier);
-
-            foreach (var url in uploadedUrls)
-            {
-                try { await _webDavService.DeleteFileAsync(url); }
-                catch (Exception cleanupEx) { _logger.LogWarning(cleanupEx, "Failed to cleanup uploaded image: {Url}", url); }
-            }
-
-            return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(500, "An error occurred while adding images."));
+            await DeleteFilesAsync(facilityImages.Select(i => i.ImageUrl), $"Rollback of images for facility {facilityIdentifier}");
+            throw;
         }
+
+        if (!addResult.IsSuccess)
+        {
+            await DeleteFilesAsync(facilityImages.Select(i => i.ImageUrl), $"Rollback of images for facility {facilityIdentifier}");
+            return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(404, $"No facility found with identifier: {facilityIdentifier}"));
+        }
+
+        return Result.Ok<IReadOnlyCollection<FacilityImageResponse>>(
+            [.. addResult.Value.Select(img => FacilityImageResponse.Create(
+                _presentableBaseUrl, img.Identifier, img.ImageUrl,
+                img.AltText, img.Caption, img.Width, img.Height, img.SizeBytes))]);
+    }
+
+    private Task DeleteFilesAsync(IEnumerable<string> urls, string context, [CallerMemberName] string operation = "")
+    {
+        return MediaFiles.DeleteAsync(_webDavService, _logger, urls, context, operation);
     }
 
     public async Task<Result> DeleteFacilityImageAsync(string imageIdentifier, CancellationToken ctoken)
     {
         var result = await _facilityRepository.DeleteFacilityImageAsync(imageIdentifier, ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting the image."));
 
         if (!result.IsSuccess)
             return Result.Fail(new Message(404, $"Image with identifier {imageIdentifier} not found."));

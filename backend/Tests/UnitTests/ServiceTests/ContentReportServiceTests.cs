@@ -55,11 +55,11 @@ public class ContentReportServiceTests
         repo.Setup(r => r.GetReportableContentAsync(It.IsAny<ReportedContentType>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<ReportableContent>.Success(content ?? VisibleReview()));
         repo.Setup(r => r.CountReportsByReporterSinceAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(0));
+            .ReturnsAsync(0);
         repo.Setup(r => r.CountDismissedReportsByReporterAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(0));
+            .ReturnsAsync(0);
         repo.Setup(r => r.HasReporterAlreadyReportedAsync(It.IsAny<int>(), It.IsAny<ReportedContentType>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
+            .ReturnsAsync(false);
         repo.Setup(r => r.AddReportAsync(It.IsAny<ContentReport>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ContentReport report, bool _, CancellationToken _) => RepositoryResult<ContentReport>.Success(report));
 
@@ -111,6 +111,24 @@ public class ContentReportServiceTests
     }
 
     [Fact]
+    public async Task Create_WhenTheRepositoryThrows_RecordsOneErrorAndPassesItOn()
+    {
+        // Arrange
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        var repo = HappyRepository();
+        repo.Setup(r => r.AddReportAsync(It.IsAny<ContentReport>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        // Act
+        var create = () => Build(repo, metrics: metrics).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await create.Should().ThrowAsync<InvalidOperationException>();
+        recorded.For(MetricNames.ContentReportCreated).Should().ContainSingle().Which.Tags.Should().Contain("outcome", "error");
+    }
+
+    [Fact]
     public async Task Create_WithAnUnknownContentType_RecordsItAsUnknownAndRejected()
     {
         // Arrange
@@ -134,7 +152,7 @@ public class ContentReportServiceTests
         // Arrange
         var repo = HappyRepository();
         repo.Setup(r => r.HasReporterAlreadyReportedAsync(It.IsAny<int>(), It.IsAny<ReportedContentType>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(true));
+            .ReturnsAsync(true);
 
         // Act
         var result = await Build(repo).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
@@ -171,7 +189,7 @@ public class ContentReportServiceTests
         // Arrange
         var repo = HappyRepository();
         repo.Setup(r => r.CountReportsByReporterSinceAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(5));
+            .ReturnsAsync(5);
 
         // Act
         var result = await Build(repo, Config(cap: 5)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
@@ -189,7 +207,7 @@ public class ContentReportServiceTests
         // Arrange
         var repo = HappyRepository();
         repo.Setup(r => r.CountReportsByReporterSinceAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(4));
+            .ReturnsAsync(4);
 
         // Act
         var result = await Build(repo, Config(cap: 5)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
@@ -228,7 +246,7 @@ public class ContentReportServiceTests
         DateTime? asked = null;
         repo.Setup(r => r.CountReportsByReporterSinceAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .Callback((int _, DateTime since, CancellationToken _) => asked = since)
-            .ReturnsAsync(RepositoryResult<int>.Success(0));
+            .ReturnsAsync(0);
 
         // Act
         await Build(repo).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
@@ -244,7 +262,7 @@ public class ContentReportServiceTests
         // Arrange
         var repo = HappyRepository();
         repo.Setup(r => r.CountDismissedReportsByReporterAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(3));
+            .ReturnsAsync(3);
 
         // Act
         var result = await Build(repo, Config(dismissedThreshold: 3)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
@@ -262,7 +280,7 @@ public class ContentReportServiceTests
         // Arrange
         var repo = HappyRepository();
         repo.Setup(r => r.CountDismissedReportsByReporterAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(2));
+            .ReturnsAsync(2);
 
         // Act
         var result = await Build(repo, Config(dismissedThreshold: 3)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
@@ -280,7 +298,7 @@ public class ContentReportServiceTests
         // Arrange
         var repo = HappyRepository();
         repo.Setup(r => r.CountDismissedReportsByReporterAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(10));
+            .ReturnsAsync(10);
 
         // Act
         var result = await Build(repo, Config(dismissedThreshold: 0)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
@@ -440,15 +458,15 @@ public class ContentReportServiceTests
         repo.Setup(r => r.GetSummaryByIdentifierAsync(ReportIdentifier, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<ContentReportSummary>.Success(StoredSummary(current)));
         repo.Setup(r => r.CountUpheldContentByAuthorAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+            .ReturnsAsync(1);
         repo.Setup(r => r.GetReporterRecordAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ReporterRecord>.Success(new ReporterRecord(4, 1, 2, 1)));
+            .ReturnsAsync(new ReporterRecord(4, 1, 2, 1));
         repo.Setup(r => r.ApplyDecisionAsync(
                 It.IsAny<ReportedContentType>(), It.IsAny<int>(), It.IsAny<ReportStatus>(),
                 It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ReportedContentType _, int _, ReportStatus decision, string _, string? _, CancellationToken _) =>
-                RepositoryResult<DecisionOutcome>.Success(
-                    new DecisionOutcome(decision, deletedImageUrls ?? [], reportsSettled, pushes ?? [])));
+                
+                    new DecisionOutcome(decision, deletedImageUrls ?? [], reportsSettled, pushes ?? []));
 
         return repo;
     }
@@ -673,8 +691,8 @@ public class ContentReportServiceTests
         repo.Setup(r => r.GetPagedAsync(
                 It.IsAny<ReportStatus?>(), It.IsAny<ReportedContentType?>(), It.IsAny<ReportHideOutcome?>(),
                 It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<ContentReportSummary>>.Success(
-                new PagedResult<ContentReportSummary>([], 1, false, 0)));
+            .ReturnsAsync(
+                new PagedResult<ContentReportSummary>([], 1, false, 0));
 
         // Act
         await Build(repo).GetQueueAsync(null, null, null, 0, 5000, TestContext.Current.CancellationToken);
@@ -694,8 +712,8 @@ public class ContentReportServiceTests
     {
         var repo = new Mock<IContentReportRepository>();
         repo.Setup(r => r.GetReporterStatisticsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<ReporterStatistic>>.Success(
-                new PagedResult<ReporterStatistic>(rows, 1, false, rows.Length)));
+            .ReturnsAsync(
+                new PagedResult<ReporterStatistic>(rows, 1, false, rows.Length));
         return repo;
     }
 
@@ -772,31 +790,14 @@ public class ContentReportServiceTests
     }
 
     [Fact]
-    public async Task GetReporterStatistics_WhenTheReadFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IContentReportRepository>();
-        repo.Setup(r => r.GetReporterStatisticsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<ReporterStatistic>>.Error());
-
-        // Act
-        var result = await Build(repo).GetReporterStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task GetAuthorStatistics_CarriesTheStrikesAndThePagingThrough()
     {
         // Arrange
         var repo = new Mock<IContentReportRepository>();
         repo.Setup(r => r.GetAuthorStatisticsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<AuthorStatistic>>.Success(
+            .ReturnsAsync(
                 new PagedResult<AuthorStatistic>(
-                    [new AuthorStatistic(3, "author-identifier", "SkogsGreven", 2, BarredAt, 2)], 2, true, 40)));
+                    [new AuthorStatistic(3, "author-identifier", "SkogsGreven", 2, BarredAt, 2)], 2, true, 40));
 
         // Act
         var result = await Build(repo).GetAuthorStatisticsAsync(2, 20, TestContext.Current.CancellationToken);
@@ -811,22 +812,5 @@ public class ContentReportServiceTests
         author.Strikes.Should().Be(2);
         author.BannedAt.Should().Be(BarredAt);
         author.BanCount.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task GetAuthorStatistics_WhenTheReadFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IContentReportRepository>();
-        repo.Setup(r => r.GetAuthorStatisticsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<AuthorStatistic>>.Error());
-
-        // Act
-        var result = await Build(repo).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

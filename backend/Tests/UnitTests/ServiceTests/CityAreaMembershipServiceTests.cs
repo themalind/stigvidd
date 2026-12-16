@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace UnitTests.ServiceTests;
@@ -21,9 +20,9 @@ public class CityAreaMembershipServiceTests
     public async Task TrailsMovedAsync_RecalculatesTheTrails()
     {
         _repository.Setup(r => r.RecalculateTrailsAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
-        await Build().TrailsMovedAsync([3, 4], TestContext.Current.CancellationToken);
+        await Build().TrailsMovedAsync([3, 4]);
 
         _repository.Verify(r => r.RecalculateTrailsAsync(
             It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 3, 4 })), It.IsAny<CancellationToken>()), Times.Once);
@@ -31,20 +30,33 @@ public class CityAreaMembershipServiceTests
     }
 
     [Fact]
-    public async Task FacilitiesMovedAsync_WhenTheRecalculationFails_LogsAWarningInsteadOfThrowing()
+    public async Task TrailsMovedAsync_WhenTheRecalculationThrows_LogsItInsteadOfThrowing()
     {
+        var broken = new InvalidOperationException("The database is gone.");
+        _repository.Setup(r => r.RecalculateTrailsAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(broken);
+
+        await Build().TrailsMovedAsync([3]);
+
+        _logger.Entries.Should().ContainSingle().Which.Exception.Should().Be(broken);
+    }
+
+    [Fact]
+    public async Task FacilitiesMovedAsync_WhenTheRecalculationThrows_LogsItInsteadOfThrowing()
+    {
+        var broken = new InvalidOperationException("The database is gone.");
         _repository.Setup(r => r.RecalculateFacilitiesAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
+            .ThrowsAsync(broken);
 
-        await Build().FacilitiesMovedAsync([7], TestContext.Current.CancellationToken);
+        await Build().FacilitiesMovedAsync([7]);
 
-        _logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+        _logger.Entries.Should().ContainSingle().Which.Exception.Should().Be(broken);
     }
 
     [Fact]
     public async Task TrailsMovedAsync_WithNoTrails_DoesNotTouchTheAreas()
     {
-        await Build().TrailsMovedAsync([], TestContext.Current.CancellationToken);
+        await Build().TrailsMovedAsync([]);
 
         _repository.VerifyNoOtherCalls();
     }

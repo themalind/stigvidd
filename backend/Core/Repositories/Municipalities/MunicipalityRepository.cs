@@ -4,65 +4,64 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Municipalities;
 
-public class MunicipalityRepository : RepositoryBase, IMunicipalityRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class MunicipalityRepository : IMunicipalityRepository
 {
-    public MunicipalityRepository(IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<MunicipalityRepository> logger)
-        : base(dbContextFactory, logger)
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+
+    public MunicipalityRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<Municipality>>> GetAllAsync(CancellationToken ctoken)
+    public async Task<IReadOnlyCollection<Municipality>> GetAllAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var query = context.Municipalities.AsNoTracking();
-            var ordered = SwedishCollation.For(context) is { } collation
-                ? query.OrderBy(m => EF.Functions.Collate(m.Name, collation))
-                : query.OrderBy(m => m.Name);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyCollection<Municipality>>.Success(await ordered.ToListAsync(ctoken));
-        }, ctoken);
+        var query = context.Municipalities.AsNoTracking();
+        var ordered = SwedishCollation.For(context) is { } collation
+            ? query.OrderBy(m => EF.Functions.Collate(m.Name, collation))
+            : query.OrderBy(m => m.Name);
+
+        return await ordered.ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult<Municipality>> GetByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public async Task<RepositoryResult<Municipality>> GetByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var municipality = await context.Municipalities
-                .AsNoTracking()
-                .SingleOrDefaultAsync(m => m.Identifier == identifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return municipality is null
-                ? RepositoryResult<Municipality>.NotFound()
-                : RepositoryResult<Municipality>.Success(municipality);
-        }, ctoken);
+        var municipality = await context.Municipalities
+            .AsNoTracking()
+            .SingleOrDefaultAsync(m => m.Identifier == identifier, ctoken);
+
+        return municipality is null
+            ? RepositoryResult<Municipality>.NotFound()
+            : RepositoryResult<Municipality>.Success(municipality);
     }
 
-    public Task<RepositoryResult<Municipality>> CreateAsync(Municipality municipality, CancellationToken ctoken)
+    public async Task<RepositoryResult<Municipality>> CreateAsync(Municipality municipality, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        try
         {
-            try
-            {
-                var taken = await context.Municipalities
-                    .AnyAsync(m => m.Name == municipality.Name || m.Slug == municipality.Slug, ctoken);
+            var taken = await context.Municipalities
+                .AnyAsync(m => m.Name == municipality.Name || m.Slug == municipality.Slug, ctoken);
 
-                if (taken)
-                    return RepositoryResult<Municipality>.Conflict();
-
-                context.Municipalities.Add(municipality);
-                await context.SaveChangesAsync(ctoken);
-
-                return RepositoryResult<Municipality>.Success(municipality);
-            }
-            catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
-            {
+            if (taken)
                 return RepositoryResult<Municipality>.Conflict();
-            }
-        }, ctoken);
+
+            context.Municipalities.Add(municipality);
+            await context.SaveChangesAsync(ctoken);
+
+            return RepositoryResult<Municipality>.Success(municipality);
+        }
+        catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
+        {
+            return RepositoryResult<Municipality>.Conflict();
+        }
     }
 }

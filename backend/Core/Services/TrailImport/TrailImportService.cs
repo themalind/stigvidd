@@ -583,7 +583,7 @@ public class TrailImportService : ITrailImportService
             .Concat(writes.Updates.Where(u => u.GeoPath is not null).Select(u => u.TrailId))
             .Distinct()
             .ToList();
-        await _cityAreaMembership.TrailsMovedAsync(movedTrails, ctoken);
+        await _cityAreaMembership.TrailsMovedAsync(movedTrails);
 
         _logger.LogInformation(
             "TrailImportService: Session {sessionId} applied. {created} trail(s) created, {updated} updated, {links} link(s) written, {conflicts} conflict(s).",

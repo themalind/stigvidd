@@ -10,11 +10,22 @@ namespace Core.Services.Media;
 public static class MediaFiles
 {
     // keep-comment: the upload service strips EXIF/GPS; each path is added as it lands so the caller can roll back a partial upload
-    public static async Task<bool> UploadAsync(
+    public static Task<bool> UploadAsync(
         IMediaUploadService mediaUploadService,
         IEnumerable<IFormFile>? images,
         string subDirectory,
         List<string> uploadedUrls)
+    {
+        return UploadAsync(
+            mediaUploadService, images, subDirectory, ImageProcessingOptions.StripMetadataOnly, media => uploadedUrls.Add(media.Path));
+    }
+
+    public static async Task<bool> UploadAsync(
+        IMediaUploadService mediaUploadService,
+        IEnumerable<IFormFile>? images,
+        string subDirectory,
+        ImageProcessingOptions options,
+        Action<UploadedMedia> onUploaded)
     {
         if (images == null)
             return true;
@@ -22,13 +33,12 @@ public static class MediaFiles
         foreach (var image in images)
         {
             await using var stream = image.OpenReadStream();
-            var result = await mediaUploadService.ProcessAndUploadAsync(
-                stream, subDirectory, ImageProcessingOptions.StripMetadataOnly);
+            var result = await mediaUploadService.ProcessAndUploadAsync(stream, subDirectory, options);
 
             if (result.IsFailure || result.Value == null)
                 return false;
 
-            uploadedUrls.Add(result.Value.Path);
+            onUploaded(result.Value);
         }
 
         return true;

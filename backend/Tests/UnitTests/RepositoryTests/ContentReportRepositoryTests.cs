@@ -135,8 +135,7 @@ public class ContentReportRepositoryTests : TestBase
             ReporterUserId, DateTime.UtcNow.AddHours(-24), TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
     }
 
     [Fact]
@@ -156,7 +155,7 @@ public class ContentReportRepositoryTests : TestBase
             ReporterUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().Be(2);
+        result.Should().Be(2);
     }
 
     [Fact]
@@ -304,9 +303,7 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.ReportsSettled.Should().Be(3);
+        result.ReportsSettled.Should().Be(3);
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var reports = await context.ContentReports.ToListAsync(TestContext.Current.CancellationToken);
@@ -331,9 +328,7 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.DeletedImageUrls.Should().BeEquivalentTo([
+        result.DeletedImageUrls.Should().BeEquivalentTo([
             "https://inkaben.se/stigvidd/mock/review-tiveden-1.jpg",
             "https://inkaben.se/stigvidd/mock/review-tiveden-2.jpg",
         ]);
@@ -361,10 +356,8 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.DeletedImageUrls.Should().Equal("events/reported.jpeg");
-        result.Value.Pushes.Should().ContainSingle().Which.UserIds.Should().BeEquivalentTo([1, 2]);
+        result.DeletedImageUrls.Should().Equal("events/reported.jpeg");
+        result.Pushes.Should().ContainSingle().Which.UserIds.Should().BeEquivalentTo([1, 2]);
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         (await context.Events.AnyAsync(e => e.Id == 1, TestContext.Current.CancellationToken)).Should().BeFalse();
@@ -385,9 +378,7 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.DeletedImageUrls.Should().BeEmpty();
+        result.DeletedImageUrls.Should().BeEmpty();
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var obstacleGone = !await context.TrailObstacles
@@ -412,9 +403,7 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.AppliedStatus.Should().Be(ReportStatus.Dismissed);
+        result.AppliedStatus.Should().Be(ReportStatus.Dismissed);
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var review = await context.Reviews
@@ -448,9 +437,7 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.AppliedStatus.Should().Be(ReportStatus.ContentExpired);
+        result.AppliedStatus.Should().Be(ReportStatus.ContentExpired);
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var report = await context.ContentReports.SingleAsync(TestContext.Current.CancellationToken);
@@ -484,8 +471,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).CountUpheldContentByAuthorAsync(3, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
     }
 
     [Fact]
@@ -524,7 +510,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).CountUpheldContentByAuthorAsync(3, TestContext.Current.CancellationToken);
 
         // Assert — a review and an obstacle that share an id are still two pieces of content
-        result.Value.Should().Be(2);
+        result.Should().Be(2);
     }
 
     // The queue is the one place that has to see hidden content, so its existence flag must
@@ -539,9 +525,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetPagedAsync(null, null, null, 1, 25, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle()
+        result.Items.Should().ContainSingle()
             .Which.ContentStillExists.Should().BeTrue();
     }
 
@@ -558,10 +542,8 @@ public class ContentReportRepositoryTests : TestBase
             ReportStatus.Upheld, null, null, 1, 25, TestContext.Current.CancellationToken);
 
         // Assert
-        pending.Value.Should().NotBeNull();
-        pending.Value.TotalCount.Should().Be(2);
-        upheld.Value.Should().NotBeNull();
-        upheld.Value.TotalCount.Should().Be(0);
+        pending.TotalCount.Should().Be(2);
+        upheld.TotalCount.Should().Be(0);
     }
 
     // The nickname is read off the id where the user is still there, so a rename does not
@@ -588,8 +570,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetPagedAsync(null, null, null, 1, 25, TestContext.Current.CancellationToken);
 
         // Assert — user 3 is SkogsGreven in the seed
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle()
+        result.Items.Should().ContainSingle()
             .Which.AuthorNickName.Should().Be("SkogsGreven");
     }
 
@@ -603,10 +584,8 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetCountsByStatusAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value[ReportStatus.Pending].Should().Be(2);
-        result.Value[ReportStatus.Upheld].Should().Be(0);
+        result[ReportStatus.Pending].Should().Be(2);
+        result[ReportStatus.Upheld].Should().Be(0);
     }
 
     // --- The statistics tabs ---
@@ -651,9 +630,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetReporterStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        var reporter = result.Value.Items.Should().ContainSingle().Subject;
+        var reporter = result.Items.Should().ContainSingle().Subject;
         reporter.NickName.Should().Be("VandrarVennen");
         reporter.Total.Should().Be(3);
         reporter.Pending.Should().Be(1);
@@ -678,8 +655,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetReporterStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Select(r => r.ReporterUserId).Should().ContainInOrder(3, 2, 4);
+        result.Items.Select(r => r.ReporterUserId).Should().ContainInOrder(3, 2, 4);
     }
 
     // A deleted account has ReporterUserId nulled by the FK, and a row nobody is behind
@@ -697,11 +673,10 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetReporterStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        var reporter = result.Value.Items.Should().ContainSingle().Subject;
+        var reporter = result.Items.Should().ContainSingle().Subject;
         reporter.ReporterUserId.Should().Be(2);
         reporter.Total.Should().Be(1);
-        result.Value.TotalCount.Should().Be(1);
+        result.TotalCount.Should().Be(1);
     }
 
     [Fact]
@@ -717,10 +692,9 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetReporterStatisticsAsync(1, 1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle();
-        result.Value.TotalCount.Should().Be(3);
-        result.Value.HasMore.Should().BeTrue();
+        result.Items.Should().ContainSingle();
+        result.TotalCount.Should().Be(3);
+        result.HasMore.Should().BeTrue();
     }
 
     // The rule the strike count rests on: one decision settles every report on the same
@@ -738,8 +712,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        var author = result.Value.Items.Should().ContainSingle().Subject;
+        var author = result.Items.Should().ContainSingle().Subject;
         author.NickName.Should().Be("SkogsGreven");
         author.Strikes.Should().Be(1);
     }
@@ -758,8 +731,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.Strikes.Should().Be(2);
+        result.Items.Should().ContainSingle().Which.Strikes.Should().Be(2);
     }
 
     [Fact]
@@ -776,8 +748,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.Strikes.Should().Be(1);
+        result.Items.Should().ContainSingle().Which.Strikes.Should().Be(1);
     }
 
     [Fact]
@@ -794,9 +765,8 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Select(a => a.Strikes).Should().ContainInOrder(3, 1);
-        result.Value.Items.First().AuthorUserId.Should().Be(4);
+        result.Items.Select(a => a.Strikes).Should().ContainInOrder(3, 1);
+        result.Items.First().AuthorUserId.Should().Be(4);
     }
 
     // Reading the snapshot alone would show the name the author had when the report was
@@ -812,8 +782,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.NickName.Should().Be("SkogsGreven");
+        result.Items.Should().ContainSingle().Which.NickName.Should().Be("SkogsGreven");
     }
 
     // The Authors tab picks Ban or Lift ban off this field, so a wrong value offers the wrong button.
@@ -832,8 +801,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.BannedAt.Should().Be(bannedAt);
+        result.Items.Should().ContainSingle().Which.BannedAt.Should().Be(bannedAt);
     }
 
     [Fact]
@@ -847,8 +815,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.BannedAt.Should().BeNull();
+        result.Items.Should().ContainSingle().Which.BannedAt.Should().BeNull();
     }
 
     [Fact]
@@ -868,8 +835,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        var author = result.Value.Items.Should().ContainSingle().Subject;
+        var author = result.Items.Should().ContainSingle().Subject;
         author.BanCount.Should().Be(2);
         author.BannedAt.Should().Be(bannedAt);
     }
@@ -885,8 +851,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.BanCount.Should().Be(0);
+        result.Items.Should().ContainSingle().Which.BanCount.Should().Be(0);
     }
 
     // The queue's Author card reads both: the identifier to act on, and the ban to pick the button.
@@ -939,8 +904,7 @@ public class ContentReportRepositoryTests : TestBase
         var result = await Build(factory).GetAuthorStatisticsAsync(1, 20, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.NickName.Should().Be("GoneAuthor");
+        result.Items.Should().ContainSingle().Which.NickName.Should().Be("GoneAuthor");
     }
 
     // Seeded hike 1 is user 1's and shared, accepted, with user 2. keep-comment: the tests below use these ids bare
@@ -1105,10 +1069,8 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.DeletedImageUrls.Should().BeEquivalentTo([HikeImagePath]);
-        result.Value.ReportsSettled.Should().Be(1);
+        result.DeletedImageUrls.Should().BeEquivalentTo([HikeImagePath]);
+        result.ReportsSettled.Should().Be(1);
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var stillThere = await context.HikeImages.AnyAsync(hi => hi.Id == HikeImageId, TestContext.Current.CancellationToken);
@@ -1128,9 +1090,7 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.DeletedImageUrls.Should().BeEmpty();
+        result.DeletedImageUrls.Should().BeEmpty();
     }
 
     [Fact]
@@ -1145,9 +1105,7 @@ public class ContentReportRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.AppliedStatus.Should().Be(ReportStatus.Dismissed);
+        result.AppliedStatus.Should().Be(ReportStatus.Dismissed);
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var image = await context.HikeImages.SingleAsync(hi => hi.Id == HikeImageId, TestContext.Current.CancellationToken);

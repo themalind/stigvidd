@@ -45,7 +45,7 @@ public class ModerationQueryFilterTests : TestBase
         cfg.Setup(c => c["PresentableBaseUrl"]).Returns("http://stigvidd.se/testing/");
 
         return new TrailService(
-            new TrailRepository(factory, NullLogger<TrailRepository>.Instance),
+            new TrailRepository(factory),
             Utilities.MockFactory.WebDavService().Object,
             Utilities.MockFactory.MediaUploadService().Object,
             NullLogger<TrailService>.Instance,
@@ -140,7 +140,7 @@ public class ModerationQueryFilterTests : TestBase
         cfg.Setup(c => c["PresentableBaseUrl"]).Returns("http://stigvidd.se/testing/");
 
         return new TrailService(
-            new TrailRepository(factory, NullLogger<TrailRepository>.Instance),
+            new TrailRepository(factory),
             Utilities.MockFactory.WebDavService().Object,
             Utilities.MockFactory.MediaUploadService().Object,
             NullLogger<TrailService>.Instance,
@@ -247,7 +247,7 @@ public class ModerationQueryFilterTests : TestBase
         cfg.Setup(c => c["PresentableBaseUrl"]).Returns("http://stigvidd.se/testing/");
 
         return new CityAreaService(
-            new CityAreaRepository(factory, NullLogger<CityAreaRepository>.Instance),
+            new CityAreaRepository(factory),
             new CityAreaResponseFactory(cfg.Object));
     }
 

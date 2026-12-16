@@ -4,71 +4,70 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Facilities;
 
-public class FacilityImportSourceRepository : RepositoryBase, IFacilityImportSourceRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class FacilityImportSourceRepository : IFacilityImportSourceRepository
 {
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+
     public FacilityImportSourceRepository(
-        IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<FacilityImportSourceRepository> logger)
-        : base(dbContextFactory, logger)
+        IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<FacilityImportSource>>> GetAllAsync(CancellationToken ctoken)
+    public async Task<IReadOnlyCollection<FacilityImportSource>> GetAllAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var query = context.FacilityImportSources.AsNoTracking().Include(s => s.Municipality);
-            var ordered = SwedishCollation.For(context) is { } collation
-                ? query
-                    .OrderBy(s => EF.Functions.Collate(s.Municipality == null ? "" : s.Municipality.Name, collation))
-                    .ThenBy(s => EF.Functions.Collate(s.Name, collation))
-                : query
-                    .OrderBy(s => s.Municipality == null ? "" : s.Municipality.Name)
-                    .ThenBy(s => s.Name);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyCollection<FacilityImportSource>>.Success(await ordered.ToListAsync(ctoken));
-        }, ctoken);
+        var query = context.FacilityImportSources.AsNoTracking().Include(s => s.Municipality);
+        var ordered = SwedishCollation.For(context) is { } collation
+            ? query
+                .OrderBy(s => EF.Functions.Collate(s.Municipality == null ? "" : s.Municipality.Name, collation))
+                .ThenBy(s => EF.Functions.Collate(s.Name, collation))
+            : query
+                .OrderBy(s => s.Municipality == null ? "" : s.Municipality.Name)
+                .ThenBy(s => s.Name);
+
+        return await ordered.ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult<FacilityImportSource>> GetByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public async Task<RepositoryResult<FacilityImportSource>> GetByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var source = await context.FacilityImportSources
-                .AsNoTracking()
-                .Include(s => s.Municipality)
-                .SingleOrDefaultAsync(s => s.Identifier == identifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return source is null
-                ? RepositoryResult<FacilityImportSource>.NotFound()
-                : RepositoryResult<FacilityImportSource>.Success(source);
-        }, ctoken);
+        var source = await context.FacilityImportSources
+            .AsNoTracking()
+            .Include(s => s.Municipality)
+            .SingleOrDefaultAsync(s => s.Identifier == identifier, ctoken);
+
+        return source is null
+            ? RepositoryResult<FacilityImportSource>.NotFound()
+            : RepositoryResult<FacilityImportSource>.Success(source);
     }
 
-    public Task<RepositoryResult<FacilityImportSource>> CreateAsync(FacilityImportSource source, CancellationToken ctoken)
+    public async Task<RepositoryResult<FacilityImportSource>> CreateAsync(FacilityImportSource source, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        try
         {
-            try
-            {
-                var taken = await context.FacilityImportSources.AnyAsync(
-                    s => s.Key == source.Key || (s.MunicipalityId == source.MunicipalityId && s.Name == source.Name), ctoken);
+            var taken = await context.FacilityImportSources.AnyAsync(
+                s => s.Key == source.Key || (s.MunicipalityId == source.MunicipalityId && s.Name == source.Name), ctoken);
 
-                if (taken)
-                    return RepositoryResult<FacilityImportSource>.Conflict();
-
-                context.FacilityImportSources.Add(source);
-                await context.SaveChangesAsync(ctoken);
-
-                return RepositoryResult<FacilityImportSource>.Success(source);
-            }
-            catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
-            {
+            if (taken)
                 return RepositoryResult<FacilityImportSource>.Conflict();
-            }
-        }, ctoken);
+
+            context.FacilityImportSources.Add(source);
+            await context.SaveChangesAsync(ctoken);
+
+            return RepositoryResult<FacilityImportSource>.Success(source);
+        }
+        catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
+        {
+            return RepositoryResult<FacilityImportSource>.Conflict();
+        }
     }
 }

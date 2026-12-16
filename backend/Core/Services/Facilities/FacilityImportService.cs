@@ -54,14 +54,11 @@ public class FacilityImportService : IFacilityImportService
         var result = await _facilityRepository.ApplyImportAsync(
             import.Source.Id, import.Mapping.ToJson(), plan.Creates, plan.Updates, ctoken);
 
-        if (result.Status == RepositoryResultStatus.Conflict)
+        if (!result.IsSuccess)
             return Result.Fail<FacilityImportApplyResponse>(new Message(409, "The facilities changed while the import ran. Preview it again."));
 
-        if (!result.IsSuccess)
-            return Result.Fail<FacilityImportApplyResponse>(new Message(500, "Could not apply the import."));
-
         var changedIds = plan.Creates.Concat(plan.Updates).Select(f => f.Id).ToList();
-        await _cityAreaMembership.FacilitiesMovedAsync(changedIds, ctoken);
+        await _cityAreaMembership.FacilitiesMovedAsync(changedIds);
 
         var counts = plan.Counts;
         _logger.LogInformation(
@@ -75,11 +72,10 @@ public class FacilityImportService : IFacilityImportService
     {
         var sourceResult = await _sourceRepository.GetByIdentifierAsync(request.SourceIdentifier, ctoken);
 
-        if (sourceResult.Status == RepositoryResultStatus.NotFound)
+        if (!sourceResult.IsSuccess)
             return Result.Fail<PlannedFacilityImport>(new Message(400, "Choose a data source from the list."));
 
-        if (!sourceResult.IsSuccess || sourceResult.Value is not { } source)
-            return Result.Fail<PlannedFacilityImport>(new Message(500, "Could not read the data source."));
+        var source = sourceResult.Value;
 
         var mapping = ToMapping(request.Mapping);
         var read = FacilityFileReader.Read(request.GeoJson, source.Key, mapping);
@@ -89,10 +85,7 @@ public class FacilityImportService : IFacilityImportService
 
         var sites = file.Sites;
         var types = sites.Aggregate(FacilityType.None, (all, site) => all | site.Type);
-        var candidates = await _facilityRepository.GetImportCandidatesAsync(source.Key, types, ctoken);
-
-        if (!candidates.IsSuccess || candidates.Value is not { } facilities)
-            return Result.Fail<PlannedFacilityImport>(new Message(500, "Could not read the facilities."));
+        var facilities = await _facilityRepository.GetImportCandidatesAsync(source.Key, types, ctoken);
 
         if (IdFieldChanged(source, mapping, facilities) is { } refusal)
             return Result.Fail<PlannedFacilityImport>(refusal);

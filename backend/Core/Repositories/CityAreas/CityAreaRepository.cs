@@ -5,13 +5,14 @@ using System.Linq.Expressions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using NetTopologySuite.Geometries;
 
 namespace Core.Repositories.CityAreas;
 
-public class CityAreaRepository : RepositoryBase, ICityAreaRepository
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
+public class CityAreaRepository : ICityAreaRepository
 {
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
     private const string FacilityLinkTable = "CityAreaFacility";
     private const string TrailLinkTable = "CityAreaTrail";
     private const string AreaKey = "CityAreaId";
@@ -19,209 +20,202 @@ public class CityAreaRepository : RepositoryBase, ICityAreaRepository
     private const string TrailKey = "TrailId";
     private const string ManualKey = "IsManual";
 
-    public CityAreaRepository(IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<CityAreaRepository> logger)
-        : base(dbContextFactory, logger)
+    public CityAreaRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
+        _contextFactory = contextFactory;
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllAsync<T>(
+    public async Task<IReadOnlyCollection<T>> GetAllAsync<T>(
      Expression<Func<CityArea, T>> selector, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var cityAreas = await context.CityAreas
-                .AsNoTracking()
-                .Select(selector)
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyCollection<T>>.Success(cityAreas);
-        }, ctoken);
+        return await context.CityAreas
+            .AsNoTracking()
+            .Select(selector)
+            .ToListAsync(ctoken);
     }
 
-    public Task<RepositoryResult<T>> GetByIdentifierAsync<T>(
+    public async Task<RepositoryResult<T>> GetByIdentifierAsync<T>(
         string identifier, Expression<Func<CityArea, T>> selector, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var cityArea = await context.CityAreas
-                .AsNoTracking()
-                .Where(x => x.Identifier == identifier)
-                .Select(selector)
-                .FirstOrDefaultAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            return cityArea is null
-                ? RepositoryResult<T>.NotFound()
-                : RepositoryResult<T>.Success(cityArea);
-        }, ctoken);
+        var cityArea = await context.CityAreas
+            .AsNoTracking()
+            .Where(x => x.Identifier == identifier)
+            .Select(selector)
+            .FirstOrDefaultAsync(ctoken);
+
+        return cityArea is null
+            ? RepositoryResult<T>.NotFound()
+            : RepositoryResult<T>.Success(cityArea);
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<AdminCityAreaProjection>>> GetAllForAdminAsync(CancellationToken ctoken)
+    public async Task<IReadOnlyCollection<AdminCityAreaProjection>> GetAllForAdminAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var areas = await context.CityAreas
-                .AsNoTracking()
-                .OrderBy(a => a.Name)
-                .Select(a => new
-                {
-                    a.Id,
-                    a.Identifier,
-                    a.Name,
-                    a.Location,
-                    a.Boundary,
-                    MunicipalityIdentifier = a.Municipality != null ? a.Municipality.Identifier : null,
-                })
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var facilityLinks = await (
-                from link in context.Set<Dictionary<string, object>>(FacilityLinkTable)
-                join facility in context.Facilities on EF.Property<int>(link, FacilityKey) equals facility.Id
-                orderby facility.Name
-                select new
-                {
-                    AreaId = EF.Property<int>(link, AreaKey),
-                    Facility = new AdminCityAreaFacilityProjection(
-                        facility.Identifier, facility.Name, (int)facility.FacilityType, EF.Property<bool>(link, ManualKey))
-                })
-                .AsNoTracking()
-                .ToListAsync(ctoken);
+        var areas = await context.CityAreas
+            .AsNoTracking()
+            .OrderBy(a => a.Name)
+            .Select(a => new
+            {
+                a.Id,
+                a.Identifier,
+                a.Name,
+                a.Location,
+                a.Boundary,
+                MunicipalityIdentifier = a.Municipality != null ? a.Municipality.Identifier : null,
+            })
+            .ToListAsync(ctoken);
 
-            var trailLinks = await (
-                from link in context.Set<Dictionary<string, object>>(TrailLinkTable)
-                join trail in context.Trails on EF.Property<int>(link, TrailKey) equals trail.Id
-                orderby trail.Name
-                select new
-                {
-                    AreaId = EF.Property<int>(link, AreaKey),
-                    Trail = new AdminCityAreaTrailProjection(trail.Identifier, trail.Name, trail.IsVerified, EF.Property<bool>(link, ManualKey))
-                })
-                .AsNoTracking()
-                .ToListAsync(ctoken);
+        var facilityLinks = await (
+            from link in context.Set<Dictionary<string, object>>(FacilityLinkTable)
+            join facility in context.Facilities on EF.Property<int>(link, FacilityKey) equals facility.Id
+            orderby facility.Name
+            select new
+            {
+                AreaId = EF.Property<int>(link, AreaKey),
+                Facility = new AdminCityAreaFacilityProjection(
+                    facility.Identifier, facility.Name, (int)facility.FacilityType, EF.Property<bool>(link, ManualKey))
+            })
+            .AsNoTracking()
+            .ToListAsync(ctoken);
 
-            var excludedFacilities = await (
-                from exclusion in context.CityAreaFacilityExclusions
-                join facility in context.Facilities on exclusion.FacilityId equals facility.Id
-                orderby facility.Name
-                select new
-                {
-                    AreaId = exclusion.CityAreaId,
-                    Facility = new AdminCityAreaFacilityProjection(facility.Identifier, facility.Name, (int)facility.FacilityType, false)
-                })
-                .AsNoTracking()
-                .ToListAsync(ctoken);
+        var trailLinks = await (
+            from link in context.Set<Dictionary<string, object>>(TrailLinkTable)
+            join trail in context.Trails on EF.Property<int>(link, TrailKey) equals trail.Id
+            orderby trail.Name
+            select new
+            {
+                AreaId = EF.Property<int>(link, AreaKey),
+                Trail = new AdminCityAreaTrailProjection(trail.Identifier, trail.Name, trail.IsVerified, EF.Property<bool>(link, ManualKey))
+            })
+            .AsNoTracking()
+            .ToListAsync(ctoken);
 
-            var excludedTrails = await (
-                from exclusion in context.CityAreaTrailExclusions
-                join trail in context.Trails on exclusion.TrailId equals trail.Id
-                orderby trail.Name
-                select new
-                {
-                    AreaId = exclusion.CityAreaId,
-                    Trail = new AdminCityAreaTrailProjection(trail.Identifier, trail.Name, trail.IsVerified, false)
-                })
-                .AsNoTracking()
-                .ToListAsync(ctoken);
+        var excludedFacilities = await (
+            from exclusion in context.CityAreaFacilityExclusions
+            join facility in context.Facilities on exclusion.FacilityId equals facility.Id
+            orderby facility.Name
+            select new
+            {
+                AreaId = exclusion.CityAreaId,
+                Facility = new AdminCityAreaFacilityProjection(facility.Identifier, facility.Name, (int)facility.FacilityType, false)
+            })
+            .AsNoTracking()
+            .ToListAsync(ctoken);
 
-            var facilitiesByArea = facilityLinks.ToLookup(l => l.AreaId, l => l.Facility);
-            var trailsByArea = trailLinks.ToLookup(l => l.AreaId, l => l.Trail);
-            var excludedFacilitiesByArea = excludedFacilities.ToLookup(e => e.AreaId, e => e.Facility);
-            var excludedTrailsByArea = excludedTrails.ToLookup(e => e.AreaId, e => e.Trail);
+        var excludedTrails = await (
+            from exclusion in context.CityAreaTrailExclusions
+            join trail in context.Trails on exclusion.TrailId equals trail.Id
+            orderby trail.Name
+            select new
+            {
+                AreaId = exclusion.CityAreaId,
+                Trail = new AdminCityAreaTrailProjection(trail.Identifier, trail.Name, trail.IsVerified, false)
+            })
+            .AsNoTracking()
+            .ToListAsync(ctoken);
 
-            var result = areas
-                .Select(a => new AdminCityAreaProjection(
-                    a.Identifier,
-                    a.Name,
-                    a.Location,
-                    a.MunicipalityIdentifier,
-                    a.Boundary,
-                    facilitiesByArea[a.Id].ToList(),
-                    trailsByArea[a.Id].ToList(),
-                    excludedFacilitiesByArea[a.Id].ToList(),
-                    excludedTrailsByArea[a.Id].ToList()))
-                .ToList();
+        var facilitiesByArea = facilityLinks.ToLookup(l => l.AreaId, l => l.Facility);
+        var trailsByArea = trailLinks.ToLookup(l => l.AreaId, l => l.Trail);
+        var excludedFacilitiesByArea = excludedFacilities.ToLookup(e => e.AreaId, e => e.Facility);
+        var excludedTrailsByArea = excludedTrails.ToLookup(e => e.AreaId, e => e.Trail);
 
-            return RepositoryResult<IReadOnlyCollection<AdminCityAreaProjection>>.Success(result);
-        }, ctoken);
+        var result = areas
+            .Select(a => new AdminCityAreaProjection(
+                a.Identifier,
+                a.Name,
+                a.Location,
+                a.MunicipalityIdentifier,
+                a.Boundary,
+                facilitiesByArea[a.Id].ToList(),
+                trailsByArea[a.Id].ToList(),
+                excludedFacilitiesByArea[a.Id].ToList(),
+                excludedTrailsByArea[a.Id].ToList()))
+            .ToList();
+
+        return result;
     }
 
-    public Task<RepositoryResult<LinkSuggestionSourcesProjection>> GetLinkSuggestionSourcesAsync(CancellationToken ctoken)
+    public async Task<LinkSuggestionSourcesProjection> GetLinkSuggestionSourcesAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var areas = await context.CityAreas
-                .AsNoTracking()
-                .OrderBy(a => a.Name)
-                .Select(a => new { a.Id, a.Identifier, a.Name })
-                .ToListAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var facilityPlaces = await (
-                from link in context.Set<Dictionary<string, object>>(FacilityLinkTable)
-                join facility in context.Facilities on EF.Property<int>(link, FacilityKey) equals facility.Id
-                where facility.Coordinates != null
-                select new
-                {
-                    AreaId = EF.Property<int>(link, AreaKey),
-                    facility.Name,
-                    Latitude = facility.Coordinates == null ? 0.0 : facility.Coordinates.Y,
-                    Longitude = facility.Coordinates == null ? 0.0 : facility.Coordinates.X,
-                })
-                .AsNoTracking()
-                .ToListAsync(ctoken);
+        var areas = await context.CityAreas
+            .AsNoTracking()
+            .OrderBy(a => a.Name)
+            .Select(a => new { a.Id, a.Identifier, a.Name })
+            .ToListAsync(ctoken);
 
-            var trailPlaces = await (
-                from link in context.Set<Dictionary<string, object>>(TrailLinkTable)
-                join trail in context.Trails on EF.Property<int>(link, TrailKey) equals trail.Id
-                where trail.GeoPath != null
-                select new
-                {
-                    AreaId = EF.Property<int>(link, AreaKey),
-                    trail.Name,
-                    Latitude = trail.GeoPath == null ? 0.0 : trail.GeoPath.StartPoint.Y,
-                    Longitude = trail.GeoPath == null ? 0.0 : trail.GeoPath.StartPoint.X,
-                })
-                .AsNoTracking()
-                .ToListAsync(ctoken);
+        var facilityPlaces = await (
+            from link in context.Set<Dictionary<string, object>>(FacilityLinkTable)
+            join facility in context.Facilities on EF.Property<int>(link, FacilityKey) equals facility.Id
+            where facility.Coordinates != null
+            select new
+            {
+                AreaId = EF.Property<int>(link, AreaKey),
+                facility.Name,
+                Latitude = facility.Coordinates == null ? 0.0 : facility.Coordinates.Y,
+                Longitude = facility.Coordinates == null ? 0.0 : facility.Coordinates.X,
+            })
+            .AsNoTracking()
+            .ToListAsync(ctoken);
 
-            var facilities = await context.Facilities
-                .AsNoTracking()
-                .Where(f => !context.Set<Dictionary<string, object>>(FacilityLinkTable)
-                    .Any(link => EF.Property<int>(link, FacilityKey) == f.Id))
-                .OrderBy(f => f.Name)
-                .Select(f => new UnlinkedFacilityProjection(
-                    f.Identifier,
-                    f.Name,
-                    (int)f.FacilityType,
-                    f.Coordinates == null ? null : f.Coordinates.Y,
-                    f.Coordinates == null ? null : f.Coordinates.X))
-                .ToListAsync(ctoken);
+        var trailPlaces = await (
+            from link in context.Set<Dictionary<string, object>>(TrailLinkTable)
+            join trail in context.Trails on EF.Property<int>(link, TrailKey) equals trail.Id
+            where trail.GeoPath != null
+            select new
+            {
+                AreaId = EF.Property<int>(link, AreaKey),
+                trail.Name,
+                Latitude = trail.GeoPath == null ? 0.0 : trail.GeoPath.StartPoint.Y,
+                Longitude = trail.GeoPath == null ? 0.0 : trail.GeoPath.StartPoint.X,
+            })
+            .AsNoTracking()
+            .ToListAsync(ctoken);
 
-            var trails = await context.Trails
-                .AsNoTracking()
-                .Where(t => t.Contribution == null)
-                .Where(t => !context.Set<Dictionary<string, object>>(TrailLinkTable)
-                    .Any(link => EF.Property<int>(link, TrailKey) == t.Id))
-                .OrderBy(t => t.Name)
-                .Select(t => new UnlinkedTrailProjection(
-                    t.Identifier,
-                    t.Name,
-                    t.City,
-                    t.IsVerified,
-                    t.GeoPath == null ? null : t.GeoPath.StartPoint.Y,
-                    t.GeoPath == null ? null : t.GeoPath.StartPoint.X))
-                .ToListAsync(ctoken);
+        var facilities = await context.Facilities
+            .AsNoTracking()
+            .Where(f => !context.Set<Dictionary<string, object>>(FacilityLinkTable)
+                .Any(link => EF.Property<int>(link, FacilityKey) == f.Id))
+            .OrderBy(f => f.Name)
+            .Select(f => new UnlinkedFacilityProjection(
+                f.Identifier,
+                f.Name,
+                (int)f.FacilityType,
+                f.Coordinates == null ? null : f.Coordinates.Y,
+                f.Coordinates == null ? null : f.Coordinates.X))
+            .ToListAsync(ctoken);
 
-            var placesByArea = facilityPlaces
-                .Select(p => (p.AreaId, Place: new LinkedPlaceProjection(p.Name, p.Latitude, p.Longitude)))
-                .Concat(trailPlaces.Select(p => (p.AreaId, Place: new LinkedPlaceProjection(p.Name, p.Latitude, p.Longitude))))
-                .ToLookup(p => p.AreaId, p => p.Place);
+        var trails = await context.Trails
+            .AsNoTracking()
+            .Where(t => t.Contribution == null)
+            .Where(t => !context.Set<Dictionary<string, object>>(TrailLinkTable)
+                .Any(link => EF.Property<int>(link, TrailKey) == t.Id))
+            .OrderBy(t => t.Name)
+            .Select(t => new UnlinkedTrailProjection(
+                t.Identifier,
+                t.Name,
+                t.City,
+                t.IsVerified,
+                t.GeoPath == null ? null : t.GeoPath.StartPoint.Y,
+                t.GeoPath == null ? null : t.GeoPath.StartPoint.X))
+            .ToListAsync(ctoken);
 
-            var suggestionAreas = areas
-                .Select(a => new SuggestionAreaProjection(a.Identifier, a.Name, placesByArea[a.Id].ToList()))
-                .ToList();
+        var placesByArea = facilityPlaces
+            .Select(p => (p.AreaId, Place: new LinkedPlaceProjection(p.Name, p.Latitude, p.Longitude)))
+            .Concat(trailPlaces.Select(p => (p.AreaId, Place: new LinkedPlaceProjection(p.Name, p.Latitude, p.Longitude))))
+            .ToLookup(p => p.AreaId, p => p.Place);
 
-            return RepositoryResult<LinkSuggestionSourcesProjection>.Success(
-                new LinkSuggestionSourcesProjection(suggestionAreas, facilities, trails));
-        }, ctoken);
+        var suggestionAreas = areas
+            .Select(a => new SuggestionAreaProjection(a.Identifier, a.Name, placesByArea[a.Id].ToList()))
+            .ToList();
+
+        return new LinkSuggestionSourcesProjection(suggestionAreas, facilities, trails);
     }
 
     public async Task<RepositoryResult> SetFacilityLinkAsync(
@@ -246,297 +240,285 @@ public class CityAreaRepository : RepositoryBase, ICityAreaRepository
         return await RemoveExclusionAsync(TrailLinks, areaIdentifier, trailIdentifier, ctoken);
     }
 
-    private Task<RepositoryResult> SetLinkAsync(
+    private async Task<RepositoryResult> SetLinkAsync(
         LinkKind kind, string areaIdentifier, string itemIdentifier, bool linked, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+        var item = await kind.FindItem(context, itemIdentifier, ctoken);
+
+        if (area is null || item is null)
+            return RepositoryResult.NotFound();
+
+        var exclusion = await context.FindAsync(kind.ExclusionType, [area.Id, item.Id], ctoken);
+
+        if (linked)
         {
-            var area = await FindAreaAsync(context, areaIdentifier, ctoken);
-            var item = await kind.FindItem(context, itemIdentifier, ctoken);
+            if (exclusion is not null)
+                context.Remove(exclusion);
 
-            if (area is null || item is null)
-                return RepositoryResult.NotFound();
+            await SetManualLinkAsync(context, kind.Table, kind.Key, area.Id, item.Id, ctoken);
+        }
+        else
+        {
+            await RemoveLinkAsync(context, kind.Table, kind.Key, area.Id, item.Id, ctoken);
 
-            var exclusion = await context.FindAsync(kind.ExclusionType, [area.Id, item.Id], ctoken);
+            if (exclusion is null && area.Boundary is { } boundary && item.IsInside(boundary))
+                context.Add(kind.NewExclusion(area.Id, item.Id));
+        }
 
-            if (linked)
-            {
-                if (exclusion is not null)
-                    context.Remove(exclusion);
-
-                await SetManualLinkAsync(context, kind.Table, kind.Key, area.Id, item.Id, ctoken);
-            }
-            else
-            {
-                await RemoveLinkAsync(context, kind.Table, kind.Key, area.Id, item.Id, ctoken);
-
-                if (exclusion is null && area.Boundary is { } boundary && item.IsInside(boundary))
-                    context.Add(kind.NewExclusion(area.Id, item.Id));
-            }
-
-            await context.SaveChangesAsync(ctoken);
-            return RepositoryResult.Success();
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+        return RepositoryResult.Success();
     }
 
-    private Task<RepositoryResult> RemoveExclusionAsync(
+    private async Task<RepositoryResult> RemoveExclusionAsync(
         LinkKind kind, string areaIdentifier, string itemIdentifier, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var area = await FindAreaAsync(context, areaIdentifier, ctoken);
-            var item = await kind.FindItem(context, itemIdentifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (area is null || item is null)
+        var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+        var item = await kind.FindItem(context, itemIdentifier, ctoken);
+
+        if (area is null || item is null)
+            return RepositoryResult.NotFound();
+
+        var exclusion = await context.FindAsync(kind.ExclusionType, [area.Id, item.Id], ctoken);
+
+        if (exclusion is null)
+            return RepositoryResult.Success();
+
+        context.Remove(exclusion);
+
+        if (area.Boundary is { } boundary && item.IsInside(boundary))
+            await AddLinkAsync(context, kind.Table, kind.Key, area.Id, item.Id, ctoken);
+
+        await context.SaveChangesAsync(ctoken);
+        return RepositoryResult.Success();
+    }
+
+    public async Task<RepositoryResult<BoundarySuggestionSourcesProjection>> GetBoundarySuggestionSourcesAsync(string areaIdentifier, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+
+        if (area is null)
+            return RepositoryResult<BoundarySuggestionSourcesProjection>.NotFound();
+
+        var paths = await Counted(LinkedTrails(context, area.Id))
+            .Select(t => t.GeoPath)
+            .ToListAsync(ctoken);
+
+        var points = await (
+            from link in context.Set<Dictionary<string, object>>(FacilityLinkTable)
+            join facility in context.Facilities on EF.Property<int>(link, FacilityKey) equals facility.Id
+            where EF.Property<int>(link, AreaKey) == area.Id && facility.Coordinates != null
+            select facility.Coordinates)
+            .AsNoTracking()
+            .ToListAsync(ctoken);
+
+        return RepositoryResult<BoundarySuggestionSourcesProjection>.Success(
+            new BoundarySuggestionSourcesProjection([.. paths.OfType<LineString>()], [.. points.OfType<Point>()]));
+    }
+
+    public async Task<RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>> GetTrailPathsAsync(string areaIdentifier, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+
+        if (area is null)
+            return RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>.NotFound();
+
+        var trails = await LinkedTrails(context, area.Id)
+            .Where(t => t.GeoPath != null)
+            .Select(t => new { t.Identifier, t.GeoPath })
+            .ToListAsync(ctoken);
+
+        return RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>.Success(
+            [.. trails
+                .Select(t => t.GeoPath is { } path ? new AreaTrailPathProjection(t.Identifier, path) : null)
+                .OfType<AreaTrailPathProjection>()]);
+    }
+
+    public async Task<RepositoryResult<BoundaryPreviewProjection>> PreviewBoundaryAsync(string areaIdentifier, MultiPolygon boundary, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+
+        if (area is null)
+            return RepositoryResult<BoundaryPreviewProjection>.NotFound();
+
+        var changes = await PlanAreaAsync(context, area.Id, boundary, ctoken);
+        var removedTrails = changes.Trails.Removed.Select(row => (int)row[TrailKey]).ToList();
+        var removedFacilities = changes.Facilities.Removed.Select(row => (int)row[FacilityKey]).ToList();
+        var trailIds = changes.Trails.Added.Concat(removedTrails).ToList();
+        var facilityIds = changes.Facilities.Added.Concat(removedFacilities).ToList();
+
+        var trailRows = await context.Trails
+            .AsNoTracking()
+            .Where(t => trailIds.Contains(t.Id))
+            .OrderBy(t => t.Name)
+            .Select(t => new { t.Id, t.Identifier, t.Name, t.GeoPath })
+            .ToListAsync(ctoken);
+        var facilityRows = await context.Facilities
+            .AsNoTracking()
+            .Where(f => facilityIds.Contains(f.Id))
+            .OrderBy(f => f.Name)
+            .Select(f => new { f.Id, f.Identifier, f.Name, f.Coordinates })
+            .ToListAsync(ctoken);
+
+        List<PreviewTrailProjection> Trails(IReadOnlyCollection<int> ids)
+        {
+            return [.. trailRows
+                .Where(t => ids.Contains(t.Id))
+                .Select(t => t.GeoPath is { } path
+                    ? new PreviewTrailProjection(t.Identifier, t.Name, path, CityAreaMembership.TrailShare(boundary, path))
+                    : null)
+                .OfType<PreviewTrailProjection>()];
+        }
+
+        List<PreviewFacilityProjection> Facilities(IReadOnlyCollection<int> ids)
+        {
+            return [.. facilityRows
+                .Where(f => ids.Contains(f.Id))
+                .Select(f => f.Coordinates is { } point ? new PreviewFacilityProjection(f.Identifier, f.Name, point) : null)
+                .OfType<PreviewFacilityProjection>()];
+        }
+
+        return RepositoryResult<BoundaryPreviewProjection>.Success(new BoundaryPreviewProjection(
+            Trails(changes.Trails.Added),
+            Trails(removedTrails),
+            Facilities(changes.Facilities.Added),
+            Facilities(removedFacilities)));
+    }
+
+    public async Task<RepositoryResult> SaveBoundaryAsync(string areaIdentifier, MultiPolygon? boundary, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var area = await context.CityAreas.FirstOrDefaultAsync(a => a.Identifier == areaIdentifier, ctoken);
+
+        if (area is null)
+            return RepositoryResult.NotFound();
+
+        area.Boundary = boundary;
+        area.LastUpdatedAt = DateTime.UtcNow;
+
+        await RecalculateAreaAsync(context, area.Id, boundary, ctoken);
+        await context.SaveChangesAsync(ctoken);
+
+        return RepositoryResult.Success();
+    }
+
+    public async Task<RepositoryResult> SetMunicipalityAsync(string areaIdentifier, string? municipalityIdentifier, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var area = await context.CityAreas.FirstOrDefaultAsync(a => a.Identifier == areaIdentifier, ctoken);
+
+        if (area is null)
+            return RepositoryResult.NotFound();
+
+        int? municipalityId = null;
+
+        if (municipalityIdentifier is not null)
+        {
+            municipalityId = await context.Municipalities
+                .Where(m => m.Identifier == municipalityIdentifier)
+                .Select(m => (int?)m.Id)
+                .FirstOrDefaultAsync(ctoken);
+
+            if (municipalityId is null)
                 return RepositoryResult.NotFound();
+        }
 
-            var exclusion = await context.FindAsync(kind.ExclusionType, [area.Id, item.Id], ctoken);
+        area.MunicipalityId = municipalityId;
+        area.LastUpdatedAt = DateTime.UtcNow;
+        await context.SaveChangesAsync(ctoken);
 
-            if (exclusion is null)
-                return RepositoryResult.Success();
-
-            context.Remove(exclusion);
-
-            if (area.Boundary is { } boundary && item.IsInside(boundary))
-                await AddLinkAsync(context, kind.Table, kind.Key, area.Id, item.Id, ctoken);
-
-            await context.SaveChangesAsync(ctoken);
-            return RepositoryResult.Success();
-        }, ctoken);
+        return RepositoryResult.Success();
     }
 
-    public Task<RepositoryResult<BoundarySuggestionSourcesProjection>> GetBoundarySuggestionSourcesAsync(string areaIdentifier, CancellationToken ctoken)
+    public async Task RecalculateTrailsAsync(IReadOnlyCollection<int> trailIds, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (area is null)
-                return RepositoryResult<BoundarySuggestionSourcesProjection>.NotFound();
+        var trails = await Counted(context.Trails.AsNoTracking())
+            .Where(t => trailIds.Contains(t.Id))
+            .Select(t => new { t.Id, t.GeoPath })
+            .ToListAsync(ctoken);
+        var ids = trails.Select(t => t.Id).ToList();
+        var areas = await BoundedAreasAsync(context, ctoken);
+        var excluded = (await context.CityAreaTrailExclusions
+            .Where(e => ids.Contains(e.TrailId))
+            .Select(e => new { e.TrailId, e.CityAreaId })
+            .ToListAsync(ctoken))
+            .ToLookup(e => e.TrailId, e => e.CityAreaId);
 
-            var paths = await Counted(LinkedTrails(context, area.Id))
-                .Select(t => t.GeoPath)
-                .ToListAsync(ctoken);
+        var wanted = trails.ToDictionary(
+            t => t.Id,
+            t => t.GeoPath is { } path
+                ? areas
+                    .Where(a => a.Boundary.EnvelopeInternal.Intersects(path.EnvelopeInternal)
+                        && CityAreaMembership.Includes(a.Boundary, path))
+                    .Select(a => a.Id)
+                    .Except(excluded[t.Id])
+                    .ToHashSet()
+                : []);
 
-            var points = await (
-                from link in context.Set<Dictionary<string, object>>(FacilityLinkTable)
-                join facility in context.Facilities on EF.Property<int>(link, FacilityKey) equals facility.Id
-                where EF.Property<int>(link, AreaKey) == area.Id && facility.Coordinates != null
-                select facility.Coordinates)
-                .AsNoTracking()
-                .ToListAsync(ctoken);
-
-            return RepositoryResult<BoundarySuggestionSourcesProjection>.Success(
-                new BoundarySuggestionSourcesProjection([.. paths.OfType<LineString>()], [.. points.OfType<Point>()]));
-        }, ctoken);
+        await SyncItemLinksAsync(context, TrailLinkTable, TrailKey, wanted, areas.Select(a => a.Id).ToHashSet(), ctoken);
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>> GetTrailPathsAsync(string areaIdentifier, CancellationToken ctoken)
+    public async Task RecalculateFacilitiesAsync(IReadOnlyCollection<int> facilityIds, CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (area is null)
-                return RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>.NotFound();
+        var facilities = await context.Facilities
+            .AsNoTracking()
+            .Where(f => facilityIds.Contains(f.Id) && f.Coordinates != null)
+            .Select(f => new { f.Id, f.Coordinates })
+            .ToListAsync(ctoken);
+        var ids = facilities.Select(f => f.Id).ToList();
+        var areas = await BoundedAreasAsync(context, ctoken);
+        var excluded = (await context.CityAreaFacilityExclusions
+            .Where(e => ids.Contains(e.FacilityId))
+            .Select(e => new { e.FacilityId, e.CityAreaId })
+            .ToListAsync(ctoken))
+            .ToLookup(e => e.FacilityId, e => e.CityAreaId);
 
-            var trails = await LinkedTrails(context, area.Id)
-                .Where(t => t.GeoPath != null)
-                .Select(t => new { t.Identifier, t.GeoPath })
-                .ToListAsync(ctoken);
+        var wanted = facilities.ToDictionary(
+            f => f.Id,
+            f => f.Coordinates is { } point
+                ? areas
+                    .Where(a => CityAreaMembership.Includes(a.Boundary, point))
+                    .Select(a => a.Id)
+                    .Except(excluded[f.Id])
+                    .ToHashSet()
+                : []);
 
-            return RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>.Success(
-                [.. trails
-                    .Select(t => t.GeoPath is { } path ? new AreaTrailPathProjection(t.Identifier, path) : null)
-                    .OfType<AreaTrailPathProjection>()]);
-        }, ctoken);
+        await SyncItemLinksAsync(context, FacilityLinkTable, FacilityKey, wanted, areas.Select(a => a.Id).ToHashSet(), ctoken);
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public Task<RepositoryResult<BoundaryPreviewProjection>> PreviewBoundaryAsync(string areaIdentifier, MultiPolygon boundary, CancellationToken ctoken)
+    public async Task<int> RecalculateAllAsync(CancellationToken ctoken)
     {
-        return QueryAsync(async context =>
-        {
-            var area = await FindAreaAsync(context, areaIdentifier, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            if (area is null)
-                return RepositoryResult<BoundaryPreviewProjection>.NotFound();
+        var areas = await context.CityAreas
+            .AsNoTracking()
+            .Where(a => a.Boundary != null)
+            .Select(a => new { a.Id, a.Boundary })
+            .ToListAsync(ctoken);
 
-            var changes = await PlanAreaAsync(context, area.Id, boundary, ctoken);
-            var removedTrails = changes.Trails.Removed.Select(row => (int)row[TrailKey]).ToList();
-            var removedFacilities = changes.Facilities.Removed.Select(row => (int)row[FacilityKey]).ToList();
-            var trailIds = changes.Trails.Added.Concat(removedTrails).ToList();
-            var facilityIds = changes.Facilities.Added.Concat(removedFacilities).ToList();
+        foreach (var area in areas)
+            await RecalculateAreaAsync(context, area.Id, area.Boundary, ctoken);
 
-            var trailRows = await context.Trails
-                .AsNoTracking()
-                .Where(t => trailIds.Contains(t.Id))
-                .OrderBy(t => t.Name)
-                .Select(t => new { t.Id, t.Identifier, t.Name, t.GeoPath })
-                .ToListAsync(ctoken);
-            var facilityRows = await context.Facilities
-                .AsNoTracking()
-                .Where(f => facilityIds.Contains(f.Id))
-                .OrderBy(f => f.Name)
-                .Select(f => new { f.Id, f.Identifier, f.Name, f.Coordinates })
-                .ToListAsync(ctoken);
-
-            List<PreviewTrailProjection> Trails(IReadOnlyCollection<int> ids)
-            {
-                return [.. trailRows
-                    .Where(t => ids.Contains(t.Id))
-                    .Select(t => t.GeoPath is { } path
-                        ? new PreviewTrailProjection(t.Identifier, t.Name, path, CityAreaMembership.TrailShare(boundary, path))
-                        : null)
-                    .OfType<PreviewTrailProjection>()];
-            }
-
-            List<PreviewFacilityProjection> Facilities(IReadOnlyCollection<int> ids)
-            {
-                return [.. facilityRows
-                    .Where(f => ids.Contains(f.Id))
-                    .Select(f => f.Coordinates is { } point ? new PreviewFacilityProjection(f.Identifier, f.Name, point) : null)
-                    .OfType<PreviewFacilityProjection>()];
-            }
-
-            return RepositoryResult<BoundaryPreviewProjection>.Success(new BoundaryPreviewProjection(
-                Trails(changes.Trails.Added),
-                Trails(removedTrails),
-                Facilities(changes.Facilities.Added),
-                Facilities(removedFacilities)));
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult> SaveBoundaryAsync(string areaIdentifier, MultiPolygon? boundary, CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            var area = await context.CityAreas.FirstOrDefaultAsync(a => a.Identifier == areaIdentifier, ctoken);
-
-            if (area is null)
-                return RepositoryResult.NotFound();
-
-            area.Boundary = boundary;
-            area.LastUpdatedAt = DateTime.UtcNow;
-
-            await RecalculateAreaAsync(context, area.Id, boundary, ctoken);
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult> SetMunicipalityAsync(string areaIdentifier, string? municipalityIdentifier, CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            var area = await context.CityAreas.FirstOrDefaultAsync(a => a.Identifier == areaIdentifier, ctoken);
-
-            if (area is null)
-                return RepositoryResult.NotFound();
-
-            int? municipalityId = null;
-
-            if (municipalityIdentifier is not null)
-            {
-                municipalityId = await context.Municipalities
-                    .Where(m => m.Identifier == municipalityIdentifier)
-                    .Select(m => (int?)m.Id)
-                    .FirstOrDefaultAsync(ctoken);
-
-                if (municipalityId is null)
-                    return RepositoryResult.NotFound();
-            }
-
-            area.MunicipalityId = municipalityId;
-            area.LastUpdatedAt = DateTime.UtcNow;
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult> RecalculateTrailsAsync(IReadOnlyCollection<int> trailIds, CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            var trails = await Counted(context.Trails.AsNoTracking())
-                .Where(t => trailIds.Contains(t.Id))
-                .Select(t => new { t.Id, t.GeoPath })
-                .ToListAsync(ctoken);
-            var ids = trails.Select(t => t.Id).ToList();
-            var areas = await BoundedAreasAsync(context, ctoken);
-            var excluded = (await context.CityAreaTrailExclusions
-                .Where(e => ids.Contains(e.TrailId))
-                .Select(e => new { e.TrailId, e.CityAreaId })
-                .ToListAsync(ctoken))
-                .ToLookup(e => e.TrailId, e => e.CityAreaId);
-
-            var wanted = trails.ToDictionary(
-                t => t.Id,
-                t => t.GeoPath is { } path
-                    ? areas
-                        .Where(a => a.Boundary.EnvelopeInternal.Intersects(path.EnvelopeInternal)
-                            && CityAreaMembership.Includes(a.Boundary, path))
-                        .Select(a => a.Id)
-                        .Except(excluded[t.Id])
-                        .ToHashSet()
-                    : []);
-
-            await SyncItemLinksAsync(context, TrailLinkTable, TrailKey, wanted, areas.Select(a => a.Id).ToHashSet(), ctoken);
-            await context.SaveChangesAsync(ctoken);
-            return RepositoryResult.Success();
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult> RecalculateFacilitiesAsync(IReadOnlyCollection<int> facilityIds, CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            var facilities = await context.Facilities
-                .AsNoTracking()
-                .Where(f => facilityIds.Contains(f.Id) && f.Coordinates != null)
-                .Select(f => new { f.Id, f.Coordinates })
-                .ToListAsync(ctoken);
-            var ids = facilities.Select(f => f.Id).ToList();
-            var areas = await BoundedAreasAsync(context, ctoken);
-            var excluded = (await context.CityAreaFacilityExclusions
-                .Where(e => ids.Contains(e.FacilityId))
-                .Select(e => new { e.FacilityId, e.CityAreaId })
-                .ToListAsync(ctoken))
-                .ToLookup(e => e.FacilityId, e => e.CityAreaId);
-
-            var wanted = facilities.ToDictionary(
-                f => f.Id,
-                f => f.Coordinates is { } point
-                    ? areas
-                        .Where(a => CityAreaMembership.Includes(a.Boundary, point))
-                        .Select(a => a.Id)
-                        .Except(excluded[f.Id])
-                        .ToHashSet()
-                    : []);
-
-            await SyncItemLinksAsync(context, FacilityLinkTable, FacilityKey, wanted, areas.Select(a => a.Id).ToHashSet(), ctoken);
-            await context.SaveChangesAsync(ctoken);
-            return RepositoryResult.Success();
-        }, ctoken);
-    }
-
-    public Task<RepositoryResult<int>> RecalculateAllAsync(CancellationToken ctoken)
-    {
-        return QueryAsync(async context =>
-        {
-            var areas = await context.CityAreas
-                .AsNoTracking()
-                .Where(a => a.Boundary != null)
-                .Select(a => new { a.Id, a.Boundary })
-                .ToListAsync(ctoken);
-
-            foreach (var area in areas)
-                await RecalculateAreaAsync(context, area.Id, area.Boundary, ctoken);
-
-            await context.SaveChangesAsync(ctoken);
-            return RepositoryResult<int>.Success(areas.Count);
-        }, ctoken);
+        await context.SaveChangesAsync(ctoken);
+        return areas.Count;
     }
 
     private static IQueryable<Trail> LinkedTrails(StigViddDbContext context, int areaId)

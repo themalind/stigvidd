@@ -60,16 +60,13 @@ public class FriendProfileService : IFriendProfileService
             CreatedAt = r.CreatedAt,
         }, ctoken);
 
-        var trailsResult = await _trailRepository.GetTrailsCreditedToUserAsync(friendId, ctoken);
-        if (!trailsResult.IsSuccess || trailsResult.Value is null)
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while fetching the friend's trails."));
-
+        var trails = await _trailRepository.GetTrailsCreditedToUserAsync(friendId, ctoken);
         var baseUrl = _trailResponseFactory.PresentableBaseUrl;
 
         return Result.Ok(new FriendProfileResponse
         {
             Reviews = [.. reviews],
-            PublishedTrails = [.. trailsResult.Value.Select(t => new FriendPublishedTrailResponse
+            PublishedTrails = [.. trails.Select(t => new FriendPublishedTrailResponse
             {
                 Identifier = t.Identifier,
                 Name = t.Name,
