@@ -208,7 +208,7 @@ public class ReviewService : IReviewService
             return Result.Fail<ReviewResponse>(ReviewNotFound());
 
         var currentImages = reviewResult.Value.ReviewImages ?? [];
-        // keep-comment: an id that is not one of this review's images is skipped, so a resent edit whose removals already went through still saves
+        // keep-comment: unknown ids are skipped, so a resent edit still saves
         var removedIdentifiers = currentImages
             .Select(image => image.Identifier)
             .Intersect(request.RemovedImageIdentifiers ?? [])

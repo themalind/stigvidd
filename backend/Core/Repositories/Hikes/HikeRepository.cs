@@ -101,7 +101,7 @@ public class HikeRepository : IHikeRepository
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        // keep-comment: Attach leaves the loaded images Unchanged; Update would rewrite them and undo a moderation made meanwhile
+        // keep-comment: Update would rewrite every image row too
         context.Hikes.Attach(hike).State = EntityState.Modified;
         await context.SaveChangesAsync(ctoken);
     }
@@ -127,13 +127,13 @@ public class HikeRepository : IHikeRepository
             context.Hikes.Remove(hike);
         }
 
-        // keep-comment: not cancellable, since the caller deletes the files only when this method returns
+        // keep-comment: not cancellable, or rows and files can drift apart
         await context.SaveChangesAsync(CancellationToken.None);
 
         return imageUrls;
     }
 
-    // keep-comment: a hike with no owner and no shares is stored for nobody; a sweep also clears rows an earlier failure left
+    // keep-comment: a hike with no owner and no shares is stored for nobody
     public async Task<IReadOnlyCollection<string>> DeleteOrphanedHikesAsync(CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
@@ -150,7 +150,7 @@ public class HikeRepository : IHikeRepository
 
         context.Hikes.RemoveRange(orphanedHikes); // HikeImage rows follow by cascade
 
-        // keep-comment: not cancellable, since the caller deletes the files only when this method returns
+        // keep-comment: not cancellable, or rows and files can drift apart
         await context.SaveChangesAsync(CancellationToken.None);
 
         return imageUrls;
@@ -162,7 +162,7 @@ public class HikeRepository : IHikeRepository
 
         context.HikeImages.Add(image);
 
-        // keep-comment: not cancellable, since the caller deletes the uploaded file when this method throws
+        // keep-comment: not cancellable, or rows and files can drift apart
         await context.SaveChangesAsync(CancellationToken.None);
     }
 
@@ -172,7 +172,7 @@ public class HikeRepository : IHikeRepository
 
         context.HikeImages.Remove(image);
 
-        // keep-comment: not cancellable, since the caller deletes the file only when this method returns
+        // keep-comment: not cancellable, or rows and files can drift apart
         await context.SaveChangesAsync(CancellationToken.None);
     }
 }

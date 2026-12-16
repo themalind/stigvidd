@@ -70,7 +70,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
 
         try
         {
-            // keep-comment: last and not cancellable, since the caller deletes the uploaded images when this method throws
+            // keep-comment: last and not cancellable, or rows and files can drift apart
             await context.SaveChangesAsync(CancellationToken.None);
         }
         catch (DbUpdateException) when (obstacle.ClientRequestId is not null)
@@ -137,7 +137,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
 
         trailObstacle.LastUpdatedAt = DateTime.UtcNow;
 
-        // keep-comment: Attach leaves the loaded images Unchanged; Update would rewrite every image row
+        // keep-comment: Update would rewrite every image row too
         context.TrailObstacles.Attach(trailObstacle).State = EntityState.Modified;
         await context.SaveChangesAsync(ctoken);
     }
@@ -180,7 +180,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
 
         await context.SaveChangesAsync(ctoken);
 
-        // keep-comment: not cancellable, since the caller deletes the new images when this method throws
+        // keep-comment: not cancellable, or rows and files can drift apart
         await transaction.CommitAsync(CancellationToken.None);
 
         return RepositoryResult<UpdatedTrailObstacle>.Success(
@@ -244,7 +244,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
         context.TrailObstacles.Remove(trailObstacle);
         await context.SaveChangesAsync(ctoken);
 
-        // keep-comment: not cancellable, since the caller deletes the obstacle's images only when this method returns
+        // keep-comment: not cancellable, or rows and files can drift apart
         await transaction.CommitAsync(CancellationToken.None);
     }
 
@@ -270,7 +270,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
 
         await context.SaveChangesAsync(ctoken);
 
-        // keep-comment: not cancellable, since the caller deletes the images only when this method returns
+        // keep-comment: not cancellable, or rows and files can drift apart
         await transaction.CommitAsync(CancellationToken.None);
 
         return new ExpiredObstacles(expired.Count, imageUrls);

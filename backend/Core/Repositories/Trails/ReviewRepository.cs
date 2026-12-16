@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Core.Repositories.Trails;
 
-// Returns the outcomes a caller can act on; any other exception goes on to the global exception handler.
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
 public class ReviewRepository : IReviewRepository
 {
     private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
@@ -37,7 +37,7 @@ public class ReviewRepository : IReviewRepository
         await context.Entry(review).Reference(r => r.User).LoadAsync(ctoken);
         await context.Entry(review).Reference(r => r.Trail).LoadAsync(ctoken);
 
-        // keep-comment: last and not cancellable, since the caller deletes the uploaded images when this method throws
+        // keep-comment: last and not cancellable, or rows and files can drift apart
         await transaction.CommitAsync(CancellationToken.None);
 
         return RepositoryResult<Review>.Success(review);
@@ -103,7 +103,7 @@ public class ReviewRepository : IReviewRepository
 
         await context.SaveChangesAsync(ctoken);
 
-        // keep-comment: not cancellable, since the caller deletes the new images when this method throws
+        // keep-comment: not cancellable, or rows and files can drift apart
         await transaction.CommitAsync(CancellationToken.None);
 
         return RepositoryResult<UpdatedReview>.Success(
@@ -129,7 +129,7 @@ public class ReviewRepository : IReviewRepository
         context.Remove(review);
         await context.SaveChangesAsync(ctoken);
 
-        // keep-comment: not cancellable, since the caller deletes the review's images only when this method returns
+        // keep-comment: not cancellable, or rows and files can drift apart
         await transaction.CommitAsync(CancellationToken.None);
     }
 

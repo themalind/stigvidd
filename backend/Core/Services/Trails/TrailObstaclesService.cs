@@ -182,7 +182,7 @@ public class TrailObstaclesService : ITrailObstaclesService
             return Result.Fail<TrailObstacleResponse>(ObstacleNotFound(trailObstacleIdentifier));
 
         var currentImages = obstacleResult.Value.Images;
-        // keep-comment: an id that is not one of this obstacle's images is skipped, so a resent edit whose removals already went through still saves
+        // keep-comment: unknown ids are skipped, so a resent edit still saves
         var removedIdentifiers = currentImages
             .Select(image => image.Identifier)
             .Intersect(request.RemovedImageIdentifiers ?? [])
@@ -230,7 +230,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         {
             await RollBackUploadsAsync(uploadedUrls, logContext);
 
-            // keep-comment: a conflict is a concurrent edit that changed the images between the checks above and the locked save
+            // keep-comment: a conflict is another edit saved since the checks above
             return Result.Fail<TrailObstacleResponse>(updateResult.Status == RepositoryResultStatus.Conflict
                 ? new Message(409, "The obstacle's images changed while saving. Try again.")
                 : ObstacleNotFound(trailObstacleIdentifier));
