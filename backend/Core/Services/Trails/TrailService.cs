@@ -406,13 +406,11 @@ public class TrailService : ITrailService
         try
         {
             // keep-comment: ordering matters - validating before upload means a rejected trail leaves no files behind
-            var parsedCoordinates = Newtonsoft.Json.JsonConvert.DeserializeObject<WebDataContracts.Coordinate[]>(request.Coordinates);
-            if (parsedCoordinates is null || parsedCoordinates.Length < 2)
+            var coords = CoordinatePathParser.TryParse(request.Coordinates);
+            if (coords is null)
             {
                 return Result.Fail<TrailResponse?>(new Message(400, "Hike coordinates are invalid."));
             }
-            var coords = GeoPointFactory.FromLonLatPath(
-                parsedCoordinates.Select(c => new NetTopologySuite.Geometries.Coordinate(c.Longitude, c.Latitude)));
 
             // keep-comment: privacy - the media upload service strips EXIF/GPS
             if (trailSymbolImageUrl != null)

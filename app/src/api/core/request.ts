@@ -5,8 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { getUserToken } from "@/api/users";
 import { CLIENT_HEADER, clientHeaderValue } from "@/services/client-header";
+import { getValidAccessToken } from "@/services/keycloak-auth";
 import { logger } from "@/services/logger";
 import { API_REQUEST_TIMEOUT_MS, apiFetch, BASE_URL, UPLOAD_TIMEOUT_MS } from "./api-config";
 import { apiErrorFrom, isApiStatus } from "./api-error";
@@ -32,7 +32,7 @@ export interface ApiCall {
 async function authHeader(auth: ApiAuth): Promise<Record<string, string>> {
   if (auth === "none") return {};
 
-  const token = await getUserToken();
+  const token = await getValidAccessToken();
   if (!token && auth === "required") {
     throw new Error("User not authenticated");
   }

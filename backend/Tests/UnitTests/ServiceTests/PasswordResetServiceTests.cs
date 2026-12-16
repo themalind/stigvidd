@@ -203,12 +203,13 @@ public class PasswordResetServiceTests
         stored.Should().NotBeNull();
         model.Should().NotBeNull();
 
-        var resetUrl = model!["ResetUrl"]!;
+        var resetUrl = model["ResetUrl"];
+        resetUrl.Should().NotBeNull();
         resetUrl.Should().StartWith($"{BaseUrl}/api/v1/account/reset-password?token=");
 
         var rawToken = resetUrl.Split("token=")[1];
         rawToken.Should().NotBeNullOrWhiteSpace();
-        stored!.TokenHash.Should().NotBe(
+        stored.TokenHash.Should().NotBe(
             rawToken,
             "the database must hold a hash — a dump that contains the raw token is an account takeover");
     }
@@ -237,7 +238,8 @@ public class PasswordResetServiceTests
             .IssueAndSendAsync(Email, "http://insecure.internal", TestContext.Current.CancellationToken);
 
         // Assert
-        model!["ResetUrl"].Should().StartWith("https://configured.test.local/");
+        model.Should().NotBeNull();
+        model["ResetUrl"].Should().StartWith("https://configured.test.local/");
     }
 
     [Fact]

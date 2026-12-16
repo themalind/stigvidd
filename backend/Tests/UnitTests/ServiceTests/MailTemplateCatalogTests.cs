@@ -125,7 +125,9 @@ public class MailTemplateCatalogTests
         result.Success.Should().BeTrue();
         model.Should().NotBeNull("the reset mail must have been queued for this test to mean anything");
 
-        var declared = Catalog.Find(PasswordResetService.TemplateKey)!.Tokens.Select(token => token.Name);
+        var template = Catalog.Find(PasswordResetService.TemplateKey);
+        template.Should().NotBeNull();
+        var declared = template.Tokens.Select(token => token.Name);
 
         model.Keys.Should().BeEquivalentTo(
             declared,

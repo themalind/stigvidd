@@ -480,8 +480,9 @@ public class TrailImportService : ITrailImportService
         // several features, so it is counted once. These are the trails the apply LINKS —
         // how many it changes is writeSet.Updates.
         var linkedTrails = rows
-            .Where(r => r.Decision is ProposalDecision.Accept or ProposalDecision.Relink && r.TargetTrailId != null)
-            .Select(r => r.TargetTrailId!.Value)
+            .Where(r => r.Decision is ProposalDecision.Accept or ProposalDecision.Relink)
+            .Select(r => r.TargetTrailId)
+            .OfType<int>()
             .Distinct()
             .ToList();
 
@@ -599,9 +600,9 @@ public class TrailImportService : ITrailImportService
     private static int LinkedTrails(ApplyInput input)
     {
         return input.Features
-        .Where(f => f.Decision is ProposalDecision.Accept or ProposalDecision.Relink
-            && f.TargetTrailId is not null)
-        .Select(f => f.TargetTrailId!.Value)
+        .Where(f => f.Decision is ProposalDecision.Accept or ProposalDecision.Relink)
+        .Select(f => f.TargetTrailId)
+        .OfType<int>()
         .Distinct()
         .Count();
     }

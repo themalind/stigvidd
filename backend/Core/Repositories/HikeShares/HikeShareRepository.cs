@@ -9,42 +9,33 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.HikeShares;
 
-public class HikeShareRepository : IHikeShareRepository
+public class HikeShareRepository : RepositoryBase, IHikeShareRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _dbContext;
     private readonly ILogger<HikeShareRepository> _logger;
 
     public HikeShareRepository(IDbContextFactory<StigViddDbContext> dbContext, ILogger<HikeShareRepository> logger)
+        : base(dbContext, logger)
     {
-        _dbContext = dbContext;
         _logger = logger;
     }
 
-    public async Task<RepositoryResult<int>> GetHikeShareCountAsync(string identifier, string hikeIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> GetHikeShareCountAsync(string identifier, string hikeIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContext.CreateDbContextAsync(ctoken);
-
             var count = await context.HikeShares
                 .Include(hs => hs.Hike)
                 .Where(hs => hs.Hike!.Identifier == hikeIdentifier && hs.Hike.CreatedBy == identifier)
                 .CountAsync(ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeShareRepository: GetHikeShareCountAsync -> Something went wrong when fetching hike share count for hike {hikeIdentifier}.", hikeIdentifier);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<SentHikeShare>>> GetHikesSharedByUserAsync(int senderId, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<SentHikeShare>>> GetHikesSharedByUserAsync(int senderId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContext.CreateDbContextAsync(ctoken);
             var sent = context.HikeShares.Where(hs => hs.SharedById == senderId);
 
             var hikes = await context.Hikes
@@ -76,34 +67,22 @@ public class HikeShareRepository : IHikeShareRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<SentHikeShare>>.Success(hikes);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeShareRepository: GetHikesSharedByUserAsync -> Something went wrong when fetching hikes shared by user {senderId}.", senderId);
-            return RepositoryResult<IReadOnlyCollection<SentHikeShare>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<bool>> IsAlreadySharedAsync(int hikeId, int sharedWithId, CancellationToken ctoken)
+    public Task<RepositoryResult<bool>> IsAlreadySharedAsync(int hikeId, int sharedWithId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContext.CreateDbContextAsync(ctoken);
             var exists = await context.HikeShares
                 .AnyAsync(hs => hs.HikeId == hikeId && hs.SharedWithId == sharedWithId, ctoken);
             return RepositoryResult<bool>.Success(exists);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeShareRepository: IsAlreadySharedAsync -> Something went wrong when checking if hike {hikeId} is already shared with user {sharedWithId}.", hikeId, sharedWithId);
-            return RepositoryResult<bool>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> ShareHikesAsync(IReadOnlyCollection<HikeShare> hikeShares, CancellationToken ctoken)
+    public Task<RepositoryResult> ShareHikesAsync(IReadOnlyCollection<HikeShare> hikeShares, CancellationToken ctoken)
     {
-        using var context = await _dbContext.CreateDbContextAsync(ctoken);
-        try
+        return QueryAsync(async context =>
         {
             var inserted = await HikeShareInsert.InsertSkippingExistingAsync(context, hikeShares, ctoken);
 
@@ -113,11 +92,6 @@ public class HikeShareRepository : IHikeShareRepository
                     hikeShares.Count - inserted, hikeShares.Count, hikeShares.FirstOrDefault()?.HikeId);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeShareRepository: ShareHikesAsync -> Something went wrong when sharing hike with ID {hikeId} to {count} users.", hikeShares.FirstOrDefault()?.HikeId, hikeShares.Count);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

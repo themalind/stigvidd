@@ -22,7 +22,7 @@ import { formatDate } from "@/utils/format/format-date";
 import { defined } from "@/test/defined";
 import { deferred } from "@/test/deferred";
 import { renderWithProviders } from "@/test/render";
-import { screen, userEvent, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { View } from "react-native";
 
 const user = userEvent.setup();
@@ -211,11 +211,13 @@ it("sends one delete however often the question is asked and confirmed", async (
   let finish: () => void = () => {};
   mockDeleteHike.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
   await show();
-  await confirmDelete();
+  await user.press(screen.getByTestId("hike-delete"));
+  const confirm = screen.getByTestId("alert-dialog-confirm");
+  /* eslint-disable no-restricted-syntax -- user.press waits out a real press, and the closing dialog may be gone by then */
+  await fireEvent.press(confirm);
+  await fireEvent.press(confirm);
+  /* eslint-enable no-restricted-syntax */
   await waitFor(() => expect(mockDeleteHike).toHaveBeenCalled());
-  await settle();
-
-  await user.press(screen.getByTestId("alert-dialog-confirm"));
   await waitFor(() => expect(screen.queryByTestId("alert-dialog-confirm")).not.toBeOnTheScreen());
   await user.press(screen.getByTestId("hike-delete"));
   expect(screen.queryByTestId("alert-dialog-confirm")).not.toBeOnTheScreen();

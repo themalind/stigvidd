@@ -46,7 +46,6 @@ export const OVERLAY_TEXT_SHADOW = {
 // Registered in Play Console, App Store Connect and §9 of the policy; never change the path. keep-comment: external registrations
 export const PRIVACY_POLICY_URL = "https://stigvidd.se/privacy-policy/";
 export const TERMS_OF_USE_URL = "https://stigvidd.se/terms-of-use/";
-export const DELETE_ACCOUNT_URL = "https://stigvidd.se/delete-account/";
 // Shared links outlive the app version that made them, and the iOS build's associatedDomains names this host. keep-comment: why the host and path must not change
 export const SHARE_LINK_BASE_URL = "https://link.stigvidd.se";
 // AGPL section 13 obliges offering the backend's source to its users; the About screen links here. keep-comment: licence obligation

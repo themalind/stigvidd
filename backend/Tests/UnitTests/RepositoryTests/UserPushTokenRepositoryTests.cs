@@ -60,22 +60,22 @@ public class UserPushTokenRepositoryTests : TestBase
     }
 
     [Fact]
-    public async Task GetTokensForUserAsync_WhenUserHasTokens_ReturnsNonEmptyList()
+    public async Task GetTokensForUsersAsync_WhenUserHasTokens_ReturnsNonEmptyList()
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
-        var result = await repo.GetTokensForUserAsync(ExistingUserId, TestContext.Current.CancellationToken);
+        var result = await repo.GetTokensForUsersAsync([ExistingUserId], TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().HaveCount(1);
     }
 
     [Fact]
-    public async Task GetTokensForUserAsync_WhenUserHasNoTokens_ReturnsEmptyList()
+    public async Task GetTokensForUsersAsync_WhenUserHasNoTokens_ReturnsEmptyList()
     {
         var repo = BuildRepo(CreateSeededFactoryWithTokens());
 
-        var result = await repo.GetTokensForUserAsync(999, TestContext.Current.CancellationToken);
+        var result = await repo.GetTokensForUsersAsync([999], TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeEmpty();
@@ -122,10 +122,10 @@ public class UserPushTokenRepositoryTests : TestBase
 
         result.IsSuccess.Should().BeTrue();
 
-        var newOwner = await repo.GetTokensForUserAsync(newUserId, TestContext.Current.CancellationToken);
+        var newOwner = await repo.GetTokensForUsersAsync([newUserId], TestContext.Current.CancellationToken);
         newOwner.Value.Should().ContainSingle(t => t.ExpoToken == ExistingToken);
 
-        var oldOwner = await repo.GetTokensForUserAsync(ExistingUserId, TestContext.Current.CancellationToken);
+        var oldOwner = await repo.GetTokensForUsersAsync([ExistingUserId], TestContext.Current.CancellationToken);
         oldOwner.Value.Should().BeEmpty();
     }
 

@@ -65,6 +65,24 @@ public class CoreStructureTests
     }
 
     [Fact]
+    public void Repositories_ShouldExtendRepositoryBase()
+    {
+        // keep-comment: one has no database, the other handles errors per claim
+        Type[] exceptions =
+        [
+            typeof(Core.Repositories.Account.KeycloakAdminRepository),
+            typeof(Core.Repositories.DomainEvents.DomainEventRepository),
+        ];
+
+        var misplaced = CoreTypes
+            .Where(type => type is { IsClass: true, IsAbstract: false } && type.Name.EndsWith("Repository", StringComparison.Ordinal))
+            .Where(type => !type.IsSubclassOf(typeof(Core.Repositories.RepositoryBase)) && !exceptions.Contains(type))
+            .Select(Name);
+
+        misplaced.Should().BeEmpty("RepositoryBase logs a failure once and turns it into RepositoryResult.Error()");
+    }
+
+    [Fact]
     public void Validators_ShouldLiveInADomainFolderUnderValidators()
     {
         var misplaced = CoreTypes

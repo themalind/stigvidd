@@ -47,6 +47,26 @@ public class TrailObstaclesServiceTests
         return repo;
     }
 
+    [Theory]
+    [InlineData(404, "User not found")]
+    [InlineData(500, "An error occurred while fetching the user.")]
+    public async Task AddSolvedVote_WhenTheUserLookupFails_PassesItsReasonOn(int statusCode, string reason)
+    {
+        // Arrange
+        var users = new Mock<IUserService>();
+        users.Setup(u => u.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Fail<int>(new Message(statusCode, reason)));
+
+        // Act
+        var result = await Build(userService: users)
+            .AddSolvedVoteAsync(Utilities.Identifiers.User, "obstacle-1", TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(statusCode);
+        result.Message.ResultMessage.Should().Be(reason);
+    }
+
     [Fact]
     public async Task AddTrailObstacle_WithImagesAndNoDescription_SavesTheImages()
     {

@@ -59,13 +59,10 @@ public class HikeSubmissionService : IHikeSubmissionService
         if (!consentResult.IsSuccess)
             return Result.Fail<HikeSubmissionResponse>(new Message(400, "Unknown consent language."));
 
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<HikeSubmissionResponse>(new Message(500, "An error occurred while fetching the user."));
-
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<HikeSubmissionResponse>(new Message(404, "User not found"));
+        if (userIdResult.Message is not null)
+            return Result.Fail<HikeSubmissionResponse>(userIdResult.Message);
 
         var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(request.HikeIdentifier, ctoken);
 
@@ -179,13 +176,10 @@ public class HikeSubmissionService : IHikeSubmissionService
 
     public async Task<Result<IReadOnlyCollection<HikeSubmissionResponse>>> GetMineAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<IReadOnlyCollection<HikeSubmissionResponse>>(new Message(500, "An error occurred while fetching the user."));
-
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<HikeSubmissionResponse>>(new Message(404, "User not found"));
+        if (userIdResult.Message is not null)
+            return Result.Fail<IReadOnlyCollection<HikeSubmissionResponse>>(userIdResult.Message);
 
         var result = await _submissionRepository.GetByUserIdAsync(
             userIdResult.Value,
@@ -246,13 +240,10 @@ public class HikeSubmissionService : IHikeSubmissionService
 
     public async Task<Result> WithdrawAsync(string identifier, string userIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while fetching the user."));
-
-        if (!userIdResult.IsSuccess)
-            return Result.Fail(new Message(404, "User not found"));
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var result = await _submissionRepository.WithdrawAsync(identifier, userIdResult.Value, ctoken);
 

@@ -619,7 +619,7 @@ public class TrailImportServiceTests
         // route change when the test means one.
         var targets = rows
             .Where(r => r.TargetTrailId is not null)
-            .GroupBy(r => r.TargetTrailId!.Value)
+            .GroupBy(r => r.TargetTrailId ?? 0)
             .ToDictionary(g => g.Key, g => new ApplyTarget(
                 g.Key, g.First().TargetTrailName ?? string.Empty, 0, false, string.Empty,
                 string.Empty, Line()));

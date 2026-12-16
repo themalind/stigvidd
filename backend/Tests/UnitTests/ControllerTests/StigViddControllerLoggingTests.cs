@@ -60,6 +60,20 @@ public class StigViddControllerLoggingTests
     }
 
     [Fact]
+    public void ToActionResult_WhenTheCallerHungUp_LogsNoError()
+    {
+        // Arrange
+        var (controller, logger) = WithLogger();
+        controller.HttpContext.RequestAborted = new CancellationToken(canceled: true);
+
+        // Act
+        controller.Map(new Message(500, "An error occurred while fetching the user."));
+
+        // Assert
+        logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Debug);
+    }
+
+    [Fact]
     public void ToActionResult_ForAClientError_LogsTheRefusalBelowError()
     {
         // Arrange

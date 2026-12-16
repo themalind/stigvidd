@@ -298,12 +298,15 @@ public class TrailServiceTests
         webDav.Verify(w => w.UploadFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
-    [Fact]
-    public async Task AddTrail_WithInvalidCoordinates_UploadsNothing()
+    [Theory]
+    [InlineData("""[{"latitude":57.62,"longitude":12.80}]""")]
+    [InlineData("not json")]
+    [InlineData("""[{"latitude":97.62,"longitude":12.80},{"latitude":57.63,"longitude":12.81}]""")]
+    public async Task AddTrail_WithInvalidCoordinates_UploadsNothing(string coordinates)
     {
-        // Arrange — a single coordinate is too few for a LineString
+        // Arrange
         var request = ValidRequest();
-        request.Coordinates = "[{\"latitude\":57.62,\"longitude\":12.80}]";
+        request.Coordinates = coordinates;
 
         var mediaUpload = Utilities.MockFactory.MediaUploadService();
 

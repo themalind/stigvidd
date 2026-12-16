@@ -12,15 +12,11 @@ using WebDataContracts.RequestModels.Media;
 
 namespace Core.Repositories.Media;
 
-public class MediaRepository : IMediaRepository
+public class MediaRepository : RepositoryBase, IMediaRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<MediaRepository> _logger;
-
     public MediaRepository(IDbContextFactory<StigViddDbContext> context, ILogger<MediaRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
     // keep-comment: an expression rather than inline LINQ so it can be tested over a hand-built array, since Tests/UnitTests is EF InMemory and proves nothing about the query itself - same split as docs/notes/executedelete-cannot-be-unit-tested-here.md
@@ -88,13 +84,11 @@ public class MediaRepository : IMediaRepository
         };
     }
 
-    public async Task<RepositoryResult<MediaLibraryPage>> GetMediaPagedAsync(
+    public Task<RepositoryResult<MediaLibraryPage>> GetMediaPagedAsync(
         MediaLibraryQuery query, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var page = Math.Clamp(query.Page, 1, MediaLibraryQuery.MaxPage);
             var pageSize = query.PageSize is < 1 or > MediaLibraryQuery.MaxPageSize
                 ? MediaLibraryQuery.DefaultPageSize
@@ -127,21 +121,14 @@ public class MediaRepository : IMediaRepository
                 matched.Count,
                 reprocessableCount,
                 matched.Sum(m => m.SizeBytes)));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaRepository: GetMediaPagedAsync -> Something went wrong when fetching media.");
-            return RepositoryResult<MediaLibraryPage>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>> GetMatchingAsync(
+    public Task<RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>> GetMatchingAsync(
         MediaFilter filter, int limit, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var matching = new List<MediaLookupProjection>();
 
             // keep-comment: rowLimit is what bounds this read - the cap the caller applies afterwards is a batch-size cap, and without it a filter matching the whole library is materialised in full before being refused
@@ -156,12 +143,7 @@ public class MediaRepository : IMediaRepository
             IReadOnlyCollection<MediaLookupProjection> capped = matching.Take(limit).ToList();
 
             return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Success(capped);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaRepository: GetMatchingAsync -> Something went wrong when expanding a media filter.");
-            return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Error();
-        }
+        }, ctoken);
     }
 
     private sealed record MediaSource(IQueryable<MediaItemProjection> Query, bool Reprocessable);
@@ -246,13 +228,11 @@ public class MediaRepository : IMediaRepository
         };
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>> GetByIdentifiersAsync(
+    public Task<RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>> GetByIdentifiersAsync(
         IReadOnlyCollection<string> identifiers, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trailImages = await context.TrailImages
                 .AsNoTracking()
                 .Where(ti => identifiers.Contains(ti.Identifier))
@@ -268,12 +248,7 @@ public class MediaRepository : IMediaRepository
             var all = trailImages.Concat(facilityImages).ToList();
 
             return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Success(all);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaRepository: GetByIdentifiersAsync -> Something went wrong when looking up media by identifier.");
-            return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Error();
-        }
+        }, ctoken);
     }
 
     // keep-comment: PATCH semantics - null leaves a field as it is, blank clears it; the admin sends "" to clear, other callers may send one field only
@@ -284,12 +259,10 @@ public class MediaRepository : IMediaRepository
         : incoming.Trim();
     }
 
-    public async Task<RepositoryResult> UpdateImageMetadataAsync(string imageIdentifier, string? altText, string? caption, CancellationToken ctoken)
+    public Task<RepositoryResult> UpdateImageMetadataAsync(string imageIdentifier, string? altText, string? caption, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trailImage = await context.TrailImages
                 .FirstOrDefaultAsync(ti => ti.Identifier == imageIdentifier, ctoken);
 
@@ -315,11 +288,6 @@ public class MediaRepository : IMediaRepository
             }
 
             return RepositoryResult.NotFound();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaRepository: UpdateImageMetadataAsync -> Something went wrong updating image {ImageIdentifier}.", imageIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

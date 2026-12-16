@@ -8,41 +8,28 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Push;
 
-public class UserPushTokenRepository : IUserPushTokenRepository
+public class UserPushTokenRepository : RepositoryBase, IUserPushTokenRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<UserPushTokenRepository> _logger;
-
     public UserPushTokenRepository(IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<UserPushTokenRepository> logger)
+        : base(dbContextFactory, logger)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<UserPushToken?>> GetByTokenAndUserAsync(string expoToken, int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<UserPushToken?>> GetByTokenAndUserAsync(string expoToken, int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.UserPushTokens
                 .FirstOrDefaultAsync(t => t.ExpoToken == expoToken && t.UserId == userId, ctoken);
 
             return RepositoryResult<UserPushToken?>.Success(token);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error retrieving a push token for user {UserId}", userId);
-            return RepositoryResult<UserPushToken?>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteByTokenAsync(string expoToken, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteByTokenAsync(string expoToken, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.UserPushTokens
                 .FirstOrDefaultAsync(t => t.ExpoToken == expoToken, ctoken);
 
@@ -55,79 +42,42 @@ public class UserPushTokenRepository : IUserPushTokenRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error deleting a push token");
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IEnumerable<UserPushToken>>> GetTokensForUserAsync(int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<UserPushToken>>> GetTokensForUsersAsync(IReadOnlyCollection<int> userIds, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
-            var tokens = await context.UserPushTokens
-                .Where(t => t.UserId == userId)
-                .ToListAsync(ctoken);
-
-            return RepositoryResult<IEnumerable<UserPushToken>>.Success(tokens);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error retrieving push tokens for user {UserId}", userId);
-            return RepositoryResult<IEnumerable<UserPushToken>>.Error();
-        }
-    }
-
-    public async Task<RepositoryResult<IReadOnlyCollection<UserPushToken>>> GetTokensForUsersAsync(IReadOnlyCollection<int> userIds, CancellationToken ctoken)
-    {
-        try
-        {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var tokens = await context.UserPushTokens
                 .Where(t => userIds.Contains(t.UserId))
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<UserPushToken>>.Success(tokens);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error retrieving push tokens for {Count} users", userIds.Count);
-            return RepositoryResult<IReadOnlyCollection<UserPushToken>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> UpsertAsync(int userId, string expoToken, string platform, CancellationToken ctoken)
+    public Task<RepositoryResult> UpsertAsync(int userId, string expoToken, string platform, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
             try
             {
-                await SaveTokenAsync(userId, expoToken, platform, ctoken);
+                await SaveTokenAsync(context, userId, expoToken, platform, ctoken);
             }
             catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
             {
                 // keep-comment: unique ExpoToken; a concurrent request inserted it first, so the retry updates that row.
-                await SaveTokenAsync(userId, expoToken, platform, ctoken);
+                context.ChangeTracker.Clear();
+                await SaveTokenAsync(context, userId, expoToken, platform, ctoken);
             }
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error upserting a push token for user {UserId}", userId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    private async Task SaveTokenAsync(int userId, string expoToken, string platform, CancellationToken ctoken)
+    private static async Task SaveTokenAsync(StigViddDbContext context, int userId, string expoToken, string platform, CancellationToken ctoken)
     {
-        using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
         var token = await context.UserPushTokens
             .FirstOrDefaultAsync(t => t.ExpoToken == expoToken, ctoken);
 

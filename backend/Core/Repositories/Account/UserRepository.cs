@@ -9,23 +9,17 @@ using System.Linq.Expressions;
 
 namespace Core.Repositories.Account;
 
-public class UserRepository : IUserRepository
+public class UserRepository : RepositoryBase, IUserRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<UserRepository> _logger;
-
     public UserRepository(IDbContextFactory<StigViddDbContext> context, ILogger<UserRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<T>> GetUserBySubjectAsync<T>(string subjectId, Expression<Func<User, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> GetUserBySubjectAsync<T>(string subjectId, Expression<Func<User, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var result = await context.Users
                 .AsNoTracking()
                 .Where(u => u.SubjectId == subjectId)
@@ -35,20 +29,13 @@ public class UserRepository : IUserRepository
             return result is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: GetUserBySubjectAsync -> Something went wrong when fetching user with subject id {subjectId}.", subjectId);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> GetUserIdByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> GetUserIdByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var userId = await context.Users
                 .AsNoTracking()
                 .Where(u => u.Identifier == identifier)
@@ -58,20 +45,13 @@ public class UserRepository : IUserRepository
             return userId is null
                 ? RepositoryResult<int>.NotFound()
                 : RepositoryResult<int>.Success(userId.Value);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: GetUserIdByIdentifierAsync -> Something went wrong when fetching user ID with identifier {identifier}.", identifier);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> GetUserByIdentifierAsync<T>(string identifier, Expression<Func<User, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> GetUserByIdentifierAsync<T>(string identifier, Expression<Func<User, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var result = await context.Users
                 .AsNoTracking()
                 .Where(u => u.Identifier == identifier)
@@ -81,20 +61,13 @@ public class UserRepository : IUserRepository
             return result is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: GetUserByIdentifierAsync -> Something went wrong when fetching user with identifier {identifier}.", identifier);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> GetUserByNickNameAsync<T>(string nickName, Expression<Func<User, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> GetUserByNickNameAsync<T>(string nickName, Expression<Func<User, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var results = await context.Users
                 .AsNoTracking()
                 .Where(u => u.NickName == nickName)
@@ -104,25 +77,18 @@ public class UserRepository : IUserRepository
             return results is null || results is 0
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(results);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: GetUserByNickNameAsync -> Something went wrong when fetching a user by nickname.");
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> FindUsersByNickNameAsync<T>(
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> FindUsersByNickNameAsync<T>(
         string nickName, 
         string excludeUserIdentifier, 
         int[] hiddenUserIds, 
         Expression<Func<User, T>> selector, 
         CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var results = await context.Users
                 .AsNoTracking()
                 .Where(u => u.Identifier != excludeUserIdentifier && EF.Functions.ILike(u.NickName, $"%{nickName}%"))
@@ -133,40 +99,25 @@ public class UserRepository : IUserRepository
             return results is null || results.Count == 0
                 ? RepositoryResult<IReadOnlyCollection<T>>.NotFound()
                 : RepositoryResult<IReadOnlyCollection<T>>.Success(results);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: FindUsersByNickNameAsync -> Something went wrong when searching for users by nickname.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> CheckUserNicknameAvaliability(string nickname, CancellationToken ctoken)
+    public Task<RepositoryResult> CheckUserNicknameAvaliability(string nickname, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var exists = await context.Users
                 .AsNoTracking()
                 .AnyAsync(u => u.NickName == nickname, ctoken);
 
             return exists ? RepositoryResult.Conflict() : RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: GetUserByNicknameAsync -> Something went wrong when fetching a user by nickname.");
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetFavoritesByUserIdentifierAsync<T>(string userIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetFavoritesByUserIdentifierAsync<T>(string userIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var items = await context.Users
                 .AsNoTracking()
                 .Where(u => u.Identifier == userIdentifier)
@@ -176,20 +127,13 @@ public class UserRepository : IUserRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(items);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: GetFavoritesByUserIdentifierAsync -> Something went wrong when fetching favorites for user {userIdentifier}.", userIdentifier);
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetWishListByUserIdentifierAsync<T>(string userIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetWishListByUserIdentifierAsync<T>(string userIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var items = await context.Users
                 .AsNoTracking()
                 .Where(u => u.Identifier == userIdentifier)
@@ -199,57 +143,36 @@ public class UserRepository : IUserRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(items);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: GetWishListByUserIdentifierAsync -> Something went wrong when fetching wishlist for user {userIdentifier}.", userIdentifier);
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<bool>> CheckForUsername(string username, CancellationToken ctoken)
+    public Task<RepositoryResult<bool>> CheckForUsername(string username, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             var exists = await context.Users
                 .AsNoTracking()
                 .AnyAsync(u => u.NickName == username, ctoken);
 
             return RepositoryResult<bool>.Success(exists);
-
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: CheckForUsername -> Something went wrong when checking whether a username is taken.");
-            return RepositoryResult<bool>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<User>> CreateUserAsync(User user, CancellationToken ctoken)
+    public Task<RepositoryResult<User>> CreateUserAsync(User user, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.Users.Add(user);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<User>.Success(user);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: CreateUserAsync -> Something went wrong when creating user.");
-            return RepositoryResult<User>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> AddTrailToUserFavoritesListAsync<T>(string userIdentifier, string trailIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> AddTrailToUserFavoritesListAsync<T>(string userIdentifier, string trailIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var user = await context.Users
                 .Include(u => u.MyFavorites)
                 .FirstOrDefaultAsync(u => u.Identifier == userIdentifier, ctoken);
@@ -274,7 +197,7 @@ public class UserRepository : IUserRepository
             {
                 await context.SaveChangesAsync(ctoken);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
             {
                 return RepositoryResult<T>.Conflict();
             }
@@ -288,20 +211,13 @@ public class UserRepository : IUserRepository
             return result is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: AddTrailToUserFavoritesListAsync -> Something went wrong when adding trail {trailIdentifier} to favorites for user {userIdentifier}.", trailIdentifier, userIdentifier);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> AddTrailToUserWishListAsync<T>(string userIdentifier, string trailIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> AddTrailToUserWishListAsync<T>(string userIdentifier, string trailIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var user = await context.Users
                 .Include(u => u.MyWishList)
                 .FirstOrDefaultAsync(u => u.Identifier == userIdentifier, ctoken);
@@ -326,7 +242,7 @@ public class UserRepository : IUserRepository
             {
                 await context.SaveChangesAsync(ctoken);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex) when (UniqueViolation.Is(ex))
             {
                 return RepositoryResult<T>.Conflict();
             }
@@ -340,20 +256,13 @@ public class UserRepository : IUserRepository
             return result is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: AddTrailToUserWishListAsync -> Something went wrong when adding trail {trailIdentifier} to wishlist for user {userIdentifier}.", trailIdentifier, userIdentifier);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> RemoveTrailFromUserFavoritesListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult> RemoveTrailFromUserFavoritesListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var user = await context.Users
                 .Include(u => u.MyFavorites)
                 .FirstOrDefaultAsync(u => u.Identifier == userIdentifier, ctoken);
@@ -370,20 +279,13 @@ public class UserRepository : IUserRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: RemoveTrailFromUserFavoritesListAsync -> Something went wrong when removing trail {trailIdentifier} from favorites for user {userIdentifier}.", trailIdentifier, userIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> RemoveTrailFromUserWishListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult> RemoveTrailFromUserWishListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var user = await context.Users
                 .Include(u => u.MyWishList)
                 .FirstOrDefaultAsync(u => u.Identifier == userIdentifier, ctoken);
@@ -400,69 +302,56 @@ public class UserRepository : IUserRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: RemoveTrailFromUserWishListAsync -> Something went wrong when removing trail {trailIdentifier} from wishlist for user {userIdentifier}.", trailIdentifier, userIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
     // Hands back the hand-overs, so the service pushes about them after commit. keep-comment: a banned organizer's upcoming events are handed over in the ban's transaction
-    public async Task<RepositoryResult<IReadOnlyList<HandOverOutcome>>> BanUserAsync(string identifier, string bannedBy, string? bannedReason, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<HandOverOutcome>>> BanUserAsync(string identifier, string bannedBy, string? bannedReason, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-
-            var user = await context.Users
-                .Where(u => u.Identifier == identifier)
-                .Select(u => new { u.Id, IsBanned = u.Bans.Any(b => b.LiftedAt == null) })
-                .FirstOrDefaultAsync(ctoken);
-
-            if (user is null)
-                return RepositoryResult<IReadOnlyList<HandOverOutcome>>.NotFound();
-
-            if (user.IsBanned)
-                return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict();
-
-            context.UserBans.Add(new UserBan
+            try
             {
-                UserId = user.Id,
-                BannedBy = bannedBy,
-                Reason = bannedReason,
-            });
+                await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
-            await context.SaveChangesAsync(ctoken);
-            var handOvers = await EventHandOver.RunForBannedAsync(context, user.Id, ctoken);
-            await transaction.CommitAsync(ctoken);
+                var user = await context.Users
+                    .Where(u => u.Identifier == identifier)
+                    .Select(u => new { u.Id, IsBanned = u.Bans.Any(b => b.LiftedAt == null) })
+                    .FirstOrDefaultAsync(ctoken);
 
-            return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Success(handOvers);
-        }
-        catch (DbUpdateException ex)
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+                if (user is null)
+                    return RepositoryResult<IReadOnlyList<HandOverOutcome>>.NotFound();
 
-            if (await context.UserBans.AnyAsync(b => b.User != null && b.User.Identifier == identifier && b.LiftedAt == null, ctoken))
-                return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict();
+                if (user.IsBanned)
+                    return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict();
 
-            _logger.LogError(ex, "UserRepository: BanUserAsync -> Something went wrong when banning user with identifier {identifier}.", identifier);
-            return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Error();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: BanUserAsync -> Something went wrong when banning user with identifier {identifier}.", identifier);
-            return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Error();
-        }
+                context.UserBans.Add(new UserBan
+                {
+                    UserId = user.Id,
+                    BannedBy = bannedBy,
+                    Reason = bannedReason,
+                });
+
+                await context.SaveChangesAsync(ctoken);
+                var handOvers = await EventHandOver.RunForBannedAsync(context, user.Id, ctoken);
+                await transaction.CommitAsync(ctoken);
+
+                return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Success(handOvers);
+            }
+            catch (DbUpdateException)
+            {
+                if (await context.UserBans.AnyAsync(b => b.User != null && b.User.Identifier == identifier && b.LiftedAt == null, ctoken))
+                    return RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict();
+
+                throw;
+            }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> UnbanUserAsync(string identifier, string liftedBy, CancellationToken ctoken)
+    public Task<RepositoryResult> UnbanUserAsync(string identifier, string liftedBy, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var user = await context.Users
                 .Include(u => u.Bans.Where(b => b.LiftedAt == null))
                 .FirstOrDefaultAsync(u => u.Identifier == identifier, ctoken);
@@ -482,11 +371,6 @@ public class UserRepository : IUserRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "UserRepository: UnbanUserAsync -> Something went wrong when lifting the ban for user with identifier {identifier}.", identifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

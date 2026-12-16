@@ -1,6 +1,6 @@
 # Stigvidd — mobile app
 
-The Android and iOS app, built with Expo (SDK 54), Expo Router and MapLibre. Licensed
+The Android and iOS app, built with Expo (SDK 58), Expo Router and MapLibre. Licensed
 **MPL-2.0** — see [LICENSE.md](LICENSE.md).
 
 Setup, the `.env` variables and the EAS build/update workflow are in the
@@ -21,7 +21,7 @@ only runs as a development build.
 npm run format:check        # prettier
 npm run lint                # eslint
 npm test -- --watchAll=false
-npx tsc --noEmit            # CI does not type-check the app, so run this yourself
+npx tsc --noEmit            # the type check; jest and eslint do not do it
 ```
 
 ## Layout

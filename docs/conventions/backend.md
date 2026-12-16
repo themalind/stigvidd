@@ -85,6 +85,8 @@ test file. EF-generated migrations are exempt from all four style rules.
 - Domain folders use only the names in `Domains`.
 - No record or enum lives under `Core/Services/` or `Core/Repositories/`, except one nested `private`
   in its class; they go in `Models/`.
+- A repository extends `RepositoryBase`. `KeycloakAdminRepository` (no database) and
+  `DomainEventRepository` (handles errors per claim) are the two exceptions, listed in the test.
 - A class named `*Repository` lives in `Core/Repositories/<Domain>/`, a `*Service` in
   `Core/Services/<Domain>/`, a `*ResponseFactory` in `Core/Factories/<Domain>/`, and an
   `AbstractValidator<T>` in `Core/Validators/<Domain>/`.
@@ -118,6 +120,12 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
 - A controller action is thin: it validates, calls one service and maps the `Result`. Admin
   controllers live in `Controllers/Admin/` with `[Authorize(Policy = "AdminOnly")]`.
 - Services return `Result`, and repositories return `RepositoryResult`. Neither throws for an expected failure.
+- A repository method is `return QueryAsync(async context => { … }, ctoken);` from `RepositoryBase`. It
+  opens the context, turns an exception into `RepositoryResult.Error()` and logs it as
+  `<Repository>.<Method> failed.`, or at Debug when the caller hung up. Write your own `try` only to
+  give an exception a meaning of its own, such as a unique index that becomes `Conflict`.
+- A service finds the signed-in user with `ResolveUserIdAsync` (`Core/Services/Account/UserIdLookup.cs`)
+  and passes its `Message` on. Never answer 404 for every failed lookup: a database error is a 500.
 - A request `DateTime` goes through `UtcDates.ToUtc`. Geometry is built only through `GeoPointFactory.FromLonLat`.
 - An error with a `Message.Code` becomes ProblemDetails with a `code`. Without one, it becomes a
   plain string, which shipped apps read.

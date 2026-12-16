@@ -17,8 +17,8 @@ failure mode of getting it subtly wrong is "every user gets silently logged out.
 | Email verification (backend)                           | `backend/Core/Services/Account/EmailVerificationService.cs`             |
 | Password reset (backend)                              | `backend/Core/Services/Account/PasswordResetService.cs`                 |
 | The gate itself: create disabled, enable on verify     | `backend/Core/Repositories/Account/KeycloakAdminRepository.cs`          |
-| Access-token accessor for the API layer                | `app/src/api/users.ts` → `getUserToken`                                 |
-| API base URL                                           | `app/src/api/api-config.ts`                                             |
+| Attaches the token to every API call                   | `app/src/api/core/request.ts` → `getValidAccessToken`                   |
+| API base URL                                           | `app/src/api/core/api-config.ts`                                        |
 | Realm-role → role-claim mapping (backend)               | `backend/StigviddAPI/Authorization/KeycloakRealmRolesTransformation.cs` |
 | `AdminOnly` policy + admin-only controllers (backend) | `backend/StigviddAPI/Extensions/AuthExtensions.cs`, `backend/StigviddAPI/Controllers/Admin/` |
 
@@ -159,7 +159,7 @@ persist long-term across app launches.
 
 ## The single choke point: `getValidAccessToken()`
 
-Every authenticated API call routes through `getUserToken()` → `getValidAccessToken()`.
+Every authenticated API call routes through `api/core/request.ts` → `getValidAccessToken()`.
 It returns a valid access token, refreshing transparently when needed:
 
 ```
@@ -240,7 +240,7 @@ email exists, is verified, or is inside its cooldown).
 ## Backend: validating the token & roles
 
 The API validates the Keycloak JWT as a bearer token (JWT bearer auth in
-`Program.cs`). `KeycloakRealmRolesTransformation` (an `IClaimsTransformation`) then
+`Extensions/AuthExtensions.cs`). `KeycloakRealmRolesTransformation` (an `IClaimsTransformation`) then
 flattens Keycloak's `realm_access` claim (`{"roles":["stigvidd-admin",…]}`) into role
 claims, so `[Authorize(Roles = …)]` and role policies work. The claims go under the
 identity's own `RoleClaimType` — which the Keycloak handler sets to `"role"`, not
@@ -254,18 +254,24 @@ API means any mobile app user. Everything that manages content or moves data
 therefore lives under `Controllers/Admin/` and carries
 `[Authorize(Policy = "AdminOnly")]`:
 
-| Controller                      | Routes                             | What it does                        |
-| ------------------------------- | ---------------------------------- | ----------------------------------- |
-| `AdminController`               | `api/v1/admin/{export,import}`     | Whole-environment migration archive |
-| `AdminTrailsController`         | `api/v1/admin/trails/…`            | Trail edits, images, symbol         |
-| `AdminFacilitiesController`     | `api/v1/admin/facilities/…`        | Facility CRUD + images              |
-| `AdminMediaController`          | `api/v1/admin/media/…`             | Media library + image metadata      |
-| `AdminContentReportsController` | `api/v1/admin/content-reports/…`   | The moderation queue                |
-| `MailTemplatesController`       | `api/v1/admin/mail-templates/…`    | Mail copy every recipient reads     |
-| `TrailImportController`         | `api/v1/admin/trail-import/…`      | The Borås sync                      |
-
-`TrailImportController` is the exception to the folder: it still lives in `Controllers/`
-(namespace `StigviddAPI.Controllers`), but carries the same class-level policy and route prefix.
+| Controller                             | Routes under `api/v1/admin/` | What it does                            |
+| -------------------------------------- | ---------------------------- | --------------------------------------- |
+| `AdminController`                      | `export`, `import`           | Whole-environment migration archive     |
+| `AdminUserMappingsController`          | user mappings                | Keeps sign-ins working across an import |
+| `AdminDashboardController`             | `dashboard`                  | The numbers on the start page           |
+| `AdminTrailsController`                | `trails`                     | Trail edits, images, symbol             |
+| `TrailImportController`                | `trail-import`               | The Borås sync                          |
+| `AdminCityAreasController`             | `city-areas`                 | Areas and their boundaries              |
+| `AdminMunicipalitiesController`        | `municipalities`             | Municipalities                          |
+| `AdminFacilitiesController`            | `facilities`                 | Facility CRUD + images                  |
+| `AdminFacilityImportController`        | `facilities/import`          | Facility import from open data          |
+| `AdminFacilityImportSourcesController` | `facilities/import/sources`  | The sources that import reads           |
+| `AdminHikeSubmissionsController`       | `hike-submissions`           | Review of hikes sent in to be published |
+| `AdminMediaController`                 | `media`                      | Media library + image metadata          |
+| `AdminContentReportsController`        | `content-reports`            | The moderation queue                    |
+| `AdminUsersController`                 | `users`                      | Users and bans                          |
+| `MailTemplatesController`              | `mail-templates`             | Mail copy every recipient reads         |
+| `AdminMailOutboxController`            | `mail-outbox`                | The mail queue                          |
 
 `EndpointAuthorizationTests` pins that policy name and the complete list of routes behind
 it, so an attribute lost in an edit fails there rather than in production.

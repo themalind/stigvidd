@@ -47,7 +47,7 @@ public static class MetricTags
         /// <summary>Whether the owner shared a hike or a recipient passed it on: share or reshare.</summary>
         public const string Kind = "kind";
 
-        /// <summary>What was reported: review, trail_obstacle or hike_image.</summary>
+        /// <summary>What was reported. See <see cref="Values.ContentTypeReview"/> and friends.</summary>
         public const string ContentType = "content_type";
     }
 

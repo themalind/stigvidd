@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using WebDataContracts.RequestModels.TrailImport;
 using WebDataContracts.ResponseModels.TrailImport;
 
-namespace StigviddAPI.Controllers;
+namespace StigviddAPI.Controllers.Admin;
 
 /// <summary>
 /// Reviewing a source export before any of it reaches Trails. Upload, analyse, work

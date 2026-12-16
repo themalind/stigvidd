@@ -8,25 +8,19 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Mail;
 
-public class MailTemplateRepository : IMailTemplateRepository
+public class MailTemplateRepository : RepositoryBase, IMailTemplateRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<MailTemplateRepository> _logger;
-
     public MailTemplateRepository(
         IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<MailTemplateRepository> logger)
+        : base(dbContextFactory, logger)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<MailTemplate>> GetByKeyAsync(
+    public Task<RepositoryResult<MailTemplate>> GetByKeyAsync(
         string key, string language, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var template = await context.MailTemplates
                 .AsNoTracking()
                 .FirstOrDefaultAsync(t => t.Key == key && t.Language == language, ctoken);
@@ -34,20 +28,13 @@ public class MailTemplateRepository : IMailTemplateRepository
             return template is null
                 ? RepositoryResult<MailTemplate>.NotFound()
                 : RepositoryResult<MailTemplate>.Success(template);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailTemplateRepository: GetByKeyAsync -> Something went wrong when fetching template {key}/{language}.", key, language);
-            return RepositoryResult<MailTemplate>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<List<MailTemplate>>> GetAllAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<List<MailTemplate>>> GetAllAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // Key then Language, so the languages of one template stay together in the list
             // the operator reads.
             var templates = await context.MailTemplates
@@ -57,21 +44,14 @@ public class MailTemplateRepository : IMailTemplateRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<List<MailTemplate>>.Success(templates);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailTemplateRepository: GetAllAsync -> Something went wrong when listing templates.");
-            return RepositoryResult<List<MailTemplate>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<MailTemplate>> GetByIdentifierAsync(
+    public Task<RepositoryResult<MailTemplate>> GetByIdentifierAsync(
         string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var template = await context.MailTemplates
                 .AsNoTracking()
                 .FirstOrDefaultAsync(t => t.Identifier == identifier, ctoken);
@@ -79,15 +59,10 @@ public class MailTemplateRepository : IMailTemplateRepository
             return template is null
                 ? RepositoryResult<MailTemplate>.NotFound()
                 : RepositoryResult<MailTemplate>.Success(template);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailTemplateRepository: GetByIdentifierAsync -> Something went wrong when fetching template {identifier}.", identifier);
-            return RepositoryResult<MailTemplate>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<MailTemplate>> UpdateAsync(
+    public Task<RepositoryResult<MailTemplate>> UpdateAsync(
         string identifier,
         string subject,
         string bodyHtml,
@@ -95,10 +70,8 @@ public class MailTemplateRepository : IMailTemplateRepository
         string? description,
         CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // Deliberately NOT AsNoTracking, unlike every read above: an untracked entity is
             // not in the change tracker, so SaveChangesAsync would write nothing and report
             // success.
@@ -119,11 +92,6 @@ public class MailTemplateRepository : IMailTemplateRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<MailTemplate>.Success(template);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailTemplateRepository: UpdateAsync -> Something went wrong when updating template {identifier}.", identifier);
-            return RepositoryResult<MailTemplate>.Error();
-        }
+        }, ctoken);
     }
 }

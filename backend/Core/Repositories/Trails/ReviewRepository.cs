@@ -9,40 +9,32 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Trails;
 
-public class ReviewRepository : IReviewRepository
+public class ReviewRepository : RepositoryBase, IReviewRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<ReviewRepository> _logger;
-
     public ReviewRepository(IDbContextFactory<StigViddDbContext> context, ILogger<ReviewRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<Review>> AddReviewAsync(Review review, CancellationToken ctoken)
+    public Task<RepositoryResult<Review>> AddReviewAsync(Review review, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+            try
+            {
+                context.Reviews.Add(review);
+                await context.SaveChangesAsync(ctoken);
 
-            context.Reviews.Add(review);
-            await context.SaveChangesAsync(ctoken);
+                await context.Entry(review).Reference(r => r.User).LoadAsync(ctoken);
+                await context.Entry(review).Reference(r => r.Trail).LoadAsync(ctoken);
 
-            await context.Entry(review).Reference(r => r.User).LoadAsync(ctoken);
-            await context.Entry(review).Reference(r => r.Trail).LoadAsync(ctoken);
-
-            return RepositoryResult<Review>.Success(review);
-        }
-        catch (DbUpdateException ex) when (UniqueViolation.On(ex, "IX_Reviews_TrailId_UserId"))
-        {
-            return RepositoryResult<Review>.Conflict();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: AddReviewAsync -> Something went wrong when adding review.");
-            return RepositoryResult<Review>.Error();
-        }
+                return RepositoryResult<Review>.Success(review);
+            }
+            catch (DbUpdateException ex) when (UniqueViolation.On(ex, "IX_Reviews_TrailId_UserId"))
+            {
+                return RepositoryResult<Review>.Conflict();
+            }
+        }, ctoken);
     }
 
     // What ReviewResponseFactory.Create reads besides the review itself. keep-comment: why these three
@@ -54,31 +46,23 @@ public class ReviewRepository : IReviewRepository
             .Include(r => r.Trail);
     }
 
-    public async Task<RepositoryResult<bool>> HasUserReviewedTrailAsync(int trailId, int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<bool>> HasUserReviewedTrailAsync(int trailId, int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             // Past the moderation filter: a hidden review must still count, or its author could just write a new one. keep-comment: why the filter is bypassed
             var exists = await context.Reviews
                 .IgnoreQueryFilters(["Moderation"])
                 .AnyAsync(r => r.TrailId == trailId && r.UserId == userId, ctoken);
 
             return RepositoryResult<bool>.Success(exists);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: HasUserReviewedTrailAsync -> Something went wrong when checking for an existing review on trail {trailId} for user {userId}.", trailId, userId);
-            return RepositoryResult<bool>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<UpdatedReview>> UpdateReviewAsync(ReviewUpdate update, CancellationToken ctoken)
+    public Task<RepositoryResult<UpdatedReview>> UpdateReviewAsync(ReviewUpdate update, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             await LockReviewAsync(context, update.ReviewId, ctoken);
@@ -120,12 +104,7 @@ public class ReviewRepository : IReviewRepository
 
             return RepositoryResult<UpdatedReview>.Success(
                 new UpdatedReview(review, removedImages.Select(image => image.ImageUrl).ToList()));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: UpdateReviewAsync -> Something went wrong when updating review {ReviewId}.", update.ReviewId);
-            return RepositoryResult<UpdatedReview>.Error();
-        }
+        }, ctoken);
     }
 
     // A no-op update takes the row lock, so two edits of one review count its images one after the other. keep-comment: no suite has row locks (docs/notes/raw-sql-needs-a-postgres-check-the-sqlite-tests-cannot-give.md)
@@ -139,30 +118,21 @@ public class ReviewRepository : IReviewRepository
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Rating, r => r.Rating), ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteReviewAsync(Review review, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteReviewAsync(Review review, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.Remove(review);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: DeleteReviewAsync -> Something went wrong when deleting review with identifier {identifier}.", review.Identifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<Review>> GetReviewByIdentifierAsync(string reviewIdentifier, string userIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<Review>> GetReviewByIdentifierAsync(string reviewIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var review = await context.Reviews
                 .Include(r => r.ReviewImages)
                 .FirstOrDefaultAsync(r => r.Identifier == reviewIdentifier && r.User != null && r.User.Identifier == userIdentifier, ctoken);
@@ -170,20 +140,13 @@ public class ReviewRepository : IReviewRepository
             return review is null
                 ? RepositoryResult<Review>.NotFound()
                 : RepositoryResult<Review>.Success(review);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: GetReviewByIdentifierAsync -> Something went wrong when fetching review with identifier {reviewIdentifier}.", reviewIdentifier);
-            return RepositoryResult<Review>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<Review>> GetReviewByTrailAndUserAsync(string trailIdentifier, string userIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<Review>> GetReviewByTrailAndUserAsync(string trailIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var review = await WithResponseDetails(context.Reviews.AsNoTracking())
                 .FirstOrDefaultAsync(r =>
                     r.Trail != null && r.Trail.Identifier == trailIdentifier &&
@@ -192,20 +155,13 @@ public class ReviewRepository : IReviewRepository
             return review is null
                 ? RepositoryResult<Review>.NotFound()
                 : RepositoryResult<Review>.Success(review);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: GetReviewByTrailAndUserAsync -> Something went wrong when fetching the review of user {UserIdentifier} on trail {TrailIdentifier}.", userIdentifier, trailIdentifier);
-            return RepositoryResult<Review>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetReviewsByUserIdAsync<T>(int userId, Expression<Func<Review, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetReviewsByUserIdAsync<T>(int userId, Expression<Func<Review, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var reviews = await context.Reviews
                 .AsNoTracking()
                 .Where(r => r.UserId == userId && r.Trail != null && r.Trail.IsVerified)
@@ -214,20 +170,13 @@ public class ReviewRepository : IReviewRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(reviews);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: GetReviewsByUserIdAsync -> Something went wrong when fetching reviews by user {userId}.", userId);
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<PagedResult<T>>> GetReviewsByTrailIdentifierAsync<T>(string trailIdentifier, int page, int limit, int[] hiddenUserIds, Expression<Func<Review, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<PagedResult<T>>> GetReviewsByTrailIdentifierAsync<T>(string trailIdentifier, int page, int limit, int[] hiddenUserIds, Expression<Func<Review, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var offset = page * limit;
 
             var totalCount = await context.Reviews
@@ -254,11 +203,6 @@ public class ReviewRepository : IReviewRepository
                     page,
                     hasMore,
                     totalCount));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ReviewRepository: GetReviewsByTrailIdentifierAsync -> Something went wrong when fetching reviews for trail with identifier {trailIdentifier}.", trailIdentifier);
-            return RepositoryResult<PagedResult<T>>.Error();
-        }
+        }, ctoken);
     }
 }

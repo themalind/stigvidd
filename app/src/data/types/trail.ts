@@ -106,23 +106,6 @@ export interface TrailCard {
   contribution?: TrailContribution | null;
 }
 
-export interface CreateTrailRequest {
-  name: string;
-  trailLength: number;
-  classification: 0 | 1 | 2 | 3;
-  accessibility: boolean;
-  accessibilityInfo: string;
-  trailSymbol: string;
-  trailSymbolImage: string;
-  description: string;
-  fullDescription: string;
-  coordinates: string;
-  tags: string[];
-  city: string;
-  isVerified: boolean;
-  images: TrailImage[];
-}
-
 export interface FilterOptions {
   city?: string;
   minRating?: number;

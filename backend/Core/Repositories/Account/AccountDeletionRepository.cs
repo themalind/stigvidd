@@ -9,29 +9,24 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class AccountDeletionRepository : IAccountDeletionRepository
+public class AccountDeletionRepository : RepositoryBase, IAccountDeletionRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
     private readonly IKeycloakAdminRepository _keycloakAdminRepository;
     private readonly ReportableContentHandlers _reportHandlers;
     private readonly IEnumerable<IAccountDeletionStep> _steps;
-    private readonly ILogger<AccountDeletionRepository> _logger;
 
     public AccountDeletionRepository(IDbContextFactory<StigViddDbContext> context, IKeycloakAdminRepository keycloakAdminRepository, ReportableContentHandlers reportHandlers, IEnumerable<IAccountDeletionStep> steps, ILogger<AccountDeletionRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
         _keycloakAdminRepository = keycloakAdminRepository;
         _reportHandlers = reportHandlers;
         _steps = steps;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<DeletedAccount>> DeleteAccountAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<DeletedAccount>> DeleteAccountAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var user = await context.Users
                 .FirstOrDefaultAsync(u => u.Identifier == identifier, ctoken);
 
@@ -84,12 +79,7 @@ public class AccountDeletionRepository : IAccountDeletionRepository
             await transaction.CommitAsync(ctoken);
 
             return RepositoryResult<DeletedAccount>.Success(new DeletedAccount(user.Id, fileUrls, pushes));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "AccountDeletionRepository: DeleteAccountAsync -> Something went wrong when deleting user with identifier {identifier}; nothing was changed.", identifier);
-            return RepositoryResult<DeletedAccount>.Error();
-        }
+        }, ctoken);
     }
 
     // keep-comment: a shared hike is kept for its recipients, so the URL read and the delete must agree on this set.

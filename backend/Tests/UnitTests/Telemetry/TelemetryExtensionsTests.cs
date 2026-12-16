@@ -22,7 +22,7 @@ namespace UnitTests.Telemetry;
 /// </summary>
 public class TelemetryExtensionsTests
 {
-    private static IConfiguration Configuration(params (string Key, string Value)[] settings)
+    private static IConfiguration Configuration(params (string Key, string? Value)[] settings)
     {
         return new ConfigurationBuilder()
             .AddInMemoryCollection(settings.Select(s => new KeyValuePair<string, string?>(s.Key, s.Value)))
@@ -122,7 +122,7 @@ public class TelemetryExtensionsTests
         string? password)
     {
         // Arrange
-        var configuration = Configuration(("Otlp:Username", user!), ("Otlp:Password", password!));
+        var configuration = Configuration(("Otlp:Username", user), ("Otlp:Password", password));
 
         // Act
         var act = () => TelemetryExtensions.BuildAuthHeader(configuration);

@@ -8,43 +8,30 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class UserKeycloakMappingRepository : IUserKeycloakMappingRepository
+public class UserKeycloakMappingRepository : RepositoryBase, IUserKeycloakMappingRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<UserKeycloakMappingRepository> _logger;
-
     public UserKeycloakMappingRepository(IDbContextFactory<StigViddDbContext> context, ILogger<UserKeycloakMappingRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<UserKeycloakMapping>>> ListMappingsAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<UserKeycloakMapping>>> ListMappingsAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var mappings = await context.UserKeycloakMappings
                 .AsNoTracking()
                 .OrderBy(m => m.PackageUserId)
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyList<UserKeycloakMapping>>.Success(mappings);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error listing user mappings");
-            return RepositoryResult<IReadOnlyList<UserKeycloakMapping>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<MappableUser>>> ListUsersAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<MappableUser>>> ListUsersAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var users = await context.Users
                 .AsNoTracking()
                 .OrderBy(u => u.Id)
@@ -56,20 +43,13 @@ public class UserKeycloakMappingRepository : IUserKeycloakMappingRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyList<MappableUser>>.Success(users);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error listing users for mapping");
-            return RepositoryResult<IReadOnlyList<MappableUser>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> SaveAsync(UserKeycloakMapping mapping, CancellationToken ctoken)
+    public Task<RepositoryResult> SaveAsync(UserKeycloakMapping mapping, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var clash = await context.UserKeycloakMappings.AnyAsync(m =>
                 m.PackageUserId != mapping.PackageUserId
                 && (m.KeycloakSubjectId == mapping.KeycloakSubjectId || m.NickName == mapping.NickName), ctoken);
@@ -96,30 +76,18 @@ public class UserKeycloakMappingRepository : IUserKeycloakMappingRepository
             await transaction.CommitAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error saving the mapping for user {PackageUserId}", mapping.PackageUserId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteAsync(int packageUserId, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteAsync(int packageUserId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var deleted = await context.UserKeycloakMappings
                 .Where(m => m.PackageUserId == packageUserId)
                 .ExecuteDeleteAsync(ctoken);
 
             return deleted == 0 ? RepositoryResult.NotFound() : RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error deleting the mapping for user {PackageUserId}", packageUserId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

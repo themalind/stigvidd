@@ -14,7 +14,7 @@ using System.Net.Sockets;
 
 namespace Core.Repositories.TrailImport;
 
-public class TrailImportRepository : ITrailImportRepository
+public class TrailImportRepository : RepositoryBase, ITrailImportRepository
 {
     // Proposals carry full geometry, so they are written a batch at a time.
     private const int ProposalBatchSize = 20;
@@ -34,56 +34,41 @@ public class TrailImportRepository : ITrailImportRepository
     private readonly ILogger<TrailImportRepository> _logger;
 
     public TrailImportRepository(IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<TrailImportRepository> logger)
+        : base(dbContextFactory, logger)
     {
         _dbContextFactory = dbContextFactory;
         _logger = logger;
     }
 
-    public async Task<RepositoryResult<TrailImportSession>> GetSessionAsync(int sessionId, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailImportSession>> GetSessionAsync(int sessionId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var session = await context.TrailImportSessions
                 .FirstOrDefaultAsync(s => s.Id == sessionId, ctoken);
 
             return session is null
                 ? RepositoryResult<TrailImportSession>.NotFound()
                 : RepositoryResult<TrailImportSession>.Success(session);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetSessionAsync -> Something went wrong when fetching session {sessionId}.", sessionId);
-            return RepositoryResult<TrailImportSession>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> UpdateSessionAsync(TrailImportSession session, CancellationToken ctoken)
+    public Task<RepositoryResult> UpdateSessionAsync(TrailImportSession session, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             session.LastUpdatedAt = DateTime.UtcNow;
             context.TrailImportSessions.Update(session);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: UpdateSessionAsync -> Something went wrong when updating session {sessionId}.", session.Id);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<TrailGeometry>>> GetTrailGeometriesAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<TrailGeometry>>> GetTrailGeometriesAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var trails = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.GeoPath != null)
@@ -91,22 +76,15 @@ public class TrailImportRepository : ITrailImportRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<TrailGeometry>>.Success(trails);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetTrailGeometriesAsync -> Something went wrong when fetching trail geometries.");
-            return RepositoryResult<IReadOnlyCollection<TrailGeometry>>.Error();
-        }
+        }, ctoken);
     }
 
     // The fingerprints a reviewer has already excluded for this source. Read before the
     // trail comparison so an excluded feature comes back decided, not offered up as new.
-    public async Task<RepositoryResult<IReadOnlyCollection<string>>> GetExcludedFingerprintsAsync(string source, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<string>>> GetExcludedFingerprintsAsync(string source, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var fingerprints = await context.TrailSourceLinks
                 .AsNoTracking()
                 .Where(l => l.Source == source && l.Role == TrailSourceLinkRole.Excluded)
@@ -114,12 +92,7 @@ public class TrailImportRepository : ITrailImportRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<string>>.Success(fingerprints);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetExcludedFingerprintsAsync -> Something went wrong when reading excluded links for {source}.", source);
-            return RepositoryResult<IReadOnlyCollection<string>>.Error();
-        }
+        }, ctoken);
     }
 
     // Re-running the analysis replaces the proposals rather than adding to them, so a
@@ -201,12 +174,10 @@ public class TrailImportRepository : ITrailImportRepository
 
     // A session is only Analyzing while a worker holds it, so a row still in that state at
     // startup belongs to a run a restart cut short.
-    public async Task<RepositoryResult<int>> FailInterruptedSessionsAsync(string message, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> FailInterruptedSessionsAsync(string message, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var failed = await context.TrailImportSessions
                 .Where(s => s.Status == ImportSessionStatus.Analyzing)
                 .ExecuteUpdateAsync(s => s
@@ -215,60 +186,39 @@ public class TrailImportRepository : ITrailImportRepository
                     .SetProperty(x => x.LastUpdatedAt, DateTime.UtcNow), ctoken);
 
             return RepositoryResult<int>.Success(failed);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: FailInterruptedSessionsAsync -> Something went wrong when marking interrupted sessions.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailImportSession>> AddSessionAsync(TrailImportSession session, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailImportSession>> AddSessionAsync(TrailImportSession session, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             context.TrailImportSessions.Add(session);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<TrailImportSession>.Success(session);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: AddSessionAsync -> Something went wrong when creating a session for {fileName}.", session.FileName);
-            return RepositoryResult<TrailImportSession>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<TrailImportSession>>> GetSessionsAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<TrailImportSession>>> GetSessionsAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var sessions = await context.TrailImportSessions
                 .AsNoTracking()
                 .OrderByDescending(s => s.CreatedAt)
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<TrailImportSession>>.Success(sessions);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetSessionsAsync -> Something went wrong when listing sessions.");
-            return RepositoryResult<IReadOnlyCollection<TrailImportSession>>.Error();
-        }
+        }, ctoken);
     }
 
     // Re-uploading the same export warns rather than refuses, so this returns the earlier
     // sessions instead of blocking the new one.
-    public async Task<RepositoryResult<IReadOnlyCollection<TrailImportSession>>> GetSessionsByFileHashAsync(string source, string fileHash, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<TrailImportSession>>> GetSessionsByFileHashAsync(string source, string fileHash, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var sessions = await context.TrailImportSessions
                 .AsNoTracking()
                 .Where(s => s.Source == source && s.FileHash == fileHash)
@@ -276,41 +226,27 @@ public class TrailImportRepository : ITrailImportRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<TrailImportSession>>.Success(sessions);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetSessionsByFileHashAsync -> Something went wrong when looking for earlier uploads.");
-            return RepositoryResult<IReadOnlyCollection<TrailImportSession>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteSessionAsync(int sessionId, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteSessionAsync(int sessionId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // The proposals go with it through the cascade on the relationship.
             var deleted = await context.TrailImportSessions
                 .Where(s => s.Id == sessionId)
                 .ExecuteDeleteAsync(ctoken);
 
             return deleted == 0 ? RepositoryResult.NotFound() : RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: DeleteSessionAsync -> Something went wrong when deleting session {sessionId}.", sessionId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<ApplyPlan>> GetApplyPlanAsync(
+    public Task<RepositoryResult<ApplyPlan>> GetApplyPlanAsync(
         int sessionId, string source, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // Accept keeps the suggestion, Relink points somewhere else, and every other
             // decision writes no trail at all.
             var rows = await context.TrailImportProposals
@@ -335,8 +271,7 @@ public class TrailImportRepository : ITrailImportRepository
                 })
                 .ToListAsync(ctoken);
 
-            var targetIds = rows.Where(r => r.TargetTrailId != null)
-                .Select(r => r.TargetTrailId!.Value).Distinct().ToList();
+            var targetIds = rows.Select(r => r.TargetTrailId).OfType<int>().Distinct().ToList();
 
             var names = await context.Trails.AsNoTracking()
                 .Where(t => targetIds.Contains(t.Id))
@@ -368,24 +303,17 @@ public class TrailImportRepository : ITrailImportRepository
                 existing.Select(l => l.TrailId).ToHashSet());
 
             return RepositoryResult<ApplyPlan>.Success(plan);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetApplyPlanAsync -> Something went wrong when reading the apply plan for session {sessionId}.", sessionId);
-            return RepositoryResult<ApplyPlan>.Error();
-        }
+        }, ctoken);
     }
 
     // Decisions a new analysis would throw away. An exclusion the analysis carries forward
     // from an applied link is not one of them: it comes back on its own, so counting it
     // would warn about work that is not at risk.
-    public async Task<RepositoryResult<int>> GetDiscardableDecisionCountAsync(
+    public Task<RepositoryResult<int>> GetDiscardableDecisionCountAsync(
         int sessionId, string source, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var carriedForward = context.TrailSourceLinks
                 .Where(l => l.Source == source && l.Role == TrailSourceLinkRole.Excluded)
                 .Select(l => l.GeometryFingerprint);
@@ -397,23 +325,16 @@ public class TrailImportRepository : ITrailImportRepository
                 .CountAsync(ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetDiscardableDecisionCountAsync -> Something went wrong when counting decisions for session {sessionId}.", sessionId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
     // The same rows as GetApplyPlanAsync plus the geometry and properties, which is the
     // expensive half. Read only when a session is actually being applied.
-    public async Task<RepositoryResult<ApplyInput>> GetApplyInputAsync(
+    public Task<RepositoryResult<ApplyInput>> GetApplyInputAsync(
         int sessionId, string source, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var features = await context.TrailImportProposals
                 .AsNoTracking()
                 .Where(p => p.SessionId == sessionId)
@@ -434,8 +355,7 @@ public class TrailImportRepository : ITrailImportRepository
                     p.DecidedLengthKm))
                 .ToListAsync(ctoken);
 
-            var targetIds = features.Where(f => f.TargetTrailId != null)
-                .Select(f => f.TargetTrailId!.Value).Distinct().ToList();
+            var targetIds = features.Select(f => f.TargetTrailId).OfType<int>().Distinct().ToList();
 
             var targets = await context.Trails.AsNoTracking()
                 .Where(t => targetIds.Contains(t.Id))
@@ -452,27 +372,19 @@ public class TrailImportRepository : ITrailImportRepository
                 features,
                 targets,
                 links.ToDictionary(l => l.GeometryFingerprint, l => l.Baseline, StringComparer.Ordinal),
-                links.Where(l => l.Baseline.TrailId != null)
-                    .Select(l => l.Baseline.TrailId!.Value).ToHashSet());
+                links.Select(l => l.Baseline.TrailId).OfType<int>().ToHashSet());
 
             return RepositoryResult<ApplyInput>.Success(input);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetApplyInputAsync -> Something went wrong when reading session {sessionId} for apply.", sessionId);
-            return RepositoryResult<ApplyInput>.Error();
-        }
+        }, ctoken);
     }
 
     // The one destructive method in the sync. Everything it writes is decided before it is
     // called, so all it owns is the transaction and the order the writes go in.
-    public async Task<RepositoryResult<IReadOnlyDictionary<int, int>>> ApplySessionAsync(
+    public Task<RepositoryResult<IReadOnlyDictionary<int, int>>> ApplySessionAsync(
         int sessionId, ApplyWriteSet writes, string report, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             var session = await context.TrailImportSessions
@@ -500,12 +412,7 @@ public class TrailImportRepository : ITrailImportRepository
             await transaction.CommitAsync(ctoken);
 
             return RepositoryResult<IReadOnlyDictionary<int, int>>.Success(created);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: ApplySessionAsync -> Something went wrong when applying session {sessionId}.", sessionId);
-            return RepositoryResult<IReadOnlyDictionary<int, int>>.Error();
-        }
+        }, ctoken);
     }
 
     private static async Task<Dictionary<int, int>> CreateTrailsAsync(
@@ -592,7 +499,7 @@ public class TrailImportRepository : ITrailImportRepository
         if (links.Count == 0)
             return;
 
-        var ids = links.Where(l => l.LinkId != null).Select(l => l.LinkId!.Value).ToList();
+        var ids = links.Select(l => l.LinkId).OfType<int>().ToList();
 
         var existing = await context.TrailSourceLinks
             .Where(l => ids.Contains(l.Id))
@@ -636,12 +543,10 @@ public class TrailImportRepository : ITrailImportRepository
         }
     }
 
-    public async Task<RepositoryResult<ProposalCounts>> GetProposalCountsAsync(int sessionId, CancellationToken ctoken)
+    public Task<RepositoryResult<ProposalCounts>> GetProposalCountsAsync(int sessionId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // Two grouped reads instead of eleven counts, and neither touches the geometry.
             var byConfidence = await context.TrailImportProposals
                 .AsNoTracking()
@@ -672,21 +577,14 @@ public class TrailImportRepository : ITrailImportRepository
                 Decision(ProposalDecision.CreateNew),
                 Decision(ProposalDecision.Exclude),
                 Decision(ProposalDecision.Skip)));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetProposalCountsAsync -> Something went wrong when counting proposals for session {sessionId}.", sessionId);
-            return RepositoryResult<ProposalCounts>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<PagedResult<ProposalSummary>>> GetProposalsAsync(
+    public Task<RepositoryResult<PagedResult<ProposalSummary>>> GetProposalsAsync(
         int sessionId, MatchConfidence? confidence, ProposalDecision? decision, int page, int pageSize, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var query = context.TrailImportProposals
                 .AsNoTracking()
                 .Where(p => p.SessionId == sessionId);
@@ -736,22 +634,15 @@ public class TrailImportRepository : ITrailImportRepository
 
             return RepositoryResult<PagedResult<ProposalSummary>>.Success(
                 new PagedResult<ProposalSummary>(items, page, page * pageSize < total, total));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetProposalsAsync -> Something went wrong when listing proposals for session {sessionId}.", sessionId);
-            return RepositoryResult<PagedResult<ProposalSummary>>.Error();
-        }
+        }, ctoken);
     }
 
     // The only read that carries FeatureGeometry, because the preview is the only caller
     // that draws it.
-    public async Task<RepositoryResult<TrailImportProposal>> GetProposalAsync(int sessionId, int proposalId, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailImportProposal>> GetProposalAsync(int sessionId, int proposalId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var proposal = await context.TrailImportProposals
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.Id == proposalId && p.SessionId == sessionId, ctoken);
@@ -759,23 +650,16 @@ public class TrailImportRepository : ITrailImportRepository
             return proposal is null
                 ? RepositoryResult<TrailImportProposal>.NotFound()
                 : RepositoryResult<TrailImportProposal>.Success(proposal);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetProposalAsync -> Something went wrong when fetching proposal {proposalId}.", proposalId);
-            return RepositoryResult<TrailImportProposal>.Error();
-        }
+        }, ctoken);
     }
 
     // CreateNew and Exclude aim at no trail at all, so they are not competing for this one.
-    public async Task<RepositoryResult<IReadOnlyList<T>>> GetSiblingsOnTrailAsync<T>(
+    public Task<RepositoryResult<IReadOnlyList<T>>> GetSiblingsOnTrailAsync<T>(
         int sessionId, int proposalId, int trailId,
         Expression<Func<TrailImportProposal, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var siblings = await context.TrailImportProposals
                 .AsNoTracking()
                 .Where(p => p.SessionId == sessionId
@@ -788,20 +672,13 @@ public class TrailImportRepository : ITrailImportRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyList<T>>.Success(siblings);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetSiblingsOnTrailAsync -> Something went wrong when reading the other proposals on trail {trailId}.", trailId);
-            return RepositoryResult<IReadOnlyList<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailForReview>> GetTrailForReviewAsync(int trailId, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailForReview>> GetTrailForReviewAsync(int trailId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var trail = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.Id == trailId)
@@ -811,22 +688,15 @@ public class TrailImportRepository : ITrailImportRepository
             return trail is null
                 ? RepositoryResult<TrailForReview>.NotFound()
                 : RepositoryResult<TrailForReview>.Success(trail);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetTrailForReviewAsync -> Something went wrong when fetching trail {trailId}.", trailId);
-            return RepositoryResult<TrailForReview>.Error();
-        }
+        }, ctoken);
     }
 
     // Callers name a trail the way the rest of the API does, by identifier. The proposal
     // stores the numeric id, so the two are joined here rather than out in the client.
-    public async Task<RepositoryResult<int>> GetTrailIdByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> GetTrailIdByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var id = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.Identifier == identifier)
@@ -834,22 +704,15 @@ public class TrailImportRepository : ITrailImportRepository
                 .FirstOrDefaultAsync(ctoken);
 
             return id is null ? RepositoryResult<int>.NotFound() : RepositoryResult<int>.Success(id.Value);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: GetTrailIdByIdentifierAsync -> Something went wrong when looking up trail {identifier}.", identifier);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
     // One query answers both questions a batch decision has to ask: do these ids belong to
     // this session, and can they be accepted at all.
-    public async Task<RepositoryResult<ProposalIdCheck>> CheckProposalsAsync(int sessionId, IReadOnlyCollection<int> proposalIds, CancellationToken ctoken)
+    public Task<RepositoryResult<ProposalIdCheck>> CheckProposalsAsync(int sessionId, IReadOnlyCollection<int> proposalIds, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var check = await context.TrailImportProposals
                 .AsNoTracking()
                 .Where(p => p.SessionId == sessionId && proposalIds.Contains(p.Id))
@@ -858,25 +721,18 @@ public class TrailImportRepository : ITrailImportRepository
                 .FirstOrDefaultAsync(ctoken);
 
             return RepositoryResult<ProposalIdCheck>.Success(check ?? new ProposalIdCheck(0, 0));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: CheckProposalsAsync -> Something went wrong when checking proposals in session {sessionId}.", sessionId);
-            return RepositoryResult<ProposalIdCheck>.Error();
-        }
+        }, ctoken);
     }
 
     // Accept means the suggestion was right, so the decided trail is copied from the
     // suggestion row by row rather than passed in by the caller.
-    public async Task<RepositoryResult<int>> SetDecisionAsync(
+    public Task<RepositoryResult<int>> SetDecisionAsync(
         int sessionId, IReadOnlyCollection<int> proposalIds, ProposalDecision decision,
         int? decidedTrailId, TrailSourceLinkRole role, string? note, ProposalOverrides? overrides,
         string decidedBy, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var useSuggested = decision == ProposalDecision.Accept;
 
             // Pending is the undo. The row goes back to how the analysis left it rather than
@@ -903,11 +759,6 @@ public class TrailImportRepository : ITrailImportRepository
                     .SetProperty(p => p.LastUpdatedAt, decidedAt), ctoken);
 
             return RepositoryResult<int>.Success(updated);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailImportRepository: SetDecisionAsync -> Something went wrong when deciding proposals in session {sessionId}.", sessionId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 }

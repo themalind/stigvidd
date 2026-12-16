@@ -12,23 +12,17 @@ using System.Linq.Expressions;
 
 namespace Core.Repositories.Hikes;
 
-public class HikeSubmissionRepository : IHikeSubmissionRepository
+public class HikeSubmissionRepository : RepositoryBase, IHikeSubmissionRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<HikeSubmissionRepository> _logger;
-
     public HikeSubmissionRepository(IDbContextFactory<StigViddDbContext> context, ILogger<HikeSubmissionRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<HikeSubmission>> AddAsync(HikeSubmission submission, CancellationToken ctoken)
+    public Task<RepositoryResult<HikeSubmission>> AddAsync(HikeSubmission submission, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.HikeSubmissions.Add(submission);
 
             try
@@ -37,100 +31,65 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
             }
             catch (DbUpdateException) when (submission.SourceHikeId is not null)
             {
-                if (await HasPendingAsync(submission.SourceHikeId, ctoken))
+                if (await HasPendingAsync(context, submission.SourceHikeId, ctoken))
                     return RepositoryResult<HikeSubmission>.Conflict();
 
                 throw;
             }
 
             return RepositoryResult<HikeSubmission>.Success(submission);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: AddAsync -> Something went wrong when adding a submission.");
-            return RepositoryResult<HikeSubmission>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<bool>> HasPendingForHikeAsync(int hikeId, CancellationToken ctoken)
+    public Task<RepositoryResult<bool>> HasPendingForHikeAsync(int hikeId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            return RepositoryResult<bool>.Success(await HasPendingAsync(hikeId, ctoken));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: HasPendingForHikeAsync -> Something went wrong for hike {HikeId}.", hikeId);
-            return RepositoryResult<bool>.Error();
-        }
+            return RepositoryResult<bool>.Success(await HasPendingAsync(context, hikeId, ctoken));
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<bool>> HasPublishedForHikeAsync(int hikeId, CancellationToken ctoken)
+    public Task<RepositoryResult<bool>> HasPublishedForHikeAsync(int hikeId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             return RepositoryResult<bool>.Success(await context.HikeSubmissions
                 .AnyAsync(s => s.SourceHikeId == hikeId && s.Status == HikeSubmissionStatus.Approved && s.PublishedTrailId != null, ctoken));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: HasPublishedForHikeAsync -> Something went wrong for hike {HikeId}.", hikeId);
-            return RepositoryResult<bool>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CountPendingByUserAsync(int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> CountPendingByUserAsync(int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             return RepositoryResult<int>.Success(await context.HikeSubmissions
                 .CountAsync(s => s.UserId == userId && s.Status == HikeSubmissionStatus.Pending, ctoken));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: CountPendingByUserAsync -> Something went wrong for user {UserId}.", userId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    private async Task<bool> HasPendingAsync(int? hikeId, CancellationToken ctoken)
+    private static Task<bool> HasPendingAsync(StigViddDbContext context, int? hikeId, CancellationToken ctoken)
     {
-        using var context = await _context.CreateDbContextAsync(ctoken);
-
-        return await context.HikeSubmissions
+        return context.HikeSubmissions
             .AnyAsync(s => s.SourceHikeId == hikeId && s.Status == HikeSubmissionStatus.Pending, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> GetConsentTextIdAsync(string version, string locale, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> GetConsentTextIdAsync(string version, string locale, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var id = await context.ConsentTexts
                 .Where(c => c.Kind == ConsentTextConfiguration.HikeTransfer && c.Version == version && c.Locale == locale)
                 .Select(c => (int?)c.Id)
                 .FirstOrDefaultAsync(ctoken);
 
             return id is int found ? RepositoryResult<int>.Success(found) : RepositoryResult<int>.NotFound();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: GetConsentTextIdAsync -> Something went wrong for version {Version} ({Locale}).", version, locale);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> GetByIdentifierAsync<T>(string identifier, Expression<Func<HikeSubmission, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> GetByIdentifierAsync<T>(string identifier, Expression<Func<HikeSubmission, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var result = await context.HikeSubmissions.AsNoTracking()
                 .Where(s => s.Identifier == identifier)
                 .Select(selector)
@@ -139,20 +98,13 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
             return result is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: GetByIdentifierAsync -> Something went wrong for submission {Identifier}.", identifier);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetByUserIdAsync<T>(int userId, Expression<Func<HikeSubmission, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetByUserIdAsync<T>(int userId, Expression<Func<HikeSubmission, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var result = await context.HikeSubmissions.AsNoTracking()
                 .Where(s => s.UserId == userId)
                 .OrderByDescending(s => s.CreatedAt)
@@ -160,20 +112,13 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: GetByUserIdAsync -> Something went wrong for user {UserId}.", userId);
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetByStatusAsync<T>(HikeSubmissionStatus? status, Expression<Func<HikeSubmission, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetByStatusAsync<T>(HikeSubmissionStatus? status, Expression<Func<HikeSubmission, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var query = context.HikeSubmissions.AsNoTracking();
 
             if (status.HasValue)
@@ -185,117 +130,104 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: GetByStatusAsync -> Something went wrong when listing submissions.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> UpdateDetailsAsync(
+    public Task<RepositoryResult> UpdateDetailsAsync(
         string identifier, string name, string description, int classification,
         string parking, string gettingThere, string publicTransport, string accessibilityInfo, string city,
         DateTime expectedLastUpdatedAt, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            var submission = await context.HikeSubmissions
-                .Include($"{nameof(HikeSubmission.PublishedTrail)}.{nameof(Trail.VisitorInformation)}")
-                .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
-
-            if (submission is null)
-                return RepositoryResult.NotFound();
-
-            if (!IsEditable(submission))
-                return RepositoryResult.Conflict();
-
-            // keep-comment: the form sends every field, so a save over a newer trail edit would silently undo it
-            if ((submission.PublishedTrail?.LastUpdatedAt ?? submission.LastUpdatedAt) != expectedLastUpdatedAt)
-                return RepositoryResult.Conflict();
-
-            submission.Name = name;
-            submission.Description = description;
-            submission.Classification = classification;
-            submission.Parking = parking;
-            submission.GettingThere = gettingThere;
-            submission.PublicTransport = publicTransport;
-            submission.AccessibilityInfo = accessibilityInfo;
-            submission.City = city;
-            submission.LastUpdatedAt = DateTime.UtcNow;
-
-            if (submission.PublishedTrail is { } trail)
+            try
             {
-                trail.Name = name;
-                trail.Description = description;
-                trail.Classification = classification;
-                trail.AccessibilityInfo = accessibilityInfo;
-                trail.City = city;
-                trail.VisitorInformation ??= new VisitorInformation();
-                trail.VisitorInformation.Parking = parking;
-                trail.VisitorInformation.GettingThere = gettingThere;
-                trail.VisitorInformation.PublicTransport = publicTransport;
-                trail.LastUpdatedAt = DateTime.UtcNow;
+                var submission = await context.HikeSubmissions
+                    .Include($"{nameof(HikeSubmission.PublishedTrail)}.{nameof(Trail.VisitorInformation)}")
+                    .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
+
+                if (submission is null)
+                    return RepositoryResult.NotFound();
+
+                if (!IsEditable(submission))
+                    return RepositoryResult.Conflict();
+
+                // keep-comment: the form sends every field, so a save over a newer trail edit would silently undo it
+                if ((submission.PublishedTrail?.LastUpdatedAt ?? submission.LastUpdatedAt) != expectedLastUpdatedAt)
+                    return RepositoryResult.Conflict();
+
+                submission.Name = name;
+                submission.Description = description;
+                submission.Classification = classification;
+                submission.Parking = parking;
+                submission.GettingThere = gettingThere;
+                submission.PublicTransport = publicTransport;
+                submission.AccessibilityInfo = accessibilityInfo;
+                submission.City = city;
+                submission.LastUpdatedAt = DateTime.UtcNow;
+
+                if (submission.PublishedTrail is { } trail)
+                {
+                    trail.Name = name;
+                    trail.Description = description;
+                    trail.Classification = classification;
+                    trail.AccessibilityInfo = accessibilityInfo;
+                    trail.City = city;
+                    trail.VisitorInformation ??= new VisitorInformation();
+                    trail.VisitorInformation.Parking = parking;
+                    trail.VisitorInformation.GettingThere = gettingThere;
+                    trail.VisitorInformation.PublicTransport = publicTransport;
+                    trail.LastUpdatedAt = DateTime.UtcNow;
+                }
+
+                await context.SaveChangesAsync(ctoken);
+
+                return RepositoryResult.Success();
             }
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return RepositoryResult.Conflict();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: UpdateDetailsAsync -> Something went wrong for submission {Identifier}.", identifier);
-            return RepositoryResult.Error();
-        }
+            catch (DbUpdateConcurrencyException)
+            {
+                return RepositoryResult.Conflict();
+            }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> UpdateGeometryAsync(string identifier, LineString path, decimal lengthKm, double longestGapMetres, CancellationToken ctoken)
+    public Task<RepositoryResult> UpdateGeometryAsync(string identifier, LineString path, decimal lengthKm, double longestGapMetres, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            var submission = await context.HikeSubmissions
-                .Include(s => s.PublishedTrail)
-                .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
-
-            if (submission is null)
-                return RepositoryResult.NotFound();
-
-            if (!IsEditable(submission))
-                return RepositoryResult.Conflict();
-
-            submission.GeoPath = path;
-            submission.TrailLength = lengthKm;
-            submission.LongestGapMetres = longestGapMetres;
-            submission.LastUpdatedAt = DateTime.UtcNow;
-
-            if (submission.PublishedTrail is { } trail)
+            try
             {
-                trail.GeoPath = path.Copy() as LineString ?? path;
-                trail.TrailLength = lengthKm;
-                trail.LastUpdatedAt = DateTime.UtcNow;
+                var submission = await context.HikeSubmissions
+                    .Include(s => s.PublishedTrail)
+                    .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
+
+                if (submission is null)
+                    return RepositoryResult.NotFound();
+
+                if (!IsEditable(submission))
+                    return RepositoryResult.Conflict();
+
+                submission.GeoPath = path;
+                submission.TrailLength = lengthKm;
+                submission.LongestGapMetres = longestGapMetres;
+                submission.LastUpdatedAt = DateTime.UtcNow;
+
+                if (submission.PublishedTrail is { } trail)
+                {
+                    trail.GeoPath = path.Copy() as LineString ?? path;
+                    trail.TrailLength = lengthKm;
+                    trail.LastUpdatedAt = DateTime.UtcNow;
+                }
+
+                await context.SaveChangesAsync(ctoken);
+
+                return RepositoryResult.Success();
             }
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return RepositoryResult.Conflict();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: UpdateGeometryAsync -> Something went wrong for submission {Identifier}.", identifier);
-            return RepositoryResult.Error();
-        }
+            catch (DbUpdateConcurrencyException)
+            {
+                return RepositoryResult.Conflict();
+            }
+        }, ctoken);
     }
 
     // keep-comment: an approved submission stays editable while its trail exists, and edits reach the trail too
@@ -305,12 +237,10 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
           || (submission.Status == HikeSubmissionStatus.Approved && submission.PublishedTrail is not null);
     }
 
-    public async Task<RepositoryResult<string>> DeleteImageAsync(string identifier, string imageIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<string>> DeleteImageAsync(string identifier, string imageIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var image = await context.HikeSubmissionImages
                 .Where(i => i.Identifier == imageIdentifier && i.HikeSubmission != null && i.HikeSubmission.Identifier == identifier)
                 .FirstOrDefaultAsync(ctoken);
@@ -322,53 +252,44 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<string>.Success(image.ImageUrl);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: DeleteImageAsync -> Something went wrong for image {ImageIdentifier}.", imageIdentifier);
-            return RepositoryResult<string>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<string>>> RejectAsync(string identifier, string reason, string decidedBy, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<string>>> RejectAsync(string identifier, string reason, string decidedBy, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+            try
+            {
+                var submission = await context.HikeSubmissions
+                    .Include(s => s.Images)
+                    .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
 
-            var submission = await context.HikeSubmissions
-                .Include(s => s.Images)
-                .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
+                if (submission is null)
+                    return RepositoryResult<IReadOnlyCollection<string>>.NotFound();
 
-            if (submission is null)
-                return RepositoryResult<IReadOnlyCollection<string>>.NotFound();
+                if (submission.Status != HikeSubmissionStatus.Pending)
+                    return RepositoryResult<IReadOnlyCollection<string>>.Conflict();
 
-            if (submission.Status != HikeSubmissionStatus.Pending)
+                var urls = submission.Images.Select(i => i.ImageUrl).ToList();
+
+                context.HikeSubmissionImages.RemoveRange(submission.Images);
+                ClearContent(submission);
+                submission.Status = HikeSubmissionStatus.Rejected;
+                submission.RejectionReason = reason;
+                submission.DecidedBy = decidedBy;
+                submission.DecidedAt = DateTime.UtcNow;
+                submission.LastUpdatedAt = DateTime.UtcNow;
+
+                await context.SaveChangesAsync(ctoken);
+
+                return RepositoryResult<IReadOnlyCollection<string>>.Success(urls);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
                 return RepositoryResult<IReadOnlyCollection<string>>.Conflict();
-
-            var urls = submission.Images.Select(i => i.ImageUrl).ToList();
-
-            context.HikeSubmissionImages.RemoveRange(submission.Images);
-            ClearContent(submission);
-            submission.Status = HikeSubmissionStatus.Rejected;
-            submission.RejectionReason = reason;
-            submission.DecidedBy = decidedBy;
-            submission.DecidedAt = DateTime.UtcNow;
-            submission.LastUpdatedAt = DateTime.UtcNow;
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult<IReadOnlyCollection<string>>.Success(urls);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return RepositoryResult<IReadOnlyCollection<string>>.Conflict();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: RejectAsync -> Something went wrong for submission {Identifier}.", identifier);
-            return RepositoryResult<IReadOnlyCollection<string>>.Error();
-        }
+            }
+        }, ctoken);
     }
 
     // keep-comment: the name stays so the submitter can see which walk the rejection reason is about
@@ -385,93 +306,89 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
         submission.LongestGapMetres = 0;
     }
 
-    public async Task<RepositoryResult<ApprovedSubmission>> ApproveAsync(string identifier, string decidedBy, IReadOnlyCollection<string> placeholderImagePaths, CancellationToken ctoken)
+    public Task<RepositoryResult<ApprovedSubmission>> ApproveAsync(string identifier, string decidedBy, IReadOnlyCollection<string> placeholderImagePaths, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            var submission = await context.HikeSubmissions
-                .Include(s => s.Images)
-                .ThenInclude(i => i.SourceHikeImage)
-                .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
-
-            if (submission is null)
-                return RepositoryResult<ApprovedSubmission>.NotFound();
-
-            if (submission.Status != HikeSubmissionStatus.Pending)
-                return RepositoryResult<ApprovedSubmission>.Conflict();
-
-            var publishable = submission.Images.Where(IsPublishable).ToList();
-            var discarded = submission.Images.Except(publishable).Select(i => i.ImageUrl).ToList();
-
-            var images = publishable.Count != 0
-                ? publishable
-                    .OrderBy(i => i.SortOrder)
-                    .Select(i => new TrailImage
-                    {
-                        ImageUrl = i.ImageUrl,
-                        Width = i.Width,
-                        Height = i.Height,
-                        SizeBytes = i.SizeBytes,
-                        SortOrder = i.SortOrder,
-                    })
-                    .ToList()
-                : placeholderImagePaths
-                    .Select((path, index) => new TrailImage { ImageUrl = path, SortOrder = index })
-                    .ToList();
-
-            var trail = new Trail
+            try
             {
-                Name = submission.Name,
-                TrailLength = submission.TrailLength,
-                Classification = submission.Classification,
-                Description = submission.Description,
-                AccessibilityInfo = submission.AccessibilityInfo,
-                City = submission.City,
-                GeoPath = submission.GeoPath,
-                CreatedBy = decidedBy,
-                IsVerified = true,
-                VisitorInformation = new VisitorInformation
+                var submission = await context.HikeSubmissions
+                    .Include(s => s.Images)
+                    .ThenInclude(i => i.SourceHikeImage)
+                    .FirstOrDefaultAsync(s => s.Identifier == identifier, ctoken);
+
+                if (submission is null)
+                    return RepositoryResult<ApprovedSubmission>.NotFound();
+
+                if (submission.Status != HikeSubmissionStatus.Pending)
+                    return RepositoryResult<ApprovedSubmission>.Conflict();
+
+                var publishable = submission.Images.Where(IsPublishable).ToList();
+                var discarded = submission.Images.Except(publishable).Select(i => i.ImageUrl).ToList();
+
+                var images = publishable.Count != 0
+                    ? publishable
+                        .OrderBy(i => i.SortOrder)
+                        .Select(i => new TrailImage
+                        {
+                            ImageUrl = i.ImageUrl,
+                            Width = i.Width,
+                            Height = i.Height,
+                            SizeBytes = i.SizeBytes,
+                            SortOrder = i.SortOrder,
+                        })
+                        .ToList()
+                    : placeholderImagePaths
+                        .Select((path, index) => new TrailImage { ImageUrl = path, SortOrder = index })
+                        .ToList();
+
+                var trail = new Trail
                 {
-                    Parking = submission.Parking,
-                    GettingThere = submission.GettingThere,
-                    PublicTransport = submission.PublicTransport,
-                },
-                TrailImages = images,
-                Contribution = new TrailContribution
-                {
-                    SubmittedByUserId = submission.UserId,
-                    ShowSubmitterName = submission.ShowSubmitterName,
-                    PublishedAt = DateTime.UtcNow,
-                    TransferAcceptedAt = submission.TransferAcceptedAt,
-                    ConsentTextId = submission.ConsentTextId,
-                },
-            };
+                    Name = submission.Name,
+                    TrailLength = submission.TrailLength,
+                    Classification = submission.Classification,
+                    Description = submission.Description,
+                    AccessibilityInfo = submission.AccessibilityInfo,
+                    City = submission.City,
+                    GeoPath = submission.GeoPath,
+                    CreatedBy = decidedBy,
+                    IsVerified = true,
+                    VisitorInformation = new VisitorInformation
+                    {
+                        Parking = submission.Parking,
+                        GettingThere = submission.GettingThere,
+                        PublicTransport = submission.PublicTransport,
+                    },
+                    TrailImages = images,
+                    Contribution = new TrailContribution
+                    {
+                        SubmittedByUserId = submission.UserId,
+                        ShowSubmitterName = submission.ShowSubmitterName,
+                        PublishedAt = DateTime.UtcNow,
+                        TransferAcceptedAt = submission.TransferAcceptedAt,
+                        ConsentTextId = submission.ConsentTextId,
+                    },
+                };
 
-            // keep-comment: the files now belong to the trail's images, so the submission's rows go without their files
-            context.HikeSubmissionImages.RemoveRange(submission.Images);
-            context.Trails.Add(trail);
+                // keep-comment: the files now belong to the trail's images, so the submission's rows go without their files
+                context.HikeSubmissionImages.RemoveRange(submission.Images);
+                context.Trails.Add(trail);
 
-            submission.Status = HikeSubmissionStatus.Approved;
-            submission.DecidedBy = decidedBy;
-            submission.DecidedAt = DateTime.UtcNow;
-            submission.LastUpdatedAt = DateTime.UtcNow;
-            submission.PublishedTrail = trail;
+                submission.Status = HikeSubmissionStatus.Approved;
+                submission.DecidedBy = decidedBy;
+                submission.DecidedAt = DateTime.UtcNow;
+                submission.LastUpdatedAt = DateTime.UtcNow;
+                submission.PublishedTrail = trail;
 
-            await context.SaveChangesAsync(ctoken);
+                await context.SaveChangesAsync(ctoken);
 
-            return RepositoryResult<ApprovedSubmission>.Success(new ApprovedSubmission(trail.Identifier, discarded));
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return RepositoryResult<ApprovedSubmission>.Conflict();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: ApproveAsync -> Something went wrong for submission {Identifier}.", identifier);
-            return RepositoryResult<ApprovedSubmission>.Error();
-        }
+                return RepositoryResult<ApprovedSubmission>.Success(new ApprovedSubmission(trail.Identifier, discarded));
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return RepositoryResult<ApprovedSubmission>.Conflict();
+            }
+        }, ctoken);
     }
 
     // keep-comment: a copy whose hike photo was deleted stays; one whose hike photo was hidden by moderation does not
@@ -480,47 +397,41 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
 
     private static readonly Func<HikeSubmissionImage, bool> IsPublishable = IsPublishableExpression.Compile();
 
-    public async Task<RepositoryResult<IReadOnlyCollection<string>>> WithdrawAsync(string identifier, int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<string>>> WithdrawAsync(string identifier, int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+            try
+            {
+                var submission = await context.HikeSubmissions
+                    .Include(s => s.Images)
+                    .FirstOrDefaultAsync(s => s.Identifier == identifier && s.UserId == userId, ctoken);
 
-            var submission = await context.HikeSubmissions
-                .Include(s => s.Images)
-                .FirstOrDefaultAsync(s => s.Identifier == identifier && s.UserId == userId, ctoken);
+                if (submission is null)
+                    return RepositoryResult<IReadOnlyCollection<string>>.NotFound();
 
-            if (submission is null)
-                return RepositoryResult<IReadOnlyCollection<string>>.NotFound();
+                if (submission.Status == HikeSubmissionStatus.Approved)
+                    return RepositoryResult<IReadOnlyCollection<string>>.Conflict();
 
-            if (submission.Status == HikeSubmissionStatus.Approved)
+                var urls = submission.Images.Select(i => i.ImageUrl).ToList();
+
+                context.HikeSubmissions.Remove(submission);
+                await context.SaveChangesAsync(ctoken);
+
+                return RepositoryResult<IReadOnlyCollection<string>>.Success(urls);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
                 return RepositoryResult<IReadOnlyCollection<string>>.Conflict();
-
-            var urls = submission.Images.Select(i => i.ImageUrl).ToList();
-
-            context.HikeSubmissions.Remove(submission);
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult<IReadOnlyCollection<string>>.Success(urls);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return RepositoryResult<IReadOnlyCollection<string>>.Conflict();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: WithdrawAsync -> Something went wrong for submission {Identifier}.", identifier);
-            return RepositoryResult<IReadOnlyCollection<string>>.Error();
-        }
+            }
+        }, ctoken);
     }
 
     // keep-comment: every trail plus the other pending submissions, leaving out this submission and the trail it published
-    public async Task<RepositoryResult<IReadOnlyCollection<RoutePath>>> GetComparableRoutesAsync(string exceptSubmissionIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<RoutePath>>> GetComparableRoutesAsync(string exceptSubmissionIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var ownTrailId = await context.HikeSubmissions
                 .Where(s => s.Identifier == exceptSubmissionIdentifier)
                 .Select(s => s.PublishedTrailId)
@@ -549,11 +460,6 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
             ];
 
             return RepositoryResult<IReadOnlyCollection<RoutePath>>.Success(routes);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeSubmissionRepository: GetComparableRoutesAsync -> Something went wrong for submission {Identifier}.", exceptSubmissionIdentifier);
-            return RepositoryResult<IReadOnlyCollection<RoutePath>>.Error();
-        }
+        }, ctoken);
     }
 }

@@ -862,7 +862,7 @@ public class FriendServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while retrieving the current user.");
+        result.Message.ResultMessage.Should().Be("An error occurred while fetching the user.");
     }
 
     [Fact]
@@ -883,7 +883,7 @@ public class FriendServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while retrieving the requester user.");
+        result.Message.ResultMessage.Should().Be("An error occurred while fetching the user.");
     }
 
     [Fact]

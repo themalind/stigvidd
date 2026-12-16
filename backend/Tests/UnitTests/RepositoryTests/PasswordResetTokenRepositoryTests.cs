@@ -46,7 +46,8 @@ public class PasswordResetTokenRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value!.Id.Should().Be(SeededUserId);
+        result.Value.Should().NotBeNull();
+        result.Value.Id.Should().Be(SeededUserId);
     }
 
     [Fact]
@@ -112,8 +113,9 @@ public class PasswordResetTokenRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value!.User.Should().NotBeNull();
-        result.Value.User!.SubjectId.Should().NotBeNullOrWhiteSpace();
+        result.Value.Should().NotBeNull();
+        result.Value.User.Should().NotBeNull();
+        result.Value.User.SubjectId.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -128,7 +130,8 @@ public class PasswordResetTokenRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value!.ConsumedAt.Should().NotBeNull();
+        result.Value.Should().NotBeNull();
+        result.Value.ConsumedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -173,6 +176,7 @@ public class PasswordResetTokenRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value!.TokenHash.Should().Be("newer");
+        result.Value.Should().NotBeNull();
+        result.Value.TokenHash.Should().Be("newer");
     }
 }

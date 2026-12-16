@@ -56,7 +56,11 @@ public abstract class StigViddController : Controller
 
     private StatusCodeResult ServerError(Message message)
     {
-        Logger.LogError(
+        // keep-comment: the caller hung up, so the failure is the cancelled query and nobody reads the answer
+        var level = HttpContext?.RequestAborted.IsCancellationRequested == true ? LogLevel.Debug : LogLevel.Error;
+
+        Logger.Log(
+            level,
             "{Controller}: a {StatusCode} from the service layer was returned as 500: {ResultMessage}",
             GetType().Name,
             message.StatusCode,

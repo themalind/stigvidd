@@ -10,7 +10,7 @@ using NetTopologySuite.Geometries;
 
 namespace Core.Repositories.CityAreas;
 
-public class CityAreaRepository : ICityAreaRepository
+public class CityAreaRepository : RepositoryBase, ICityAreaRepository
 {
     private const string FacilityLinkTable = "CityAreaFacility";
     private const string TrailLinkTable = "CityAreaTrail";
@@ -19,43 +19,30 @@ public class CityAreaRepository : ICityAreaRepository
     private const string TrailKey = "TrailId";
     private const string ManualKey = "IsManual";
 
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<CityAreaRepository> _logger;
-
     public CityAreaRepository(IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<CityAreaRepository> logger)
+        : base(dbContextFactory, logger)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllAsync<T>(
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllAsync<T>(
      Expression<Func<CityArea, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var cityAreas = await context.CityAreas
                 .AsNoTracking()
                 .Select(selector)
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(cityAreas);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: GetAllAsync -> Something went wrong when fetching all city areas.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> GetByIdentifierAsync<T>(
+    public Task<RepositoryResult<T>> GetByIdentifierAsync<T>(
         string identifier, Expression<Func<CityArea, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var cityArea = await context.CityAreas
                 .AsNoTracking()
                 .Where(x => x.Identifier == identifier)
@@ -65,20 +52,13 @@ public class CityAreaRepository : ICityAreaRepository
             return cityArea is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(cityArea);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: GetByIdentifierAsync -> Something went wrong when fetching city area with identifier {identifier}", identifier);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<AdminCityAreaProjection>>> GetAllForAdminAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<AdminCityAreaProjection>>> GetAllForAdminAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var areas = await context.CityAreas
                 .AsNoTracking()
                 .OrderBy(a => a.Name)
@@ -161,20 +141,13 @@ public class CityAreaRepository : ICityAreaRepository
                 .ToList();
 
             return RepositoryResult<IReadOnlyCollection<AdminCityAreaProjection>>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: GetAllForAdminAsync -> Something went wrong when fetching city areas for admin.");
-            return RepositoryResult<IReadOnlyCollection<AdminCityAreaProjection>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<LinkSuggestionSourcesProjection>> GetLinkSuggestionSourcesAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<LinkSuggestionSourcesProjection>> GetLinkSuggestionSourcesAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var areas = await context.CityAreas
                 .AsNoTracking()
                 .OrderBy(a => a.Name)
@@ -248,12 +221,7 @@ public class CityAreaRepository : ICityAreaRepository
 
             return RepositoryResult<LinkSuggestionSourcesProjection>.Success(
                 new LinkSuggestionSourcesProjection(suggestionAreas, facilities, trails));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: GetLinkSuggestionSourcesAsync -> Something went wrong when fetching unlinked facilities and trails.");
-            return RepositoryResult<LinkSuggestionSourcesProjection>.Error();
-        }
+        }, ctoken);
     }
 
     public async Task<RepositoryResult> SetFacilityLinkAsync(
@@ -278,13 +246,11 @@ public class CityAreaRepository : ICityAreaRepository
         return await RemoveExclusionAsync(TrailLinks, areaIdentifier, trailIdentifier, ctoken);
     }
 
-    private async Task<RepositoryResult> SetLinkAsync(
+    private Task<RepositoryResult> SetLinkAsync(
         LinkKind kind, string areaIdentifier, string itemIdentifier, bool linked, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var area = await FindAreaAsync(context, areaIdentifier, ctoken);
             var item = await kind.FindItem(context, itemIdentifier, ctoken);
 
@@ -310,21 +276,14 @@ public class CityAreaRepository : ICityAreaRepository
 
             await context.SaveChangesAsync(ctoken);
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: SetLinkAsync -> Something went wrong when linking {kind} {item} to city area {identifier}", kind.Name, itemIdentifier, areaIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    private async Task<RepositoryResult> RemoveExclusionAsync(
+    private Task<RepositoryResult> RemoveExclusionAsync(
         LinkKind kind, string areaIdentifier, string itemIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var area = await FindAreaAsync(context, areaIdentifier, ctoken);
             var item = await kind.FindItem(context, itemIdentifier, ctoken);
 
@@ -343,20 +302,13 @@ public class CityAreaRepository : ICityAreaRepository
 
             await context.SaveChangesAsync(ctoken);
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: RemoveExclusionAsync -> Something went wrong for {kind} {item} in city area {identifier}", kind.Name, itemIdentifier, areaIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<BoundarySuggestionSourcesProjection>> GetBoundarySuggestionSourcesAsync(string areaIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<BoundarySuggestionSourcesProjection>> GetBoundarySuggestionSourcesAsync(string areaIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var area = await FindAreaAsync(context, areaIdentifier, ctoken);
 
             if (area is null)
@@ -376,20 +328,13 @@ public class CityAreaRepository : ICityAreaRepository
 
             return RepositoryResult<BoundarySuggestionSourcesProjection>.Success(
                 new BoundarySuggestionSourcesProjection([.. paths.OfType<LineString>()], [.. points.OfType<Point>()]));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: GetBoundarySuggestionSourcesAsync -> Something went wrong for city area {identifier}", areaIdentifier);
-            return RepositoryResult<BoundarySuggestionSourcesProjection>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>> GetTrailPathsAsync(string areaIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>> GetTrailPathsAsync(string areaIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var area = await FindAreaAsync(context, areaIdentifier, ctoken);
 
             if (area is null)
@@ -404,20 +349,13 @@ public class CityAreaRepository : ICityAreaRepository
                 [.. trails
                     .Select(t => t.GeoPath is { } path ? new AreaTrailPathProjection(t.Identifier, path) : null)
                     .OfType<AreaTrailPathProjection>()]);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: GetTrailPathsAsync -> Something went wrong for city area {identifier}", areaIdentifier);
-            return RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<BoundaryPreviewProjection>> PreviewBoundaryAsync(string areaIdentifier, MultiPolygon boundary, CancellationToken ctoken)
+    public Task<RepositoryResult<BoundaryPreviewProjection>> PreviewBoundaryAsync(string areaIdentifier, MultiPolygon boundary, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var area = await FindAreaAsync(context, areaIdentifier, ctoken);
 
             if (area is null)
@@ -465,20 +403,13 @@ public class CityAreaRepository : ICityAreaRepository
                 Trails(removedTrails),
                 Facilities(changes.Facilities.Added),
                 Facilities(removedFacilities)));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: PreviewBoundaryAsync -> Something went wrong for city area {identifier}", areaIdentifier);
-            return RepositoryResult<BoundaryPreviewProjection>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> SaveBoundaryAsync(string areaIdentifier, MultiPolygon? boundary, CancellationToken ctoken)
+    public Task<RepositoryResult> SaveBoundaryAsync(string areaIdentifier, MultiPolygon? boundary, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var area = await context.CityAreas.FirstOrDefaultAsync(a => a.Identifier == areaIdentifier, ctoken);
 
             if (area is null)
@@ -491,20 +422,13 @@ public class CityAreaRepository : ICityAreaRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: SaveBoundaryAsync -> Something went wrong when saving the boundary of city area {identifier}", areaIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> SetMunicipalityAsync(string areaIdentifier, string? municipalityIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult> SetMunicipalityAsync(string areaIdentifier, string? municipalityIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var area = await context.CityAreas.FirstOrDefaultAsync(a => a.Identifier == areaIdentifier, ctoken);
 
             if (area is null)
@@ -528,20 +452,13 @@ public class CityAreaRepository : ICityAreaRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: SetMunicipalityAsync -> Something went wrong when setting the municipality of city area {identifier}", areaIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> RecalculateTrailsAsync(IReadOnlyCollection<int> trailIds, CancellationToken ctoken)
+    public Task<RepositoryResult> RecalculateTrailsAsync(IReadOnlyCollection<int> trailIds, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var trails = await Counted(context.Trails.AsNoTracking())
                 .Where(t => trailIds.Contains(t.Id))
                 .Select(t => new { t.Id, t.GeoPath })
@@ -568,20 +485,13 @@ public class CityAreaRepository : ICityAreaRepository
             await SyncItemLinksAsync(context, TrailLinkTable, TrailKey, wanted, areas.Select(a => a.Id).ToHashSet(), ctoken);
             await context.SaveChangesAsync(ctoken);
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: RecalculateTrailsAsync -> Something went wrong when recalculating the areas of {count} trails", trailIds.Count);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> RecalculateFacilitiesAsync(IReadOnlyCollection<int> facilityIds, CancellationToken ctoken)
+    public Task<RepositoryResult> RecalculateFacilitiesAsync(IReadOnlyCollection<int> facilityIds, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var facilities = await context.Facilities
                 .AsNoTracking()
                 .Where(f => facilityIds.Contains(f.Id) && f.Coordinates != null)
@@ -608,20 +518,13 @@ public class CityAreaRepository : ICityAreaRepository
             await SyncItemLinksAsync(context, FacilityLinkTable, FacilityKey, wanted, areas.Select(a => a.Id).ToHashSet(), ctoken);
             await context.SaveChangesAsync(ctoken);
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: RecalculateFacilitiesAsync -> Something went wrong when recalculating the areas of {count} facilities", facilityIds.Count);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> RecalculateAllAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<int>> RecalculateAllAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var areas = await context.CityAreas
                 .AsNoTracking()
                 .Where(a => a.Boundary != null)
@@ -633,12 +536,7 @@ public class CityAreaRepository : ICityAreaRepository
 
             await context.SaveChangesAsync(ctoken);
             return RepositoryResult<int>.Success(areas.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "CityAreaRepository: RecalculateAllAsync -> Something went wrong when recalculating every city area.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
     private static IQueryable<Trail> LinkedTrails(StigViddDbContext context, int areaId)

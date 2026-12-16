@@ -6,7 +6,7 @@ through those projections returned 500. The integration suite (SQLite) showed:
 
 ```
 System.ArgumentException: GenericArguments[1], 'System.Collections.Generic.IReadOnlyCollection`1[Infrastructure.Data.Entities.HikeImage]',
-on 'TCollection InitializeCollection[TElement,TCollection](...)' violates the constraint of type 'TCollection'.
+on 'TCollection InitializeCollection[TElement,TCollection]' violates the constraint of type 'TCollection'.
 ```
 
 Unit tests were green: they mock the repository, so the expression is never compiled by EF.

@@ -845,6 +845,14 @@ public static class Utilities
             return mock;
         }
 
+        public static Mock<IUserRepository> UserRepositoryFailingById()
+        {
+            var mock = new Mock<IUserRepository>();
+            mock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(RepositoryResult<int>.Error());
+            return mock;
+        }
+
         public static Mock<IUserRepository> UserRepositoryNotFoundById()
         {
             var mock = new Mock<IUserRepository>();

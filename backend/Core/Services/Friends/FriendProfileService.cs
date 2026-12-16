@@ -32,23 +32,15 @@ public class FriendProfileService : IFriendProfileService
 
     public async Task<Result<FriendProfileResponse>> GetProfileAsync(string currentUserIdentifier, string friendIdentifier, CancellationToken ctoken)
     {
-        var currentUserIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!currentUserIdResult.IsSuccess)
-        {
-            if (currentUserIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<FriendProfileResponse>(new Message(404, "Current user not found."));
+        var currentUserIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "Current user not found.");
 
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while retrieving the current user."));
-        }
+        if (currentUserIdResult.Message is not null)
+            return Result.Fail<FriendProfileResponse>(currentUserIdResult.Message);
 
-        var friendIdResult = await _userRepository.GetUserIdByIdentifierAsync(friendIdentifier, ctoken);
-        if (!friendIdResult.IsSuccess)
-        {
-            if (friendIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<FriendProfileResponse>(new Message(404, "Friend not found."));
+        var friendIdResult = await _userRepository.ResolveUserIdAsync(friendIdentifier, ctoken, "Friend not found.");
 
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while retrieving the user."));
-        }
+        if (friendIdResult.Message is not null)
+            return Result.Fail<FriendProfileResponse>(friendIdResult.Message);
 
         var friendId = friendIdResult.Value;
         var areFriendsResult = await _friendRepository.FriendshipExistsAsync(currentUserIdResult.Value, friendId, ctoken);

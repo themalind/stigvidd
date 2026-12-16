@@ -10,24 +10,21 @@ using System.Linq.Expressions;
 
 namespace Core.Repositories.Events;
 
-public class EventPostRepository : IEventPostRepository
+public class EventPostRepository : RepositoryBase, IEventPostRepository
 {
     private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<EventPostRepository> _logger;
 
     public EventPostRepository(IDbContextFactory<StigViddDbContext> context, ILogger<EventPostRepository> logger)
+        : base(context, logger)
     {
         _context = context;
-        _logger = logger;
     }
 
     // Read-only: the read marker moves only through MarkReadAsync, so a prefetch never marks posts read. keep-comment: plan decision
-    public async Task<RepositoryResult<EventBoardPage>> GetBoardAsync(int eventId, int viewerId, int[] hiddenUserIds, EventPageKey? before, int limit, bool includePinned, CancellationToken ctoken)
+    public Task<RepositoryResult<EventBoardPage>> GetBoardAsync(int eventId, int viewerId, int[] hiddenUserIds, EventPageKey? before, int limit, bool includePinned, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var visible = context.EventPosts
                 .AsNoTracking()
                 .Where(p => p.EventId == eventId && (p.UserId == null || !hiddenUserIds.Contains(p.UserId.Value)));
@@ -68,20 +65,14 @@ public class EventPostRepository : IEventPostRepository
 
             return RepositoryResult<EventBoardPage>.Success(
                 new EventBoardPage(pinned, posts, hasMore, reader?.LastReadPostAt, reader?.MutePosts ?? false));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventPostRepository: GetBoardAsync -> Something went wrong when reading the board of event {EventId}.", eventId);
-            return RepositoryResult<EventBoardPage>.Error();
-        }
+        }, ctoken);
     }
 
     // Muted readers, readers pushed within the throttle and readers who blocked the author get nothing, and their LastPostPushAt stays. keep-comment: a blocker must not be throttled by a push they never got
-    public async Task<RepositoryResult<CreatedEventPost>> CreateAsync(int eventId, int authorId, string body, Guid? clientRequestId, DateTime now, TimeSpan pushThrottle, CancellationToken ctoken)
+    public Task<RepositoryResult<CreatedEventPost>> CreateAsync(int eventId, int authorId, string body, Guid? clientRequestId, DateTime now, TimeSpan pushThrottle, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             var author = await context.EventParticipants
@@ -140,12 +131,7 @@ public class EventPostRepository : IEventPostRepository
 
             var row = new EventPostRow(post.Id, post.Identifier, authorId, author.Identifier, author.NickName, post.Body, false, now, null);
             return RepositoryResult<CreatedEventPost>.Success(new CreatedEventPost(row, due.Select(p => p.UserId).ToList()));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventPostRepository: CreateAsync -> Something went wrong when user {UserId} posted on event {EventId}.", authorId, eventId);
-            return RepositoryResult<CreatedEventPost>.Error();
-        }
+        }, ctoken);
     }
 
     private static Task<EventPostRow?> FindRetriedAsync(StigViddDbContext context, Guid? clientRequestId, int eventId, int authorId, CancellationToken ctoken)
@@ -169,12 +155,10 @@ public class EventPostRepository : IEventPostRepository
             .FirstOrDefaultAsync(ctoken);
     }
 
-    public async Task<RepositoryResult<EventPostTarget>> FindAsync(string postIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<EventPostTarget>> FindAsync(string postIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var target = await context.EventPosts
                 .AsNoTracking()
                 .Where(p => p.Identifier == postIdentifier && p.Event != null)
@@ -184,20 +168,13 @@ public class EventPostRepository : IEventPostRepository
             return target is null
                 ? RepositoryResult<EventPostTarget>.NotFound()
                 : RepositoryResult<EventPostTarget>.Success(target);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventPostRepository: FindAsync -> Something went wrong when reading post {PostIdentifier}.", postIdentifier);
-            return RepositoryResult<EventPostTarget>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<EventPostRow>> UpdateAsync(int postId, string body, DateTime now, CancellationToken ctoken)
+    public Task<RepositoryResult<EventPostRow>> UpdateAsync(int postId, string body, DateTime now, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var post = await context.EventPosts
                 .Include(p => p.User)
                 .FirstOrDefaultAsync(p => p.Id == postId, ctoken);
@@ -211,20 +188,13 @@ public class EventPostRepository : IEventPostRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<EventPostRow>.Success(ToRow(post));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventPostRepository: UpdateAsync -> Something went wrong when editing post {PostId}.", postId);
-            return RepositoryResult<EventPostRow>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteAsync(int postId, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteAsync(int postId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var post = await context.EventPosts.FirstOrDefaultAsync(p => p.Id == postId, ctoken);
 
             if (post is null)
@@ -234,20 +204,13 @@ public class EventPostRepository : IEventPostRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventPostRepository: DeleteAsync -> Something went wrong when deleting post {PostId}.", postId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> SetPinnedAsync(int postId, bool pinned, CancellationToken ctoken)
+    public Task<RepositoryResult> SetPinnedAsync(int postId, bool pinned, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var post = await context.EventPosts.FirstOrDefaultAsync(p => p.Id == postId, ctoken);
 
             if (post is null)
@@ -257,20 +220,13 @@ public class EventPostRepository : IEventPostRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventPostRepository: SetPinnedAsync -> Something went wrong when pinning post {PostId}.", postId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> MarkReadAsync(int eventId, int userId, DateTime readUpTo, CancellationToken ctoken)
+    public Task<RepositoryResult> MarkReadAsync(int eventId, int userId, DateTime readUpTo, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var reader = await context.EventParticipants
                 .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
 
@@ -284,12 +240,7 @@ public class EventPostRepository : IEventPostRepository
             }
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventPostRepository: MarkReadAsync -> Something went wrong for user {UserId} and event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
     private static readonly Func<EventPost, EventPostRow> ToRow = Row().Compile();

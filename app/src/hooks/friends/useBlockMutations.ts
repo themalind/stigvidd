@@ -26,6 +26,7 @@ export function useBlockMutations() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.obstacles.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.sharedHikes.all });
     void queryClient.invalidateQueries({ queryKey: queryKeys.user.searches });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.events.all });
   };
 
   const blockMutation = useMutation({

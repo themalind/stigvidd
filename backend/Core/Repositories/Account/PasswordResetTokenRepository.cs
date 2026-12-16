@@ -8,25 +8,19 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class PasswordResetTokenRepository : IPasswordResetTokenRepository
+public class PasswordResetTokenRepository : RepositoryBase, IPasswordResetTokenRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<PasswordResetTokenRepository> _logger;
-
     public PasswordResetTokenRepository(
         IDbContextFactory<StigViddDbContext> dbContextFactory,
         ILogger<PasswordResetTokenRepository> logger)
+        : base(dbContextFactory, logger)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<User>> GetUserByEmailAsync(string email, CancellationToken ctoken)
+    public Task<RepositoryResult<User>> GetUserByEmailAsync(string email, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // Case-insensitive: Keycloak lower-cases the address it stores, and a user typing
             // their own address back with different capitalisation is not a different person.
             var normalized = email.Trim().ToLowerInvariant();
@@ -38,20 +32,13 @@ public class PasswordResetTokenRepository : IPasswordResetTokenRepository
             return user is null
                 ? RepositoryResult<User>.NotFound()
                 : RepositoryResult<User>.Success(user);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "PasswordResetTokenRepository: GetUserByEmailAsync -> Something went wrong when looking up a user by email.");
-            return RepositoryResult<User>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> ReplaceOutstandingAsync(PasswordResetToken token, CancellationToken ctoken)
+    public Task<RepositoryResult> ReplaceOutstandingAsync(PasswordResetToken token, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var now = DateTime.UtcNow;
 
             var outstanding = await context.PasswordResetTokens
@@ -71,20 +58,13 @@ public class PasswordResetTokenRepository : IPasswordResetTokenRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "PasswordResetTokenRepository: ReplaceOutstandingAsync -> Something went wrong when issuing a password reset token for user {userId}.", token.UserId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<PasswordResetToken>> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
+    public Task<RepositoryResult<PasswordResetToken>> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.PasswordResetTokens
                 .AsNoTracking()
                 .Include(t => t.User)
@@ -93,20 +73,13 @@ public class PasswordResetTokenRepository : IPasswordResetTokenRepository
             return token is null
                 ? RepositoryResult<PasswordResetToken>.NotFound()
                 : RepositoryResult<PasswordResetToken>.Success(token);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "PasswordResetTokenRepository: GetByTokenHashAsync -> Something went wrong when looking up a password reset token.");
-            return RepositoryResult<PasswordResetToken>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<PasswordResetToken>> GetLatestForUserAsync(int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<PasswordResetToken>> GetLatestForUserAsync(int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.PasswordResetTokens
                 .AsNoTracking()
                 .Include(t => t.User)
@@ -118,20 +91,13 @@ public class PasswordResetTokenRepository : IPasswordResetTokenRepository
             return token is null
                 ? RepositoryResult<PasswordResetToken>.NotFound()
                 : RepositoryResult<PasswordResetToken>.Success(token);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "PasswordResetTokenRepository: GetLatestForUserAsync -> Something went wrong when looking up the latest password reset token for user {userId}.", userId);
-            return RepositoryResult<PasswordResetToken>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> ConsumeAsync(int tokenId, DateTime consumedAt, CancellationToken ctoken)
+    public Task<RepositoryResult> ConsumeAsync(int tokenId, DateTime consumedAt, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.PasswordResetTokens
                 .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
 
@@ -144,11 +110,6 @@ public class PasswordResetTokenRepository : IPasswordResetTokenRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "PasswordResetTokenRepository: ConsumeAsync -> Something went wrong when consuming password reset token {tokenId}.", tokenId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

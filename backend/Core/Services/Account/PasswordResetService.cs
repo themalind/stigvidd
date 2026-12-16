@@ -144,8 +144,8 @@ public class PasswordResetService : IPasswordResetService
     {
         var lookup = await LookUpAsync(rawToken, ctoken);
 
-        if (lookup.IsFailure)
-            return Result.Fail<PasswordResetOutcome>(lookup.Message!);
+        if (lookup.Message is not null)
+            return Result.Fail<PasswordResetOutcome>(lookup.Message);
 
         // Nothing is written here. A mail scanner prefetching the link gets the form, and the
         // human who clicks it afterwards gets the same form against the same live token.
@@ -156,8 +156,8 @@ public class PasswordResetService : IPasswordResetService
     {
         var lookup = await LookUpAsync(rawToken, ctoken);
 
-        if (lookup.IsFailure)
-            return Result.Fail<PasswordResetOutcome>(lookup.Message!);
+        if (lookup.Message is not null)
+            return Result.Fail<PasswordResetOutcome>(lookup.Message);
 
         if (lookup.Value.Token is null)
             return Result.Ok(lookup.Value.Outcome);

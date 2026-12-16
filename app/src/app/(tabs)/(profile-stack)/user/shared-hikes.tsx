@@ -10,28 +10,27 @@ import { incomingSharedHikesAtom } from "@/atoms/friends-atoms";
 import ErrorScreen from "@/components/status/error-screen";
 import { HikeFilterModal } from "@/components/hike/hike-filter-modal";
 import ListHeaderActions, { SortField } from "@/components/layout/list-header-actions";
+import ListSection from "@/components/layout/list-section";
 import TabScreen from "@/components/layout/tab-screen";
 import LoadingIndicator from "@/components/status/loading-indicator";
+import IncomingHikeRow from "@/components/shared-hike/incoming-hike-row";
 import IncomingSharedHikeModal from "@/components/shared-hike/incoming-shared-hike-modal";
 import SharedHikeRow from "@/components/shared-hike/shared-hike-row";
 import SharedHikeStatsBanner from "@/components/shared-hike/shared-hike-stats-banner";
-import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
+import { SCREEN_PADDING } from "@/constants/constants";
 import { SharedHike } from "@/data/types";
 import { HikeAccessors, HikeSortOption, useHikeFilters } from "@/hooks/hike/useHikeFilters";
 import { useSharedHikeMutations } from "@/hooks/shared-hikes/useSharedHikeMutations";
 import { useSharedHikes } from "@/hooks/shared-hikes/useSharedHikes";
-import { Fontisto, MaterialCommunityIcons } from "@expo/vector-icons";
 import { SHARED_HIKES_STALE_TIME } from "@/constants/cache";
 import { queryKeys } from "@/constants/query-keys";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { ComponentProps, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, View } from "react-native";
-import { Button, Divider, Icon, IconButton, Surface, Text, useTheme } from "react-native-paper";
+import { StyleSheet } from "react-native";
+import { Divider, Icon, Text, useTheme } from "react-native-paper";
 import { countSet } from "@/utils/count-set";
-
-const PREVIEW_COUNT = 5;
 
 const ACCESSORS: HikeAccessors<SharedHike> = {
   name: (h) => h.hikeName,
@@ -53,7 +52,7 @@ export default function SharedHikesScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const { acceptMutation, rejectMutation } = useSharedHikeMutations();
-  const [incomingExpanded, setIncomingExpanded] = useState(false);
+  const answering = acceptMutation.isPending || rejectMutation.isPending;
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [selectedIncomingId, setSelectedIncomingId] = useState<string | null>(null);
   const [incomingDetailVisible, setIncomingDetailVisible] = useState(false);
@@ -135,117 +134,56 @@ export default function SharedHikesScreen() {
 
         {!incomingError && incomingRequests.length > 0 && (
           <>
-            <View style={s.section}>
-              <SectionHeader
-                icon="map-marker-plus"
-                label={t("friends.incomingCount", { count: incomingRequests.length })}
-                color={theme.colors.onSurfaceVariant}
-                subtitle={t("hike.tapBeforeDeciding")}
-              />
-              <Surface style={[s.card, { backgroundColor: theme.colors.surface }]} elevation={0}>
-                <View style={s.cardInner}>
-                  {(incomingExpanded ? incomingRequests : incomingRequests.slice(0, PREVIEW_COUNT)).map(
-                    (req, i, arr) => (
-                      <View key={req.hikeIdentifier}>
-                        <Pressable
-                          accessibilityRole="button"
-                          style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}
-                          onPress={() => {
-                            setSelectedIncomingId(req.hikeIdentifier);
-                            setIncomingDetailVisible(true);
-                          }}
-                        >
-                          <View style={[s.iconCircle, { backgroundColor: theme.colors.secondaryContainer }]}>
-                            <Fontisto name="map" size={15} color={theme.colors.secondary} />
-                          </View>
-                          <View style={s.rowLeft}>
-                            <Text style={s.rowName} variant="bodyLarge" numberOfLines={1}>
-                              {req.hikeName}
-                            </Text>
-                            <Text variant="bodySmall" style={{ color: theme.colors.secondary }}>
-                              {t("hike.sharedByLabel", { name: req.sharedByName ?? t("hike.deletedUser") })}
-                            </Text>
-                          </View>
-                          <View style={s.rowActions}>
-                            <IconButton
-                              hitSlop={16}
-                              accessibilityLabel={t("hike.accept")}
-                              icon="check-circle-outline"
-                              size={30}
-                              iconColor={theme.colors.primary}
-                              onPress={() => acceptMutation.mutate(req.hikeIdentifier)}
-                              disabled={acceptMutation.isPending || rejectMutation.isPending}
-                              style={s.actionButton}
-                            />
-                            <IconButton
-                              hitSlop={16}
-                              accessibilityLabel={t("hike.reject")}
-                              icon="close-circle-outline"
-                              size={30}
-                              iconColor={theme.colors.error}
-                              onPress={() => rejectMutation.mutate(req.hikeIdentifier)}
-                              disabled={acceptMutation.isPending || rejectMutation.isPending}
-                              style={s.actionButton}
-                            />
-                          </View>
-                        </Pressable>
-                        {i < arr.length - 1 && (
-                          <View style={[s.divider, { backgroundColor: theme.colors.outlineVariant }]} />
-                        )}
-                      </View>
-                    ),
-                  )}
-                  {incomingRequests.length > PREVIEW_COUNT && (
-                    <Button mode="text" onPress={() => setIncomingExpanded((v) => !v)} style={s.showMoreButton}>
-                      {incomingExpanded
-                        ? t("friends.showLess")
-                        : t("friends.showAll", { count: incomingRequests.length })}
-                    </Button>
-                  )}
-                </View>
-              </Surface>
-            </View>
+            <ListSection
+              icon="map-marker-plus"
+              title={t("friends.incomingCount", { count: incomingRequests.length })}
+              subtitle={t("hike.tapBeforeDeciding")}
+              items={incomingRequests}
+              keyOf={(hike) => hike.hikeIdentifier}
+              renderItem={(hike) => (
+                <IncomingHikeRow
+                  hike={hike}
+                  onOpen={() => {
+                    setSelectedIncomingId(hike.hikeIdentifier);
+                    setIncomingDetailVisible(true);
+                  }}
+                  onAccept={() => acceptMutation.mutate(hike.hikeIdentifier)}
+                  onReject={() => rejectMutation.mutate(hike.hikeIdentifier)}
+                  disabled={answering}
+                />
+              )}
+            />
             <Divider />
           </>
         )}
 
         {incomingError && (
-          <View style={s.section}>
-            <SectionHeader
-              icon="account-arrow-down"
-              label={t("friends.incomingTitle")}
-              color={theme.colors.onSurfaceVariant}
-            />
-            <Surface style={[s.card, { backgroundColor: theme.colors.surface }]} elevation={0}>
-              <View style={s.cardInner}>
-                <EmptyState text={t("friends.incomingError")} />
-                <Button mode="text" onPress={() => refetchIncoming()} style={s.showMoreButton}>
-                  {t("common.retry")}
-                </Button>
-              </View>
-            </Surface>
-          </View>
+          <ListSection
+            icon="account-arrow-down"
+            title={t("friends.incomingTitle")}
+            items={incomingRequests}
+            keyOf={(hike) => hike.hikeIdentifier}
+            renderItem={() => null}
+            isError
+            errorText={t("friends.incomingError")}
+            onRetry={() => refetchIncoming()}
+          />
         )}
 
-        {totalCount === 0 && <EmptyState text={t("hike.noShared")} />}
-
-        {totalCount > 0 && (
-          <View style={s.section}>
-            <SectionHeader icon="routes" label={t("hike.receivedHikes")} color={theme.colors.onSurfaceVariant} />
-            <View style={[s.card, { backgroundColor: theme.colors.surface }]}>
-              <View style={s.cardInner}>
-                {filteredHikes.length === 0 && <EmptyState text={t("hike.noResults")} />}
-                {filteredHikes.map((hike, index) => (
-                  <View key={hike.hikeIdentifier}>
-                    <SharedHikeRow hike={hike} />
-                    {index < filteredHikes.length - 1 && (
-                      <View style={[s.divider, { backgroundColor: theme.colors.outlineVariant }]} />
-                    )}
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
+        {totalCount === 0 ? (
+          <Text variant="bodyMedium" style={s.emptyText}>
+            {t("hike.noShared")}
+          </Text>
+        ) : (
+          <ListSection
+            icon="routes"
+            title={t("hike.receivedHikes")}
+            items={filteredHikes}
+            keyOf={(hike) => hike.hikeIdentifier}
+            renderItem={(hike) => <SharedHikeRow hike={hike} />}
+            emptyText={t("hike.noResults")}
+            previewCount={Infinity}
+          />
         )}
       </TabScreen>
       <IncomingSharedHikeModal
@@ -267,7 +205,7 @@ export default function SharedHikesScreen() {
           setIncomingDetailVisible(false);
           setSelectedIncomingId(null);
         }}
-        isPending={acceptMutation.isPending || rejectMutation.isPending}
+        isPending={answering}
       />
       <HikeFilterModal
         visible={filterModalVisible}
@@ -283,115 +221,17 @@ export default function SharedHikesScreen() {
   );
 }
 
-function SectionHeader({
-  icon,
-  label,
-  color,
-  subtitle,
-}: {
-  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
-  label: string;
-  color: string;
-  subtitle?: string;
-}) {
-  return (
-    <View style={s.sectionHeader}>
-      <View style={s.sectionHeaderRow}>
-        <MaterialCommunityIcons name={icon} size={18} color={color} />
-        <Text variant="titleSmall" style={[s.sectionLabel, { color }]}>
-          {label}
-        </Text>
-      </View>
-      {subtitle && (
-        <Text variant="bodySmall" style={s.sectionSubtitle}>
-          {subtitle}
-        </Text>
-      )}
-    </View>
-  );
-}
-
-function EmptyState({ text }: { text: string }) {
-  return (
-    <Text variant="bodyMedium" style={s.emptyText}>
-      {text}
-    </Text>
-  );
-}
-
 const s = StyleSheet.create({
-  iconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: BORDER_RADIUS,
-    justifyContent: "center",
-    alignItems: "center",
-  },
   content: {
     paddingTop: 16,
     paddingBottom: 32,
     paddingHorizontal: SCREEN_PADDING,
     gap: 10,
   },
-  sectionHeader: {
-    gap: 2,
-    paddingHorizontal: 4,
-  },
-  sectionHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  sectionLabel: {
-    fontWeight: "600",
-    alignSelf: "flex-start",
-    letterSpacing: 0.3,
-  },
-  sectionSubtitle: {
-    opacity: 0.6,
-    paddingHorizontal: 2,
-  },
-  section: {
-    gap: 8,
-  },
-  card: {
-    borderRadius: BORDER_RADIUS,
-  },
-  cardInner: {
-    borderRadius: BORDER_RADIUS,
-    overflow: "hidden",
-    paddingVertical: 4,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 14,
-  },
-  rowLeft: {
-    flex: 1,
-  },
-  rowName: {
-    fontWeight: "600",
-  },
-  rowActions: {
-    flexDirection: "row",
-  },
-  actionButton: {
-    margin: 0,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: 16,
-  },
   emptyText: {
     textAlign: "center",
     paddingVertical: 20,
     paddingHorizontal: 16,
     opacity: 0.55,
-  },
-  showMoreButton: {
-    marginBottom: 8,
   },
 });

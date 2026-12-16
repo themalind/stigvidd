@@ -71,11 +71,12 @@ public class ContentReportServiceTests
         Mock<IConfiguration>? cfg = null,
         Mock<IWebDavService>? webDav = null,
         StigviddMetrics? metrics = null,
-        Mock<IPushQueue>? pushQueue = null)
+        Mock<IPushQueue>? pushQueue = null,
+        Result<int>? reporter = null)
     {
         var userService = new Mock<IUserService>();
         userService.Setup(s => s.GetUserIdByIdentifierAsync(ReporterIdentifier, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(ReporterUserId));
+            .ReturnsAsync(reporter ?? Result.Ok(ReporterUserId));
 
         return new ContentReportService(
             repo.Object,
@@ -359,6 +360,20 @@ public class ContentReportServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(400);
         repo.Verify(r => r.GetReportableContentAsync(It.IsAny<ReportedContentType>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Create_WhenTheReporterLookupFails_ReturnsInternalServerError()
+    {
+        // Arrange
+        var failed = Result.Fail<int>(new Message(500, "An error occurred while fetching the user."));
+
+        // Act
+        var result = await Build(HappyRepository(), reporter: failed).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]

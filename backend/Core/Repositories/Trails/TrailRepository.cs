@@ -10,11 +10,8 @@ using System.Linq.Expressions;
 
 namespace Core.Repositories.Trails;
 
-public class TrailRepository : ITrailRepository
+public class TrailRepository : RepositoryBase, ITrailRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<TrailRepository> _logger;
-
     // The proximity term's ceiling, in the same units as the average rating it is added to,
     // so a trail on the doorstep can outrank a better-reviewed one further off.
     private const double ProximityBoostPoints = 5.0;
@@ -26,38 +23,28 @@ public class TrailRepository : ITrailRepository
     private const double ProximityHalfBoostMetres = 5_000.0;
 
     public TrailRepository(IDbContextFactory<StigViddDbContext> context, ILogger<TrailRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllTrailsWithBasicInfoAsync<T>(
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllTrailsWithBasicInfoAsync<T>(
         Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trails = await context.Trails.AsNoTracking()
                 .Where(t => t.IsVerified && t.GeoPath != null)
                 .Select(selector)
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(trails);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetAllTrailsWithBasicInfoAsync -> Something went wrong when fetching trails.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<string>> GetCoordinatesByTrailIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<string>> GetCoordinatesByTrailIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var match = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.Identifier == identifier && t.IsVerified == true)
@@ -67,20 +54,13 @@ public class TrailRepository : ITrailRepository
             return match is null
                 ? RepositoryResult<string>.NotFound()
                 : RepositoryResult<string>.Success(GeoPathSerializer.ToCoordinateJson(match.GeoPath));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetCoordinatesByTrailIdentifierAsync -> Something went wrong when fetching coordinates for trail with identifier {identifier}.", identifier);
-            return RepositoryResult<string>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<double[]>>> GetTrailPathForAdminAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<double[]>>> GetTrailPathForAdminAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var match = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.Identifier == identifier)
@@ -92,21 +72,14 @@ public class TrailRepository : ITrailRepository
 
             return RepositoryResult<IReadOnlyList<double[]>>.Success(
                 match.GeoPath is null ? [] : GeoPathSerializer.ToCoordinatePairs(match.GeoPath));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetTrailPathForAdminAsync -> Something went wrong when fetching the path for trail with identifier {identifier}.", identifier);
-            return RepositoryResult<IReadOnlyList<double[]>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetPopularTrailOverviewsAsync<T>(
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetPopularTrailOverviewsAsync<T>(
         double? userLatitude, double? userLongitude, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             // A trail with no path has no start point to rank by, so it is ineligible either
             // way — consistent with the markers and basic-info queries.
             var eligibleTrails = context.Trails.AsNoTracking()
@@ -164,20 +137,13 @@ public class TrailRepository : ITrailRepository
             var result = await rankedTrails.Take(10).Select(selector).ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetPopularTrailOverviewsAsync -> Something went wrong when fetching popular trail overviews.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> GetTrailByIdentifierAsync<T>(string identifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> GetTrailByIdentifierAsync<T>(string identifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var result = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.Identifier == identifier && t.IsVerified == true)
@@ -187,21 +153,14 @@ public class TrailRepository : ITrailRepository
             return result is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetTrailByIdentifierAsync -> Something went wrong when fetching trail with identifier {identifier}.", identifier);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetTrailsByIdentifiersAsync<T>(
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetTrailsByIdentifiersAsync<T>(
         IReadOnlyCollection<string> identifiers, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var results = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.IsVerified && identifiers.Contains(t.Identifier))
@@ -209,20 +168,13 @@ public class TrailRepository : ITrailRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(results);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetTrailsByIdentifiersAsync -> Something went wrong when fetching trails by identifiers.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> GetTrailIdByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> GetTrailIdByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trailId = await context.Trails
                 .Where(t => t.Identifier == identifier)
                 .Select(t => (int?)t.Id)
@@ -231,59 +183,38 @@ public class TrailRepository : ITrailRepository
             return trailId is null
                 ? RepositoryResult<int>.NotFound()
                 : RepositoryResult<int>.Success(trailId.Value);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetTrailIdByIdentifierAsync -> Something went wrong when fetching trail ID with identifier {identifier}.", identifier);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllTrailMarkersAsync<T>(
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllTrailMarkersAsync<T>(
         Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var markers = await context.Trails.AsNoTracking()
                 .Where(t => t.IsVerified && t.GeoPath != null)
                 .Select(selector)
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(markers);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetAllTrailMarkersAsync -> Something went wrong when fetching trail markers.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<Trail>> AddTrailAsync(Trail trail, CancellationToken ctoken)
+    public Task<RepositoryResult<Trail>> AddTrailAsync(Trail trail, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.Trails.Add(trail);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<Trail>.Success(trail);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: AddTrailAsync -> Something went wrong when adding trail.");
-            return RepositoryResult<Trail>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<TrailImage>>> AddTrailImagesAsync(int trailId, IReadOnlyCollection<TrailImage> images, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<TrailImage>>> AddTrailImagesAsync(int trailId, IReadOnlyCollection<TrailImage> images, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trailExists = await context.Trails.AnyAsync(t => t.Id == trailId, ctoken);
 
             if (!trailExists)
@@ -296,20 +227,13 @@ public class TrailRepository : ITrailRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<TrailImage>>.Success(images);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: AddTrailImagesAsync -> Something went wrong when adding images to trail with ID {TrailId}.", trailId);
-            return RepositoryResult<IReadOnlyCollection<TrailImage>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> UpdateTrailSymbolAsync(string trailIdentifier, string symbolPath, CancellationToken ctoken)
+    public Task<RepositoryResult> UpdateTrailSymbolAsync(string trailIdentifier, string symbolPath, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trail = await context.Trails
                 .FirstOrDefaultAsync(t => t.Identifier == trailIdentifier, ctoken);
 
@@ -322,20 +246,13 @@ public class TrailRepository : ITrailRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: UpdateTrailSymbolAsync -> Something went wrong updating symbol for trail {TrailIdentifier}.", trailIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteTrailImageAsync(string imageIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteTrailImageAsync(string imageIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var image = await context.TrailImages
                 .Where(img => img.Identifier == imageIdentifier)
                 .FirstOrDefaultAsync(ctoken);
@@ -347,20 +264,13 @@ public class TrailRepository : ITrailRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: DeleteTrailImageAsync -> Something went wrong when deleting image with identifier {ImageIdentifier}.", imageIdentifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<Trail>> UpdateTrailAsync(Trail trail, CancellationToken ctoken)
+    public Task<RepositoryResult<Trail>> UpdateTrailAsync(Trail trail, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var existing = await context.Trails
                 .Include(t => t.VisitorInformation)
                 .Include(t => t.TrailLinks)
@@ -407,12 +317,7 @@ public class TrailRepository : ITrailRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<Trail>.Success(existing);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: UpdateTrailAsync -> Something went wrong when updating trail with identifier {Identifier}.", trail.Identifier);
-            return RepositoryResult<Trail>.Error();
-        }
+        }, ctoken);
     }
 
     private static void ReplaceTrailLinks(StigViddDbContext context, Trail existing, ICollection<TrailLink> links)
@@ -439,13 +344,11 @@ public class TrailRepository : ITrailRepository
         }
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllTrailsForAdminAsync<T>(
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllTrailsForAdminAsync<T>(
         Expression<Func<AdminTrailSource, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trails = await context.Trails.AsNoTracking()
                 .Select(t => new AdminTrailSource
                 {
@@ -459,20 +362,13 @@ public class TrailRepository : ITrailRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(trails);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetAllTrailsForAdminAsync -> Something went wrong when fetching trails.");
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<T>> GetTrailByIdentifierForAdminAsync<T>(string identifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<T>> GetTrailByIdentifierForAdminAsync<T>(string identifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var result = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.Identifier == identifier)
@@ -482,20 +378,13 @@ public class TrailRepository : ITrailRepository
             return result is null
                 ? RepositoryResult<T>.NotFound()
                 : RepositoryResult<T>.Success(result);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetTrailByIdentifierForAdminAsync -> Something went wrong when fetching trail with identifier {identifier}.", identifier);
-            return RepositoryResult<T>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<ContributedTrailProjection>>> GetTrailsCreditedToUserAsync(int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<ContributedTrailProjection>>> GetTrailsCreditedToUserAsync(int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trails = await context.TrailContributions
                 .AsNoTracking()
                 .Where(c => c.SubmittedByUserId == userId && c.ShowSubmitterName)
@@ -515,20 +404,13 @@ public class TrailRepository : ITrailRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<ContributedTrailProjection>>.Success(trails);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetTrailsCreditedToUserAsync -> Something went wrong when fetching trails credited to user {userId}.", userId);
-            return RepositoryResult<IReadOnlyCollection<ContributedTrailProjection>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<ContributionRankingInput>>> GetContributionRankingInputsAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<ContributionRankingInput>>> GetContributionRankingInputsAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var rows = await context.Trails.AsNoTracking()
                 .Where(t => t.IsVerified && t.GeoPath != null && t.Contribution != null)
                 .Select(t => new
@@ -557,20 +439,13 @@ public class TrailRepository : ITrailRepository
                 .ToList();
 
             return RepositoryResult<IReadOnlyCollection<ContributionRankingInput>>.Success(inputs);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetContributionRankingInputsAsync -> Something went wrong when fetching contributed trails.");
-            return RepositoryResult<IReadOnlyCollection<ContributionRankingInput>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailLikeState>> GetTrailLikeAsync(string trailIdentifier, string userIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailLikeState>> GetTrailLikeAsync(string trailIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trailId = await ContributedTrailIdAsync(context, trailIdentifier, ctoken);
             var userId = await UserIdAsync(context, userIdentifier, ctoken);
 
@@ -578,20 +453,13 @@ public class TrailRepository : ITrailRepository
                 return RepositoryResult<TrailLikeState>.NotFound();
 
             return RepositoryResult<TrailLikeState>.Success(await LikeStateAsync(context, trailId.Value, userId.Value, ctoken));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: GetTrailLikeAsync -> Something went wrong reading likes for trail {TrailIdentifier}.", trailIdentifier);
-            return RepositoryResult<TrailLikeState>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailLikeState>> SetTrailLikeAsync(string trailIdentifier, string userIdentifier, bool liked, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailLikeState>> SetTrailLikeAsync(string trailIdentifier, string userIdentifier, bool liked, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trailId = await ContributedTrailIdAsync(context, trailIdentifier, ctoken);
             var userId = await UserIdAsync(context, userIdentifier, ctoken);
 
@@ -610,19 +478,14 @@ public class TrailRepository : ITrailRepository
             {
                 await context.SaveChangesAsync(ctoken);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || UniqueViolation.Is(ex))
             {
                 // keep-comment: a concurrent like or unlike of the same pair already reached the state asked for
                 context.ChangeTracker.Clear();
             }
 
             return RepositoryResult<TrailLikeState>.Success(await LikeStateAsync(context, trailId.Value, userId.Value, ctoken));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: SetTrailLikeAsync -> Something went wrong setting a like on trail {TrailIdentifier}.", trailIdentifier);
-            return RepositoryResult<TrailLikeState>.Error();
-        }
+        }, ctoken);
     }
 
     private static Task<int?> ContributedTrailIdAsync(StigViddDbContext context, string trailIdentifier, CancellationToken ctoken)
@@ -648,12 +511,10 @@ public class TrailRepository : ITrailRepository
             await context.TrailContributionLikes.AnyAsync(l => l.TrailId == trailId && l.UserId == userId, ctoken));
     }
 
-    public async Task<RepositoryResult> SetTrailVerifiedAsync(string identifier, bool isVerified, CancellationToken ctoken)
+    public Task<RepositoryResult> SetTrailVerifiedAsync(string identifier, bool isVerified, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trail = await context.Trails
                 .FirstOrDefaultAsync(t => t.Identifier == identifier, ctoken);
 
@@ -666,11 +527,6 @@ public class TrailRepository : ITrailRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailRepository: SetTrailVerifiedAsync -> Something went wrong when setting IsVerified on trail {Identifier}.", identifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

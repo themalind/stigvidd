@@ -8,25 +8,19 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Account;
 
-public class EmailVerificationTokenRepository : IEmailVerificationTokenRepository
+public class EmailVerificationTokenRepository : RepositoryBase, IEmailVerificationTokenRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<EmailVerificationTokenRepository> _logger;
-
     public EmailVerificationTokenRepository(
         IDbContextFactory<StigViddDbContext> dbContextFactory,
         ILogger<EmailVerificationTokenRepository> logger)
+        : base(dbContextFactory, logger)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<User>> GetUserByEmailAsync(string email, CancellationToken ctoken)
+    public Task<RepositoryResult<User>> GetUserByEmailAsync(string email, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // Case-insensitive: Keycloak lower-cases the address it stores, and a user typing
             // their own address back with different capitalisation is not a different person.
             var normalized = email.Trim().ToLowerInvariant();
@@ -38,20 +32,13 @@ public class EmailVerificationTokenRepository : IEmailVerificationTokenRepositor
             return user is null
                 ? RepositoryResult<User>.NotFound()
                 : RepositoryResult<User>.Success(user);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EmailVerificationTokenRepository: GetUserByEmailAsync -> Something went wrong when looking up a user by email.");
-            return RepositoryResult<User>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> ReplaceOutstandingAsync(EmailVerificationToken token, CancellationToken ctoken)
+    public Task<RepositoryResult> ReplaceOutstandingAsync(EmailVerificationToken token, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var now = DateTime.UtcNow;
 
             var outstanding = await context.EmailVerificationTokens
@@ -68,20 +55,13 @@ public class EmailVerificationTokenRepository : IEmailVerificationTokenRepositor
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EmailVerificationTokenRepository: ReplaceOutstandingAsync -> Something went wrong when issuing a verification token for user {userId}.", token.UserId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<EmailVerificationToken>> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
+    public Task<RepositoryResult<EmailVerificationToken>> GetByTokenHashAsync(string tokenHash, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.EmailVerificationTokens
                 .AsNoTracking()
                 .Include(t => t.User)
@@ -90,20 +70,13 @@ public class EmailVerificationTokenRepository : IEmailVerificationTokenRepositor
             return token is null
                 ? RepositoryResult<EmailVerificationToken>.NotFound()
                 : RepositoryResult<EmailVerificationToken>.Success(token);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EmailVerificationTokenRepository: GetByTokenHashAsync -> Something went wrong when looking up a verification token.");
-            return RepositoryResult<EmailVerificationToken>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<EmailVerificationToken>> GetLatestForUserAsync(int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<EmailVerificationToken>> GetLatestForUserAsync(int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.EmailVerificationTokens
                 .AsNoTracking()
                 .Include(t => t.User)
@@ -115,20 +88,13 @@ public class EmailVerificationTokenRepository : IEmailVerificationTokenRepositor
             return token is null
                 ? RepositoryResult<EmailVerificationToken>.NotFound()
                 : RepositoryResult<EmailVerificationToken>.Success(token);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EmailVerificationTokenRepository: GetLatestForUserAsync -> Something went wrong when looking up the latest verification token for user {userId}.", userId);
-            return RepositoryResult<EmailVerificationToken>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> ConsumeAsync(int tokenId, DateTime verifiedAt, CancellationToken ctoken)
+    public Task<RepositoryResult> ConsumeAsync(int tokenId, DateTime verifiedAt, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.EmailVerificationTokens
                 .Include(t => t.User)
                 .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
@@ -150,20 +116,13 @@ public class EmailVerificationTokenRepository : IEmailVerificationTokenRepositor
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EmailVerificationTokenRepository: ConsumeAsync -> Something went wrong when consuming verification token {tokenId}.", tokenId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> IncrementAttemptsAsync(int tokenId, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> IncrementAttemptsAsync(int tokenId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var token = await context.EmailVerificationTokens
                 .FirstOrDefaultAsync(t => t.Id == tokenId, ctoken);
 
@@ -176,11 +135,6 @@ public class EmailVerificationTokenRepository : IEmailVerificationTokenRepositor
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<int>.Success(token.Attempts);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EmailVerificationTokenRepository: IncrementAttemptsAsync -> Something went wrong when counting an attempt against token {tokenId}.", tokenId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 }

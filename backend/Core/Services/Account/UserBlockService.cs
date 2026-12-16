@@ -62,7 +62,7 @@ public class UserBlockService : IUserBlockService
 
     public async Task<Result<IReadOnlyCollection<BlockedUserResponse>>> GetBlockedUsersAsync(string currentUserIdentifier, CancellationToken ctoken)
     {
-        var currentUserIdResult = await ResolveUserIdAsync(currentUserIdentifier, "Current user not found.", ctoken);
+        var currentUserIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "Current user not found.");
 
         if (!currentUserIdResult.Success)
             return Result.Fail<IReadOnlyCollection<BlockedUserResponse>>(currentUserIdResult.Message ?? new Message(500, "An error occurred while retrieving the current user."));
@@ -112,12 +112,12 @@ public class UserBlockService : IUserBlockService
     private async Task<Result<(int CurrentUserId, int TargetUserId)>> ResolveBothAsync(
         string currentUserIdentifier, string targetIdentifier, CancellationToken ctoken)
     {
-        var currentUserIdResult = await ResolveUserIdAsync(currentUserIdentifier, "Current user not found.", ctoken);
+        var currentUserIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "Current user not found.");
 
         if (!currentUserIdResult.Success)
             return Result.Fail<(int, int)>(currentUserIdResult.Message ?? new Message(500, "An error occurred while retrieving the current user."));
 
-        var targetIdResult = await ResolveUserIdAsync(targetIdentifier, "User not found.", ctoken);
+        var targetIdResult = await _userRepository.ResolveUserIdAsync(targetIdentifier, ctoken, "User not found.");
 
         if (!targetIdResult.Success)
             return Result.Fail<(int, int)>(targetIdResult.Message ?? new Message(500, "An error occurred while retrieving the user."));
@@ -126,17 +126,5 @@ public class UserBlockService : IUserBlockService
             return Result.Fail<(int, int)>(new Message(400, "You cannot block yourself."));
 
         return Result.Ok((currentUserIdResult.Value, targetIdResult.Value));
-    }
-
-    private async Task<Result<int>> ResolveUserIdAsync(string identifier, string notFoundMessage, CancellationToken ctoken)
-    {
-        var result = await _userRepository.GetUserIdByIdentifierAsync(identifier, ctoken);
-
-        if (result.IsSuccess)
-            return Result.Ok(result.Value);
-
-        return result.Status == RepositoryResultStatus.NotFound
-            ? Result.Fail<int>(new Message(404, notFoundMessage))
-            : Result.Fail<int>(new Message(500, "An error occurred while retrieving the user."));
     }
 }

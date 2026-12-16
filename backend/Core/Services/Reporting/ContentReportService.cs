@@ -89,8 +89,8 @@ public class ContentReportService : IContentReportService
 
         var reporterIdResult = await _userService.GetUserIdByIdentifierAsync(reporterIdentifier, ctoken);
 
-        if (!reporterIdResult.Success)
-            return Result.Fail<ContentReportResponse?>(new Message(404, "Reporter not found."));
+        if (reporterIdResult.Message is not null)
+            return Result.Fail<ContentReportResponse?>(reporterIdResult.Message);
 
         var reporterUserId = reporterIdResult.Value;
 

@@ -9,25 +9,22 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Hikes;
 
-public class HikeRepository : IHikeRepository
+public class HikeRepository : RepositoryBase, IHikeRepository
 {
     private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<HikeRepository> _logger;
 
     public HikeRepository(IDbContextFactory<StigViddDbContext> context, ILogger<HikeRepository> logger)
+        : base(context, logger)
     {
         _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<Hike>> CreateHikeAsync(Hike hike, CancellationToken ctoken)
+    public Task<RepositoryResult<Hike>> CreateHikeAsync(Hike hike, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
             if (await FindRetriedAsync(hike, ctoken) is Hike retried)
                 return RepositoryResult<Hike>.Success(retried);
-
-            using var context = await _context.CreateDbContextAsync(ctoken);
 
             context.Hikes.Add(hike);
 
@@ -45,12 +42,7 @@ public class HikeRepository : IHikeRepository
             }
 
             return RepositoryResult<Hike>.Success(hike);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: CreateHikeAsync -> Something went wrong when creating hike.");
-            return RepositoryResult<Hike>.Error();
-        }
+        }, ctoken);
     }
 
     private async Task<Hike?> FindRetriedAsync(Hike hike, CancellationToken ctoken)
@@ -65,11 +57,10 @@ public class HikeRepository : IHikeRepository
             .FirstOrDefaultAsync(h => h.ClientRequestId == hike.ClientRequestId && h.UserId == hike.UserId, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> GetHikeIdByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> GetHikeIdByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             var hikeId = await context.Hikes
                 .Where(h => h.Identifier == identifier)
                 .Select(h => h.Id)
@@ -78,20 +69,13 @@ public class HikeRepository : IHikeRepository
             return hikeId == 0
                 ? RepositoryResult<int>.NotFound()
                 : RepositoryResult<int>.Success(hikeId);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: GetHikeIdByIdentifierAsync -> Something went wrong when fetching hike ID for identifier {identifier}.", identifier);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<Hike>> GetHikeByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<Hike>> GetHikeByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var hike = await context.Hikes
                 .Include(h => h.Images)
                 .FirstOrDefaultAsync(h => h.Identifier == identifier, ctoken);
@@ -99,20 +83,13 @@ public class HikeRepository : IHikeRepository
             return hike is null
                 ? RepositoryResult<Hike>.NotFound()
                 : RepositoryResult<Hike>.Success(hike);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: GetHikeByIdentifierAsync -> Something went wrong when fetching hike with identifier {identifier}.", identifier);
-            return RepositoryResult<Hike>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetHikesAsync<T>(int? userId, Expression<Func<Hike, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetHikesAsync<T>(int? userId, Expression<Func<Hike, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var query = context.Hikes.AsQueryable();
 
             if (userId.HasValue)
@@ -124,20 +101,13 @@ public class HikeRepository : IHikeRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(hikes);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: GetHikesAsync -> Something went wrong when fetching hikes for user {userId}.", userId);
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteHikeAsync(Hike hike, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteHikeAsync(Hike hike, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             if (await HasSharesAsync(context, hike.Id, ctoken))
             {
                 hike.UserId = null;
@@ -151,12 +121,7 @@ public class HikeRepository : IHikeRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: DeleteHikeAsync -> Something went wrong when deleting hike with identifier {identifier}.", hike.Identifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
     // A hike with no owner and no shares is stored for nobody: the owner let it go (or deleted
@@ -168,58 +133,38 @@ public class HikeRepository : IHikeRepository
              .Where(h => h.UserId == null && !context.HikeShares.Any(hs => hs.HikeId == h.Id));
     }
 
-    public async Task<RepositoryResult<Hike>> UpdateHikeAsync(Hike hike, CancellationToken ctoken)
+    public Task<RepositoryResult<Hike>> UpdateHikeAsync(Hike hike, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             context.Update(hike);
             await context.SaveChangesAsync(ctoken);
             return RepositoryResult<Hike>.Success(hike);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: UpdateHikeAsync -> Something went wrong when updating hike with identifier {identifier}.", hike.Identifier);
-            return RepositoryResult<Hike>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IEnumerable<string>>> GetHikeImageUrlsByHikeIdAsync(int hikeId, CancellationToken ctoken)
+    public Task<RepositoryResult<IEnumerable<string>>> GetHikeImageUrlsByHikeIdAsync(int hikeId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var imageUrls = await context.HikeImages
                    .Where(hi => hi.HikeId == hikeId)
                    .Select(hi => hi.ImageUrl)
                    .ToListAsync(ctoken);
 
             return RepositoryResult<IEnumerable<string>>.Success(imageUrls);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: GetHikeImageUrlsByHikeIdAsync -> Something went wrong when fetching image URLs for hike with ID {hikeId}.", hikeId);
-            return RepositoryResult<IEnumerable<string>>.Error();
-        }
+        }, ctoken);
     }
 
     // Whether anyone holds a share of this hike. That single fact decides both branches of
     // DeleteHikeAsync and whether the caller may delete the image files, so it is asked here
     // rather than reimplemented by every caller.
-    public async Task<RepositoryResult<bool>> HikeHasSharesAsync(int hikeId, CancellationToken ctoken)
+    public Task<RepositoryResult<bool>> HikeHasSharesAsync(int hikeId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             return RepositoryResult<bool>.Success(await HasSharesAsync(context, hikeId, ctoken));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: HikeHasSharesAsync -> Something went wrong when checking shares for hike with ID {hikeId}.", hikeId);
-            return RepositoryResult<bool>.Error();
-        }
+        }, ctoken);
     }
 
     private static Task<bool> HasSharesAsync(StigViddDbContext context, int hikeId, CancellationToken ctoken)
@@ -228,12 +173,10 @@ public class HikeRepository : IHikeRepository
     }
 
     // Read before DeleteOrphanedHikesAsync: afterwards the rows are gone and the URLs with them.
-    public async Task<RepositoryResult<IEnumerable<string>>> GetOrphanedHikeImageUrlsAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IEnumerable<string>>> GetOrphanedHikeImageUrlsAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var orphanedHikeIds = OrphanedHikes(context).Select(h => h.Id);
 
             var imageUrls = await context.HikeImages
@@ -242,22 +185,15 @@ public class HikeRepository : IHikeRepository
                    .ToListAsync(ctoken);
 
             return RepositoryResult<IEnumerable<string>>.Success(imageUrls);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: GetOrphanedHikeImageUrlsAsync -> Something went wrong when fetching image URLs for orphaned hikes.");
-            return RepositoryResult<IEnumerable<string>>.Error();
-        }
+        }, ctoken);
     }
 
     // A sweep rather than a targeted delete: every path that drops a HikeShare calls this, and
     // sweeping costs one indexed query while also clearing rows earlier leaks left behind.
-    public async Task<RepositoryResult> DeleteOrphanedHikesAsync(CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteOrphanedHikesAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var orphanedHikes = await OrphanedHikes(context).ToListAsync(ctoken);
 
             context.Hikes.RemoveRange(orphanedHikes); // HikeImage rows follow by cascade
@@ -265,47 +201,28 @@ public class HikeRepository : IHikeRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: DeleteOrphanedHikesAsync -> Something went wrong when deleting orphaned hikes.");
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<HikeImage>> AddHikeImageAsync(HikeImage image, CancellationToken ctoken)
+    public Task<RepositoryResult<HikeImage>> AddHikeImageAsync(HikeImage image, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.HikeImages.Add(image);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<HikeImage>.Success(image);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: AddHikeImageAsync -> Something went wrong when adding an image to hike with ID {hikeId}.", image.HikeId);
-            return RepositoryResult<HikeImage>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteHikeImageAsync(HikeImage image, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteHikeImageAsync(HikeImage image, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.HikeImages.Remove(image);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "HikeRepository: DeleteHikeImageAsync -> Something went wrong when deleting image {imageIdentifier}.", image.Identifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

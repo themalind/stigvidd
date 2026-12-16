@@ -58,15 +58,9 @@ public class ExpoPushService : IPushNotificationService
 
     public async Task<Result> RegisterTokenAsync(string userIdentifier, string expoToken, string platform, CancellationToken ctoken)
     {
-        var userResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-        if (!userResult.IsSuccess)
-        {
-            _logger.LogError("ExpoPushService: RegisterTokenAsync -> Failed to get user ID for identifier {Identifier}. Status: {Status}", userIdentifier, userResult.Status);
-            if (userResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail(new Message(500, "An error occurred while fetching the user."));
-
-            return Result.Fail(new Message(404, "User not found"));
-        }
+        var userResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (userResult.Message is not null)
+            return Result.Fail(userResult.Message);
 
         var upsertResult = await _userPushTokenRepository.UpsertAsync(userResult.Value, expoToken, platform, ctoken);
         if (!upsertResult.IsSuccess)
@@ -78,42 +72,6 @@ public class ExpoPushService : IPushNotificationService
         return Result.Ok();
     }
 
-    public async Task<Result> SendToUserAsync(string userIdentifier, string title, string body, IReadOnlyDictionary<string, object> data, CancellationToken ctoken, string? fromUserIdentifier = null)
-    {
-        try
-        {
-            var userResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-            if (!userResult.IsSuccess)
-            {
-                _logger.LogError("ExpoPushService: SendToUserAsync -> Failed to get user ID for identifier {Identifier}. Status: {Status}", userIdentifier, userResult.Status);
-                if (userResult.Status == RepositoryResultStatus.Error)
-                    return Result.Fail(new Message(500, "An error occurred while fetching the user."));
-
-                return Result.Fail(new Message(404, "User not found"));
-            }
-
-            if (await RecipientHasBlockedSenderAsync(userResult.Value, fromUserIdentifier, ctoken))
-                return Result.Ok();
-
-            var tokensResult = await _userPushTokenRepository.GetTokensForUserAsync(userResult.Value, ctoken);
-            if (!tokensResult.IsSuccess)
-            {
-                if(tokensResult.Status == RepositoryResultStatus.Error)
-                    _logger.LogError("ExpoPushService: SendToUserAsync -> Failed to get push tokens for user {UserId}. Status: {Status}", userResult.Value, tokensResult.Status);
-                    return Result.Fail(new Message(500,"Failed to get push tokens"));
-            }
-
-            await SendToTokensAsync(tokensResult.Value.ToList(), title, body, data, ctoken);
-
-            return Result.Ok();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ExpoPushService: SendToUserAsync -> An unexpected error occurred while sending push notifications to user {Identifier}.", userIdentifier);
-            return Result.Fail(new Message(500, "An error occurred while sending push notifications."));
-        }
-    }
-
     public async Task<Result> SendToUsersAsync(IReadOnlyCollection<int> userIds, string title, string body, IReadOnlyDictionary<string, object> data, CancellationToken ctoken, int? fromUserId = null)
     {
         try
@@ -121,7 +79,7 @@ public class ExpoPushService : IPushNotificationService
             var recipients = userIds.Distinct().ToList();
             var requested = recipients.Count;
 
-            // Fails open: a failed block lookup still sends, like RecipientHasBlockedSenderAsync. keep-comment: matches the single-user path on purpose
+            // Fails open: a failed block lookup still sends. keep-comment: deliberate
             if (fromUserId is int senderId && recipients.Count > 0)
             {
                 var blockersResult = await _userBlockRepository.GetUsersWhoBlockedAsync(senderId, recipients, ctoken);
@@ -352,33 +310,11 @@ public class ExpoPushService : IPushNotificationService
         return FirstRetryDelay * Math.Pow(2, attempt - 1);
     }
 
-    // Fails open: a failed lookup still sends. keep-comment: deliberate
-    private async Task<bool> RecipientHasBlockedSenderAsync(int recipientUserId, string? fromUserIdentifier, CancellationToken ctoken)
-    {
-        if (string.IsNullOrWhiteSpace(fromUserIdentifier))
-            return false;
-
-        var senderIdResult = await _userRepository.GetUserIdByIdentifierAsync(fromUserIdentifier, ctoken);
-
-        if (!senderIdResult.IsSuccess)
-            return false;
-
-        var blockedResult = await _userBlockRepository.HasBlockedAsync(recipientUserId, senderIdResult.Value, ctoken);
-
-        return blockedResult.IsSuccess && blockedResult.Value;
-    }
-
     public async Task<Result> UnregisterTokenAsync(string userIdentifier, string expoToken, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            _logger.LogError("ExpoPushService: UnregisterTokenAsync -> Failed to get user ID for identifier {Identifier}. Status: {Status}", userIdentifier, userIdResult.Status);
-            if (userIdResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail(new Message(500, "An error occurred while fetching the user."));
-
-            return Result.Fail(new Message(404, "User not found"));
-        }
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var tokensResult = await _userPushTokenRepository.GetByTokenAndUserAsync(expoToken, userIdResult.Value, ctoken);
         if (!tokensResult.IsSuccess)

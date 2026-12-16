@@ -132,15 +132,15 @@ public class ReviewService : IReviewService
                 return Result.Fail<ReviewResponse?>(new Message(400, "Rating must be between 1 and 5."));
 
             // keep-comment: resolved before the upload, so a rejected review leaves no files behind
-            var userResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+            var userResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found.");
 
-            if (!userResult.IsSuccess)
-                return Result.Fail<ReviewResponse?>(new Message(404, "User not found."));
+            if (userResult.Message is not null)
+                return Result.Fail<ReviewResponse?>(userResult.Message);
 
             var trailResult = await _trailService.GetTrailIdByIdentifierAsync(trailIdentifier, ctoken);
 
-            if (!trailResult.Success)
-                return Result.Fail<ReviewResponse?>(new Message(404, "Trail not found."));
+            if (trailResult.Message is not null)
+                return Result.Fail<ReviewResponse?>(trailResult.Message);
 
             // keep-comment: one review per user and trail, checked before the upload so nothing is left behind
             var existingResult = await _reviewRepository.HasUserReviewedTrailAsync(trailResult.Value, userResult.Value, ctoken);
@@ -363,15 +363,15 @@ public class ReviewService : IReviewService
 
     public async Task<Result<bool>> HasUserReviewedTrailAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        var userResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found.");
 
-        if (!userResult.IsSuccess)
-            return Result.Fail<bool>(new Message(404, "User not found."));
+        if (userResult.Message is not null)
+            return Result.Fail<bool>(userResult.Message);
 
         var trailResult = await _trailService.GetTrailIdByIdentifierAsync(trailIdentifier, ctoken);
 
-        if (!trailResult.Success)
-            return Result.Fail<bool>(new Message(404, "Trail not found."));
+        if (trailResult.Message is not null)
+            return Result.Fail<bool>(trailResult.Message);
 
         var result = await _reviewRepository.HasUserReviewedTrailAsync(trailResult.Value, userResult.Value, ctoken);
 

@@ -34,7 +34,7 @@ public class MailTemplatesController : StigViddController
     {
         var result = await _mailTemplates.ListAsync(ctoken);
 
-        return result.IsFailure ? ToActionResult(result.Message!) : Ok(result.Value);
+        return result.Message is not null ? ToActionResult(result.Message) : Ok(result.Value);
     }
 
     /// <summary>One template, with every placeholder its caller supplies.</summary>
@@ -44,7 +44,7 @@ public class MailTemplatesController : StigViddController
     {
         var result = await _mailTemplates.GetAsync(identifier, ctoken);
 
-        return result.IsFailure ? ToActionResult(result.Message!) : Ok(result.Value);
+        return result.Message is not null ? ToActionResult(result.Message) : Ok(result.Value);
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public class MailTemplatesController : StigViddController
 
         var result = await _mailTemplates.UpdateAsync(identifier, request, ctoken);
 
-        return result.IsFailure ? ToActionResult(result.Message!) : Ok(result.Value);
+        return result.Message is not null ? ToActionResult(result.Message) : Ok(result.Value);
     }
 
     /// <summary>
@@ -74,6 +74,6 @@ public class MailTemplatesController : StigViddController
     {
         var result = await _mailTemplates.PreviewAsync(identifier, request, ctoken);
 
-        return result.IsFailure ? ToActionResult(result.Message!) : Ok(result.Value);
+        return result.Message is not null ? ToActionResult(result.Message) : Ok(result.Value);
     }
 }

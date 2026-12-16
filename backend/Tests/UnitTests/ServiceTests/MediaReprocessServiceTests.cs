@@ -149,7 +149,7 @@ public class MediaReprocessServiceTests
         // Assert
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message!.StatusCode.Should().Be(400);
+        result.Message.StatusCode.Should().Be(400);
         result.Message.ResultMessage.Should().Contain("symbol-1");
 
         reprocess.Verify(
@@ -349,7 +349,7 @@ public class MediaReprocessServiceTests
         // Assert
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message!.StatusCode.Should().Be(404);
+        result.Message.StatusCode.Should().Be(404);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public class MediaReprocessServiceTests
         // Assert
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message!.StatusCode.Should().Be(404);
+        result.Message.StatusCode.Should().Be(404);
     }
 
     [Fact]

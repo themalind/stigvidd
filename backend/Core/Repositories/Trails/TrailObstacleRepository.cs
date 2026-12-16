@@ -10,20 +10,19 @@ using System.Linq.Expressions;
 
 namespace Core.Repositories.Trails;
 
-public class TrailObstacleRepository : ITrailObstacleRepository
+public class TrailObstacleRepository : RepositoryBase, ITrailObstacleRepository
 {
     private const int DefaultRetentionDays = 30;
     private const int DefaultSolvedVotesToHide = 3;
 
     private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<TrailObstacleRepository> _logger;
     private readonly int _retentionDays;
     private readonly int _solvedVotesToHide;
 
     public TrailObstacleRepository(IDbContextFactory<StigViddDbContext> context, ILogger<TrailObstacleRepository> logger, IConfiguration configuration)
+        : base(context, logger)
     {
         _context = context;
-        _logger = logger;
         _retentionDays = int.TryParse(configuration["ObstacleRetention:Days"], out var days) ? days : DefaultRetentionDays;
         _solvedVotesToHide = int.TryParse(configuration["ObstacleRetention:SolvedVotesToHide"], out var votes) ? votes : DefaultSolvedVotesToHide;
     }
@@ -43,12 +42,10 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             to.SolvedVotes.Count >= _solvedVotesToHide);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetTrailObstaclesByTrailIdentifierAsync<T>(string identifier, int[] hiddenUserIds, Expression<Func<TrailObstacle, T>> selector, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<T>>> GetTrailObstaclesByTrailIdentifierAsync<T>(string identifier, int[] hiddenUserIds, Expression<Func<TrailObstacle, T>> selector, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             // keep-comment: unfiltered on purpose; the factory hides blocked voters but must count them.
             var obstacles = await ActiveObstacles(context)
                 .AsNoTracking()
@@ -62,22 +59,15 @@ public class TrailObstacleRepository : ITrailObstacleRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<T>>.Success(obstacles);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: GetTrailObstaclesByTrailIdentifierAsync -> Something went wrong when fetching obstacles for trail with identifier {identifier}.", identifier);
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailObstacle>> AddTrailObstacleAsync(TrailObstacle obstacle, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailObstacle>> AddTrailObstacleAsync(TrailObstacle obstacle, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
             if (await FindRetriedAsync(obstacle, ctoken) is TrailObstacle retried)
                 return RepositoryResult<TrailObstacle>.Success(retried);
-
-            using var context = await _context.CreateDbContextAsync(ctoken);
 
             context.TrailObstacles.Add(obstacle);
 
@@ -98,12 +88,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             await context.Entry(obstacle).Collection(o => o.SolvedVotes).LoadAsync(ctoken);
 
             return RepositoryResult<TrailObstacle>.Success(obstacle);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: AddTrailObstacleAsync -> Something went wrong when adding trail obstacle.");
-            return RepositoryResult<TrailObstacle>.Error();
-        }
+        }, ctoken);
     }
 
     private async Task<TrailObstacle?> FindRetriedAsync(TrailObstacle obstacle, CancellationToken ctoken)
@@ -121,30 +106,21 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             .FirstOrDefaultAsync(o => o.ClientRequestId == obstacle.ClientRequestId && o.UserId == obstacle.UserId, ctoken);
     }
 
-    public async Task<RepositoryResult> AddSolvedVoteAsync(TrailObstacleSolvedVote solvedVote, CancellationToken ctoken)
+    public Task<RepositoryResult> AddSolvedVoteAsync(TrailObstacleSolvedVote solvedVote, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.TrailObstacleSolvedVotes.Add(solvedVote);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: AddSolvedVoteAsync -> Something went wrong when adding solved vote.");
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailObstacle>> GetTrailObstacleByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailObstacle>> GetTrailObstacleByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var obstacle = await context.TrailObstacles
                 .Include(to => to.SolvedVotes)
                 .FirstOrDefaultAsync(to => to.Identifier == identifier, ctoken);
@@ -152,20 +128,13 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             return obstacle is null
                 ? RepositoryResult<TrailObstacle>.NotFound()
                 : RepositoryResult<TrailObstacle>.Success(obstacle);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: GetTrailObstacleByIdentifierAsync -> Something went wrong when fetching obstacle with identifier {identifier}.", identifier);
-            return RepositoryResult<TrailObstacle>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailObstacle>> UpdateTrailObstacleAsync(TrailObstacle trailObstacle, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailObstacle>> UpdateTrailObstacleAsync(TrailObstacle trailObstacle, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             trailObstacle.LastUpdatedAt = DateTime.UtcNow;
 
             // keep-comment: Attach leaves the loaded images Unchanged; Update would rewrite every image row
@@ -173,19 +142,13 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<TrailObstacle>.Success(trailObstacle);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: UpdateTrailObstacleAsync -> Something went wrong when updating obstacle with identifier {identifier}.", trailObstacle.Identifier);
-            return RepositoryResult<TrailObstacle>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<UpdatedTrailObstacle>> UpdateTrailObstacleWithImagesAsync(TrailObstacleUpdate update, CancellationToken ctoken)
+    public Task<RepositoryResult<UpdatedTrailObstacle>> UpdateTrailObstacleWithImagesAsync(TrailObstacleUpdate update, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             await LockObstacleAsync(context, update.ObstacleId, ctoken);
@@ -224,12 +187,7 @@ public class TrailObstacleRepository : ITrailObstacleRepository
 
             return RepositoryResult<UpdatedTrailObstacle>.Success(
                 new UpdatedTrailObstacle(obstacle, removedImages.Select(image => image.ImageUrl).ToList()));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: UpdateTrailObstacleWithImagesAsync -> Something went wrong when updating obstacle {ObstacleId}.", update.ObstacleId);
-            return RepositoryResult<UpdatedTrailObstacle>.Error();
-        }
+        }, ctoken);
     }
 
     // keep-comment: takes the row lock, so two edits of one obstacle count its images one after the other
@@ -243,12 +201,10 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             .ExecuteUpdateAsync(s => s.SetProperty(o => o.IssueType, o => o.IssueType), ctoken);
     }
 
-    public async Task<RepositoryResult<TrailObstacle>> GetTrailObstacleByIdentifierAndUserIdAsync(string obstacleIdentifier, int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailObstacle>> GetTrailObstacleByIdentifierAndUserIdAsync(string obstacleIdentifier, int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var obstacle = await context.TrailObstacles
                 .Include(to => to.Images)
                 .FirstOrDefaultAsync(to => to.Identifier == obstacleIdentifier && to.UserId == userId, ctoken);
@@ -256,58 +212,37 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             return obstacle is null
                 ? RepositoryResult<TrailObstacle>.NotFound()
                 : RepositoryResult<TrailObstacle>.Success(obstacle);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: GetTrailObstacleByIdentifierAndUserIdAsync -> Something went wrong when fetching obstacle with identifier {identifier} for user {userId}.", obstacleIdentifier, userId);
-            return RepositoryResult<TrailObstacle>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteSolvedVoteAsync(TrailObstacleSolvedVote solvedVote, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteSolvedVoteAsync(TrailObstacleSolvedVote solvedVote, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             context.TrailObstacleSolvedVotes.Remove(solvedVote);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: DeleteSolvedVoteAsync -> Something went wrong when deleting solved vote.");
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<TrailObstacleSolvedVote>> GetSolvedVoteByObstacleIdAndUserIdAsync(int trailObstacleId, int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailObstacleSolvedVote>> GetSolvedVoteByObstacleIdAndUserIdAsync(int trailObstacleId, int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var solvedVote = await context.TrailObstacleSolvedVotes
                 .FirstOrDefaultAsync(sv => sv.TrailObstacleId == trailObstacleId && sv.UserId == userId, ctoken);
 
             return solvedVote is null
                 ? RepositoryResult<TrailObstacleSolvedVote>.NotFound()
                 : RepositoryResult<TrailObstacleSolvedVote>.Success(solvedVote);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: GetSolvedVoteByObstacleIdAndUserIdAsync -> Something went wrong when fetching solved vote for obstacle {trailObstacleId} and user {userId}.", trailObstacleId, userId);
-            return RepositoryResult<TrailObstacleSolvedVote>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeleteTrailObstacleAsync(TrailObstacle trailObstacle, CancellationToken ctoken)
+    public Task<RepositoryResult> DeleteTrailObstacleAsync(TrailObstacle trailObstacle, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var votes = await context.TrailObstacleSolvedVotes
                 .Where(sv => sv.TrailObstacleId == trailObstacle.Id)
                 .ToListAsync(ctoken);
@@ -317,20 +252,13 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: DeleteTrailObstacleAsync -> Something went wrong when deleting trail obstacle with identifier {identifier}.", trailObstacle.Identifier);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<ExpiredObstacles>> DeleteExpiredObstaclesAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<ExpiredObstacles>> DeleteExpiredObstaclesAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var expired = await ExpiredObstacles(context)
                 .Include(to => to.SolvedVotes)
                 .Include(to => to.Images)
@@ -349,11 +277,6 @@ public class TrailObstacleRepository : ITrailObstacleRepository
             var imageUrls = expired.SelectMany(to => to.Images).Select(image => image.ImageUrl).ToList();
 
             return RepositoryResult<ExpiredObstacles>.Success(new ExpiredObstacles(expired.Count, imageUrls));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "TrailObstacleRepository: DeleteExpiredObstaclesAsync -> Something went wrong when deleting expired obstacles.");
-            return RepositoryResult<ExpiredObstacles>.Error();
-        }
+        }, ctoken);
     }
 }

@@ -69,17 +69,8 @@ public class EventLoader
         return Result.Ok(new LoadedEvent(viewerId, detail.Value, membership, !organizerHidden, hidden));
     }
 
-    public async Task<Result<int>> ResolveUserAsync(string userIdentifier, CancellationToken ctoken)
+    public Task<Result<int>> ResolveUserAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var userId = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-
-        if (userId.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<int>(new Message(404, "User not found"));
-
-        if (!userId.IsSuccess)
-            return Result.Fail<int>(new Message(500, "An error occurred while fetching the user."));
-
-        return Result.Ok(userId.Value);
+        return _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
     }
-
 }

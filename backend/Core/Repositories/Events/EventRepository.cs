@@ -10,23 +10,17 @@ using NetTopologySuite.Geometries;
 
 namespace Core.Repositories.Events;
 
-public class EventRepository : IEventRepository
+public class EventRepository : RepositoryBase, IEventRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<EventRepository> _logger;
-
     public EventRepository(IDbContextFactory<StigViddDbContext> context, ILogger<EventRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<TrailAnchor>> GetTrailAnchorAsync(string trailIdentifier, int? currentTrailId, CancellationToken ctoken)
+    public Task<RepositoryResult<TrailAnchor>> GetTrailAnchorAsync(string trailIdentifier, int? currentTrailId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var trail = await context.Trails
                 .AsNoTracking()
                 .Where(t => t.Identifier == trailIdentifier && (t.IsVerified || t.Id == currentTrailId) && t.GeoPath != null)
@@ -37,20 +31,13 @@ public class EventRepository : IEventRepository
                 return RepositoryResult<TrailAnchor>.NotFound();
 
             return RepositoryResult<TrailAnchor>.Success(new TrailAnchor(trail.Id, trail.GeoPath.StartPoint));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: GetTrailAnchorAsync -> Something went wrong when reading trail {TrailIdentifier}.", trailIdentifier);
-            return RepositoryResult<TrailAnchor>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<LineString>> GetOwnHikePathAsync(string hikeIdentifier, int userId, CancellationToken ctoken)
+    public Task<RepositoryResult<LineString>> GetOwnHikePathAsync(string hikeIdentifier, int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var path = await context.Hikes
                 .AsNoTracking()
                 .Where(h => h.Identifier == hikeIdentifier && h.UserId == userId)
@@ -60,20 +47,13 @@ public class EventRepository : IEventRepository
             return path is null || path.IsEmpty
                 ? RepositoryResult<LineString>.NotFound()
                 : RepositoryResult<LineString>.Success(path);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: GetOwnHikePathAsync -> Something went wrong when reading hike {HikeIdentifier}.", hikeIdentifier);
-            return RepositoryResult<LineString>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<LineString>> GetRoutePathAsync(int eventId, CancellationToken ctoken)
+    public Task<RepositoryResult<LineString>> GetRoutePathAsync(int eventId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var path = await context.EventRoutes
                 .AsNoTracking()
                 .Where(r => r.EventId == eventId)
@@ -83,56 +63,35 @@ public class EventRepository : IEventRepository
             return path is null
                 ? RepositoryResult<LineString>.NotFound()
                 : RepositoryResult<LineString>.Success(path);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: GetRoutePathAsync -> Something went wrong when reading the route of event {EventId}.", eventId);
-            return RepositoryResult<LineString>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CountUpcomingAsOrganizerAsync(int userId, DateTime now, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> CountUpcomingAsOrganizerAsync(int userId, DateTime now, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var count = await context.Events
                 .Where(e => e.Status == EventStatus.Published && e.PastAfter > now)
                 .CountAsync(e => e.Participants.Any(p => p.UserId == userId && p.Role == EventParticipantRole.Organizer), ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: CountUpcomingAsOrganizerAsync -> Something went wrong when counting events for user {UserId}.", userId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CountCreatedSinceAsync(int userId, DateTime since, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> CountCreatedSinceAsync(int userId, DateTime since, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var count = await UserActionLogs.CountSinceAsync(context, userId, UserAction.EventCreated, since, ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: CountCreatedSinceAsync -> Something went wrong when counting events for user {UserId}.", userId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<string>> CreateAsync(Event newEvent, int organizerUserId, TimeSpan createdLogWindow, CancellationToken ctoken)
+    public Task<RepositoryResult<string>> CreateAsync(Event newEvent, int organizerUserId, TimeSpan createdLogWindow, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             newEvent.ParticipantCount = 1;
             newEvent.Participants.Add(new EventParticipant
             {
@@ -160,20 +119,13 @@ public class EventRepository : IEventRepository
             }
 
             return RepositoryResult<string>.Success(newEvent.Identifier);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: CreateAsync -> Something went wrong when creating an event for user {UserId}.", organizerUserId);
-            return RepositoryResult<string>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<string>> FindRetriedAsync(Guid clientRequestId, int organizerUserId, CancellationToken ctoken)
+    public Task<RepositoryResult<string>> FindRetriedAsync(Guid clientRequestId, int organizerUserId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var identifier = await context.Events
                 .Where(e => e.ClientRequestId == clientRequestId
                     && e.Participants.Any(p => p.UserId == organizerUserId && p.Role == EventParticipantRole.Organizer))
@@ -183,21 +135,14 @@ public class EventRepository : IEventRepository
             return identifier is null
                 ? RepositoryResult<string>.NotFound()
                 : RepositoryResult<string>.Success(identifier);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: FindRetriedAsync -> Something went wrong when looking up a retried event for user {UserId}.", organizerUserId);
-            return RepositoryResult<string>.Error();
-        }
+        }, ctoken);
     }
 
     // Only what the feed would show anyone: open, published, visible and upcoming. keep-comment: the share page is anonymous
-    public async Task<RepositoryResult<EventCard>> GetPublicCardAsync(string identifier, DateTime now, CancellationToken ctoken)
+    public Task<RepositoryResult<EventCard>> GetPublicCardAsync(string identifier, DateTime now, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var card = await context.Events
                 .AsNoTracking()
                 .Where(e => e.Identifier == identifier)
@@ -208,20 +153,13 @@ public class EventRepository : IEventRepository
             return card is null
                 ? RepositoryResult<EventCard>.NotFound()
                 : RepositoryResult<EventCard>.Success(card);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: GetPublicCardAsync -> Something went wrong when reading event {Identifier}.", identifier);
-            return RepositoryResult<EventCard>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<EventDetail>> GetDetailAsync(string identifier, int viewerId, CancellationToken ctoken)
+    public Task<RepositoryResult<EventDetail>> GetDetailAsync(string identifier, int viewerId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var detail = await context.Events
                 .AsNoTracking()
                 .Where(e => e.Identifier == identifier)
@@ -245,20 +183,13 @@ public class EventRepository : IEventRepository
             return detail is null
                 ? RepositoryResult<EventDetail>.NotFound()
                 : RepositoryResult<EventDetail>.Success(detail);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: GetDetailAsync -> Something went wrong when reading event {Identifier}.", identifier);
-            return RepositoryResult<EventDetail>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CountUnreadPostsAsync(int eventId, int viewerId, int[] hiddenUserIds, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> CountUnreadPostsAsync(int eventId, int viewerId, int[] hiddenUserIds, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var count = await context.EventParticipants
                 .AsNoTracking()
                 .Where(p => p.EventId == eventId && p.UserId == viewerId && p.Status == EventParticipantStatus.Joined)
@@ -270,20 +201,13 @@ public class EventRepository : IEventRepository
                 .FirstOrDefaultAsync(ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: CountUnreadPostsAsync -> Something went wrong when counting unread posts on event {EventId}.", eventId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<EventCard>>> GetFeedAsync(EventFeedFilter query, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<EventCard>>> GetFeedAsync(EventFeedFilter query, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var now = query.Now;
             var events = context.Events
                 .AsNoTracking()
@@ -320,20 +244,13 @@ public class EventRepository : IEventRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyList<EventCard>>.Success(cards);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: GetFeedAsync -> Something went wrong when reading the event feed for user {UserId}.", query.ViewerId);
-            return RepositoryResult<IReadOnlyList<EventCard>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<EventCard>>> GetMineAsync(EventMineFilter query, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<EventCard>>> GetMineAsync(EventMineFilter query, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var viewerId = query.ViewerId;
             var now = query.Now;
             var events = context.Events
@@ -353,19 +270,13 @@ public class EventRepository : IEventRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyList<EventCard>>.Success(cards);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: GetMineAsync -> Something went wrong when reading the events of user {UserId}.", query.ViewerId);
-            return RepositoryResult<IReadOnlyList<EventCard>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<EventUpdate>> UpdateAsync(string identifier, int editedByUserId, Action<Event> apply, CancellationToken ctoken)
+    public Task<RepositoryResult<EventUpdate>> UpdateAsync(string identifier, int editedByUserId, Action<Event> apply, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             var eventId = await IdOfAsync(context, identifier, ctoken);
@@ -397,19 +308,13 @@ public class EventRepository : IEventRepository
             await transaction.CommitAsync(ctoken);
 
             return RepositoryResult<EventUpdate>.Success(new EventUpdate(notify));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: UpdateAsync -> Something went wrong when updating event {Identifier}.", identifier);
-            return RepositoryResult<EventUpdate>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<EventCancellation>> CancelAsync(string identifier, int cancelledByUserId, DateTime now, CancellationToken ctoken)
+    public Task<RepositoryResult<EventCancellation>> CancelAsync(string identifier, int cancelledByUserId, DateTime now, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             var eventId = await IdOfAsync(context, identifier, ctoken);
@@ -442,19 +347,13 @@ public class EventRepository : IEventRepository
             await transaction.CommitAsync(ctoken);
 
             return RepositoryResult<EventCancellation>.Success(new EventCancellation(existing.Title, existing.StartsAt, notify));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: CancelAsync -> Something went wrong when cancelling event {Identifier}.", identifier);
-            return RepositoryResult<EventCancellation>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<EventDeletion>> DeleteAsync(string identifier, int deletedByUserId, DateTime now, CancellationToken ctoken)
+    public Task<RepositoryResult<EventDeletion>> DeleteAsync(string identifier, int deletedByUserId, DateTime now, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             var eventId = await IdOfAsync(context, identifier, ctoken);
@@ -478,12 +377,7 @@ public class EventRepository : IEventRepository
             await transaction.CommitAsync(ctoken);
 
             return RepositoryResult<EventDeletion>.Success(deleted);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventRepository: DeleteAsync -> Something went wrong when deleting event {Identifier}.", identifier);
-            return RepositoryResult<EventDeletion>.Error();
-        }
+        }, ctoken);
     }
 
     private static Task<int?> IdOfAsync(StigViddDbContext context, string identifier, CancellationToken ctoken)

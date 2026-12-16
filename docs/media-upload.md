@@ -16,7 +16,8 @@ decisions that are easy to break.
 | WebDAV storage (upload/delete/download) | `backend/Core/Services/Media/WebDavService.cs`          |
 | Media records + presentable URLs        | `backend/Core/Services/Media/MediaService.cs`           |
 | Upload endpoints (trail/facility/symbol) | `backend/StigviddAPI/Controllers/Admin/AdminTrailsController.cs`, `AdminFacilitiesController.cs` |
-| Upload endpoint (review photos)         | `backend/StigviddAPI/Controllers/ReviewsController.cs` (`POST api/v1/reviews`) |
+| Uploads and cleanup for a set of photos | `backend/Core/Services/Media/MediaFiles.cs`             |
+| Upload endpoints (app)                  | `ReviewsController.cs`, `TrailObstaclesController.cs`, `HikesController.cs`, `EventImageController.cs` in `backend/StigviddAPI/Controllers/` |
 | Media library + image metadata          | `backend/StigviddAPI/Controllers/Admin/AdminMediaController.cs` |
 | Admin web upload panel                  | `web/src/features/media/components/media-upload.tsx`, `web/src/app/routes/media.tsx` |
 | Admin web upload rules (tested)         | `web/src/features/media/utils/media-upload.ts`                           |
@@ -43,12 +44,17 @@ controls (never trusting the client's output).
 
 | Caller | Route | WebDAV subdirectory |
 | ------ | ----- | ------------------- |
-| Mobile app, review photos | `POST api/v1/reviews` (multipart) | `reviews` |
+| Mobile app, review photos | `POST api/v1/reviews/create`, `PUT api/v1/reviews/{identifier}` | `reviews` |
+| Mobile app, obstacle photos | `POST api/v1/trailobstacles/with-images`, `PUT …/{identifier}/with-images` | `obstacles` |
+| Mobile app, hike photos | `POST api/v1/hikes/{identifier}/images` | `hikes` |
+| Mobile app, event cover | `POST api/v1/events/{identifier}/image` | `events` |
+| Publishing a hike: the chosen photos are copied | `POST api/v1/hikesubmissions` | `trails` |
 | Admin web, trail gallery | `POST api/v1/admin/trails/{identifier}/images` | `trails` |
 | Admin web, trail symbol | `POST api/v1/admin/trails/{identifier}/symbol` | `symbols` |
 | Admin web, facility gallery | `POST api/v1/admin/facilities/{identifier}/images` | `facilities` |
 
-All four go through `MediaUploadService.ProcessAndUploadAsync`. The admin routes are
+All of them go through `MediaUploadService.ProcessAndUploadAsync`; reviews and obstacles do it through
+`MediaFiles`, which uploads a set and removes it again when the row cannot be saved. The admin routes are
 behind the `AdminOnly` policy (see [auth](auth.md)); gallery images are deleted through
 `DELETE api/v1/admin/{trails|facilities}/images/{imageIdentifier}`, and the symbol has no
 delete endpoint.
@@ -62,7 +68,7 @@ bandwidth optimization — the server does the authoritative processing.
 
 ## Admin web: the upload panel
 
-Review photos from the app are processed with fixed server-side options
+Photos from the app are processed with fixed server-side options
 (`ImageProcessingOptions.StripMetadataOnly` — the app has already resized them); the admin
 dashboard's *Media* page lets the operator choose the options per upload. The panel's decisions live in `web/src/features/media/utils/media-upload.ts` so
 they are tested without a file picker:
@@ -255,8 +261,8 @@ is exact.
 
 | Constant             | Value   | Where              | Meaning                                 |
 | -------------------- | ------- | ------------------ | --------------------------------------- |
-| `MAX_IMAGE_WIDTH`    | 1080 px | `resizeImage.ts`   | Client-side downscale width.            |
-| `JPEG_COMPRESSION`   | 0.6     | `resizeImage.ts`   | Client JPEG quality (0–1).              |
+| `MAX_IMAGE_WIDTH`    | 1080 px | `resize-image.ts`  | Client-side downscale width.            |
+| `JPEG_COMPRESSION`   | 0.6     | `resize-image.ts`  | Client JPEG quality (0–1).              |
 | `MaxUploadAttempts`  | 3       | `WebDavService.cs` | Transient-failure retry count.          |
 | `RetryBaseDelayMs`   | 300     | `WebDavService.cs` | Linear backoff base (× attempt).        |
 | `PresentableBaseUrl` | config  | appsettings        | Public host prefixed onto stored paths. |

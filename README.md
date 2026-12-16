@@ -66,6 +66,7 @@ stigvidd/
 │   │                       #   and TrailImport/ (the Borås trail sync)
 │   ├── Infrastructure/     # EF Core entities, DbContext, migrations
 │   ├── WebDataContracts/   # Request/response DTOs
+│   ├── StigviddLinks/      # Preview pages for shared links, on link.stigvidd.se
 │   └── Tests/              # Unit and integration tests
 ├── docs/         # Behavioural references (see Documentation below)
 ├── db/ keycloak/ media/ proxy/ scripts/   # The docker compose stack and its host scripts
@@ -80,7 +81,7 @@ stigvidd/
 
 ### Mobile App
 
-- React Native with Expo (SDK 54)
+- React Native with Expo (SDK 58)
 - TypeScript
 - Expo Router (file-based routing)
 - MapLibre Native + MapTiler tiles — "Outdoor" vectors by default, or "Hybrid" satellite
@@ -354,7 +355,7 @@ style preferences.
    npx expo start
    ```
 
-6. Run the checks CI runs, plus the type check it does not:
+6. Run the checks CI runs:
    ```bash
    npm run format:check && npm run lint && npm test -- --watchAll=false
    npx tsc --noEmit
@@ -372,11 +373,11 @@ for the preview profile, `development` for the dev client, `production` for a st
 cd app
 npx eas env:list --environment preview            # what a preview build will actually see
 npx eas env:create preview --name EXPO_PUBLIC_FOO --value ... --visibility plaintext
-npx eas update --branch preview --environment preview
+npm run publish:preview                           # or publish:production
 ```
 
-The `--environment` flag on `eas update` is not optional in practice: without it the
-bundle is built from **your local `.env`**, which is how a laptop's LAN address reaches
+Publish only through those scripts. They pass `--environment` to `eas update` and check the
+variables first: without that flag the bundle is built from **your local `.env`**, which is how a laptop's LAN address reaches
 testers over the air. See
 [docs/notes/eas-env-vars-are-not-your-dotenv.md](docs/notes/eas-env-vars-are-not-your-dotenv.md).
 

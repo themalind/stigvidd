@@ -78,10 +78,10 @@ public class MailOutboxService : IMailOutboxService
         // Step 3: render now, not at send time. A missing placeholder is a caller bug and
         // this is the last moment a caller is listening.
         var rendered = _renderer.Render(templateResult.Value, model);
-        if (rendered.IsFailure)
+        if (rendered.Message is not null || rendered.Value is null)
         {
             _logger.LogError("MailOutboxService: EnqueueAsync -> Template {key} could not be rendered: {reason}", templateKey, rendered.Message?.ResultMessage);
-            return Result.Fail<string>(rendered.Message!);
+            return Result.Fail<string>(rendered.Message ?? new Message(500, "The mail could not be rendered."));
         }
 
         // Step 4: journal it. Until this succeeds there is nothing to signal.
@@ -89,7 +89,7 @@ public class MailOutboxService : IMailOutboxService
         {
             ToAddress = toAddress,
             ToName = toName,
-            Subject = rendered.Value!.Subject,
+            Subject = rendered.Value.Subject,
             BodyHtml = rendered.Value.BodyHtml,
             BodyText = rendered.Value.BodyText,
             TemplateKey = templateKey,

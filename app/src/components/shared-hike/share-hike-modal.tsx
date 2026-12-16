@@ -13,6 +13,7 @@ import FriendPicker from "@/components/shared-hike/friend-picker";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { asTranslationKey } from "@/i18n";
+import FieldErrorBadge from "@/components/form/field-error-badge";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Control, Controller, FieldError, SubmitHandler, useForm } from "react-hook-form";
@@ -66,13 +67,7 @@ function FormField({ name, label, control, error }: FormFieldProps) {
           />
         )}
       />
-      {error?.message && (
-        <Text
-          style={[s.errorBadge, { color: theme.colors.onErrorContainer, backgroundColor: theme.colors.errorContainer }]}
-        >
-          {t(asTranslationKey(error.message))}
-        </Text>
-      )}
+      <FieldErrorBadge text={error?.message && t(asTranslationKey(error.message))} />
     </View>
   );
 }
@@ -262,14 +257,6 @@ const s = StyleSheet.create({
   field: {
     gap: 4,
     marginBottom: 14,
-  },
-  errorBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: "600",
   },
   infoLabel: {
     fontSize: 11,

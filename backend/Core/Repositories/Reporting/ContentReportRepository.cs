@@ -9,145 +9,111 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Reporting;
 
-public class ContentReportRepository : IContentReportRepository
+public class ContentReportRepository : RepositoryBase, IContentReportRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
     private readonly ReportableContentHandlers _handlers;
     private readonly ILogger<ContentReportRepository> _logger;
 
     public ContentReportRepository(IDbContextFactory<StigViddDbContext> context, ReportableContentHandlers handlers, ILogger<ContentReportRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
         _handlers = handlers;
         _logger = logger;
     }
 
     // Reads past the moderation filter on purpose: content that is already hidden must still
     // be reportable, or the second reporter gets a 404 on something they saw a moment ago.
-    public async Task<RepositoryResult<ReportableContent>> GetReportableContentAsync(
+    public Task<RepositoryResult<ReportableContent>> GetReportableContentAsync(
         ReportedContentType contentType, string contentIdentifier, int reporterUserId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
             var handler = _handlers.For(contentType);
 
             if (handler is null)
                 return RepositoryResult<ReportableContent>.NotFound();
 
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var content = await handler.FindAsync(context, contentIdentifier, reporterUserId, ctoken);
 
             return content is null
                 ? RepositoryResult<ReportableContent>.NotFound()
                 : RepositoryResult<ReportableContent>.Success(content);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetReportableContentAsync -> Something went wrong when fetching {contentType} with identifier {contentIdentifier}.", contentType, contentIdentifier);
-            return RepositoryResult<ReportableContent>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CountReportsByReporterSinceAsync(
+    public Task<RepositoryResult<int>> CountReportsByReporterSinceAsync(
         int reporterUserId, DateTime since, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var count = await context.ContentReports
                 .CountAsync(r => r.ReporterUserId == reporterUserId && r.CreatedAt > since, ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: CountReportsByReporterSinceAsync -> Something went wrong when counting reports for user {reporterUserId}.", reporterUserId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CountDismissedReportsByReporterAsync(
+    public Task<RepositoryResult<int>> CountDismissedReportsByReporterAsync(
         int reporterUserId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var count = await context.ContentReports
                 .CountAsync(r => r.ReporterUserId == reporterUserId && r.Status == ReportStatus.Dismissed, ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: CountDismissedReportsByReporterAsync -> Something went wrong when counting dismissed reports for user {reporterUserId}.", reporterUserId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<bool>> HasReporterAlreadyReportedAsync(
+    public Task<RepositoryResult<bool>> HasReporterAlreadyReportedAsync(
         int reporterUserId, ReportedContentType contentType, int contentId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var exists = await context.ContentReports.AnyAsync(
                 r => r.ReporterUserId == reporterUserId && r.ContentType == contentType && r.ContentId == contentId,
                 ctoken);
 
             return RepositoryResult<bool>.Success(exists);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: HasReporterAlreadyReportedAsync -> Something went wrong when checking for an existing report by user {reporterUserId}.", reporterUserId);
-            return RepositoryResult<bool>.Error();
-        }
+        }, ctoken);
     }
 
     // The report row and the hiding go in one SaveChangesAsync, so the queue can never hold
     // a report for content that is still visible.
-    public async Task<RepositoryResult<ContentReport>> AddReportAsync(
+    public Task<RepositoryResult<ContentReport>> AddReportAsync(
         ContentReport report, bool hideContent, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            context.ContentReports.Add(report);
-
-            if (hideContent && !await SetModerationStateAsync(context, report.ContentType, report.ContentId, ModerationState.HiddenPendingReview, ctoken))
-                return RepositoryResult<ContentReport>.NotFound();
-
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult<ContentReport>.Success(report);
-        }
-        catch (DbUpdateException ex)
-        {
-            // The unique index is what actually holds one report per user per piece of
-            // content; the check in the service leaves a window, and a double tap on a phone
-            // button is exactly how you land in it. Re-read rather than parse a provider
-            // error code, because this has to behave the same on Npgsql and SQLite.
-            if (await IsDuplicateAsync(report, ctoken))
+            try
             {
-                _logger.LogInformation("ContentReportRepository: AddReportAsync -> Duplicate report by user {reporterUserId} on {contentType} {contentId}.", report.ReporterUserId, report.ContentType, report.ContentId);
-                return RepositoryResult<ContentReport>.Conflict();
-            }
+                context.ContentReports.Add(report);
 
-            _logger.LogError(ex, "ContentReportRepository: AddReportAsync -> Something went wrong when saving the report.");
-            return RepositoryResult<ContentReport>.Error();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: AddReportAsync -> Something went wrong when saving the report.");
-            return RepositoryResult<ContentReport>.Error();
-        }
+                if (hideContent && !await SetModerationStateAsync(context, report.ContentType, report.ContentId, ModerationState.HiddenPendingReview, ctoken))
+                    return RepositoryResult<ContentReport>.NotFound();
+
+                await context.SaveChangesAsync(ctoken);
+
+                return RepositoryResult<ContentReport>.Success(report);
+            }
+            catch (DbUpdateException)
+            {
+                // The unique index is what actually holds one report per user per piece of
+                // content; the check in the service leaves a window, and a double tap on a phone
+                // button is exactly how you land in it. Re-read rather than parse a provider
+                // error code, because this has to behave the same on Npgsql and SQLite.
+                if (await IsDuplicateAsync(context, report, ctoken))
+                {
+                    _logger.LogInformation("ContentReportRepository: AddReportAsync -> Duplicate report by user {reporterUserId} on {contentType} {contentId}.", report.ReporterUserId, report.ContentType, report.ContentId);
+                    return RepositoryResult<ContentReport>.Conflict();
+                }
+
+                throw;
+            }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<PagedResult<ContentReportSummary>>> GetPagedAsync(
+    public Task<RepositoryResult<PagedResult<ContentReportSummary>>> GetPagedAsync(
         ReportStatus? status,
         ReportedContentType? contentType,
         ReportHideOutcome? hideOutcome,
@@ -155,10 +121,8 @@ public class ContentReportRepository : IContentReportRepository
         int pageSize,
         CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var query = Queue(context);
 
             if (status.HasValue)
@@ -185,21 +149,14 @@ public class ContentReportRepository : IContentReportRepository
 
             return RepositoryResult<PagedResult<ContentReportSummary>>.Success(
                 new PagedResult<ContentReportSummary>(items, page, (page * pageSize) < total, total));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetPagedAsync -> Something went wrong when listing reports.");
-            return RepositoryResult<PagedResult<ContentReportSummary>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<ContentReportSummary>> GetSummaryByIdentifierAsync(
+    public Task<RepositoryResult<ContentReportSummary>> GetSummaryByIdentifierAsync(
         string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var row = await Queue(context)
                 .Where(r => r.Identifier == identifier)
                 .Select(Summary(context))
@@ -211,20 +168,13 @@ public class ContentReportRepository : IContentReportRepository
             var summaries = await WithContentExistenceAsync(context, [row], ctoken);
 
             return RepositoryResult<ContentReportSummary>.Success(summaries[0]);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetSummaryByIdentifierAsync -> Something went wrong when fetching report {identifier}.", identifier);
-            return RepositoryResult<ContentReportSummary>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<ContentReport>> GetByIdentifierAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<ContentReport>> GetByIdentifierAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var report = await context.ContentReports
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Identifier == identifier, ctoken);
@@ -232,20 +182,13 @@ public class ContentReportRepository : IContentReportRepository
             return report is null
                 ? RepositoryResult<ContentReport>.NotFound()
                 : RepositoryResult<ContentReport>.Success(report);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetByIdentifierAsync -> Something went wrong when fetching report {identifier}.", identifier);
-            return RepositoryResult<ContentReport>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyDictionary<ReportStatus, int>>> GetCountsByStatusAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyDictionary<ReportStatus, int>>> GetCountsByStatusAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var counted = await context.ContentReports
                 .GroupBy(r => r.Status)
                 .Select(g => new { Status = g.Key, Count = g.Count() })
@@ -257,23 +200,16 @@ public class ContentReportRepository : IContentReportRepository
                 .ToDictionary(status => status, status => counted.FirstOrDefault(c => c.Status == status)?.Count ?? 0);
 
             return RepositoryResult<IReadOnlyDictionary<ReportStatus, int>>.Success(counts);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetCountsByStatusAsync -> Something went wrong when counting reports.");
-            return RepositoryResult<IReadOnlyDictionary<ReportStatus, int>>.Error();
-        }
+        }, ctoken);
     }
 
     // Distinct content, not rows. One decision settles every pending report on the same
     // content, so a review three people reported would otherwise read as three strikes and
     // drive a decision to delete someone's account.
-    public async Task<RepositoryResult<int>> CountUpheldContentByAuthorAsync(int authorUserId, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> CountUpheldContentByAuthorAsync(int authorUserId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var strikes = await context.ContentReports
                 .Where(r => r.ContentAuthorUserId == authorUserId && r.Status == ReportStatus.Upheld)
                 .Select(r => new { r.ContentType, r.ContentId })
@@ -281,20 +217,13 @@ public class ContentReportRepository : IContentReportRepository
                 .CountAsync(ctoken);
 
             return RepositoryResult<int>.Success(strikes);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: CountUpheldContentByAuthorAsync -> Something went wrong when counting strikes for user {authorUserId}.", authorUserId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<ReporterRecord>> GetReporterRecordAsync(int reporterUserId, CancellationToken ctoken)
+    public Task<RepositoryResult<ReporterRecord>> GetReporterRecordAsync(int reporterUserId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var byStatus = await context.ContentReports
                 .Where(r => r.ReporterUserId == reporterUserId)
                 .GroupBy(r => r.Status)
@@ -308,24 +237,17 @@ public class ContentReportRepository : IContentReportRepository
                 Of(ReportStatus.Pending),
                 Of(ReportStatus.Dismissed),
                 Of(ReportStatus.Upheld)));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetReporterRecordAsync -> Something went wrong when reading the record for user {reporterUserId}.", reporterUserId);
-            return RepositoryResult<ReporterRecord>.Error();
-        }
+        }, ctoken);
     }
 
     // Grouped in the database and paged on the aggregate, so the tab stays bounded however
     // many reports exist. The nicknames come from a second query on the page's ids rather
     // than a correlated subquery, which keeps the group-by translatable on every provider.
-    public async Task<RepositoryResult<PagedResult<ReporterStatistic>>> GetReporterStatisticsAsync(
+    public Task<RepositoryResult<PagedResult<ReporterStatistic>>> GetReporterStatisticsAsync(
         int page, int pageSize, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var grouped = context.ContentReports
                 .Where(r => r.ReporterUserId != null)
                 .GroupBy(r => r.ReporterUserId!.Value)
@@ -366,24 +288,17 @@ public class ContentReportRepository : IContentReportRepository
 
             return RepositoryResult<PagedResult<ReporterStatistic>>.Success(
                 new PagedResult<ReporterStatistic>(items, page, (page * pageSize) < total, total));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetReporterStatisticsAsync -> Something went wrong when listing reporters.");
-            return RepositoryResult<PagedResult<ReporterStatistic>>.Error();
-        }
+        }, ctoken);
     }
 
     // Distinct content before the grouping, for the same reason CountUpheldContentByAuthorAsync
     // does it: one decision settles every report on the same content, so counting rows would
     // read a review three people reported as three strikes.
-    public async Task<RepositoryResult<PagedResult<AuthorStatistic>>> GetAuthorStatisticsAsync(
+    public Task<RepositoryResult<PagedResult<AuthorStatistic>>> GetAuthorStatisticsAsync(
         int page, int pageSize, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var grouped = context.ContentReports
                 .Where(r => r.Status == ReportStatus.Upheld && r.ContentAuthorUserId != null)
                 .Select(r => new { AuthorUserId = r.ContentAuthorUserId!.Value, r.ContentType, r.ContentId })
@@ -427,12 +342,7 @@ public class ContentReportRepository : IContentReportRepository
 
             return RepositoryResult<PagedResult<AuthorStatistic>>.Success(
                 new PagedResult<AuthorStatistic>(items, page, (page * pageSize) < total, total));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: GetAuthorStatisticsAsync -> Something went wrong when listing authors.");
-            return RepositoryResult<PagedResult<AuthorStatistic>>.Error();
-        }
+        }, ctoken);
     }
 
     private static async Task<Dictionary<int, string?>> NickNamesByIdAsync(
@@ -471,7 +381,7 @@ public class ContentReportRepository : IContentReportRepository
     // content is settled in the same save, or the same content sits in the queue once per
     // reporter. Upholding hard-deletes; the image URLs come back so the caller can clear
     // them off WebDAV afterwards.
-    public async Task<RepositoryResult<DecisionOutcome>> ApplyDecisionAsync(
+    public Task<RepositoryResult<DecisionOutcome>> ApplyDecisionAsync(
         ReportedContentType contentType,
         int contentId,
         ReportStatus decision,
@@ -479,10 +389,8 @@ public class ContentReportRepository : IContentReportRepository
         string? decisionNote,
         CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var effects = new ContentDeletionEffects();
             var applied = decision;
 
@@ -528,12 +436,7 @@ public class ContentReportRepository : IContentReportRepository
             }
 
             return RepositoryResult<DecisionOutcome>.Success(new DecisionOutcome(applied, unreferencedUrls, pending.Count, effects.Pushes));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: ApplyDecisionAsync -> Something went wrong when deciding {contentType} {contentId}.", contentType, contentId);
-            return RepositoryResult<DecisionOutcome>.Error();
-        }
+        }, ctoken);
     }
 
     // Reports are never filtered; the queue always sees everything. keep-comment: whether content still exists is each handler's ExistingIdsAsync
@@ -606,22 +509,12 @@ public class ContentReportRepository : IContentReportRepository
         return handler is not null && await handler.SetModerationStateAsync(context, contentId, state, ctoken);
     }
 
-    private async Task<bool> IsDuplicateAsync(ContentReport report, CancellationToken ctoken)
+    private static Task<bool> IsDuplicateAsync(StigViddDbContext context, ContentReport report, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            return await context.ContentReports.AnyAsync(
-                r => r.ReporterUserId == report.ReporterUserId
-                     && r.ContentType == report.ContentType
-                     && r.ContentId == report.ContentId,
-                ctoken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "ContentReportRepository: IsDuplicateAsync -> Something went wrong when re-reading after a failed insert.");
-            return false;
-        }
+        return context.ContentReports.AnyAsync(
+            r => r.ReporterUserId == report.ReporterUserId
+                 && r.ContentType == report.ContentType
+                 && r.ContentId == report.ContentId,
+            ctoken);
     }
 }

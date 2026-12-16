@@ -66,13 +66,13 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-        if (!userIdResult.Success)
-            return Result.Fail<TrailObstacleResponse?>(new Message(404, $"{userIdResult.Message}"));
+        if (userIdResult.Message is not null)
+            return Result.Fail<TrailObstacleResponse?>(userIdResult.Message);
 
         var trailIdResult = await _trailService.GetTrailIdByIdentifierAsync(trailIdentifier, ctoken);
 
-        if (!trailIdResult.Success)
-            return Result.Fail<TrailObstacleResponse?>(new Message(404, $"{trailIdResult.Message}"));
+        if (trailIdResult.Message is not null)
+            return Result.Fail<TrailObstacleResponse?>(trailIdResult.Message);
 
         var uploadedUrls = new List<string>();
         var logContext = $"UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}";
@@ -115,8 +115,8 @@ public class TrailObstaclesService : ITrailObstaclesService
     {
         var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-        if (!userIdResult.Success)
-            return Result.Fail(new Message(404, $"{userIdResult.Message}"));
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAsync(trailObstacleIdentifier, ctoken);
 
@@ -152,8 +152,8 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-        if (!userIdResult.Success)
-            return Result.Fail(new Message(404, $"{userIdResult.Message}"));
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAndUserIdAsync(trailObstacleIdentifier, userIdResult.Value, ctoken);
 
@@ -192,8 +192,8 @@ public class TrailObstaclesService : ITrailObstaclesService
         {
             var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-            if (!userIdResult.Success)
-                return Result.Fail<TrailObstacleResponse>(new Message(404, $"{userIdResult.Message}"));
+            if (userIdResult.Message is not null)
+                return Result.Fail<TrailObstacleResponse>(userIdResult.Message);
 
             var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAndUserIdAsync(trailObstacleIdentifier, userIdResult.Value, ctoken);
 
@@ -274,8 +274,8 @@ public class TrailObstaclesService : ITrailObstaclesService
     {
         var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-        if (!userIdResult.Success)
-            return Result.Fail(new Message(404, $"{userIdResult.Message}"));
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAsync(trailObstacleIdentifier, ctoken);
 
@@ -305,8 +305,8 @@ public class TrailObstaclesService : ITrailObstaclesService
     {
         var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-        if (!userIdResult.Success)
-            return Result.Fail(new Message(404, $"{userIdResult.Message}"));
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAndUserIdAsync(trailObstacleIdentifier, userIdResult.Value, ctoken);
 

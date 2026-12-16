@@ -163,11 +163,11 @@ public class MailTemplateAdminService : IMailTemplateAdminService
 
         var rendered = _renderer.Render(draft, model);
 
-        if (rendered.IsFailure)
-            return Result.Fail<MailTemplatePreviewResponse>(rendered.Message!);
+        if (rendered.Message is not null || rendered.Value is null)
+            return Result.Fail<MailTemplatePreviewResponse>(rendered.Message ?? new Message(500, "The mail could not be rendered."));
 
         return Result.Ok(MailTemplatePreviewResponse.Create(
-            rendered.Value!.Subject, rendered.Value.BodyHtml, rendered.Value.BodyText));
+            rendered.Value.Subject, rendered.Value.BodyHtml, rendered.Value.BodyText));
     }
 
     private static Result<T> NotFound<T>(string identifier)

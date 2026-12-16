@@ -149,8 +149,8 @@ public class HikeServiceTests
     [Fact]
     public async Task CreateHike_WithTooManyCoordinates_ReturnsBadRequest()
     {
-        // Arrange — build an array well past the 20,000-point cap.
-        var points = Enumerable.Repeat("{\"latitude\":57.6,\"longitude\":12.8}", 20_001);
+        // Arrange — build an array one point past the cap.
+        var points = Enumerable.Repeat("{\"latitude\":57.6,\"longitude\":12.8}", Core.Spatial.CoordinatePathParser.MaxCoordinates + 1);
         var request = new CreateHikeRequest
         {
             Name = "Hike",

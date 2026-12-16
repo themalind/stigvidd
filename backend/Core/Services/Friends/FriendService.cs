@@ -30,23 +30,15 @@ public class FriendService : IFriendService
 
     public async Task<Result> AcceptFriendRequestAsync(string currentUserIdentifier, string requesterIdentifier, CancellationToken ctoken)
     {
-        var currentUserIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!currentUserIdResult.IsSuccess)
-        {
-            if (currentUserIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Current user not found."));
+        var currentUserIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "Current user not found.");
 
-            return Result.Fail(new Message(500, "An error occurred while retrieving the current user."));
-        }
+        if (currentUserIdResult.Message is not null)
+            return Result.Fail(currentUserIdResult.Message);
 
-        var requesterIdResult = await _userRepository.GetUserIdByIdentifierAsync(requesterIdentifier, ctoken);
-        if (!requesterIdResult.IsSuccess)
-        {
-            if (requesterIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Requester user not found."));
+        var requesterIdResult = await _userRepository.ResolveUserIdAsync(requesterIdentifier, ctoken, "Requester user not found.");
 
-            return Result.Fail(new Message(500, "An error occurred while retrieving the requester user."));
-        }
+        if (requesterIdResult.Message is not null)
+            return Result.Fail(requesterIdResult.Message);
 
         var result = await _friendRepository.AcceptRequestAsync(requesterIdResult.Value, currentUserIdResult.Value, ctoken);
         if (!result.IsSuccess)
@@ -69,14 +61,10 @@ public class FriendService : IFriendService
 
     public async Task<Result<IEnumerable<FriendResponse>>> GetFriendsAsync(string currentUserIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<IEnumerable<FriendResponse>>(new Message(404, "User not found."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "User not found.");
 
-            return Result.Fail<IEnumerable<FriendResponse>>(new Message(500, "An error occurred while retrieving the user."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail<IEnumerable<FriendResponse>>(userIdResult.Message);
 
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(currentUserIdentifier, ctoken);
 
@@ -108,23 +96,15 @@ public class FriendService : IFriendService
 
     public async Task<Result> SetNoteAsync(string currentUserIdentifier, string friendIdentifier, string? note, CancellationToken ctoken)
     {
-        var currentUserIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!currentUserIdResult.IsSuccess)
-        {
-            if (currentUserIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Current user not found."));
+        var currentUserIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "Current user not found.");
 
-            return Result.Fail(new Message(500, "An error occurred while retrieving the current user."));
-        }
+        if (currentUserIdResult.Message is not null)
+            return Result.Fail(currentUserIdResult.Message);
 
-        var friendIdResult = await _userRepository.GetUserIdByIdentifierAsync(friendIdentifier, ctoken);
-        if (!friendIdResult.IsSuccess)
-        {
-            if (friendIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Friend not found."));
+        var friendIdResult = await _userRepository.ResolveUserIdAsync(friendIdentifier, ctoken, "Friend not found.");
 
-            return Result.Fail(new Message(500, "An error occurred while retrieving the user."));
-        }
+        if (friendIdResult.Message is not null)
+            return Result.Fail(friendIdResult.Message);
 
         var areFriendsResult = await _friendRepository.FriendshipExistsAsync(currentUserIdResult.Value, friendIdResult.Value, ctoken);
         if (!areFriendsResult.IsSuccess)
@@ -143,14 +123,10 @@ public class FriendService : IFriendService
 
     public async Task<Result<IEnumerable<FriendRequestResponse>>> GetIncomingRequestsAsync(string currentUserIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<IEnumerable<FriendRequestResponse>>(new Message(404, "User not found."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "User not found.");
 
-            return Result.Fail<IEnumerable<FriendRequestResponse>>(new Message(500, "An error occurred while retrieving the user."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail<IEnumerable<FriendRequestResponse>>(userIdResult.Message);
 
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(currentUserIdentifier, ctoken);
 
@@ -168,14 +144,10 @@ public class FriendService : IFriendService
 
     public async Task<Result<IEnumerable<OutgoingFriendRequestResponse>>> GetOutgoingRequestsAsync(string currentUserIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<IEnumerable<OutgoingFriendRequestResponse>>(new Message(404, "User not found."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "User not found.");
 
-            return Result.Fail<IEnumerable<OutgoingFriendRequestResponse>>(new Message(500, "An error occurred while retrieving the user."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail<IEnumerable<OutgoingFriendRequestResponse>>(userIdResult.Message);
 
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(currentUserIdentifier, ctoken);
 
@@ -193,23 +165,15 @@ public class FriendService : IFriendService
 
     public async Task<Result> RemoveConnectionAsync(string currentUserIdentifier, string otherIdentifier, CancellationToken ctoken)
     {
-        var currentUserIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!currentUserIdResult.IsSuccess)
-        {
-            if (currentUserIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Current user not found."));
+        var currentUserIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "Current user not found.");
 
-            return Result.Fail(new Message(500, "An error occurred while retrieving the current user."));
-        }
+        if (currentUserIdResult.Message is not null)
+            return Result.Fail(currentUserIdResult.Message);
 
-        var otherIdResult = await _userRepository.GetUserIdByIdentifierAsync(otherIdentifier, ctoken);
-        if (!otherIdResult.IsSuccess)
-        {
-            if (otherIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "User not found."));
+        var otherIdResult = await _userRepository.ResolveUserIdAsync(otherIdentifier, ctoken, "User not found.");
 
-            return Result.Fail(new Message(500, "An error occurred while retrieving the user."));
-        }
+        if (otherIdResult.Message is not null)
+            return Result.Fail(otherIdResult.Message);
 
         var result = await _friendRepository.RemoveFriendShipOrFriendRequestAsync(currentUserIdResult.Value, otherIdResult.Value, ctoken);
 

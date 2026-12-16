@@ -14,10 +14,6 @@ namespace Core.Services.Hikes;
 
 public class HikeService : IHikeService
 {
-    // Upper bound on recorded points per hike. The app caps a recording at 12 h and
-    // samples every ~3 s (~14,400 points); this leaves generous headroom while
-    // rejecting oversized payloads. Mirror the raw-string cap in CreateHikeRequestValidator.
-    private const int MaxCoordinates = 20_000;
     public const int MaxHikeImages = 10;
 
     private readonly HikeResponseFactory _hikeResponseFactory;
@@ -63,37 +59,9 @@ public class HikeService : IHikeService
         // Name/HikeLength/Duration/Coordinates are validated by CreateHikeRequestValidator,
         // which SharpGrip auto-validation runs before this service is reached.
 
-        // Parse the JSON coordinate blob into a NetTopologySuite Coordinate array.
-        // A malformed blob is expected client input, so map the parse failure to a
-        // 400 rather than letting it bubble up as an unhandled 500.
-        WebDataContracts.Coordinate[]? parsedCoordinates;
-        try
-        {
-            parsedCoordinates = Newtonsoft.Json.JsonConvert.DeserializeObject<WebDataContracts.Coordinate[]>(request.Coordinates);
-        }
-        catch (Newtonsoft.Json.JsonException)
-        {
+        var coords = CoordinatePathParser.TryParse(request.Coordinates);
+        if (coords is null)
             return Result.Fail<HikeResponse>(new Message(400, "Hike coordinates are invalid."));
-        }
-
-        if (parsedCoordinates is null || parsedCoordinates.Length < 2 || parsedCoordinates.Length > MaxCoordinates)
-        {
-            return Result.Fail<HikeResponse>(new Message(400, "Hike coordinates are invalid."));
-        }
-
-        // Neither the geometry column nor NetTopologySuite enforces geographic ranges,
-        // so guard here: any point outside WGS84 bounds (lat ±90, lng ±180) or non-finite
-        // is a bad payload that would otherwise persist and corrupt the rendered route.
-        if (parsedCoordinates.Any(c =>
-                !double.IsFinite(c.Latitude) || !double.IsFinite(c.Longitude) ||
-                c.Latitude < -90 || c.Latitude > 90 ||
-                c.Longitude < -180 || c.Longitude > 180))
-        {
-            return Result.Fail<HikeResponse>(new Message(400, "Hike coordinates are invalid."));
-        }
-
-        var coords = GeoPointFactory.FromLonLatPath(
-            parsedCoordinates.Select(c => new NetTopologySuite.Geometries.Coordinate(c.Longitude, c.Latitude)));
 
         var hike = new Hike
         {
@@ -156,13 +124,10 @@ public class HikeService : IHikeService
 
     public async Task<Result<IReadOnlyCollection<HikeOverviewResponse>>> GetHikesAsync(string createdBy, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(createdBy, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(createdBy, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<IReadOnlyCollection<HikeOverviewResponse>>(new Message(500, "An error occurred while fetching the user."));
-
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<HikeOverviewResponse>>(new Message(404, "User not found"));
+        if (userIdResult.Message is not null)
+            return Result.Fail<IReadOnlyCollection<HikeOverviewResponse>>(userIdResult.Message);
 
         int userId = userIdResult.Value;
         var baseUrl = _hikeResponseFactory.PresentableBaseUrl;
@@ -357,13 +322,10 @@ public class HikeService : IHikeService
 
     private async Task<Result<Hike>> GetOwnedHikeAsync(string hikeIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<Hike>(new Message(500, "An error occurred while fetching the user."));
-
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<Hike>(new Message(404, "User not found"));
+        if (userIdResult.Message is not null)
+            return Result.Fail<Hike>(userIdResult.Message);
 
         var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
 

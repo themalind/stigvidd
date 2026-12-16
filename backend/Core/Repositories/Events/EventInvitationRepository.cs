@@ -9,23 +9,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Events;
 
-public class EventInvitationRepository : IEventInvitationRepository
+public class EventInvitationRepository : RepositoryBase, IEventInvitationRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<EventInvitationRepository> _logger;
-
     public EventInvitationRepository(IDbContextFactory<StigViddDbContext> context, ILogger<EventInvitationRepository> logger)
+        : base(context, logger)
     {
-        _context = context;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<InviteeCandidate>>> FindByNickNamesAsync(IReadOnlyCollection<string> nickNames, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<InviteeCandidate>>> FindByNickNamesAsync(IReadOnlyCollection<string> nickNames, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var users = await context.Users
                 .AsNoTracking()
                 .Where(u => nickNames.Contains(u.NickName))
@@ -33,39 +27,26 @@ public class EventInvitationRepository : IEventInvitationRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyList<InviteeCandidate>>.Success(users);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: FindByNickNamesAsync -> Something went wrong when looking up {Count} nicknames.", nickNames.Count);
-            return RepositoryResult<IReadOnlyList<InviteeCandidate>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CountInvitedSinceAsync(int inviterUserId, DateTime since, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> CountInvitedSinceAsync(int inviterUserId, DateTime since, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var count = await UserActionLogs.CountSinceAsync(context, inviterUserId, UserAction.EventInvited, since, ctoken);
 
             return RepositoryResult<int>.Success(count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: CountInvitedSinceAsync -> Something went wrong when counting invitations by user {UserId}.", inviterUserId);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
     // Participants and pending invitees are skipped silently; a Declined or Accepted row goes back to Pending as a new invitation. keep-comment: plan decision, so a mistaken decline can be fixed
     // An invitee who blocked the inviter counts toward the cap but gets no row, so the cap cannot be used to find a block. keep-comment: why blocked invitees are counted
     // Locked like a cancel, so an invitation cannot land after a cancel has deleted the event's invitations. keep-comment: the race the lock closes
-    public async Task<RepositoryResult<InviteOutcome>> InviteAsync(int eventId, int inviterUserId, IReadOnlyCollection<int> userIds, int maxNew, DateTime now, TimeSpan logWindow, CancellationToken ctoken)
+    public Task<RepositoryResult<InviteOutcome>> InviteAsync(int eventId, int inviterUserId, IReadOnlyCollection<int> userIds, int maxNew, DateTime now, TimeSpan logWindow, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
             await EventCounts.LockAsync(context, eventId, ctoken);
 
@@ -132,21 +113,14 @@ public class EventInvitationRepository : IEventInvitationRepository
                 .FirstOrDefaultAsync(ctoken);
 
             return RepositoryResult<InviteOutcome>.Success(new InviteOutcome(inviterNickName ?? "", notify));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: InviteAsync -> Something went wrong when user {UserId} invited to event {EventId}.", inviterUserId, eventId);
-            return RepositoryResult<InviteOutcome>.Error();
-        }
+        }, ctoken);
     }
 
     // Upcoming events only, in the order they happen; a cancel deletes its invitations, so cancelled ones never show. keep-comment: why only PastAfter is filtered
-    public async Task<RepositoryResult<IReadOnlyList<PendingInvitation>>> GetPendingForUserAsync(int userId, int[] hiddenUserIds, DateTime now, int limit, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<PendingInvitation>>> GetPendingForUserAsync(int userId, int[] hiddenUserIds, DateTime now, int limit, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var invitations = await context.EventInvitations
                 .AsNoTracking()
                 .Where(i => i.InvitedUserId == userId
@@ -181,20 +155,13 @@ public class EventInvitationRepository : IEventInvitationRepository
                 .ToList();
 
             return RepositoryResult<IReadOnlyList<PendingInvitation>>.Success(pending);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: GetPendingForUserAsync -> Something went wrong when reading the invitations of user {UserId}.", userId);
-            return RepositoryResult<IReadOnlyList<PendingInvitation>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<EventInvitee>>> GetPendingForEventAsync(int eventId, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyList<EventInvitee>>> GetPendingForEventAsync(int eventId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var invitees = await context.EventInvitations
                 .AsNoTracking()
                 .Where(i => i.EventId == eventId && i.Status == EventInvitationStatus.Pending && i.InvitedUser != null)
@@ -210,20 +177,13 @@ public class EventInvitationRepository : IEventInvitationRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyList<EventInvitee>>.Success(invitees);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: GetPendingForEventAsync -> Something went wrong when reading the invitations of event {EventId}.", eventId);
-            return RepositoryResult<IReadOnlyList<EventInvitee>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<InvitationRow>> GetPendingAsync(int eventId, string invitedUserIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<InvitationRow>> GetPendingAsync(int eventId, string invitedUserIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var row = await context.EventInvitations
                 .AsNoTracking()
                 .Where(i => i.EventId == eventId
@@ -236,20 +196,13 @@ public class EventInvitationRepository : IEventInvitationRepository
             return row is null
                 ? RepositoryResult<InvitationRow>.NotFound()
                 : RepositoryResult<InvitationRow>.Success(row);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: GetPendingAsync -> Something went wrong when reading the invitation of {UserIdentifier} to event {EventId}.", invitedUserIdentifier, eventId);
-            return RepositoryResult<InvitationRow>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> DeclineAsync(int eventId, int userId, CancellationToken ctoken)
+    public Task<RepositoryResult> DeclineAsync(int eventId, int userId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var row = await context.EventInvitations
                 .FirstOrDefaultAsync(i => i.EventId == eventId && i.InvitedUserId == userId && i.Status == EventInvitationStatus.Pending, ctoken);
 
@@ -260,20 +213,13 @@ public class EventInvitationRepository : IEventInvitationRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: DeclineAsync -> Something went wrong when user {UserId} declined event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> RevokeAsync(int eventId, int invitedUserId, CancellationToken ctoken)
+    public Task<RepositoryResult> RevokeAsync(int eventId, int invitedUserId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
             var row = await context.EventInvitations
                 .FirstOrDefaultAsync(i => i.EventId == eventId && i.InvitedUserId == invitedUserId && i.Status == EventInvitationStatus.Pending, ctoken);
 
@@ -284,11 +230,6 @@ public class EventInvitationRepository : IEventInvitationRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventInvitationRepository: RevokeAsync -> Something went wrong when revoking the invitation of user {UserId} to event {EventId}.", invitedUserId, eventId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 }

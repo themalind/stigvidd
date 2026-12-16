@@ -17,6 +17,7 @@ const DEFAULT_PREVIEW_COUNT = 5;
 
 interface Props<T> {
   title: string;
+  subtitle?: string;
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   items: readonly T[] | undefined;
   keyOf: (item: T) => string;
@@ -37,6 +38,7 @@ interface Props<T> {
 
 export default function ListSection<T>({
   title,
+  subtitle,
   icon,
   items,
   keyOf,
@@ -78,6 +80,11 @@ export default function ListSection<T>({
           testID={testID ? `${testID}-badge` : undefined}
         />
       </View>
+      {subtitle && (
+        <Text variant="bodySmall" style={s.subtitle}>
+          {subtitle}
+        </Text>
+      )}
       <View
         testID={testID ? `${testID}-card` : undefined}
         style={bare ? s.plateList : [s.card, { backgroundColor: theme.colors.surface }]}
@@ -136,6 +143,10 @@ const s = StyleSheet.create({
   title: {
     fontWeight: "600",
     letterSpacing: 0.3,
+  },
+  subtitle: {
+    opacity: 0.6,
+    paddingHorizontal: 6,
   },
   card: {
     borderRadius: BORDER_RADIUS,

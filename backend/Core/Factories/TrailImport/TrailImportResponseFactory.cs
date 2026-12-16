@@ -76,7 +76,7 @@ public class TrailImportResponseFactory
             proposal.CoverageForward,
             proposal.CoverageBackward,
             proposal.HausdorffMeters,
-            GeoPathSerializer.ToCoordinatePairs(proposal.FeatureGeometry!),
+            proposal.FeatureGeometry is { } geometry ? GeoPathSerializer.ToCoordinatePairs(geometry) : [],
             measured,
             stated,
             stated.HasValue && TrailLength.Disagrees(stated.Value, measured),

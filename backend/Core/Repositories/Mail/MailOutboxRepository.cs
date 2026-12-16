@@ -10,46 +10,33 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Mail;
 
-public class MailOutboxRepository : IMailOutboxRepository
+public class MailOutboxRepository : RepositoryBase, IMailOutboxRepository
 {
     // 1, 2, 4, 8, 16 minutes. Capped so a long outage cannot push the next attempt past the
     // point anyone still wants the mail.
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(16);
 
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<MailOutboxRepository> _logger;
-
     public MailOutboxRepository(
         IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<MailOutboxRepository> logger)
+        : base(dbContextFactory, logger)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<OutboxEmail>> AddAsync(OutboxEmail email, CancellationToken ctoken)
+    public Task<RepositoryResult<OutboxEmail>> AddAsync(OutboxEmail email, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             context.OutboxEmails.Add(email);
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<OutboxEmail>.Success(email);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: AddAsync -> Something went wrong when queueing a mail to {to}.", LogRedaction.MaskEmail(email.ToAddress));
-            return RepositoryResult<OutboxEmail>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<OutboxEmail>> ClaimAsync(int id, CancellationToken ctoken)
+    public Task<RepositoryResult<OutboxEmail>> ClaimAsync(int id, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // Tracked, not AsNoTracking: this read is the first half of the claim.
             var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
 
@@ -67,20 +54,13 @@ public class MailOutboxRepository : IMailOutboxRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<OutboxEmail>.Success(email);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: ClaimAsync -> Something went wrong when claiming mail {id}.", id);
-            return RepositoryResult<OutboxEmail>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> ReleaseAsync(int id, CancellationToken ctoken)
+    public Task<RepositoryResult> ReleaseAsync(int id, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
             if (email is null)
                 return RepositoryResult.NotFound();
@@ -93,20 +73,13 @@ public class MailOutboxRepository : IMailOutboxRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: ReleaseAsync -> Something went wrong when releasing mail {id}.", id);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult> MarkSentAsync(int id, CancellationToken ctoken)
+    public Task<RepositoryResult> MarkSentAsync(int id, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
             if (email is null)
                 return RepositoryResult.NotFound();
@@ -130,21 +103,14 @@ public class MailOutboxRepository : IMailOutboxRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: MarkSentAsync -> Something went wrong when marking mail {id} sent.", id);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<OutboxEmail>> MarkFailedAsync(
+    public Task<RepositoryResult<OutboxEmail>> MarkFailedAsync(
         int id, string error, bool permanent, int maxAttempts, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var email = await context.OutboxEmails.FirstOrDefaultAsync(e => e.Id == id, ctoken);
             if (email is null)
                 return RepositoryResult<OutboxEmail>.NotFound();
@@ -173,20 +139,13 @@ public class MailOutboxRepository : IMailOutboxRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<OutboxEmail>.Success(email);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: MarkFailedAsync -> Something went wrong when recording a failure for mail {id}.", id);
-            return RepositoryResult<OutboxEmail>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> ResetInterruptedAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<int>> ResetInterruptedAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var interrupted = await context.OutboxEmails
                 .Where(e => e.Status == OutboxEmailStatus.Sending)
                 .ToListAsync(ctoken);
@@ -200,20 +159,13 @@ public class MailOutboxRepository : IMailOutboxRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<int>.Success(interrupted.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: ResetInterruptedAsync -> Something went wrong when resetting interrupted mail.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<int>>> GetPendingIdsAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<int>>> GetPendingIdsAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var ids = await context.OutboxEmails
                 .AsNoTracking()
                 .Where(e => e.Status == OutboxEmailStatus.Pending)
@@ -222,15 +174,10 @@ public class MailOutboxRepository : IMailOutboxRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<int>>.Success(ids);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: GetPendingIdsAsync -> Something went wrong when listing pending mail.");
-            return RepositoryResult<IReadOnlyCollection<int>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<PagedResult<OutboxEmailSummary>>> GetPagedAsync(
+    public Task<RepositoryResult<PagedResult<OutboxEmailSummary>>> GetPagedAsync(
         OutboxEmailStatus? status,
         string? templateKey,
         string? recipient,
@@ -238,10 +185,8 @@ public class MailOutboxRepository : IMailOutboxRepository
         int pageSize,
         CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var query = context.OutboxEmails.AsNoTracking();
 
             if (status.HasValue)
@@ -286,21 +231,14 @@ public class MailOutboxRepository : IMailOutboxRepository
 
             return RepositoryResult<PagedResult<OutboxEmailSummary>>.Success(
                 new PagedResult<OutboxEmailSummary>(items, page, (page * pageSize) < total, total));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: GetPagedAsync -> Something went wrong when listing the outbox.");
-            return RepositoryResult<PagedResult<OutboxEmailSummary>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<OutboxEmail>> GetByIdentifierAsync(
+    public Task<RepositoryResult<OutboxEmail>> GetByIdentifierAsync(
         string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var email = await context.OutboxEmails
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
@@ -308,21 +246,14 @@ public class MailOutboxRepository : IMailOutboxRepository
             return email is null
                 ? RepositoryResult<OutboxEmail>.NotFound()
                 : RepositoryResult<OutboxEmail>.Success(email);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: GetByIdentifierAsync -> Something went wrong when reading mail {identifier}.", identifier);
-            return RepositoryResult<OutboxEmail>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyDictionary<OutboxEmailStatus, int>>> GetCountsByStatusAsync(
+    public Task<RepositoryResult<IReadOnlyDictionary<OutboxEmailStatus, int>>> GetCountsByStatusAsync(
         CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var rows = await context.OutboxEmails
                 .AsNoTracking()
                 .GroupBy(e => e.Status)
@@ -332,20 +263,13 @@ public class MailOutboxRepository : IMailOutboxRepository
             var counts = rows.ToDictionary(r => r.Status, r => r.Count);
 
             return RepositoryResult<IReadOnlyDictionary<OutboxEmailStatus, int>>.Success(counts);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: GetCountsByStatusAsync -> Something went wrong when counting the outbox.");
-            return RepositoryResult<IReadOnlyDictionary<OutboxEmailStatus, int>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<OutboxEmail>> RequeueAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<OutboxEmail>> RequeueAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var email = await context.OutboxEmails
                 .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
 
@@ -391,20 +315,13 @@ public class MailOutboxRepository : IMailOutboxRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<OutboxEmail>.Success(email);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: RequeueAsync -> Something went wrong when requeueing mail {identifier}.", identifier);
-            return RepositoryResult<OutboxEmail>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<OutboxEmail>> CancelAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<OutboxEmail>> CancelAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var email = await context.OutboxEmails
                 .FirstOrDefaultAsync(e => e.Identifier == identifier, ctoken);
 
@@ -423,12 +340,7 @@ public class MailOutboxRepository : IMailOutboxRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<OutboxEmail>.Success(email);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: CancelAsync -> Something went wrong when cancelling mail {identifier}.", identifier);
-            return RepositoryResult<OutboxEmail>.Error();
-        }
+        }, ctoken);
     }
 
     /// <summary>
@@ -450,12 +362,10 @@ public class MailOutboxRepository : IMailOutboxRepository
         return e => e.Status == OutboxEmailStatus.Sent && e.SentAt != null && e.SentAt < cutoffUtc;
     }
 
-    public async Task<RepositoryResult<int>> PurgeSentBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> PurgeSentBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             // ExecuteDelete rather than loading and RemoveRange: the rows carry whole rendered
             // mail bodies, so materialising a large purge would pull hundreds of megabytes into
             // the change tracker to then issue one DELETE each.
@@ -464,12 +374,7 @@ public class MailOutboxRepository : IMailOutboxRepository
                 .ExecuteDeleteAsync(ctoken);
 
             return RepositoryResult<int>.Success(deleted);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: PurgeSentBeforeAsync -> Something went wrong when purging sent mail.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
     /// <summary>
@@ -505,31 +410,22 @@ public class MailOutboxRepository : IMailOutboxRepository
              && e.SettledAt != null && e.SettledAt < cutoffUtc;
     }
 
-    public async Task<RepositoryResult<int>> PurgeSettledBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> PurgeSettledBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var deleted = await context.OutboxEmails
                 .Where(PurgeableSettled(cutoffUtc))
                 .ExecuteDeleteAsync(ctoken);
 
             return RepositoryResult<int>.Success(deleted);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: PurgeSettledBeforeAsync -> Something went wrong when purging settled mail.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> RedactBodiesBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> RedactBodiesBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var now = DateTime.UtcNow;
 
             // LastUpdatedAt is deliberately NOT touched. It is not this row's retention clock --
@@ -545,12 +441,7 @@ public class MailOutboxRepository : IMailOutboxRepository
                     ctoken);
 
             return RepositoryResult<int>.Success(redacted);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MailOutboxRepository: RedactBodiesBeforeAsync -> Something went wrong when redacting settled mail.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
     // Clears the rendered bodies in place and records that it happened. RedactedAt, not the

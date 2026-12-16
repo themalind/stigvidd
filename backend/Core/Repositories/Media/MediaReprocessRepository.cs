@@ -10,27 +10,21 @@ using System.Linq.Expressions;
 
 namespace Core.Repositories.Media;
 
-public class MediaReprocessRepository : IMediaReprocessRepository
+public class MediaReprocessRepository : RepositoryBase, IMediaReprocessRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<MediaReprocessRepository> _logger;
-
     public MediaReprocessRepository(
         IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<MediaReprocessRepository> logger)
+        : base(dbContextFactory, logger)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
     }
 
-    public async Task<RepositoryResult<MediaReprocessJob>> CreateJobAsync(
+    public Task<RepositoryResult<MediaReprocessJob>> CreateJobAsync(
         string optionsJson,
         IReadOnlyCollection<(string MediaIdentifier, string OwnerType)> targets,
         CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var job = new MediaReprocessJob
             {
                 OptionsJson = optionsJson,
@@ -48,20 +42,13 @@ public class MediaReprocessRepository : IMediaReprocessRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<MediaReprocessJob>.Success(job);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: CreateJobAsync -> Something went wrong when creating a batch reprocess job.");
-            return RepositoryResult<MediaReprocessJob>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<MediaReprocessItem>> ClaimAsync(int itemId, CancellationToken ctoken)
+    public Task<RepositoryResult<MediaReprocessItem>> ClaimAsync(int itemId, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var item = await context.MediaReprocessItems
                 .Include(i => i.Job)
                 .FirstOrDefaultAsync(i => i.Id == itemId, ctoken);
@@ -78,21 +65,14 @@ public class MediaReprocessRepository : IMediaReprocessRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<MediaReprocessItem>.Success(item);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: ClaimAsync -> Something went wrong when claiming item {id}.", itemId);
-            return RepositoryResult<MediaReprocessItem>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<MediaReprocessSuccess>> MarkSucceededAsync(
+    public Task<RepositoryResult<MediaReprocessSuccess>> MarkSucceededAsync(
         int itemId, string oldImageUrl, string newImageUrl, int width, int height, long sizeBytes, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var item = await context.MediaReprocessItems.FirstOrDefaultAsync(i => i.Id == itemId, ctoken);
             if (item is null)
                 return RepositoryResult<MediaReprocessSuccess>.NotFound();
@@ -163,12 +143,7 @@ public class MediaReprocessRepository : IMediaReprocessRepository
 
             return RepositoryResult<MediaReprocessSuccess>.Success(
                 new MediaReprocessSuccess(trailImages.Count + facilityImages.Count, stillReferenced));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: MarkSucceededAsync -> Something went wrong when marking item {id} succeeded.", itemId);
-            return RepositoryResult<MediaReprocessSuccess>.Error();
-        }
+        }, ctoken);
     }
 
     // keep-comment: production rows store some paths with a leading "/" (e.g. "/trails/hedared_20260524_1.jpg") and others without, so one file can have two spellings
@@ -178,12 +153,10 @@ public class MediaReprocessRepository : IMediaReprocessRepository
         return [relative, "/" + relative];
     }
 
-    public async Task<RepositoryResult> MarkFailedAsync(int itemId, string error, CancellationToken ctoken)
+    public Task<RepositoryResult> MarkFailedAsync(int itemId, string error, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var item = await context.MediaReprocessItems.FirstOrDefaultAsync(i => i.Id == itemId, ctoken);
             if (item is null)
                 return RepositoryResult.NotFound();
@@ -195,20 +168,13 @@ public class MediaReprocessRepository : IMediaReprocessRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: MarkFailedAsync -> Something went wrong when recording a failure for item {id}.", itemId);
-            return RepositoryResult.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> ResetInterruptedAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<int>> ResetInterruptedAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var interrupted = await context.MediaReprocessItems
                 .Where(i => i.Status == MediaReprocessItemStatus.Processing)
                 .ToListAsync(ctoken);
@@ -222,20 +188,13 @@ public class MediaReprocessRepository : IMediaReprocessRepository
             await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<int>.Success(interrupted.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: ResetInterruptedAsync -> Something went wrong when resetting interrupted items.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<int>>> GetPendingItemIdsAsync(CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<int>>> GetPendingItemIdsAsync(CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var ids = await context.MediaReprocessItems
                 .AsNoTracking()
                 .Where(i => i.Status == MediaReprocessItemStatus.Pending)
@@ -244,20 +203,13 @@ public class MediaReprocessRepository : IMediaReprocessRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<int>>.Success(ids);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: GetPendingItemIdsAsync -> Something went wrong when listing pending items.");
-            return RepositoryResult<IReadOnlyCollection<int>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<int>> CancelPendingItemsAsync(string jobIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> CancelPendingItemsAsync(string jobIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var job = await context.MediaReprocessJobs
                 .AsNoTracking()
                 .FirstOrDefaultAsync(j => j.Identifier == jobIdentifier, ctoken);
@@ -279,20 +231,13 @@ public class MediaReprocessRepository : IMediaReprocessRepository
                 await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<int>.Success(pending.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: CancelPendingItemsAsync -> Something went wrong when cancelling job {identifier}.", jobIdentifier);
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<int>>> RetryFailedItemsAsync(string jobIdentifier, CancellationToken ctoken)
+    public Task<RepositoryResult<IReadOnlyCollection<int>>> RetryFailedItemsAsync(string jobIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var job = await context.MediaReprocessJobs
                 .AsNoTracking()
                 .FirstOrDefaultAsync(j => j.Identifier == jobIdentifier, ctoken);
@@ -316,21 +261,14 @@ public class MediaReprocessRepository : IMediaReprocessRepository
                 await context.SaveChangesAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<int>>.Success(failed.Select(i => i.Id).ToList());
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: RetryFailedItemsAsync -> Something went wrong when retrying job {identifier}.", jobIdentifier);
-            return RepositoryResult<IReadOnlyCollection<int>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<PagedResult<MediaReprocessJobCounts>>> GetJobsPagedAsync(
+    public Task<RepositoryResult<PagedResult<MediaReprocessJobCounts>>> GetJobsPagedAsync(
         int page, int pageSize, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var query = context.MediaReprocessJobs.AsNoTracking();
 
             var total = await query.CountAsync(ctoken);
@@ -345,20 +283,13 @@ public class MediaReprocessRepository : IMediaReprocessRepository
 
             return RepositoryResult<PagedResult<MediaReprocessJobCounts>>.Success(
                 new PagedResult<MediaReprocessJobCounts>(items, page, (page * pageSize) < total, total));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: GetJobsPagedAsync -> Something went wrong when listing batch reprocess jobs.");
-            return RepositoryResult<PagedResult<MediaReprocessJobCounts>>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<MediaReprocessJobCounts>> GetJobCountsAsync(string identifier, CancellationToken ctoken)
+    public Task<RepositoryResult<MediaReprocessJobCounts>> GetJobCountsAsync(string identifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var counts = await context.MediaReprocessJobs
                 .AsNoTracking()
                 .Where(j => j.Identifier == identifier)
@@ -368,21 +299,14 @@ public class MediaReprocessRepository : IMediaReprocessRepository
             return counts is null
                 ? RepositoryResult<MediaReprocessJobCounts>.NotFound()
                 : RepositoryResult<MediaReprocessJobCounts>.Success(counts);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: GetJobCountsAsync -> Something went wrong when reading job {identifier}.", identifier);
-            return RepositoryResult<MediaReprocessJobCounts>.Error();
-        }
+        }, ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<MediaReprocessItemDetail>>> GetJobItemsAsync(
+    public Task<RepositoryResult<IReadOnlyCollection<MediaReprocessItemDetail>>> GetJobItemsAsync(
         string jobIdentifier, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var job = await context.MediaReprocessJobs
                 .AsNoTracking()
                 .FirstOrDefaultAsync(j => j.Identifier == jobIdentifier, ctoken);
@@ -399,12 +323,7 @@ public class MediaReprocessRepository : IMediaReprocessRepository
                 .ToListAsync(ctoken);
 
             return RepositoryResult<IReadOnlyCollection<MediaReprocessItemDetail>>.Success(items);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: GetJobItemsAsync -> Something went wrong when reading job {identifier}'s items.", jobIdentifier);
-            return RepositoryResult<IReadOnlyCollection<MediaReprocessItemDetail>>.Error();
-        }
+        }, ctoken);
     }
 
     // keep-comment: Public so a unit test can assert it directly — ExecuteDeleteAsync below isn't supported
@@ -416,23 +335,16 @@ public class MediaReprocessRepository : IMediaReprocessRepository
                                   && i.Status != MediaReprocessItemStatus.Processing);
     }
 
-    public async Task<RepositoryResult<int>> PurgeSettledJobsBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
+    public Task<RepositoryResult<int>> PurgeSettledJobsBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken)
     {
-        try
+        return QueryAsync(async context =>
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
-
             var deleted = await context.MediaReprocessJobs
                 .Where(PurgeableSettled(cutoffUtc))
                 .ExecuteDeleteAsync(ctoken);
 
             return RepositoryResult<int>.Success(deleted);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRepository: PurgeSettledJobsBeforeAsync -> Something went wrong when purging settled jobs.");
-            return RepositoryResult<int>.Error();
-        }
+        }, ctoken);
     }
 
     // keep-comment: Expression, not a compiled method, so EF can translate it when passed to .Select().
