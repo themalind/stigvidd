@@ -429,7 +429,7 @@ public class TrailServiceTests
     }
 
     [Fact]
-    public async Task AddTrail_WithImages_ResponseImageUrlsHaveBaseUrlPrepended()
+    public async Task AddTrail_WithImages_KeepsTheFilesAndReturnsFullUrls()
     {
         // Arrange
         var repo = new Mock<ITrailRepository>();
@@ -439,9 +439,10 @@ public class TrailServiceTests
         var mediaUpload = new Mock<IMediaUploadService>();
         mediaUpload.Setup(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
             .ReturnsAsync(Result.Ok(new UploadedMedia("trails/img.jpg", 800, 600, 2345)));
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo, mediaUpload: mediaUpload).AddTrailAsync(ValidRequest(), null, Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
+        var result = await Build(repo, mediaUpload: mediaUpload, webDav: webDav).AddTrailAsync(ValidRequest(), null, Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -450,6 +451,7 @@ public class TrailServiceTests
         result.Value.TrailImagesResponse.Should().NotBeEmpty();
         result.Value.TrailImagesResponse.Should().AllSatisfy(img =>
             img.ImageUrl.Should().StartWith("http://stigvidd.se/testing/"));
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -850,7 +852,7 @@ public class TrailServiceTests
     }
 
     [Fact]
-    public async Task AddTrailImages_WhenSuccess_ReturnsImagesWithBaseUrlPrepended()
+    public async Task AddTrailImages_WhenSuccess_KeepsTheFilesAndReturnsFullUrls()
     {
         // Arrange
         IReadOnlyCollection<TrailImage> savedImages =
@@ -863,15 +865,17 @@ public class TrailServiceTests
             .ReturnsAsync(RepositoryResult<int>.Success(4));
         repo.Setup(r => r.AddTrailImagesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImage>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailImage>>.Success(savedImages));
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo).AddTrailImagesAsync(Utilities.Identifiers.Trail4, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, webDav).AddTrailImagesAsync(Utilities.Identifiers.Trail4, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Should().HaveCount(2);
         result.Value.Should().AllSatisfy(img => img.ImageUrl.Should().StartWith("http://stigvidd.se/testing/"));
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -953,6 +957,24 @@ public class TrailServiceTests
         // Assert
         await add.Should().ThrowAsync<InvalidOperationException>();
         webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task SetTrailSymbol_WhenSaved_KeepsTheFileAndReturnsItsUrl()
+    {
+        // Arrange
+        var repo = new Mock<ITrailRepository>();
+        repo.Setup(r => r.UpdateTrailSymbolAsync("trail", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult.Success());
+        var webDav = Utilities.MockFactory.WebDavService();
+
+        // Act
+        var result = await Build(repo, webDav).SetTrailSymbolAsync("trail", Utilities.Stubs.FakeFile(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Success.Should().BeTrue();
+        result.Value.Should().StartWith("http://stigvidd.se/testing/symbols/");
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

@@ -370,7 +370,7 @@ public class FacilityServiceTests
     }
 
     [Fact]
-    public async Task AddFacilityImagesAsync_WhenValid_ReturnsImagesWithPresentableUrl()
+    public async Task AddFacilityImagesAsync_WhenValid_KeepsTheFilesAndReturnsFullUrls()
     {
         // Arrange
         var repo = new Mock<IFacilityRepository>();
@@ -379,15 +379,17 @@ public class FacilityServiceTests
         repo.Setup(r => r.AddFacilityImagesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<FacilityImage>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int _, IReadOnlyCollection<FacilityImage> imgs, CancellationToken _) =>
                 RepositoryResult<IReadOnlyCollection<FacilityImage>>.Success(imgs));
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo).AddFacilityImagesAsync(
+        var result = await Build(repo, webDav: webDav).AddFacilityImagesAsync(
             FacilityIdentifier, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().HaveCount(2);
         result.Value.Should().OnlyContain(i => i.ImageUrl.StartsWith("http://stigvidd.se/testing/"));
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

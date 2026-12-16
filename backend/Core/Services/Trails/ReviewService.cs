@@ -138,46 +138,29 @@ public class ReviewService : IReviewService
         if ((imageUrls?.Count ?? 0) > ReviewLimits.Images)
             return Result.Fail<ReviewResponse?>(TooManyImages());
 
-        var uploadedUrls = new List<string>();
-        var logContext = $"UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}";
-        RepositoryResult<Review> addResult;
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
+        var uploaded = await uploads.AddAsync(imageUrls, "reviews");
 
-        try
+        if (uploaded is null)
+            return Result.Fail<ReviewResponse?>(new Message(500, "Something went wrong, could not create review. Try again later."));
+
+        var review = new Review
         {
-            if (!await MediaFiles.UploadAsync(_mediaUploadService, imageUrls, "reviews", uploadedUrls))
-            {
-                await RollBackUploadsAsync(uploadedUrls, logContext);
-                return Result.Fail<ReviewResponse?>(new Message(500, "Something went wrong, could not create review. Try again later."));
-            }
+            TrailReview = NormaliseText(trailReview),
+            Rating = rating,
+            TrailId = trailResult.Value,
+            UserId = userResult.Value,
+        };
 
-            var review = new Review
-            {
-                TrailReview = NormaliseText(trailReview),
-                Rating = rating,
-                TrailId = trailResult.Value,
-                UserId = userResult.Value,
-            };
+        if (uploaded.Count != 0)
+            review.ReviewImages = [.. uploaded.Select(media => new ReviewImage { ImageUrl = media.Path, Review = review })];
 
-            if (uploadedUrls.Count != 0)
-            {
-                review.ReviewImages = uploadedUrls
-                    .Select(url => new ReviewImage { ImageUrl = url, Review = review })
-                    .ToList();
-            }
-
-            addResult = await _reviewRepository.AddReviewAsync(review, ctoken);
-        }
-        catch
-        {
-            await RollBackUploadsAsync(uploadedUrls, logContext);
-            throw;
-        }
+        var addResult = await _reviewRepository.AddReviewAsync(review, ctoken);
 
         if (!addResult.IsSuccess)
-        {
-            await RollBackUploadsAsync(uploadedUrls, logContext);
             return Result.Fail<ReviewResponse?>(AlreadyReviewed());
-        }
+
+        uploads.Keep();
 
         return Result.Ok<ReviewResponse?>(_reviewResponseFactory.Create(addResult.Value));
     }
@@ -219,41 +202,31 @@ public class ReviewService : IReviewService
         if (imageCountAfterEdit > ReviewLimits.Images)
             return Result.Fail<ReviewResponse>(TooManyImages());
 
-        var uploadedUrls = new List<string>();
         var logContext = $"ReviewIdentifier: {reviewIdentifier}, UserIdentifier: {userIdentifier}";
-        RepositoryResult<UpdatedReview> updateResult;
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, logContext);
+        var uploaded = await uploads.AddAsync(newImages, "reviews");
 
-        try
-        {
-            if (!await MediaFiles.UploadAsync(_mediaUploadService, newImages, "reviews", uploadedUrls))
-            {
-                await RollBackUploadsAsync(uploadedUrls, logContext);
-                return Result.Fail<ReviewResponse>(new Message(500, "Something went wrong, could not update review. Try again later."));
-            }
+        if (uploaded is null)
+            return Result.Fail<ReviewResponse>(new Message(500, "Something went wrong, could not update review. Try again later."));
 
-            var update = new ReviewUpdate(
-                reviewResult.Value.Id,
-                NormaliseText(request.TrailReview),
-                request.Rating,
-                removedIdentifiers,
-                uploadedUrls,
-                ReviewLimits.Images,
-                DateTime.UtcNow);
+        var update = new ReviewUpdate(
+            reviewResult.Value.Id,
+            NormaliseText(request.TrailReview),
+            request.Rating,
+            removedIdentifiers,
+            [.. uploaded.Select(media => media.Path)],
+            ReviewLimits.Images,
+            DateTime.UtcNow);
 
-            updateResult = await _reviewRepository.UpdateReviewAsync(update, ctoken);
-        }
-        catch
-        {
-            await RollBackUploadsAsync(uploadedUrls, logContext);
-            throw;
-        }
+        var updateResult = await _reviewRepository.UpdateReviewAsync(update, ctoken);
 
         if (!updateResult.IsSuccess)
         {
-            await RollBackUploadsAsync(uploadedUrls, logContext);
             return Result.Fail<ReviewResponse>(
                 updateResult.Status == RepositoryResultStatus.Conflict ? TooManyImages() : ReviewNotFound());
         }
+
+        uploads.Keep();
 
         await MediaFiles.DeleteAsync(_webDavService, _logger, updateResult.Value.RemovedImageUrls, logContext);
 
@@ -264,11 +237,6 @@ public class ReviewService : IReviewService
         where TResult : Result
     {
         return MetricOutcome.RecordAsync(change, outcome => _metrics.RecordReviewChange(operation, outcome), ctoken);
-    }
-
-    private Task RollBackUploadsAsync(IEnumerable<string> uploadedUrls, string logContext)
-    {
-        return MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a review that was not saved. {logContext}");
     }
 
     private static string? NormaliseText(string? text)

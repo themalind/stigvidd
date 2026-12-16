@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
-using System.Runtime.CompilerServices;
 using WebDataContracts.RequestModels.Trail;
 using WebDataContracts.ResponseModels.Trail;
 
@@ -360,62 +359,43 @@ public class TrailService : ITrailService
         if (coords is null)
             return Result.Fail<TrailResponse?>(new Message(400, "Hike coordinates are invalid."));
 
-        var symbolPaths = new List<string>();
-        var trailImagePaths = new List<string>();
-        Trail trail;
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"UserIdentifier: {userIdentifier}");
+        IFormFile[] symbolFiles = trailSymbolImageUrl is null ? [] : [trailSymbolImageUrl];
+        var symbols = await uploads.AddAsync(symbolFiles, "symbols");
+        var images = symbols is null ? null : await uploads.AddAsync(trailImageUrls, "trails");
 
-        try
+        if (symbols is null || images is null)
+            return Result.Fail<TrailResponse?>(new Message(500, "Something went wrong, could not create trail. Try again later."));
+
+        var trail = new Trail
         {
-            // keep-comment: privacy - the media upload service strips EXIF/GPS
-            IFormFile[] symbols = trailSymbolImageUrl is null ? [] : [trailSymbolImageUrl];
-            var uploaded = await MediaFiles.UploadAsync(_mediaUploadService, symbols, "symbols", symbolPaths)
-                && await MediaFiles.UploadAsync(_mediaUploadService, trailImageUrls, "trails", trailImagePaths);
+            Name = request.Name,
+            TrailLength = request.TrailLength,
+            Classification = request.Classification ?? 0,
+            Accessibility = request.Accessibility ?? false,
+            AccessibilityInfo = request.AccessibilityInfo ?? string.Empty,
+            TrailSymbol = request.TrailSymbol ?? string.Empty,
+            TrailSymbolImage = symbols.Select(media => media.Path).FirstOrDefault() ?? string.Empty,
+            Description = request.Description ?? string.Empty,
+            FullDescription = request.FullDescription ?? string.Empty,
+            GeoPath = coords,
+            Tags = request.Tags ?? string.Empty,
+            CreatedBy = userIdentifier,
+            IsVerified = false,
+            City = request.City ?? string.Empty,
+            TrailImages =
+            [
+                .. images.Select((media, i) => new TrailImage { ImageUrl = media.Path, SortOrder = i }),
+                .. ExampleTrailImages.Create(images.Count),
+            ],
+        };
 
-            if (!uploaded)
-            {
-                await DeleteFilesAsync([.. symbolPaths, .. trailImagePaths], $"Rollback of a trail by user {userIdentifier}");
-                return Result.Fail<TrailResponse?>(new Message(500, "Something went wrong, could not create trail. Try again later."));
-            }
-
-            trail = new Trail
-            {
-                Name = request.Name,
-                TrailLength = request.TrailLength,
-                Classification = request.Classification ?? 0,
-                Accessibility = request.Accessibility ?? false,
-                AccessibilityInfo = request.AccessibilityInfo ?? string.Empty,
-                TrailSymbol = request.TrailSymbol ?? string.Empty,
-                TrailSymbolImage = symbolPaths.FirstOrDefault() ?? string.Empty,
-                Description = request.Description ?? string.Empty,
-                FullDescription = request.FullDescription ?? string.Empty,
-                GeoPath = coords,
-                Tags = request.Tags ?? string.Empty,
-                CreatedBy = userIdentifier,
-                IsVerified = false,
-                City = request.City ?? string.Empty,
-                TrailImages =
-                [
-                    .. trailImagePaths.Select((url, i) => new TrailImage { ImageUrl = url, SortOrder = i }),
-                    .. ExampleTrailImages.Create(trailImagePaths.Count),
-                ],
-            };
-
-            await _trailRepository.AddTrailAsync(trail, ctoken);
-        }
-        catch
-        {
-            await DeleteFilesAsync([.. symbolPaths, .. trailImagePaths], $"Rollback of a trail by user {userIdentifier}");
-            throw;
-        }
+        await _trailRepository.AddTrailAsync(trail, ctoken);
+        uploads.Keep();
 
         await _cityAreaMembership.TrailsMovedAsync([trail.Id]);
 
         return Result.Ok<TrailResponse?>(_trailResponseFactory.Create(trail));
-    }
-
-    private Task DeleteFilesAsync(IEnumerable<string> urls, string context, [CallerMemberName] string operation = "")
-    {
-        return MediaFiles.DeleteAsync(_webDavService, _logger, urls, context, operation);
     }
 
     public async Task<Result<TrailResponse?>> UpdateTrailAsync(UpdateTrailRequest request, string trailIdentifier, CancellationToken ctoken)
@@ -480,38 +460,29 @@ public class TrailService : ITrailService
         if (!trailResult.IsSuccess)
             return Result.Fail<IReadOnlyCollection<TrailImageResponse>>(new Message(404, $"Trail with identifier {trailIdentifier} not found."));
 
-        var trailImages = new List<TrailImage>();
-        RepositoryResult<IReadOnlyCollection<TrailImage>> addResult;
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"TrailIdentifier: {trailIdentifier}");
+        var uploaded = await uploads.AddAsync(images, "trails", options);
 
-        try
-        {
-            var uploaded = await MediaFiles.UploadAsync(_mediaUploadService, images, "trails", options, media => trailImages.Add(new TrailImage
+        if (uploaded is null)
+            return Result.Fail<IReadOnlyCollection<TrailImageResponse>>(new Message(500, "Something went wrong uploading images. Try again later."));
+
+        List<TrailImage> trailImages =
+        [
+            .. uploaded.Select(media => new TrailImage
             {
                 ImageUrl = media.Path,
                 Width = media.Width,
                 Height = media.Height,
                 SizeBytes = media.SizeBytes,
-            }));
+            }),
+        ];
 
-            if (!uploaded)
-            {
-                await DeleteFilesAsync(trailImages.Select(i => i.ImageUrl), $"Rollback of images for trail {trailIdentifier}");
-                return Result.Fail<IReadOnlyCollection<TrailImageResponse>>(new Message(500, "Something went wrong uploading images. Try again later."));
-            }
-
-            addResult = await _trailRepository.AddTrailImagesAsync(trailResult.Value, trailImages, ctoken);
-        }
-        catch
-        {
-            await DeleteFilesAsync(trailImages.Select(i => i.ImageUrl), $"Rollback of images for trail {trailIdentifier}");
-            throw;
-        }
+        var addResult = await _trailRepository.AddTrailImagesAsync(trailResult.Value, trailImages, ctoken);
 
         if (!addResult.IsSuccess)
-        {
-            await DeleteFilesAsync(trailImages.Select(i => i.ImageUrl), $"Rollback of images for trail {trailIdentifier}");
             return Result.Fail<IReadOnlyCollection<TrailImageResponse>>(new Message(404, $"Trail with identifier {trailIdentifier} not found."));
-        }
+
+        uploads.Keep();
 
         return Result.Ok<IReadOnlyCollection<TrailImageResponse>>(
             [.. addResult.Value.Select(img => TrailImageResponse.Create(
@@ -525,30 +496,19 @@ public class TrailService : ITrailService
         ImageProcessingOptions options,
         CancellationToken ctoken)
     {
-        await using var stream = symbol.OpenReadStream();
-        var uploadResult = await _mediaUploadService.ProcessAndUploadAsync(stream, "symbols", options);
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"TrailIdentifier: {trailIdentifier}");
+        var uploaded = await uploads.AddAsync([symbol], "symbols", options);
 
-        if (uploadResult.IsFailure || uploadResult.Value == null)
+        if (uploaded is null)
             return Result.Fail<string>(new Message(500, "Something went wrong uploading the trail symbol. Try again later."));
 
-        var uploadedPath = uploadResult.Value.Path;
-        RepositoryResult updateResult;
-
-        try
-        {
-            updateResult = await _trailRepository.UpdateTrailSymbolAsync(trailIdentifier, uploadedPath, ctoken);
-        }
-        catch
-        {
-            await DeleteFilesAsync([uploadedPath], $"Rollback of the symbol for trail {trailIdentifier}");
-            throw;
-        }
+        var uploadedPath = uploaded.Single().Path;
+        var updateResult = await _trailRepository.UpdateTrailSymbolAsync(trailIdentifier, uploadedPath, ctoken);
 
         if (!updateResult.IsSuccess)
-        {
-            await DeleteFilesAsync([uploadedPath], $"Rollback of the symbol for trail {trailIdentifier}");
             return Result.Fail<string>(new Message(404, $"Trail with identifier {trailIdentifier} not found."));
-        }
+
+        uploads.Keep();
 
         return Result.Ok($"{_trailResponseFactory.PresentableBaseUrl}{uploadedPath}");
     }

@@ -89,14 +89,12 @@ public class HikeSubmissionService : IHikeSubmissionService
             .Where(i => i.ModerationState == ModerationState.Visible && request.ImageIdentifiers.Contains(i.Identifier))
             .ToList();
 
-        var copies = await Task.WhenAll(chosen.Select(CopyImageAsync));
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"HikeIdentifier: {hike.Identifier}");
+        var copies = await Task.WhenAll(chosen.Select(image => CopyImageAsync(uploads, image)));
         var copied = copies.OfType<HikeSubmissionImage>().ToList();
 
         if (copied.Count != copies.Length)
-        {
-            await DeleteFilesAsync(copied.Select(c => c.ImageUrl), $"Rollback of a submission for hike {hike.Identifier}");
             return Result.Fail<HikeSubmissionResponse>(new Message(500, "Could not copy the images. Try again later."));
-        }
 
         for (var i = 0; i < copied.Count; i++)
             copied[i].SortOrder = i;
@@ -123,23 +121,12 @@ public class HikeSubmissionService : IHikeSubmissionService
             Images = copied,
         };
 
-        RepositoryResult addResult;
-
-        try
-        {
-            addResult = await _submissionRepository.AddAsync(submission, ctoken);
-        }
-        catch
-        {
-            await DeleteFilesAsync(copied.Select(c => c.ImageUrl), $"Rollback of a submission for hike {hike.Identifier}");
-            throw;
-        }
+        var addResult = await _submissionRepository.AddAsync(submission, ctoken);
 
         if (!addResult.IsSuccess)
-        {
-            await DeleteFilesAsync(copied.Select(c => c.ImageUrl), $"Rollback of a submission for hike {hike.Identifier}");
             return Result.Fail<HikeSubmissionResponse>(AlreadyWaiting());
-        }
+
+        uploads.Keep();
 
         _logger.LogInformation(
             "Hike submission {SubmissionId} created from hike {HikeId}: {ImageCount} images, {TrailLengthKm} km",
@@ -516,7 +503,7 @@ public class HikeSubmissionService : IHikeSubmissionService
             : new Message(409, "The submission has been decided or changed elsewhere. Reload it and try again.");
     }
 
-    private async Task<HikeSubmissionImage?> CopyImageAsync(HikeImage source)
+    private async Task<HikeSubmissionImage?> CopyImageAsync(PendingUploads uploads, HikeImage source)
     {
         var sourceUrl = source.ImageUrl;
 
@@ -528,18 +515,17 @@ public class HikeSubmissionService : IHikeSubmissionService
                 return null;
 
             await using var stream = download.Value;
-            var upload = await _mediaUploadService.ProcessAndUploadAsync(stream, "trails", ImageProcessingOptions.StripMetadataOnly);
 
-            if (upload.IsFailure || upload.Value is null)
+            if (await uploads.AddAsync(stream, "trails") is not UploadedMedia media)
                 return null;
 
             return new HikeSubmissionImage
             {
                 SourceHikeImageId = source.Id,
-                ImageUrl = upload.Value.Path,
-                Width = upload.Value.Width,
-                Height = upload.Value.Height,
-                SizeBytes = upload.Value.SizeBytes,
+                ImageUrl = media.Path,
+                Width = media.Width,
+                Height = media.Height,
+                SizeBytes = media.SizeBytes,
             };
         }
         catch (Exception ex)

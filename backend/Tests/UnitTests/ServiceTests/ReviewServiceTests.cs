@@ -395,15 +395,16 @@ public class ReviewServiceTests
     }
 
     [Fact]
-    public async Task AddReview_WithImages_ResponseImageUrlsHaveBaseUrlPrepended()
+    public async Task AddReview_WithImages_KeepsTheFilesAndReturnsFullUrls()
     {
         // Arrange
         var repo = new Mock<IReviewRepository>();
         repo.Setup(r => r.AddReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Review>.Success(Utilities.Stubs.Review(withImages: true)));
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, webDav: webDav).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -412,6 +413,7 @@ public class ReviewServiceTests
         result.Value.ReviewImages.Should().NotBeEmpty();
         result.Value.ReviewImages.Should().AllSatisfy(img =>
             img.ImageUrl.Should().StartWith("http://stigvidd.se/testing/"));
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

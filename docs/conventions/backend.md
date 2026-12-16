@@ -122,7 +122,9 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
   and catches only what it can name, such as `UniqueViolation.Is(ex)`. Any other exception goes on to the global
   exception handler, which logs it and answers 500 (a caller that hung up gets a 499 and no error log). `RepositoryResult` is for several expected outcomes
   (found, NotFound, Conflict); a method with one outcome returns the value, or `Task`.
-- A service catches only to undo its own work (delete uploaded files), then `throw;`. What it does after a save,
+- A service that uploads files uses `await using var uploads = new PendingUploads(…)` and calls `uploads.Keep()` right
+  after the save; without it the files are deleted. Each such method has a test that the files are kept.
+- A service catches only to undo its own work, then `throw;`. What it does after a save,
   or undoes when one throws, needs that save uncancellable: pass `CancellationToken.None`. The examples are
   `ReviewRepository` and `ReviewService`.
 - The handler sees requests only. A background job catches and logs for itself, per item or step, so one

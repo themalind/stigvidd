@@ -55,34 +55,24 @@ public class EventImageService : IEventImageService
         if (loaded.Value.Membership.EditRefusal() is Message refusal)
             return Result.Fail<EventImageResponse>(refusal);
 
-        await using var stream = image.OpenReadStream();
-        var upload = await _mediaUploadService.ProcessAndUploadAsync(stream, "events", CoverOptions(focusY));
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"EventIdentifier: {identifier}");
+        var uploaded = await uploads.AddAsync([image], "events", CoverOptions(focusY));
 
-        if (upload.IsFailure || upload.Value is null)
+        if (uploaded is null)
             return Result.Fail<EventImageResponse>(new Message(500, "Could not upload the image. Try again later."));
 
-        RepositoryResult<ReplacedEventImage> replaced;
-
-        try
-        {
-            replaced = await _imageRepository.ReplaceAsync(loaded.Value.Detail.Event.Id, upload.Value.Path, ctoken);
-        }
-        catch
-        {
-            await DeleteFileAsync(upload.Value.Path, identifier);
-            throw;
-        }
+        var path = uploaded.Single().Path;
+        var replaced = await _imageRepository.ReplaceAsync(loaded.Value.Detail.Event.Id, path, ctoken);
 
         if (!replaced.IsSuccess)
-        {
-            await DeleteFileAsync(upload.Value.Path, identifier);
             return Result.Fail<EventImageResponse>(EventErrors.Gone());
-        }
+
+        uploads.Keep();
 
         if (replaced.Value.RemovedImageUrl is string removed)
             await DeleteFileAsync(removed, identifier);
 
-        return Result.Ok(_factory.CreateImage(replaced.Value.Identifier, upload.Value.Path));
+        return Result.Ok(_factory.CreateImage(replaced.Value.Identifier, path));
     }
 
     public async Task<Result> DeleteImageAsync(string userIdentifier, string identifier, CancellationToken ctoken)

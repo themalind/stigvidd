@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Runtime.CompilerServices;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.AspNetCore.Http;
@@ -156,48 +155,34 @@ public class FacilityService : IFacilityService
         if (!facilityResult.IsSuccess)
             return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(404, $"No facility found with identifier: {facilityIdentifier}"));
 
-        var facilityImages = new List<FacilityImage>();
-        RepositoryResult<IReadOnlyCollection<FacilityImage>> addResult;
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"FacilityIdentifier: {facilityIdentifier}");
+        var uploaded = await uploads.AddAsync(images, "facilities", options);
 
-        try
-        {
-            var uploaded = await MediaFiles.UploadAsync(_mediaUploadService, images, "facilities", options, media => facilityImages.Add(new FacilityImage
+        if (uploaded is null)
+            return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(500, "Something went wrong uploading images. Try again later."));
+
+        List<FacilityImage> facilityImages =
+        [
+            .. uploaded.Select(media => new FacilityImage
             {
                 ImageUrl = media.Path,
                 Width = media.Width,
                 Height = media.Height,
                 SizeBytes = media.SizeBytes,
-            }));
+            }),
+        ];
 
-            if (!uploaded)
-            {
-                await DeleteFilesAsync(facilityImages.Select(i => i.ImageUrl), $"Rollback of images for facility {facilityIdentifier}");
-                return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(500, "Something went wrong uploading images. Try again later."));
-            }
-
-            addResult = await _facilityRepository.AddFacilityImagesAsync(facilityResult.Value.Id, facilityImages, ctoken);
-        }
-        catch
-        {
-            await DeleteFilesAsync(facilityImages.Select(i => i.ImageUrl), $"Rollback of images for facility {facilityIdentifier}");
-            throw;
-        }
+        var addResult = await _facilityRepository.AddFacilityImagesAsync(facilityResult.Value.Id, facilityImages, ctoken);
 
         if (!addResult.IsSuccess)
-        {
-            await DeleteFilesAsync(facilityImages.Select(i => i.ImageUrl), $"Rollback of images for facility {facilityIdentifier}");
             return Result.Fail<IReadOnlyCollection<FacilityImageResponse>>(new Message(404, $"No facility found with identifier: {facilityIdentifier}"));
-        }
+
+        uploads.Keep();
 
         return Result.Ok<IReadOnlyCollection<FacilityImageResponse>>(
             [.. addResult.Value.Select(img => FacilityImageResponse.Create(
                 _presentableBaseUrl, img.Identifier, img.ImageUrl,
                 img.AltText, img.Caption, img.Width, img.Height, img.SizeBytes))]);
-    }
-
-    private Task DeleteFilesAsync(IEnumerable<string> urls, string context, [CallerMemberName] string operation = "")
-    {
-        return MediaFiles.DeleteAsync(_webDavService, _logger, urls, context, operation);
     }
 
     public async Task<Result> DeleteFacilityImageAsync(string imageIdentifier, CancellationToken ctoken)

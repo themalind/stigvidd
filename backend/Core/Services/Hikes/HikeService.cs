@@ -219,22 +219,15 @@ public class HikeService : IHikeService
         if (visibleCount >= MaxHikeImages)
             return Result.Fail<HikeImageResponse>(new Message(409, $"A hike can have at most {MaxHikeImages} images."));
 
-        var uploadedUrls = new List<string>();
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"HikeIdentifier: {hikeIdentifier}, UserIdentifier: {userIdentifier}");
+        var uploaded = await uploads.AddAsync([image], "hikes");
 
-        if (!await MediaFiles.UploadAsync(_mediaUploadService, [image], "hikes", uploadedUrls))
+        if (uploaded is null)
             return Result.Fail<HikeImageResponse>(new Message(500, "Could not upload the image. Try again later."));
 
-        var hikeImage = new HikeImage { HikeId = hike.Id, ImageUrl = uploadedUrls.Single() };
-
-        try
-        {
-            await _hikeRepository.AddHikeImageAsync(hikeImage, ctoken);
-        }
-        catch
-        {
-            await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a hike image that was not saved. HikeIdentifier: {hikeIdentifier}, UserIdentifier: {userIdentifier}");
-            throw;
-        }
+        var hikeImage = new HikeImage { HikeId = hike.Id, ImageUrl = uploaded.Single().Path };
+        await _hikeRepository.AddHikeImageAsync(hikeImage, ctoken);
+        uploads.Keep();
 
         return Result.Ok(HikeImageResponse.Create(_hikeResponseFactory.PresentableBaseUrl, hikeImage.Identifier, hikeImage.ImageUrl));
     }

@@ -717,15 +717,16 @@ public class HikeServiceTests
     }
 
     [Fact]
-    public async Task AddHikeImage_WhenOwner_UploadsStrippedAndSavesRow()
+    public async Task AddHikeImage_WhenOwner_UploadsStrippedSavesRowAndKeepsTheFile()
     {
         // Arrange
         var hike = HikeWithImages(2);
         var (hikeRepo, userRepo) = ImageRepos(hike);
         var media = Utilities.MockFactory.MediaUploadService();
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(hikeRepo, userRepo, mediaUpload: media)
+        var result = await Build(hikeRepo, userRepo, mediaUpload: media, webDav: webDav)
             .AddHikeImageAsync(hike.Identifier, Utilities.Identifiers.User, Utilities.Stubs.FakeFile(), TestContext.Current.CancellationToken);
 
         // Assert
@@ -736,6 +737,7 @@ public class HikeServiceTests
         hikeRepo.Verify(r => r.AddHikeImageAsync(
             It.Is<HikeImage>(i => i.HikeId == hike.Id && i.ImageUrl == "hikes/test-image.jpg"),
             It.IsAny<CancellationToken>()), Times.Once);
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

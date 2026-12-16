@@ -16,7 +16,8 @@ decisions that are easy to break.
 | WebDAV storage (upload/delete/download) | `backend/Core/Services/Media/WebDavService.cs`          |
 | Media records + presentable URLs        | `backend/Core/Services/Media/MediaService.cs`           |
 | Upload endpoints (trail/facility/symbol) | `backend/StigviddAPI/Controllers/Admin/AdminTrailsController.cs`, `AdminFacilitiesController.cs` |
-| Uploads and cleanup for a set of photos | `backend/Core/Services/Media/MediaFiles.cs`             |
+| Uploads, removed again if the save fails | `backend/Core/Services/Media/PendingUploads.cs`        |
+| Best-effort file deletes                | `backend/Core/Services/Media/MediaFiles.cs`             |
 | Upload endpoints (app)                  | `ReviewsController.cs`, `TrailObstaclesController.cs`, `HikesController.cs`, `EventImageController.cs` in `backend/StigviddAPI/Controllers/` |
 | Media library + image metadata          | `backend/StigviddAPI/Controllers/Admin/AdminMediaController.cs` |
 | Admin web upload panel                  | `web/src/features/media/components/media-upload.tsx`, `web/src/app/routes/media.tsx` |
@@ -53,8 +54,8 @@ controls (never trusting the client's output).
 | Admin web, trail symbol | `POST api/v1/admin/trails/{identifier}/symbol` | `symbols` |
 | Admin web, facility gallery | `POST api/v1/admin/facilities/{identifier}/images` | `facilities` |
 
-All of them go through `MediaUploadService.ProcessAndUploadAsync`; reviews and obstacles do it through
-`MediaFiles`, which uploads a set and removes it again when the row cannot be saved. The admin routes are
+All of them go through `PendingUploads`, which calls `MediaUploadService.ProcessAndUploadAsync` and removes the
+files again unless `Keep()` is called after the save. The admin routes are
 behind the `AdminOnly` policy (see [auth](auth.md)); gallery images are deleted through
 `DELETE api/v1/admin/{trails|facilities}/images/{imageIdentifier}`, and the symbol has no
 delete endpoint.
