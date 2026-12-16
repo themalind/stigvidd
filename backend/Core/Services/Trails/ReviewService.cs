@@ -55,7 +55,7 @@ public class ReviewService : IReviewService
         var baseUrl = _reviewResponseFactory.PresentableBaseUrl;
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(viewerIdentifier, ctoken);
 
-        var result = await _reviewRepository.GetReviewsByTrailIdentifierAsync(
+        var reviews = await _reviewRepository.GetReviewsByTrailIdentifierAsync(
             trailIdentifier, page, limit, hiddenUserIds,
             r => ReviewResponse.Create(
                 r.Identifier,
@@ -69,24 +69,18 @@ public class ReviewService : IReviewService
                 r.ReviewImages!.Select(img => ReviewImageResponse.Create(baseUrl, img.Identifier, img.ImageUrl)).ToList()),
             ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<PagedReviewResponse>(new Message(500, "An error occurred while fetching reviews."));
-
         return Result.Ok(new PagedReviewResponse
         {
-            Reviews = result.Value.Items,
-            Page = result.Value.Page,
-            HasMore = result.Value.HasMore,
-            Total = result.Value.TotalCount
+            Reviews = reviews.Items,
+            Page = reviews.Page,
+            HasMore = reviews.HasMore,
+            Total = reviews.TotalCount
         });
     }
 
     public async Task<Result<ReviewResponse>> GetOwnReviewAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
         var result = await _reviewRepository.GetReviewByTrailAndUserAsync(trailIdentifier, userIdentifier, ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<ReviewResponse>(FetchFailed());
 
         if (!result.IsSuccess)
             return Result.Fail<ReviewResponse>(ReviewNotFound());
@@ -102,11 +96,10 @@ public class ReviewService : IReviewService
         IFormFileCollection? imageUrls,
         CancellationToken ctoken)
     {
-        var result = await AddReviewCoreAsync(
-            userIdentifier, trailIdentifier, trailReview, rating, imageUrls, ctoken);
-
-        // keep-comment: measured here so every exit of the core method, the catch too, counts once
-        _metrics.RecordReviewChange(MetricTags.Values.OperationAdd, MetricOutcome.From(result));
+        var result = await RecordChangeAsync(
+            MetricTags.Values.OperationAdd,
+            () => AddReviewCoreAsync(userIdentifier, trailIdentifier, trailReview, rating, imageUrls, ctoken),
+            ctoken);
 
         if (result.Success)
         {
@@ -124,39 +117,36 @@ public class ReviewService : IReviewService
         IFormFileCollection? imageUrls,
         CancellationToken ctoken)
     {
+        if (rating < 1M || rating > 5M)
+            return Result.Fail<ReviewResponse?>(new Message(400, "Rating must be between 1 and 5."));
+
+        // keep-comment: resolved before the upload, so a rejected review leaves no files behind
+        var userResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found.");
+
+        if (userResult.Message is not null)
+            return Result.Fail<ReviewResponse?>(userResult.Message);
+
+        var trailResult = await _trailService.GetTrailIdByIdentifierAsync(trailIdentifier, ctoken);
+
+        if (trailResult.Message is not null)
+            return Result.Fail<ReviewResponse?>(trailResult.Message);
+
+        // keep-comment: one review per user and trail, checked before the upload so nothing is left behind
+        if (await _reviewRepository.HasUserReviewedTrailAsync(trailResult.Value, userResult.Value, ctoken))
+            return Result.Fail<ReviewResponse?>(AlreadyReviewed());
+
+        if ((imageUrls?.Count ?? 0) > ReviewLimits.Images)
+            return Result.Fail<ReviewResponse?>(TooManyImages());
+
         var uploadedUrls = new List<string>();
+        var logContext = $"UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}";
+        RepositoryResult<Review> addResult;
 
         try
         {
-            if (rating < 1M || rating > 5M)
-                return Result.Fail<ReviewResponse?>(new Message(400, "Rating must be between 1 and 5."));
-
-            // keep-comment: resolved before the upload, so a rejected review leaves no files behind
-            var userResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found.");
-
-            if (userResult.Message is not null)
-                return Result.Fail<ReviewResponse?>(userResult.Message);
-
-            var trailResult = await _trailService.GetTrailIdByIdentifierAsync(trailIdentifier, ctoken);
-
-            if (trailResult.Message is not null)
-                return Result.Fail<ReviewResponse?>(trailResult.Message);
-
-            // keep-comment: one review per user and trail, checked before the upload so nothing is left behind
-            var existingResult = await _reviewRepository.HasUserReviewedTrailAsync(trailResult.Value, userResult.Value, ctoken);
-
-            if (!existingResult.IsSuccess)
-                return Result.Fail<ReviewResponse?>(AddFailed());
-
-            if (existingResult.Value)
-                return Result.Fail<ReviewResponse?>(AlreadyReviewed());
-
-            if ((imageUrls?.Count ?? 0) > ReviewLimits.Images)
-                return Result.Fail<ReviewResponse?>(TooManyImages());
-
             if (!await MediaFiles.UploadAsync(_mediaUploadService, imageUrls, "reviews", uploadedUrls))
             {
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
+                await RollBackUploadsAsync(uploadedUrls, logContext);
                 return Result.Fail<ReviewResponse?>(new Message(500, "Something went wrong, could not create review. Try again later."));
             }
 
@@ -175,25 +165,21 @@ public class ReviewService : IReviewService
                     .ToList();
             }
 
-            var addResult = await _reviewRepository.AddReviewAsync(review, ctoken);
-
-            if (!addResult.IsSuccess)
-            {
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a review that could not be saved. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
-                return Result.Fail<ReviewResponse?>(addResult.Status == RepositoryResultStatus.Conflict ? AlreadyReviewed() : AddFailed());
-            }
-
-            return Result.Ok<ReviewResponse?>(_reviewResponseFactory.Create(addResult.Value));
+            addResult = await _reviewRepository.AddReviewAsync(review, ctoken);
         }
-        catch (Exception ex)
+        catch
         {
-            _logger.LogError(ex, "Error adding review for User: {UserIdentifier}, Trail: {TrailIdentifier}", userIdentifier, trailIdentifier);
-
-            if (uploadedUrls.Any())
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}");
-
-            return Result.Fail<ReviewResponse?>(AddFailed());
+            await RollBackUploadsAsync(uploadedUrls, logContext);
+            throw;
         }
+
+        if (!addResult.IsSuccess)
+        {
+            await RollBackUploadsAsync(uploadedUrls, logContext);
+            return Result.Fail<ReviewResponse?>(AlreadyReviewed());
+        }
+
+        return Result.Ok<ReviewResponse?>(_reviewResponseFactory.Create(addResult.Value));
     }
 
     public async Task<Result<ReviewResponse>> UpdateReviewAsync(
@@ -203,11 +189,10 @@ public class ReviewService : IReviewService
         IFormFileCollection? newImages,
         CancellationToken ctoken)
     {
-        var result = await UpdateReviewCoreAsync(reviewIdentifier, userIdentifier, request, newImages, ctoken);
-
-        _metrics.RecordReviewChange(MetricTags.Values.OperationUpdate, MetricOutcome.From(result));
-
-        return result;
+        return await RecordChangeAsync(
+            MetricTags.Values.OperationUpdate,
+            () => UpdateReviewCoreAsync(reviewIdentifier, userIdentifier, request, newImages, ctoken),
+            ctoken);
     }
 
     private async Task<Result<ReviewResponse>> UpdateReviewCoreAsync(
@@ -217,35 +202,32 @@ public class ReviewService : IReviewService
         IFormFileCollection? newImages,
         CancellationToken ctoken)
     {
+        var reviewResult = await _reviewRepository.GetReviewByIdentifierAsync(reviewIdentifier, userIdentifier, ctoken);
+
+        if (!reviewResult.IsSuccess)
+            return Result.Fail<ReviewResponse>(ReviewNotFound());
+
+        var currentImages = reviewResult.Value.ReviewImages ?? [];
+        // keep-comment: an id that is not one of this review's images is skipped, so a resent edit whose removals already went through still saves
+        var removedIdentifiers = currentImages
+            .Select(image => image.Identifier)
+            .Intersect(request.RemovedImageIdentifiers ?? [])
+            .ToHashSet();
+
+        var imageCountAfterEdit = currentImages.Count - removedIdentifiers.Count + (newImages?.Count ?? 0);
+
+        if (imageCountAfterEdit > ReviewLimits.Images)
+            return Result.Fail<ReviewResponse>(TooManyImages());
+
         var uploadedUrls = new List<string>();
-        var saved = false;
         var logContext = $"ReviewIdentifier: {reviewIdentifier}, UserIdentifier: {userIdentifier}";
+        RepositoryResult<UpdatedReview> updateResult;
 
         try
         {
-            var reviewResult = await _reviewRepository.GetReviewByIdentifierAsync(reviewIdentifier, userIdentifier, ctoken);
-
-            if (reviewResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<ReviewResponse>(UpdateFailed());
-
-            if (!reviewResult.IsSuccess)
-                return Result.Fail<ReviewResponse>(ReviewNotFound());
-
-            var currentImages = reviewResult.Value.ReviewImages ?? [];
-            // keep-comment: an id that is not one of this review's images is skipped, so a resent edit whose removals already went through still saves
-            var removedIdentifiers = currentImages
-                .Select(image => image.Identifier)
-                .Intersect(request.RemovedImageIdentifiers ?? [])
-                .ToHashSet();
-
-            var imageCountAfterEdit = currentImages.Count - removedIdentifiers.Count + (newImages?.Count ?? 0);
-
-            if (imageCountAfterEdit > ReviewLimits.Images)
-                return Result.Fail<ReviewResponse>(TooManyImages());
-
             if (!await MediaFiles.UploadAsync(_mediaUploadService, newImages, "reviews", uploadedUrls))
             {
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. {logContext}");
+                await RollBackUploadsAsync(uploadedUrls, logContext);
                 return Result.Fail<ReviewResponse>(new Message(500, "Something went wrong, could not update review. Try again later."));
             }
 
@@ -258,36 +240,52 @@ public class ReviewService : IReviewService
                 ReviewLimits.Images,
                 DateTime.UtcNow);
 
-            var updateResult = await _reviewRepository.UpdateReviewAsync(update, ctoken);
-
-            if (!updateResult.IsSuccess)
-            {
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a review update that could not be saved. {logContext}");
-
-                return Result.Fail<ReviewResponse>(updateResult.Status switch
-                {
-                    RepositoryResultStatus.NotFound => ReviewNotFound(),
-                    RepositoryResultStatus.Conflict => TooManyImages(),
-                    _ => UpdateFailed(),
-                });
-            }
-
-            saved = true;
-
-            await MediaFiles.DeleteAsync(_webDavService, _logger, updateResult.Value.RemovedImageUrls, logContext);
-
-            return Result.Ok(_reviewResponseFactory.Create(updateResult.Value.Review));
+            updateResult = await _reviewRepository.UpdateReviewAsync(update, ctoken);
         }
-        catch (Exception ex)
+        catch
         {
-            _logger.LogError(ex, "Error updating review {ReviewIdentifier} for User: {UserIdentifier}", reviewIdentifier, userIdentifier);
-
-            // keep-comment: once saved, the new rows point at these files
-            if (!saved && uploadedUrls.Count != 0)
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed review upload. {logContext}");
-
-            return Result.Fail<ReviewResponse>(UpdateFailed());
+            await RollBackUploadsAsync(uploadedUrls, logContext);
+            throw;
         }
+
+        if (!updateResult.IsSuccess)
+        {
+            await RollBackUploadsAsync(uploadedUrls, logContext);
+            return Result.Fail<ReviewResponse>(
+                updateResult.Status == RepositoryResultStatus.Conflict ? TooManyImages() : ReviewNotFound());
+        }
+
+        await MediaFiles.DeleteAsync(_webDavService, _logger, updateResult.Value.RemovedImageUrls, logContext);
+
+        return Result.Ok(_reviewResponseFactory.Create(updateResult.Value.Review));
+    }
+
+    // Counts the change once: as cancelled when the caller hung up, as an error when it throws anything else.
+    private async Task<TResult> RecordChangeAsync<TResult>(string operation, Func<Task<TResult>> change, CancellationToken ctoken)
+        where TResult : Result
+    {
+        var outcome = MetricTags.Values.OutcomeError;
+
+        try
+        {
+            var result = await change();
+            outcome = MetricOutcome.From(result);
+            return result;
+        }
+        catch (OperationCanceledException) when (ctoken.IsCancellationRequested)
+        {
+            outcome = MetricTags.Values.OutcomeCancelled;
+            throw;
+        }
+        finally
+        {
+            _metrics.RecordReviewChange(operation, outcome);
+        }
+    }
+
+    private Task RollBackUploadsAsync(IEnumerable<string> uploadedUrls, string logContext)
+    {
+        return MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a review that was not saved. {logContext}");
     }
 
     private static string? NormaliseText(string? text)
@@ -310,52 +308,24 @@ public class ReviewService : IReviewService
         return new Message(409, "User has already reviewed this trail.");
     }
 
-    private static Message FetchFailed()
-    {
-        return new Message(500, "An error occurred while fetching the review.");
-    }
-
-    private static Message AddFailed()
-    {
-        return new Message(500, "An error occurred while adding the review.");
-    }
-
-    private static Message UpdateFailed()
-    {
-        return new Message(500, "An error occurred while updating the review.");
-    }
-
-    private static Message DeleteFailed()
-    {
-        return new Message(500, "An error occurred while deleting the review.");
-    }
-
     public async Task<Result> DeleteReviewAsync(string reviewIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        var result = await DeleteReviewCoreAsync(reviewIdentifier, userIdentifier, ctoken);
-
-        _metrics.RecordReviewChange(MetricTags.Values.OperationRemove, MetricOutcome.From(result));
-
-        return result;
+        return await RecordChangeAsync(
+            MetricTags.Values.OperationRemove,
+            () => DeleteReviewCoreAsync(reviewIdentifier, userIdentifier, ctoken),
+            ctoken);
     }
 
     private async Task<Result> DeleteReviewCoreAsync(string reviewIdentifier, string userIdentifier, CancellationToken ctoken)
     {
         var reviewResult = await _reviewRepository.GetReviewByIdentifierAsync(reviewIdentifier, userIdentifier, ctoken);
 
-        if (reviewResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(DeleteFailed());
-
         if (!reviewResult.IsSuccess)
             return Result.Fail(ReviewNotFound());
 
         var reviewImages = reviewResult.Value.ReviewImages?.Select(img => img.ImageUrl).ToList() ?? new List<string>();
 
-        var result = await _reviewRepository.DeleteReviewAsync(reviewResult.Value, ctoken);
-
-        if (!result.IsSuccess)
-            return Result.Fail(DeleteFailed());
-
+        await _reviewRepository.DeleteReviewAsync(reviewResult.Value, ctoken);
         await MediaFiles.DeleteAsync(_webDavService, _logger, reviewImages, $"ReviewIdentifier: {reviewIdentifier}, UserIdentifier: {userIdentifier}");
 
         return Result.Ok();
@@ -373,11 +343,6 @@ public class ReviewService : IReviewService
         if (trailResult.Message is not null)
             return Result.Fail<bool>(trailResult.Message);
 
-        var result = await _reviewRepository.HasUserReviewedTrailAsync(trailResult.Value, userResult.Value, ctoken);
-
-        if (!result.IsSuccess)
-            return Result.Fail<bool>(new Message(500, "An error occurred while checking for an existing review."));
-
-        return Result.Ok(result.Value);
+        return Result.Ok(await _reviewRepository.HasUserReviewedTrailAsync(trailResult.Value, userResult.Value, ctoken));
     }
 }

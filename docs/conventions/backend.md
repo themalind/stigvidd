@@ -85,8 +85,9 @@ test file. EF-generated migrations are exempt from all four style rules.
 - Domain folders use only the names in `Domains`.
 - No record or enum lives under `Core/Services/` or `Core/Repositories/`, except one nested `private`
   in its class; they go in `Models/`.
-- A repository extends `RepositoryBase`. `KeycloakAdminRepository` (no database) and
-  `DomainEventRepository` (handles errors per claim) are the two exceptions, listed in the test.
+- A repository extends `RepositoryBase`. The exceptions are listed in the test: `KeycloakAdminRepository`
+  (no database), `DomainEventRepository` (handles errors per claim), and those that leave unexpected errors
+  to the global exception handler, so far `ReviewRepository` and `TrailObstacleRepository`.
 - A class named `*Repository` lives in `Core/Repositories/<Domain>/`, a `*Service` in
   `Core/Services/<Domain>/`, a `*ResponseFactory` in `Core/Factories/<Domain>/`, and an
   `AbstractValidator<T>` in `Core/Validators/<Domain>/`.
@@ -124,6 +125,13 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
   opens the context, turns an exception into `RepositoryResult.Error()` and logs it as
   `<Repository>.<Method> failed.`, or at Debug when the caller hung up. Write your own `try` only to
   give an exception a meaning of its own, such as a unique index that becomes `Conflict`.
+- Repositories move off `RepositoryBase` one domain at a time; `ReviewRepository` and `ReviewService` are the
+  model. Only expected outcomes are a `RepositoryResult`, a method with a single outcome returns its value, and
+  every other exception reaches `UseStigviddExceptionHandler`. A service catches only to undo its own work, such
+  as uploaded files, and rethrows. A background job catches its own errors, since that handler never sees them.
+  A caller that hangs up ends as a 499 with no error log. Commit with `CancellationToken.None` (or pass it to the
+  save, when that is the only write) if the service deletes files depending on whether the method threw, or a
+  cancelled commit can leave rows and files out of step.
 - A service finds the signed-in user with `ResolveUserIdAsync` (`Core/Services/Account/UserIdLookup.cs`)
   and passes its `Message` on. Never answer 404 for every failed lookup: a database error is a 500.
 - A request `DateTime` goes through `UtcDates.ToUtc`. Geometry is built only through `GeoPointFactory.FromLonLat`.

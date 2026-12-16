@@ -53,7 +53,7 @@ public class FriendProfileService : IFriendProfileService
         if (!areFriendsResult.Value || hiddenUserIds.Contains(friendId))
             return Result.Fail<FriendProfileResponse>(new Message(404, "Friend not found."));
 
-        var reviewsResult = await _reviewRepository.GetReviewsByUserIdAsync(friendId, r => new FriendReviewResponse
+        var reviews = await _reviewRepository.GetReviewsByUserIdAsync(friendId, r => new FriendReviewResponse
         {
             Identifier = r.Identifier,
             TrailIdentifier = r.Trail == null ? "" : r.Trail.Identifier,
@@ -62,8 +62,6 @@ public class FriendProfileService : IFriendProfileService
             Text = r.TrailReview,
             CreatedAt = r.CreatedAt,
         }, ctoken);
-        if (!reviewsResult.IsSuccess || reviewsResult.Value is null)
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while fetching the friend's reviews."));
 
         var trailsResult = await _trailRepository.GetTrailsCreditedToUserAsync(friendId, ctoken);
         if (!trailsResult.IsSuccess || trailsResult.Value is null)
@@ -73,7 +71,7 @@ public class FriendProfileService : IFriendProfileService
 
         return Result.Ok(new FriendProfileResponse
         {
-            Reviews = [.. reviewsResult.Value],
+            Reviews = [.. reviews],
             PublishedTrails = [.. trailsResult.Value.Select(t => new FriendPublishedTrailResponse
             {
                 Identifier = t.Identifier,

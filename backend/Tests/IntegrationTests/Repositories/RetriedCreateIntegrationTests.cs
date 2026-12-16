@@ -154,17 +154,9 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         }
     }
 
-    private sealed class RacingFactory(DbContextOptions<StigViddDbContext> options, params IInterceptor[] interceptors) : IDbContextFactory<StigViddDbContext>
+    private InterceptedContextFactory Racing(object competitor)
     {
-        public StigViddDbContext CreateDbContext()
-        {
-            return new StigViddDbContext(new DbContextOptionsBuilder<StigViddDbContext>(options).AddInterceptors(interceptors).Options);
-        }
-    }
-
-    private RacingFactory Racing(object competitor)
-    {
-        return new RacingFactory(
+        return new InterceptedContextFactory(
             _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>(),
             new CompeteOnFirstSave(() => AddAsync(competitor)));
     }
@@ -263,17 +255,14 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     public async Task Obstacle_WithAnotherUsersKey_IsSavedAsTheirOwn()
     {
         var key = Guid.NewGuid();
-        var repo = new TrailObstacleRepository(Db, NullLogger<TrailObstacleRepository>.Instance, _factory.Services.GetRequiredService<IConfiguration>());
+        var repo = new TrailObstacleRepository(Db, _factory.Services.GetRequiredService<IConfiguration>());
         var theirs = NewObstacle(key);
         theirs.UserId = VandrarVennen;
 
-        var first = await repo.AddTrailObstacleAsync(NewObstacle(key), Token);
+        await repo.AddTrailObstacleAsync(NewObstacle(key), Token);
         var second = await repo.AddTrailObstacleAsync(theirs, Token);
 
-        first.IsSuccess.Should().BeTrue();
-        second.IsSuccess.Should().BeTrue();
-        second.Value.Should().NotBeNull();
-        second.Value.UserId.Should().Be(VandrarVennen);
+        second.UserId.Should().Be(VandrarVennen);
         (await CountAsync(db => db.TrailObstacles.Where(o => o.ClientRequestId == key))).Should().Be(2);
     }
 
@@ -281,11 +270,13 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     public async Task Obstacle_WhoseFirstAttemptIsStillInFlight_AnswersWithTheWinner()
     {
         var key = Guid.NewGuid();
-        var repo = new TrailObstacleRepository(Racing(NewObstacle(key)), NullLogger<TrailObstacleRepository>.Instance, _factory.Services.GetRequiredService<IConfiguration>());
+        var repo = new TrailObstacleRepository(Racing(NewObstacle(key)), _factory.Services.GetRequiredService<IConfiguration>());
 
-        var result = await repo.AddTrailObstacleAsync(NewObstacle(key), Token);
+        var ours = NewObstacle(key);
+        var result = await repo.AddTrailObstacleAsync(ours, Token);
 
-        result.IsSuccess.Should().BeTrue();
+        result.Should().NotBeSameAs(ours);
+        result.ClientRequestId.Should().Be(key);
         (await CountAsync(db => db.TrailObstacles.Where(o => o.ClientRequestId == key))).Should().Be(1);
     }
 
@@ -371,7 +362,7 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         var eventId = await db.Events.Where(e => e.Identifier == identifier).Select(e => e.Id).SingleAsync(Token);
         var key = Guid.NewGuid();
         var winner = new EventPost { EventId = eventId, UserId = NaturElskaren, Body = "Vi ses", ClientRequestId = key };
-        var racing = new RacingFactory(
+        var racing = new InterceptedContextFactory(
             _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>(),
             new CompeteOnFirstSave(() => AddAsync(new EventPost { EventId = eventId, UserId = NaturElskaren, Body = "Vi ses", ClientRequestId = key })),
             new RestoreAfterRollback(() => AddAsync(winner)));

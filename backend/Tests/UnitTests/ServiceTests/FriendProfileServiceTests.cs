@@ -33,8 +33,7 @@ public class FriendProfileServiceTests
             .ReturnsAsync(RepositoryResult<bool>.Success(areFriends));
 
         _reviews.Setup(r => r.GetReviewsByUserIdAsync(FriendId, It.IsAny<Expression<Func<Review, FriendReviewResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<FriendReviewResponse>>.Success(
-                [new FriendReviewResponse { Identifier = "r1", TrailIdentifier = "t1", TrailName = "Rya åsar", Rating = 4 }]));
+            .ReturnsAsync([new FriendReviewResponse { Identifier = "r1", TrailIdentifier = "t1", TrailName = "Rya åsar", Rating = 4 }]);
         _trails.Setup(r => r.GetTrailsCreditedToUserAsync(FriendId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<IReadOnlyCollection<ContributedTrailProjection>>.Success(
             [

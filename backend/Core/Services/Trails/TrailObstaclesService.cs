@@ -46,12 +46,9 @@ public class TrailObstaclesService : ITrailObstaclesService
     {
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(viewerIdentifier, ctoken);
 
-        var result = await _obstacleRepository.GetTrailObstaclesByTrailIdentifierAsync(identifier, hiddenUserIds, to => to, ctoken);
+        var obstacles = await _obstacleRepository.GetTrailObstaclesByTrailIdentifierAsync(identifier, hiddenUserIds, to => to, ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<TrailObstacleResponse>>(new Message(500, "An error occurred while fetching trail obstacles."));
-
-        return Result.Ok(_responseFactory.Create(result.Value, hiddenUserIds));
+        return Result.Ok(_responseFactory.Create(obstacles, hiddenUserIds));
     }
 
     public async Task<Result<TrailObstacleResponse?>> AddTrailObstacle(string userIdentifier, string trailIdentifier, string? description, string issueType, decimal? longitude, decimal? latitude, Guid? clientRequestId, IFormFileCollection? images, CancellationToken ctoken)
@@ -76,39 +73,41 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var uploadedUrls = new List<string>();
         var logContext = $"UserIdentifier: {userIdentifier}, TrailIdentifier: {trailIdentifier}";
+        TrailObstacle obstacle;
+        TrailObstacle saved;
 
-        if (!await MediaFiles.UploadAsync(_mediaUploadService, images, "obstacles", uploadedUrls))
+        try
         {
-            await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed obstacle upload. {logContext}");
-            return Result.Fail<TrailObstacleResponse?>(new Message(500, "An error occurred while uploading the obstacle images."));
+            if (!await MediaFiles.UploadAsync(_mediaUploadService, images, "obstacles", uploadedUrls))
+            {
+                await RollBackUploadsAsync(uploadedUrls, logContext);
+                return Result.Fail<TrailObstacleResponse?>(new Message(500, "An error occurred while uploading the obstacle images."));
+            }
+
+            obstacle = new TrailObstacle
+            {
+                Description = description?.Trim() ?? string.Empty,
+                IssueType = TryParseIssueType(issueType, out var parsedIssueType) ? parsedIssueType : TrailIssueType.Other,
+                UserId = userIdResult.Value,
+                TrailId = trailIdResult.Value,
+                IncidentLocation = GeoPointFactory.FromLonLat(longitude, latitude),
+                ClientRequestId = clientRequestId,
+                Images = uploadedUrls.Select(url => new TrailObstacleImage { ImageUrl = url }).ToList(),
+            };
+
+            saved = await _obstacleRepository.AddTrailObstacleAsync(obstacle, ctoken);
         }
-
-        var isParsed = TryParseIssueType(issueType, out var issueTypeResult);
-
-        var obstacle = new TrailObstacle
+        catch
         {
-            Description = description?.Trim() ?? string.Empty,
-            IssueType = isParsed ? issueTypeResult : TrailIssueType.Other,
-            UserId = userIdResult.Value,
-            TrailId = trailIdResult.Value,
-            IncidentLocation = GeoPointFactory.FromLonLat(longitude, latitude),
-            ClientRequestId = clientRequestId,
-            Images = uploadedUrls.Select(url => new TrailObstacleImage { ImageUrl = url }).ToList(),
-        };
-
-        var result = await _obstacleRepository.AddTrailObstacleAsync(obstacle, ctoken);
-
-        if (!result.IsSuccess)
-        {
-            await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of an obstacle that could not be saved. {logContext}");
-            return Result.Fail<TrailObstacleResponse?>(new Message(500, "An error occurred while adding trail obstacle."));
+            await RollBackUploadsAsync(uploadedUrls, logContext);
+            throw;
         }
 
         // keep-comment: a retry returns the row the first attempt saved, so this attempt's uploads belong to nothing
-        if (!ReferenceEquals(result.Value, obstacle))
+        if (!ReferenceEquals(saved, obstacle))
             await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Uploads of a retried obstacle. {logContext}");
 
-        return Result.Ok<TrailObstacleResponse?>(_responseFactory.Create(result.Value));
+        return Result.Ok<TrailObstacleResponse?>(_responseFactory.Create(saved));
     }
 
     public async Task<Result> AddSolvedVoteAsync(string userIdentifier, string trailObstacleIdentifier, CancellationToken ctoken)
@@ -120,14 +119,11 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAsync(trailObstacleIdentifier, ctoken);
 
-        if (obstacleResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while adding solved vote for trail obstacle."));
-
         if (!obstacleResult.IsSuccess)
-            return Result.Fail(new Message(404, $"No trail obstacle found with identifier: {trailObstacleIdentifier}"));
+            return Result.Fail(ObstacleNotFound(trailObstacleIdentifier));
 
         if (obstacleResult.Value.SolvedVotes.Any(sv => sv.UserId == userIdResult.Value))
-            return Result.Fail(new Message(409, $"User already voted on trail obstacle: {trailObstacleIdentifier}"));
+            return Result.Fail(AlreadyVoted(trailObstacleIdentifier));
 
         var solvedVote = new TrailObstacleSolvedVote
         {
@@ -137,10 +133,7 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var addResult = await _obstacleRepository.AddSolvedVoteAsync(solvedVote, ctoken);
 
-        if (addResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while adding solved vote for trail obstacle."));
-
-        return Result.Ok();
+        return addResult.IsSuccess ? Result.Ok() : Result.Fail(AlreadyVoted(trailObstacleIdentifier));
     }
 
     public async Task<Result> UpdateTrailObstacleAsync(string userIdentifier, string trailObstacleIdentifier, string? description, string? issueType, CancellationToken ctoken)
@@ -157,9 +150,6 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAndUserIdAsync(trailObstacleIdentifier, userIdResult.Value, ctoken);
 
-        if (obstacleResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(UpdateFailed());
-
         if (!obstacleResult.IsSuccess)
             return Result.Fail(ObstacleNotFound(trailObstacleIdentifier));
 
@@ -171,10 +161,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         if (!string.IsNullOrEmpty(issueType))
             obstacle.IssueType = issueTypeResult;
 
-        var updateResult = await _obstacleRepository.UpdateTrailObstacleAsync(obstacle, ctoken);
-
-        if (updateResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(UpdateFailed());
+        await _obstacleRepository.UpdateTrailObstacleAsync(obstacle, ctoken);
 
         return Result.Ok();
     }
@@ -184,44 +171,41 @@ public class TrailObstaclesService : ITrailObstaclesService
         if (!TryParseIssueType(request.IssueType, out var issueType))
             return Result.Fail<TrailObstacleResponse>(UnknownIssueType(request.IssueType));
 
+        var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+
+        if (userIdResult.Message is not null)
+            return Result.Fail<TrailObstacleResponse>(userIdResult.Message);
+
+        var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAndUserIdAsync(trailObstacleIdentifier, userIdResult.Value, ctoken);
+
+        if (!obstacleResult.IsSuccess)
+            return Result.Fail<TrailObstacleResponse>(ObstacleNotFound(trailObstacleIdentifier));
+
+        var currentImages = obstacleResult.Value.Images;
+        // keep-comment: an id that is not one of this obstacle's images is skipped, so a resent edit whose removals already went through still saves
+        var removedIdentifiers = currentImages
+            .Select(image => image.Identifier)
+            .Intersect(request.RemovedImageIdentifiers ?? [])
+            .ToHashSet();
+
+        var description = request.Description?.Trim() ?? string.Empty;
+        var imageCountAfterEdit = currentImages.Count - removedIdentifiers.Count + (newImages?.Count ?? 0);
+
+        if (imageCountAfterEdit > TrailObstacleLimits.Images)
+            return Result.Fail<TrailObstacleResponse>(TooManyImages());
+
+        if (imageCountAfterEdit == 0 && description.Length == 0)
+            return Result.Fail<TrailObstacleResponse>(DescriptionOrImageRequired());
+
         var uploadedUrls = new List<string>();
-        var saved = false;
         var logContext = $"TrailObstacleIdentifier: {trailObstacleIdentifier}, UserIdentifier: {userIdentifier}";
+        RepositoryResult<UpdatedTrailObstacle> updateResult;
 
         try
         {
-            var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-
-            if (userIdResult.Message is not null)
-                return Result.Fail<TrailObstacleResponse>(userIdResult.Message);
-
-            var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAndUserIdAsync(trailObstacleIdentifier, userIdResult.Value, ctoken);
-
-            if (obstacleResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<TrailObstacleResponse>(UpdateFailed());
-
-            if (!obstacleResult.IsSuccess)
-                return Result.Fail<TrailObstacleResponse>(ObstacleNotFound(trailObstacleIdentifier));
-
-            var currentImages = obstacleResult.Value.Images;
-            // keep-comment: an id that is not one of this obstacle's images is skipped, so a resent edit whose removals already went through still saves
-            var removedIdentifiers = currentImages
-                .Select(image => image.Identifier)
-                .Intersect(request.RemovedImageIdentifiers ?? [])
-                .ToHashSet();
-
-            var description = request.Description?.Trim() ?? string.Empty;
-            var imageCountAfterEdit = currentImages.Count - removedIdentifiers.Count + (newImages?.Count ?? 0);
-
-            if (imageCountAfterEdit > TrailObstacleLimits.Images)
-                return Result.Fail<TrailObstacleResponse>(TooManyImages());
-
-            if (imageCountAfterEdit == 0 && description.Length == 0)
-                return Result.Fail<TrailObstacleResponse>(DescriptionOrImageRequired());
-
             if (!await MediaFiles.UploadAsync(_mediaUploadService, newImages, "obstacles", uploadedUrls))
             {
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed obstacle upload. {logContext}");
+                await RollBackUploadsAsync(uploadedUrls, logContext);
                 return Result.Fail<TrailObstacleResponse>(new Message(500, "An error occurred while uploading the obstacle images."));
             }
 
@@ -234,41 +218,30 @@ public class TrailObstaclesService : ITrailObstaclesService
                 TrailObstacleLimits.Images,
                 DateTime.UtcNow);
 
-            var updateResult = await _obstacleRepository.UpdateTrailObstacleWithImagesAsync(update, ctoken);
-
-            if (!updateResult.IsSuccess)
-            {
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of an obstacle update that could not be saved. {logContext}");
-
-                return Result.Fail<TrailObstacleResponse>(updateResult.Status switch
-                {
-                    RepositoryResultStatus.NotFound => ObstacleNotFound(trailObstacleIdentifier),
-                    // keep-comment: a concurrent edit changed the images between the checks above and the locked save
-                    RepositoryResultStatus.Conflict => new Message(409, "The obstacle's images changed while saving. Try again."),
-                    _ => UpdateFailed(),
-                });
-            }
-
-            saved = true;
-
-            await MediaFiles.DeleteAsync(_webDavService, _logger, updateResult.Value.RemovedImageUrls, logContext);
-
-            var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(userIdentifier, ctoken);
-
-            return Result.Ok(_responseFactory.Create(updateResult.Value.Obstacle, hiddenUserIds));
+            updateResult = await _obstacleRepository.UpdateTrailObstacleWithImagesAsync(update, ctoken);
         }
-        catch (Exception ex)
+        catch
         {
-            _logger.LogError(ex, "Error updating trail obstacle {TrailObstacleIdentifier} for User: {UserIdentifier}", trailObstacleIdentifier, userIdentifier);
-
-            // keep-comment: once saved, the new rows point at these files
-            if (!saved && uploadedUrls.Count != 0)
-                await MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of a failed obstacle upload. {logContext}");
-
-            return Result.Fail<TrailObstacleResponse>(UpdateFailed());
+            await RollBackUploadsAsync(uploadedUrls, logContext);
+            throw;
         }
-    }
 
+        if (!updateResult.IsSuccess)
+        {
+            await RollBackUploadsAsync(uploadedUrls, logContext);
+
+            // keep-comment: a conflict is a concurrent edit that changed the images between the checks above and the locked save
+            return Result.Fail<TrailObstacleResponse>(updateResult.Status == RepositoryResultStatus.Conflict
+                ? new Message(409, "The obstacle's images changed while saving. Try again.")
+                : ObstacleNotFound(trailObstacleIdentifier));
+        }
+
+        await MediaFiles.DeleteAsync(_webDavService, _logger, updateResult.Value.RemovedImageUrls, logContext);
+
+        var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(userIdentifier, ctoken);
+
+        return Result.Ok(_responseFactory.Create(updateResult.Value.Obstacle, hiddenUserIds));
+    }
 
     public async Task<Result> DeleteSolvedVoteByUserIdentifierAsync(string userIdentifier, string trailObstacleIdentifier, CancellationToken ctoken)
     {
@@ -279,24 +252,15 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAsync(trailObstacleIdentifier, ctoken);
 
-        if (obstacleResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting solved vote for trail obstacle."));
-
         if (!obstacleResult.IsSuccess)
             return Result.Fail(new Message(404, $"No trail obstacle found for user {userIdentifier} with identifier: {trailObstacleIdentifier}"));
 
         var solvedVoteResult = await _obstacleRepository.GetSolvedVoteByObstacleIdAndUserIdAsync(obstacleResult.Value.Id, userIdResult.Value, ctoken);
 
-        if (solvedVoteResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting solved vote for trail obstacle."));
-
         if (!solvedVoteResult.IsSuccess)
             return Result.Fail(new Message(404, $"No solved vote found for obstacle {trailObstacleIdentifier} and user {userIdentifier}"));
 
-        var deleteVoteResult = await _obstacleRepository.DeleteSolvedVoteAsync(solvedVoteResult.Value, ctoken);
-
-        if (deleteVoteResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting solved vote for trail obstacle."));
+        await _obstacleRepository.DeleteSolvedVoteAsync(solvedVoteResult.Value, ctoken);
 
         return Result.Ok();
     }
@@ -310,19 +274,12 @@ public class TrailObstaclesService : ITrailObstaclesService
 
         var obstacleResult = await _obstacleRepository.GetTrailObstacleByIdentifierAndUserIdAsync(trailObstacleIdentifier, userIdResult.Value, ctoken);
 
-        if (obstacleResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting trail obstacle."));
-
         if (!obstacleResult.IsSuccess)
             return Result.Fail(new Message(404, $"No trail obstacle found for user {userIdentifier} with identifier: {trailObstacleIdentifier}"));
 
         var imageUrls = obstacleResult.Value.Images.Select(image => image.ImageUrl).ToList();
 
-        var deleteResult = await _obstacleRepository.DeleteTrailObstacleAsync(obstacleResult.Value, ctoken);
-
-        if (deleteResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting trail obstacle."));
-
+        await _obstacleRepository.DeleteTrailObstacleAsync(obstacleResult.Value, ctoken);
         await MediaFiles.DeleteAsync(_webDavService, _logger, imageUrls, $"Deleted obstacle {trailObstacleIdentifier}");
 
         return Result.Ok();
@@ -339,9 +296,14 @@ public class TrailObstaclesService : ITrailObstaclesService
         return new Message(400, $"Unknown issue type: {issueType}");
     }
 
-    private static Message UpdateFailed()
+    private Task RollBackUploadsAsync(IEnumerable<string> uploadedUrls, string logContext)
     {
-        return new Message(500, "An error occurred while updating trail obstacle.");
+        return MediaFiles.DeleteAsync(_webDavService, _logger, uploadedUrls, $"Rollback of an obstacle that was not saved. {logContext}");
+    }
+
+    private static Message AlreadyVoted(string trailObstacleIdentifier)
+    {
+        return new Message(409, $"User already voted on trail obstacle: {trailObstacleIdentifier}");
     }
 
     private static Message ObstacleNotFound(string trailObstacleIdentifier)

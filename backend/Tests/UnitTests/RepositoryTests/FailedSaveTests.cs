@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 
 namespace UnitTests.RepositoryTests;
@@ -19,15 +18,6 @@ public class FailedSaveTests : TestBase
 
     private readonly RecordingLogger<UserRepository> _userLogger = new();
 
-    private sealed class FailingSave(string sqlState) : SaveChangesInterceptor
-    {
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
-            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            throw new DbUpdateException("save failed", new FakeDbException(sqlState));
-        }
-    }
-
     private static IDbContextFactory<StigViddDbContext> Failing(string sqlState)
     {
         return CreateSeededFactory(
@@ -40,7 +30,7 @@ public class FailedSaveTests : TestBase
                 GeoPath = Utilities.GeoPath((12.94, 57.72), (12.95, 57.73)),
                 Contribution = new TrailContribution { SubmittedByUserId = 2, ShowSubmitterName = true },
             }),
-            new FailingSave(sqlState));
+            new FailingSave(new DbUpdateException("save failed", new FakeDbException(sqlState))));
     }
 
     [Theory]

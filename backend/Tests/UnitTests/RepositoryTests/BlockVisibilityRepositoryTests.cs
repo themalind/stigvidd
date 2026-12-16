@@ -39,12 +39,12 @@ public class BlockVisibilityRepositoryTests : TestBase
 
     private static ReviewRepository BuildReviewRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<ReviewRepository>.Instance);
+        return new(factory);
     }
 
     private static TrailObstacleRepository BuildObstacleRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<TrailObstacleRepository>.Instance, new ConfigurationBuilder().Build());
+        return new(factory, new ConfigurationBuilder().Build());
     }
 
     [Fact]
@@ -58,10 +58,8 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, 0, 20, [], r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().Contain([Review1Identifier, Review8Identifier]);
-        result.Value.TotalCount.Should().Be(2);
+        result.Items.Should().Contain([Review1Identifier, Review8Identifier]);
+        result.TotalCount.Should().Be(2);
     }
 
     [Fact]
@@ -75,11 +73,9 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, 0, 20, [ReviewAuthorUserId], r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert — both, or the paging offers a page of nothing
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().NotContain(Review1Identifier);
-        result.Value.Items.Should().Contain(Review8Identifier);
-        result.Value.TotalCount.Should().Be(1);
+        result.Items.Should().NotContain(Review1Identifier);
+        result.Items.Should().Contain(Review8Identifier);
+        result.TotalCount.Should().Be(1);
     }
 
     [Fact]
@@ -93,8 +89,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, [ObstacleReporterUserId], o => o.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotContain(Obstacle1Identifier);
+        result.Should().NotContain(Obstacle1Identifier);
     }
 
     [Fact]
@@ -108,8 +103,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, [], o => o.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain(Obstacle1Identifier);
+        result.Should().Contain(Obstacle1Identifier);
     }
 
     // Three votes close a report for everyone, a blocked person's vote included.
@@ -124,8 +118,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             TangaledenIdentifier, [1, 2, 3], o => o.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotContain(Obstacle3Identifier);
+        result.Should().NotContain(Obstacle3Identifier);
     }
 
     [Fact]
@@ -139,8 +132,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             StorsjoledenIdentifier, [SolvedVoterUserId], o => o, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        var obstacle = result.Value.Should().ContainSingle().Subject;
+        var obstacle = result.Should().ContainSingle().Subject;
         obstacle.Identifier.Should().Be(Obstacle2Identifier);
         obstacle.SolvedVotes.Should().ContainSingle(v => v.UserId == SolvedVoterUserId);
     }

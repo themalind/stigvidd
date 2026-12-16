@@ -63,6 +63,7 @@ public static class MetricTags
         public const string OutcomeForbidden = "forbidden";
         public const string OutcomeRejected = "rejected";
         public const string OutcomeError = "error";
+        public const string OutcomeCancelled = "cancelled";
 
         public const string OperationAdd = "add";
         public const string OperationRemove = "remove";

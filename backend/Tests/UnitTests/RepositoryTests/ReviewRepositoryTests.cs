@@ -6,7 +6,7 @@ using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
 using WebDataContracts.ResponseModels.Review;
 
 namespace UnitTests.RepositoryTests;
@@ -43,7 +43,7 @@ public class ReviewRepositoryTests : TestBase
 
     private ReviewRepository BuildRepo()
     {
-        return new(CreateSeededFactory(), NullLogger<ReviewRepository>.Instance);
+        return new(CreateSeededFactory());
     }
 
     [Fact]
@@ -56,10 +56,8 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.GetReviewsByTrailIdentifierAsync(NassehultIdentifier, 0, 10, [], ReviewSelector, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().HaveCount(2);
-        result.Value.TotalCount.Should().Be(2);
+        result.Items.Should().HaveCount(2);
+        result.TotalCount.Should().Be(2);
     }
 
     [Fact]
@@ -72,10 +70,8 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.GetReviewsByTrailIdentifierAsync(HultaforsIdentifier, 0, 10, [], ReviewSelector, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().BeEmpty();
-        result.Value.TotalCount.Should().Be(0);
+        result.Items.Should().BeEmpty();
+        result.TotalCount.Should().Be(0);
     }
 
     [Fact]
@@ -88,11 +84,9 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.GetReviewsByTrailIdentifierAsync(NassehultIdentifier, 0, 1, [], ReviewSelector, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().HaveCount(1);
-        result.Value.HasMore.Should().BeTrue();
-        result.Value.TotalCount.Should().Be(2);
+        result.Items.Should().HaveCount(1);
+        result.HasMore.Should().BeTrue();
+        result.TotalCount.Should().Be(2);
     }
 
     [Fact]
@@ -105,10 +99,8 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.GetReviewsByTrailIdentifierAsync(NassehultIdentifier, 1, 1, [], ReviewSelector, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().HaveCount(1);
-        result.Value.HasMore.Should().BeFalse();
+        result.Items.Should().HaveCount(1);
+        result.HasMore.Should().BeFalse();
     }
 
     [Fact]
@@ -121,11 +113,9 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.GetReviewsByTrailIdentifierAsync(NassehultIdentifier, 10, 10, [], ReviewSelector, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().BeEmpty();
-        result.Value.HasMore.Should().BeFalse();
-        result.Value.TotalCount.Should().Be(2);
+        result.Items.Should().BeEmpty();
+        result.HasMore.Should().BeFalse();
+        result.TotalCount.Should().Be(2);
     }
 
     [Fact]
@@ -175,7 +165,7 @@ public class ReviewRepositoryTests : TestBase
     public async Task AddReview_ShouldPersistAndReturn()
     {
         // Arrange
-        var repo = new ReviewRepository(CreateSeededFactory(), NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(CreateSeededFactory());
         var review = new Review
         {
             Identifier = Guid.NewGuid().ToString(),
@@ -192,6 +182,35 @@ public class ReviewRepositoryTests : TestBase
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Rating.Should().Be(4.5M);
+    }
+
+    [Fact]
+    public async Task AddReview_WhenTheSaveFailsForAnotherReasonThanASecondReview_PassesTheErrorOn()
+    {
+        // Arrange
+        var foreignKeyViolation = new DbUpdateException("save failed", new FakeDbException("23503"));
+        var repo = new ReviewRepository(CreateSeededFactory(interceptor: new FailingSave(foreignKeyViolation)));
+
+        // Act
+        var add = () => repo.AddReviewAsync(new Review { Rating = 4M, TrailId = 1, UserId = 1 }, TestContext.Current.CancellationToken);
+
+        // Assert
+        (await add.Should().ThrowAsync<DbUpdateException>()).Which.Should().BeSameAs(foreignKeyViolation);
+    }
+
+    [Fact]
+    public async Task AddReview_WhenTheDatabaseRefusesASecondReview_ReturnsConflict()
+    {
+        // Arrange
+        var uniqueViolation = new DbUpdateException("save failed", new PostgresException(
+            "duplicate key", "ERROR", "ERROR", "23505", constraintName: "IX_Reviews_TrailId_UserId"));
+        var repo = new ReviewRepository(CreateSeededFactory(interceptor: new FailingSave(uniqueViolation)));
+
+        // Act
+        var result = await repo.AddReviewAsync(new Review { Rating = 4M, TrailId = 1, UserId = 1 }, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Status.Should().Be(RepositoryResultStatus.Conflict);
     }
 
     [Fact]
@@ -230,7 +249,7 @@ public class ReviewRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
         var updatedAt = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
 
         // Act
@@ -255,7 +274,7 @@ public class ReviewRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
         Review before;
         await using (var seeded = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken))
         {
@@ -278,7 +297,7 @@ public class ReviewRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
         var updatedAt = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
         Review before;
         await using (var seeded = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken))
@@ -302,7 +321,7 @@ public class ReviewRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
 
         // Act
         var result = await repo.UpdateReviewAsync(new ReviewUpdate(Review1Id, null, 4M, ["rev-img-1"], ["reviews/new.jpg"], MaxImages, DateTime.UtcNow), TestContext.Current.CancellationToken);
@@ -319,7 +338,7 @@ public class ReviewRepositoryTests : TestBase
     public async Task UpdateReview_ReturnsTheFilesOfTheRemovedImages()
     {
         // Arrange
-        var repo = new ReviewRepository(CreateSeededFactory(), NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.UpdateReviewAsync(new ReviewUpdate(Review1Id, null, 4M, ["rev-img-1"], [], MaxImages, DateTime.UtcNow), TestContext.Current.CancellationToken);
@@ -335,7 +354,7 @@ public class ReviewRepositoryTests : TestBase
     {
         // Arrange — Review1 already has two images
         var factory = CreateSeededFactory();
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
 
         // Act
         var result = await repo.UpdateReviewAsync(new ReviewUpdate(Review1Id, "Ändrad", 4M, [], ["reviews/a.jpg", "reviews/b.jpg"], MaxImages, DateTime.UtcNow), TestContext.Current.CancellationToken);
@@ -352,7 +371,7 @@ public class ReviewRepositoryTests : TestBase
     public async Task UpdateReview_ReplacingUpToTheImageLimit_Succeeds()
     {
         // Arrange — Review1 already has two images
-        var repo = new ReviewRepository(CreateSeededFactory(), NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.UpdateReviewAsync(new ReviewUpdate(Review1Id, null, 4M, ["rev-img-1"], ["reviews/a.jpg", "reviews/b.jpg"], MaxImages, DateTime.UtcNow), TestContext.Current.CancellationToken);
@@ -380,7 +399,7 @@ public class ReviewRepositoryTests : TestBase
         // Arrange
         var factory = CreateSeededFactory(context =>
             context.Reviews.Local.Single(r => r.Id == Review1Id).ModerationState = ModerationState.HiddenPendingReview);
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
 
         // Act
         var result = await repo.UpdateReviewAsync(new ReviewUpdate(Review1Id, "Försöker kringgå", 4M, [], [], MaxImages, DateTime.UtcNow), TestContext.Current.CancellationToken);
@@ -398,17 +417,15 @@ public class ReviewRepositoryTests : TestBase
     public async Task DeleteReview_ShouldRemoveFromDatabase()
     {
         // Arrange
-        var repo = new ReviewRepository(CreateSeededFactory(), NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(CreateSeededFactory());
         var found = await repo.GetReviewByIdentifierAsync(Review5Identifier, KattletenIdentifier, TestContext.Current.CancellationToken);
         found.IsSuccess.Should().BeTrue();
 
         // Act
         found.Value.Should().NotBeNull();
-        var deleteResult = await repo.DeleteReviewAsync(found.Value, TestContext.Current.CancellationToken);
+        await repo.DeleteReviewAsync(found.Value, TestContext.Current.CancellationToken);
 
         // Assert
-        deleteResult.IsSuccess.Should().BeTrue();
-
         var verify = await repo.GetReviewByIdentifierAsync(Review5Identifier, KattletenIdentifier, TestContext.Current.CancellationToken);
         verify.IsSuccess.Should().BeFalse();
     }
@@ -451,8 +468,7 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.HasUserReviewedTrailAsync(TivedenId, VandrarVennenId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeTrue();
+        result.Should().BeTrue();
     }
 
     [Fact]
@@ -465,8 +481,7 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.HasUserReviewedTrailAsync(OtherTrailWithReviewsId, VandrarVennenId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeFalse();
+        result.Should().BeFalse();
     }
 
     [Fact]
@@ -479,8 +494,7 @@ public class ReviewRepositoryTests : TestBase
         var result = await repo.HasUserReviewedTrailAsync(TivedenId, UserWithoutTivedenReviewId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeFalse();
+        result.Should().BeFalse();
     }
 
     [Fact]
@@ -488,7 +502,7 @@ public class ReviewRepositoryTests : TestBase
     {
         // Arrange — user 2 (VandrarVennen) wrote review 1, the only seeded review with images
         var factory = CreateSeededFactory();
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
         var before = await repo.GetReviewByIdentifierAsync(Review1Identifier, VandrarVennenIdentifier, TestContext.Current.CancellationToken);
         before.Value.Should().NotBeNull();
         before.Value.TrailReview.Should().NotBeNull();
@@ -512,7 +526,7 @@ public class ReviewRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
         var before = await repo.GetReviewByIdentifierAsync(Review5Identifier, KattletenIdentifier, TestContext.Current.CancellationToken);
 
         // Act
@@ -539,22 +553,21 @@ public class ReviewRepositoryTests : TestBase
             TrailReview = "Dold",
             ModerationState = Infrastructure.Enums.ModerationState.HiddenPendingReview,
         }));
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
 
         var result = await repo.GetReviewsByUserIdAsync(1, r => r.Identifier, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEquivalentTo(["r2b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", "r6f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"]);
+        result.Should().BeEquivalentTo(["r2b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", "r6f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b"]);
     }
 
     [Fact]
     public async Task GetReviewsByUserIdAsync_LeavesOutReviewsOfTrailsNoLongerShown()
     {
         var factory = CreateSeededFactory(db => db.Trails.Local.Single(t => t.Id == 2).IsVerified = false);
-        var repo = new ReviewRepository(factory, NullLogger<ReviewRepository>.Instance);
+        var repo = new ReviewRepository(factory);
 
         var result = await repo.GetReviewsByUserIdAsync(1, r => r.Identifier, TestContext.Current.CancellationToken);
 
-        result.Value.Should().Equal("r6f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b");
+        result.Should().Equal("r6f6a7b8-c9d0-4e1f-2a3b-4c5d6e7f8a9b");
     }
 }
