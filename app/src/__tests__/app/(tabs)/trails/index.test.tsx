@@ -5,30 +5,34 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trailShortInfo } from "@/test/fixtures/trail";
+import { getAreas } from "@/api/areas";
+import { getAllTrails } from "@/api/trails";
+import { drainTimers } from "@/test/flush";
 import TrailsScreen from "@/app/(tabs)/trails/index";
 import { trailListSourceAtom } from "@/atoms/trail-list-atoms";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { TrailShortInfoResponse } from "@/data/types";
 import { UserLocation } from "@/hooks/location/useUserLocation";
-import { getAllByType, getByType } from "@/test/composites";
+import { getAllByType, queryByType } from "@/test/composites";
+import { deferred } from "@/test/deferred";
 import { defined } from "@/test/defined";
-import { flushUntil, flushUntilGone } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { FAR_DOWN, scrollTo } from "@/test/scroll";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import { ActivityIndicator } from "react-native";
 
-const mockGetAllTrails = jest.fn();
+const user = userEvent.setup();
+
+const mockGetAllTrails = jest.mocked(getAllTrails);
 const mockNavigate = jest.fn();
 let mockLocation: UserLocation | null = null;
 
-jest.mock("@/api/trails", () => ({
-  getAllTrails: (...args: unknown[]) => mockGetAllTrails(...args),
-}));
+jest.mock("@/api/trails");
 
-const mockGetAreas = jest.fn();
-jest.mock("@/api/areas", () => ({ getAreas: (...args: unknown[]) => mockGetAreas(...args) }));
+const mockGetAreas = jest.mocked(getAreas);
+jest.mock("@/api/areas");
 
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
@@ -63,23 +67,16 @@ jest.mock("@/components/trail/trail-list/trail-filter-modal", () => {
   };
 });
 
-function trail(overrides: Partial<TrailShortInfoResponse> = {}): TrailShortInfoResponse {
-  return {
-    identifier: "t-1",
-    name: "Kvarnstigen",
-    trailLength: 4.2,
-    accessibility: false,
-    classification: 1,
-    city: "Borås",
-    averageRating: 0,
-    ...overrides,
-  };
-}
-
 const TRAILS: TrailShortInfoResponse[] = [
-  trail({ identifier: "t-1", name: "Kvarnstigen", city: "Borås", trailLength: 4.2, classification: 1 }),
-  trail({ identifier: "t-2", name: "Åsundens strandstig", city: "Ulricehamn", trailLength: 9.1, classification: 2 }),
-  trail({
+  trailShortInfo({ identifier: "t-1", name: "Kvarnstigen", city: "Borås", trailLength: 4.2, classification: 1 }),
+  trailShortInfo({
+    identifier: "t-2",
+    name: "Åsundens strandstig",
+    city: "Ulricehamn",
+    trailLength: 9.1,
+    classification: 2,
+  }),
+  trailShortInfo({
     identifier: "t-3",
     name: "Gäsenestigen",
     city: "Borås",
@@ -95,82 +92,68 @@ async function show(
 ) {
   mockGetAllTrails.mockResolvedValue(trails);
   const rendered = await renderWithProviders(<TrailsScreen />, { theme });
-  await flushUntil(() => screen.queryByTestId("trails-screen"));
+  await screen.findByTestId("trails-screen");
   return rendered;
 }
 
 async function search(text: string) {
-  await fireEvent.changeText(screen.getByPlaceholderText("Sök efter led eller ort..."), text);
+  await user.type(screen.getByPlaceholderText("Sök efter led eller ort..."), text);
 }
 
 // A fetch the test lands itself: the promise for the API mock, and the resolver to call after
 // asserting the in-flight state.
-function held(): [Promise<TrailShortInfoResponse[]>, (trails: TrailShortInfoResponse[]) => void] {
-  let arrive: (trails: TrailShortInfoResponse[]) => void = () => {};
-  const pending = new Promise<TrailShortInfoResponse[]>((resolve) => (arrive = resolve));
-  return [pending, arrive];
-}
-
 function refreshControl() {
   return screen.getByTestId("trail-list").props.refreshControl;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockModal.props = null;
   mockLocation = null;
-  // guardedNavigate debounces on module state for 500 ms.
-  let clock = 7_000_000;
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("shows a spinner and nothing else until the trails are in", async () => {
-  const [pending, arrive] = held();
-  mockGetAllTrails.mockReturnValue(pending);
+  const loading = deferred<TrailShortInfoResponse[]>();
+  mockGetAllTrails.mockReturnValue(loading.promise);
   await renderWithProviders(<TrailsScreen />);
 
-  expect(screen.queryByTestId("trails-screen")).toBeNull();
-  expect(getByType(ActivityIndicator)).toBeTruthy();
+  expect(screen.queryByTestId("trails-screen")).not.toBeOnTheScreen();
+  expect(queryByType(ActivityIndicator)).not.toBeNull();
 
   // A query still in flight when the worker finishes keeps the Jest process alive, so the fetch
   // lands before the test ends.
-  await act(async () => arrive(TRAILS));
+  await act(async () => loading.resolve(TRAILS));
 });
 
 it("offers a retry instead of an empty list when the trails cannot be fetched", async () => {
   mockGetAllTrails.mockRejectedValue(new Error("network"));
   await renderWithProviders(<TrailsScreen />);
-  await flushUntil(() => screen.queryByText("Försök igen"));
+  await screen.findByText("Försök igen");
 
-  expect(screen.queryByTestId("trail-list")).toBeNull();
+  expect(screen.queryByTestId("trail-list")).not.toBeOnTheScreen();
 
   mockGetAllTrails.mockResolvedValue(TRAILS);
-  await fireEvent.press(screen.getByText("Försök igen"));
-  await flushUntil(() => screen.queryByTestId("trails-screen"));
+  await user.press(screen.getByText("Försök igen"));
+  await screen.findByTestId("trails-screen");
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
 });
 
 it("lists every trail with its place and length", async () => {
   await show();
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.getByText("Åsundens strandstig")).toBeTruthy();
-  expect(screen.getByText("Gäsenestigen")).toBeTruthy();
-  expect(screen.getByText("Ulricehamn")).toBeTruthy();
-  expect(screen.getByText("9.1 km")).toBeTruthy();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.getByText("Åsundens strandstig")).toBeOnTheScreen();
+  expect(screen.getByText("Gäsenestigen")).toBeOnTheScreen();
+  expect(screen.getByText("Ulricehamn")).toBeOnTheScreen();
+  expect(screen.getByText("9.1 km")).toBeOnTheScreen();
 });
 
 // The list is sorted by name from the start, whatever order the API answers in.
 it("opens sorted by name", async () => {
   await show([
-    trail({ identifier: "t-1", name: "Ödsmål" }),
-    trail({ identifier: "t-2", name: "Aspen" }),
-    trail({ identifier: "t-3", name: "Kvarnstigen" }),
+    trailShortInfo({ identifier: "t-1", name: "Ödsmål" }),
+    trailShortInfo({ identifier: "t-2", name: "Aspen" }),
+    trailShortInfo({ identifier: "t-3", name: "Kvarnstigen" }),
   ]);
 
   const names = screen.getByTestId("trail-list").props.data.map((item: TrailShortInfoResponse) => item.name);
@@ -180,7 +163,7 @@ it("opens sorted by name", async () => {
 it("opens the trail that was pressed", async () => {
   await show();
 
-  await fireEvent.press(screen.getByText("Åsundens strandstig"));
+  await user.press(screen.getByText("Åsundens strandstig"));
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/trails/trail/[identifier]",
@@ -193,8 +176,8 @@ it("narrows the list to the trails whose name matches the search", async () => {
 
   await search("kvarn");
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.queryByText("Åsundens strandstig")).toBeNull();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.queryByText("Åsundens strandstig")).not.toBeOnTheScreen();
 });
 
 // Searching for a place is the same box: "Borås" is a search, not a filter.
@@ -203,8 +186,8 @@ it("searches the place as well as the name", async () => {
 
   await search("ulricehamn");
 
-  expect(screen.getByText("Åsundens strandstig")).toBeTruthy();
-  expect(screen.queryByText("Kvarnstigen")).toBeNull();
+  expect(screen.getByText("Åsundens strandstig")).toBeOnTheScreen();
+  expect(screen.queryByText("Kvarnstigen")).not.toBeOnTheScreen();
 });
 
 it("says so rather than showing an empty list when nothing matches", async () => {
@@ -212,34 +195,34 @@ it("says so rather than showing an empty list when nothing matches", async () =>
 
   await search("finns inte");
 
-  expect(screen.getByText("Inga leder hittades")).toBeTruthy();
-  expect(screen.getByText("Prova att ändra dina filter")).toBeTruthy();
+  expect(screen.getByText("Inga leder hittades")).toBeOnTheScreen();
+  expect(screen.getByText("Prova att ändra dina filter")).toBeOnTheScreen();
 });
 
 it("counts what is shown against what there is", async () => {
   await show();
-  expect(screen.getByText("Visar 3 av 3 leder")).toBeTruthy();
+  expect(screen.getByText("Visar 3 av 3 leder")).toBeOnTheScreen();
 
   await search("kvarn");
 
-  expect(screen.getByText("Visar 1 av 3 leder")).toBeTruthy();
+  expect(screen.getByText("Visar 1 av 3 leder")).toBeOnTheScreen();
 });
 
 // "leder" for three, "led" for one: the counter is pluralised on the total.
 it("uses the singular for a single trail", async () => {
-  await show([trail()]);
+  await show([trailShortInfo()]);
 
-  expect(screen.getByText("Visar 1 av 1 led")).toBeTruthy();
+  expect(screen.getByText("Visar 1 av 1 led")).toBeOnTheScreen();
 });
 
 it("keeps the clear-filters link out of the way until something is filtered", async () => {
   await show();
 
-  expect(screen.queryByTestId("trails-clear-filters")).toBeNull();
+  expect(screen.queryByTestId("trails-clear-filters")).not.toBeOnTheScreen();
 
   await search("kvarn");
 
-  expect(screen.getByTestId("trails-clear-filters")).toBeTruthy();
+  expect(screen.getByTestId("trails-clear-filters")).toBeOnTheScreen();
 });
 
 it("offers to clear once a filter has been set in the sheet", async () => {
@@ -247,8 +230,8 @@ it("offers to clear once a filter has been set in the sheet", async () => {
 
   await act(() => defined(mockModal.props, "the filter modal").onUpdateFilter("city", "Borås"));
 
-  expect(screen.getByTestId("trails-clear-filters")).toBeTruthy();
-  expect(screen.queryByText("Åsundens strandstig")).toBeNull();
+  expect(screen.getByTestId("trails-clear-filters")).toBeOnTheScreen();
+  expect(screen.queryByText("Åsundens strandstig")).not.toBeOnTheScreen();
 });
 
 it("clears the search and the filters together", async () => {
@@ -256,10 +239,10 @@ it("clears the search and the filters together", async () => {
   await search("kvarn");
   await act(() => defined(mockModal.props, "the filter modal").onUpdateFilter("city", "Borås"));
 
-  await fireEvent.press(screen.getByTestId("trails-clear-filters"));
+  await user.press(screen.getByRole("button", { name: "Rensa filter" }));
 
-  expect(screen.getByText("Visar 3 av 3 leder")).toBeTruthy();
-  expect(screen.getByText("Åsundens strandstig")).toBeTruthy();
+  expect(screen.getByText("Visar 3 av 3 leder")).toBeOnTheScreen();
+  expect(screen.getByText("Åsundens strandstig")).toBeOnTheScreen();
   expect(screen.getByPlaceholderText("Sök efter led eller ort...").props.value).toBe("");
 });
 
@@ -269,26 +252,26 @@ it("also clears from inside the sheet", async () => {
 
   await act(() => defined(mockModal.props, "the filter modal").onClearFilters());
 
-  expect(screen.getByText("Visar 3 av 3 leder")).toBeTruthy();
+  expect(screen.getByText("Visar 3 av 3 leder")).toBeOnTheScreen();
 });
 
 it("keeps the filter sheet shut until it is asked for", async () => {
   await show();
 
-  expect(screen.queryByTestId("filter-modal")).toBeNull();
+  expect(screen.queryByTestId("filter-modal")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("trails-filter-button"));
+  await user.press(screen.getByRole("button", { name: "Filtrera" }));
 
-  expect(screen.getByTestId("filter-modal")).toBeTruthy();
+  expect(screen.getByTestId("filter-modal")).toBeOnTheScreen();
 });
 
 it("shuts the sheet again when it asks to be closed", async () => {
   await show();
-  await fireEvent.press(screen.getByTestId("trails-filter-button"));
+  await user.press(screen.getByRole("button", { name: "Filtrera" }));
 
   await act(() => defined(mockModal.props, "the filter modal").onClose());
 
-  expect(screen.queryByTestId("filter-modal")).toBeNull();
+  expect(screen.queryByTestId("filter-modal")).not.toBeOnTheScreen();
 });
 
 // The sheet's city and difficulty pickers are built from the list, so a city with no trail is never offered.
@@ -328,17 +311,17 @@ it("spins the pull-to-refresh control only while a fetch is in flight", async ()
   await show();
   expect(refreshControl().props.refreshing).toBe(false);
 
-  const [pending, arrive] = held();
-  mockGetAllTrails.mockReturnValue(pending);
+  const loading = deferred<TrailShortInfoResponse[]>();
+  mockGetAllTrails.mockReturnValue(loading.promise);
   await act(async () => {
     refreshControl().props.onRefresh();
   });
   // react-query notifies through a zero-delay timer, so the flag arrives a tick later.
-  await flushUntil(() => refreshControl().props.refreshing);
+  await waitFor(() => expect(refreshControl().props.refreshing).toBeTruthy());
   expect(refreshControl().props.refreshing).toBe(true);
 
-  await act(async () => arrive(TRAILS));
-  await flushUntilGone(() => refreshControl().props.refreshing);
+  await act(async () => loading.resolve(TRAILS));
+  await waitFor(() => expect(refreshControl().props.refreshing).toBeFalsy());
   expect(refreshControl().props.refreshing).toBe(false);
 });
 
@@ -346,21 +329,21 @@ it("clears the search from the box's own close button", async () => {
   await show();
   await search("kvarn");
 
-  await fireEvent.press(screen.getByTestId("search-close-icon"));
+  await user.press(screen.getByRole("button", { name: "Rensa sökningen" }));
 
   expect(screen.getByPlaceholderText("Sök efter led eller ort...").props.value).toBe("");
-  expect(screen.getByText("Åsundens strandstig")).toBeTruthy();
+  expect(screen.getByText("Åsundens strandstig")).toBeOnTheScreen();
 });
 
 // An empty box has nothing to clear, so the button would be a dead target.
 it("shows the close button only while there is something typed", async () => {
   await show();
 
-  expect(screen.queryByTestId("search-close-icon")).toBeNull();
+  expect(screen.queryByTestId("search-close-icon")).not.toBeOnTheScreen();
 
   await search("kvarn");
 
-  expect(screen.getByTestId("search-close-icon")).toBeTruthy();
+  expect(screen.getByTestId("search-close-icon")).toBeOnTheScreen();
 });
 
 it("sits on the theme's background, in both themes", async () => {
@@ -406,54 +389,54 @@ it("swaps the hiker drawing for the theme on screen", async () => {
 
 it("keeps the trails on screen when a later refetch fails", async () => {
   const { queryClient } = await show();
-  await flushUntil(() => screen.queryByText("Kvarnstigen"));
+  await screen.findByText("Kvarnstigen");
   mockGetAllTrails.mockRejectedValue(new TypeError("Network request failed"));
   await act(async () => {
     await queryClient.refetchQueries();
   });
   // Gives an error screen every tick it would need to replace the content. keep-comment: react-query notifies on a timer
-  await flushUntil(() => screen.queryByText("Försök igen") ?? screen.queryByText("Något gick fel"));
+  await drainTimers();
 
-  expect(screen.getByText("Kvarnstigen")).toBeTruthy();
-  expect(screen.queryByText("Försök igen")).toBeNull();
+  expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
+  expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
 });
 
 describe("trails and walks from users", () => {
-  const WALK = trail({ identifier: "w-1", name: "Kvällsrundan", isContribution: true });
+  const WALK = trailShortInfo({ identifier: "w-1", name: "Kvällsrundan", isContribution: true });
 
   it("lists only the curated trails by default", async () => {
     await show([...TRAILS, WALK]);
 
-    expect(screen.queryByText("Kvällsrundan")).toBeNull();
-    expect(screen.getByText("Kvarnstigen")).toBeTruthy();
+    expect(screen.queryByText("Kvällsrundan")).not.toBeOnTheScreen();
+    expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
   });
 
   it("switches to the walks from users", async () => {
     await show([...TRAILS, WALK]);
 
-    await fireEvent.press(screen.getByTestId("trails-source-contributions"));
+    await user.press(screen.getByRole("tab", { name: "Promenader" }));
 
-    expect(screen.getByText("Kvällsrundan")).toBeTruthy();
-    expect(screen.queryByText("Kvarnstigen")).toBeNull();
-    expect(screen.getByText("Visar 1 av 1 led")).toBeTruthy();
+    expect(await screen.findByText("Kvällsrundan")).toBeOnTheScreen();
+    expect(screen.queryByText("Kvarnstigen")).not.toBeOnTheScreen();
+    expect(screen.getByText("Visar 1 av 1 led")).toBeOnTheScreen();
   });
 
   it("starts the walks at the top, without the trails' back-to-top button", async () => {
     await show([...TRAILS, WALK]);
     await scrollTo("trail-list", FAR_DOWN);
-    expect(screen.getByTestId("back-to-top")).toBeTruthy();
+    expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByTestId("trails-source-contributions"));
+    await user.press(screen.getByTestId("trails-source-contributions"));
 
-    expect(screen.queryByTestId("back-to-top")).toBeNull();
+    expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
   });
 
   it("opens on the walks when the home screen asked for them", async () => {
     mockGetAllTrails.mockResolvedValue([...TRAILS, WALK]);
     await renderWithProviders(<TrailsScreen />, { initialAtoms: [[trailListSourceAtom, "contributions"]] });
-    await flushUntil(() => screen.queryByTestId("trails-screen"));
+    await screen.findByTestId("trails-screen");
 
-    expect(screen.getByText("Kvällsrundan")).toBeTruthy();
+    expect(await screen.findByText("Kvällsrundan")).toBeOnTheScreen();
     expect(screen.getByTestId("trails-source-contributions").props.accessibilityState).toMatchObject({
       selected: true,
     });
@@ -462,17 +445,17 @@ describe("trails and walks from users", () => {
   it("leaves the walks out of the switch while no walk from users is published", async () => {
     await show(TRAILS);
 
-    expect(screen.queryByTestId("trails-source-contributions")).toBeNull();
-    expect(screen.getByTestId("trails-source-areas")).toBeTruthy();
-    expect(screen.getByText("Kvarnstigen")).toBeTruthy();
+    expect(screen.queryByTestId("trails-source-contributions")).not.toBeOnTheScreen();
+    expect(screen.getByTestId("trails-source-areas")).toBeOnTheScreen();
+    expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
   });
 
   it("lists the trails even if walks were asked for before any exist", async () => {
     mockGetAllTrails.mockResolvedValue(TRAILS);
     await renderWithProviders(<TrailsScreen />, { initialAtoms: [[trailListSourceAtom, "contributions"]] });
-    await flushUntil(() => screen.queryByTestId("trails-screen"));
+    await screen.findByTestId("trails-screen");
 
-    expect(screen.getByText("Kvarnstigen")).toBeTruthy();
+    expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
   });
 });
 
@@ -489,8 +472,8 @@ describe("destinations", () => {
 
   async function showAreas() {
     mockGetAreas.mockResolvedValue([AREA]);
-    await fireEvent.press(screen.getByTestId("trails-source-areas"));
-    await flushUntil(() => screen.queryByTestId("area-row-rya"));
+    await user.press(screen.getByRole("tab", { name: "Utflyktsmål" }));
+    await screen.findByTestId("area-row-rya");
   }
 
   it("swaps the trail list, its search and the filter button for the destinations", async () => {
@@ -498,30 +481,30 @@ describe("destinations", () => {
 
     await showAreas();
 
-    expect(screen.queryByTestId("trail-list")).toBeNull();
-    expect(screen.queryByPlaceholderText("Sök efter led eller ort...")).toBeNull();
-    expect(screen.queryByTestId("trails-filter-button")).toBeNull();
-    expect(screen.getByTestId("area-search")).toBeTruthy();
+    expect(screen.queryByTestId("trail-list")).not.toBeOnTheScreen();
+    expect(screen.queryByPlaceholderText("Sök efter led eller ort...")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("trails-filter-button")).not.toBeOnTheScreen();
+    expect(screen.getByTestId("area-search")).toBeOnTheScreen();
   });
 
   // keep-comment: the trail list remounts at the top, so a back-to-top button from before the switch would point nowhere
   it("drops the back-to-top button after a visit to the destinations", async () => {
     await show();
     await scrollTo("trail-list", FAR_DOWN);
-    expect(screen.getByTestId("back-to-top")).toBeTruthy();
+    expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
 
     await showAreas();
-    await fireEvent.press(screen.getByTestId("trails-source-trails"));
+    await user.press(screen.getByRole("tab", { name: "Leder" }));
 
-    expect(screen.getByTestId("trail-list")).toBeTruthy();
-    expect(screen.queryByTestId("back-to-top")).toBeNull();
+    expect(screen.getByTestId("trail-list")).toBeOnTheScreen();
+    expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
   });
 
   it("opens a destination in the trails tab's own stack", async () => {
     await show();
     await showAreas();
 
-    await fireEvent.press(screen.getByTestId("area-row-rya"));
+    await user.press(screen.getByRole("button", { name: "Rya åsar Borås" }));
 
     expect(mockNavigate).toHaveBeenCalledWith({
       pathname: "/(tabs)/trails/area/[identifier]",
@@ -533,7 +516,7 @@ describe("destinations", () => {
     mockGetAllTrails.mockResolvedValue(TRAILS);
     mockGetAreas.mockResolvedValue([AREA]);
     await renderWithProviders(<TrailsScreen />, { initialAtoms: [[trailListSourceAtom, "areas"]] });
-    await flushUntil(() => screen.queryByTestId("area-row-rya"));
+    await screen.findByTestId("area-row-rya");
 
     expect(screen.getByTestId("trails-source-areas").props.accessibilityState).toMatchObject({ selected: true });
   });
@@ -544,7 +527,6 @@ describe("destinations", () => {
     mockGetAreas.mockResolvedValue([AREA]);
     await renderWithProviders(<TrailsScreen />, { initialAtoms: [[trailListSourceAtom, "areas"]] });
 
-    await flushUntil(() => screen.queryByTestId("area-row-rya"));
-    expect(screen.getByTestId("area-row-rya")).toBeTruthy();
+    expect(await screen.findByTestId("area-row-rya")).toBeOnTheScreen();
   });
 });

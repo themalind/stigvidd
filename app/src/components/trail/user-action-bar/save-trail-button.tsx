@@ -45,7 +45,7 @@ export default function SaveTrailButton({
   const { isAuthenticated } = useAuth();
   const onError = useSavedTrailError();
   const [showAuthDialog, setAuthDialog] = useState(false);
-  const isSaved = savedTrails?.some((trail) => trail.identifier === trailIdentifier);
+  const isSaved = savedTrails?.some((trail) => trail.identifier === trailIdentifier) ?? false;
 
   const handlePress = () => {
     if (!isAuthenticated) {
@@ -57,7 +57,13 @@ export default function SaveTrailButton({
 
   return (
     <View style={s.container}>
-      <Pressable style={s.pressable} onPress={handlePress} disabled={add.isPending || remove.isPending}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSaved }}
+        style={s.pressable}
+        onPress={handlePress}
+        disabled={add.isPending || remove.isPending}
+      >
         <MaterialIcons name={isSaved ? savedIcon : unsavedIcon} size={30} color={theme.colors.onSurface} />
         <Text style={[s.text, { color: theme.colors.onSurface }]}>{label}</Text>
       </Pressable>

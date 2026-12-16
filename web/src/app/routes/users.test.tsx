@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,17 +11,9 @@ import { defined } from "@/testing/defined";
 import { authorStatistic, reporterStatistic } from "@/testing/fixtures/users";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import UsersPage from "./users";
 
@@ -35,7 +29,7 @@ function pageOf(url: string) {
 }
 
 function lastPage() {
-  return pageOf(defined(api.mock.calls.at(-1), "an API call").url);
+  return pageOf(defined(api.calls.at(-1), "an API call").url);
 }
 
 function paged<T>(items: T[], hasMore = false) {
@@ -43,28 +37,27 @@ function paged<T>(items: T[], hasMore = false) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
+  api.reset();
   reporters = [[reporterStatistic()]];
   authors = [authorStatistic()];
 
-  api.mock.on("GET", REPORTERS, () => {
+  api.on("GET", REPORTERS, () => {
     const page = lastPage();
     return paged(reporters[page - 1] ?? [], page < reporters.length);
   });
-  api.mock.on("GET", AUTHORS, () => paged(authors));
-  api.mock.on("POST", BAN, () => {
+  api.on("GET", AUTHORS, () => paged(authors));
+  api.on("POST", BAN, () => {
     authors = authors.map((author) => ({ ...author, bannedAt: "2026-03-04T10:00:00Z", banCount: author.banCount + 1 }));
     return undefined;
   });
-  api.mock.on("DELETE", BAN, () => {
+  api.on("DELETE", BAN, () => {
     authors = authors.map((author) => ({ ...author, bannedAt: null }));
     return undefined;
   });
 });
 
 const calls = (method: string, path: string) =>
-  api.mock.calls.filter((call) => call.method === method && call.path === path);
+  api.calls.filter((call) => call.method === method && call.path === path);
 
 async function openAuthors() {
   const user = userEvent.setup();
@@ -108,8 +101,8 @@ describe("the reporters tab", () => {
     renderWithProviders(<UsersPage />);
 
     await screen.findByTestId("reporter-row");
-    expect(screen.queryByTestId("reports-withheld")).toBeNull();
-    expect(screen.queryByTestId("withheld-summary")).toBeNull();
+    expect(screen.queryByTestId("reports-withheld")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("withheld-summary")).not.toBeInTheDocument();
   });
 
   it("names a deleted account instead of leaving the cell blank", async () => {
@@ -142,14 +135,14 @@ describe("the reporters tab", () => {
   it("shows a failed load with a way to try again, not an empty list", async () => {
     const user = userEvent.setup();
     let fail = true;
-    api.mock.on("GET", REPORTERS, () => {
+    api.on("GET", REPORTERS, () => {
       if (fail) throw new Error("Nope");
       return paged([reporterStatistic()]);
     });
     renderWithProviders(<UsersPage />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Nope");
-    expect(screen.queryByTestId("empty-tab")).toBeNull();
+    expect(screen.queryByTestId("empty-tab")).not.toBeInTheDocument();
 
     fail = false;
     await user.click(screen.getByRole("button", { name: "Try again" }));
@@ -161,7 +154,7 @@ describe("the reporters tab", () => {
     const user = userEvent.setup();
     let fail = true;
     reporters = [[reporterStatistic()], [reporterStatistic({ nickName: "SidaTvå" })]];
-    api.mock.on("GET", REPORTERS, () => {
+    api.on("GET", REPORTERS, () => {
       const page = lastPage();
       if (page === 2 && fail) throw new Error("Nope");
       return paged(reporters[page - 1] ?? [], page < reporters.length);
@@ -235,7 +228,7 @@ describe("banning", () => {
     await waitFor(() =>
       expect(calls("POST", BAN)).toEqual([expect.objectContaining({ body: { reason: "abusive reviews" } })]),
     );
-    expect(toasts.toast.success).toHaveBeenCalledWith("SkogsGreven can no longer write in the app.");
+    expect(toast.success).toHaveBeenCalledWith("SkogsGreven can no longer write in the app.");
   });
 
   it("closes the sheet and shows the row as banned", async () => {
@@ -247,7 +240,7 @@ describe("banning", () => {
     const row = within(screen.getByTestId("author-row"));
     expect(await row.findByTestId("banned-since")).toHaveTextContent("Banned");
     expect(screen.getByTestId("author-bans")).toHaveTextContent("1");
-    expect(screen.queryByTestId("ban-body")).toBeNull();
+    expect(screen.queryByTestId("ban-body")).not.toBeInTheDocument();
   });
 
   it("starts every ban with an empty reason, even after a cancelled one", async () => {
@@ -263,7 +256,7 @@ describe("banning", () => {
   });
 
   it("leaves the sheet open and reports why when the ban fails", async () => {
-    api.mock.on("POST", BAN, () => {
+    api.on("POST", BAN, () => {
       throw new Error("the server said no");
     });
     const user = await openAuthors();
@@ -271,7 +264,7 @@ describe("banning", () => {
     await user.click(screen.getByTestId("ban-author"));
     await user.click(await screen.findByTestId("confirm-ban"));
 
-    await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith("the server said no"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("the server said no"));
     expect(screen.getByTestId("ban-body")).toBeInTheDocument();
     expect(screen.getByTestId("confirm-ban")).toBeEnabled();
   });
@@ -287,7 +280,7 @@ describe("lifting a ban", () => {
 
     expect(screen.getByTestId("banned-since")).toHaveTextContent("Banned");
     expect(screen.getByTestId("unban-author")).toBeInTheDocument();
-    expect(screen.queryByTestId("ban-author")).toBeNull();
+    expect(screen.queryByTestId("ban-author")).not.toBeInTheDocument();
   });
 
   // Letting someone back in is the reversible direction, so it takes no confirmation sheet.
@@ -298,18 +291,18 @@ describe("lifting a ban", () => {
 
     expect(await screen.findByTestId("ban-author")).toBeEnabled();
     expect(calls("DELETE", BAN)).toHaveLength(1);
-    expect(toasts.toast.success).toHaveBeenCalledWith("SkogsGreven can write again.");
+    expect(toast.success).toHaveBeenCalledWith("SkogsGreven can write again.");
   });
 
   it("reports why when the ban cannot be lifted", async () => {
-    api.mock.on("DELETE", BAN, () => {
+    api.on("DELETE", BAN, () => {
       throw new Error("the server said no");
     });
     const user = await openAuthors();
 
     await user.click(screen.getByTestId("unban-author"));
 
-    await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith("the server said no"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("the server said no"));
     expect(screen.getByTestId("unban-author")).toBeEnabled();
   });
 });

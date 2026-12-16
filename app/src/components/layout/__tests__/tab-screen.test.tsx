@@ -13,9 +13,11 @@ import { defined } from "@/test/defined";
 import { stubMeasureInWindow } from "@/test/measure";
 import { renderWithProviders } from "@/test/render";
 import { FAR_DOWN, scrollTo } from "@/test/scroll";
-import { act, fireEvent, screen, within } from "@testing-library/react-native";
+import { act, screen, userEvent, within } from "@testing-library/react-native";
 import { type ComponentProps, type ComponentRef, createRef, type ReactElement, type Ref } from "react";
 import { AccessibilityInfo, RefreshControl, ScrollView, StyleSheet, Text, type View } from "react-native";
+
+const user = userEvent.setup();
 
 const mockUseTabPressToTop = jest.fn();
 const mockUseReducedMotion = jest.fn();
@@ -111,7 +113,7 @@ describe.each([
     await renderWithProviders(body({}));
     await scrollBodyTo(FAR_DOWN);
 
-    await fireEvent.press(screen.getByTestId("back-to-top"));
+    await user.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
 
     expect(nativeScrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0, animated: true }));
   });
@@ -121,7 +123,7 @@ describe.each([
     await renderWithProviders(body({}));
     await scrollBodyTo(FAR_DOWN);
 
-    await fireEvent.press(screen.getByTestId("back-to-top"));
+    await user.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
 
     expect(nativeScrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 0, animated: false }));
   });
@@ -164,7 +166,7 @@ describe.each([
 });
 
 it("scrolls a part of the content up to the top edge, from wherever it is scrolled", async () => {
-  const measured = await stubMeasureInWindow({ x: 0, y: 150, width: 390, height: 650 });
+  await stubMeasureInWindow({ x: 0, y: 150, width: 390, height: 650 });
   const ref = createRef<TabScreenHandle>();
   await renderWithProviders(content({ ref }));
   await scrollBodyTo(300);
@@ -173,7 +175,6 @@ it("scrolls a part of the content up to the top edge, from wherever it is scroll
   } as unknown as ComponentRef<typeof View>;
 
   await act(() => defined(ref.current, "handle").scrollIntoView(target));
-  measured.restore();
 
   expect(nativeScrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 650, animated: true }));
 });
@@ -198,7 +199,7 @@ it("moves a screen reader to the title when the button is pressed", async () => 
   await renderWithProviders(content({ header: <ScreenHeader title="Naturguide" /> }));
   await scrollBodyTo(FAR_DOWN);
 
-  await fireEvent.press(screen.getByTestId("back-to-top"));
+  await user.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
 
   expect(AccessibilityInfo.sendAccessibilityEvent).toHaveBeenCalledWith(expect.anything(), "focus");
 });
@@ -207,7 +208,7 @@ it("leaves a screen reader alone on a screen without a title", async () => {
   await renderWithProviders(content({}));
   await scrollBodyTo(FAR_DOWN);
 
-  await fireEvent.press(screen.getByTestId("back-to-top"));
+  await user.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
 
   expect(AccessibilityInfo.sendAccessibilityEvent).not.toHaveBeenCalled();
 });

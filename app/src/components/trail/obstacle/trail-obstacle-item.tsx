@@ -152,6 +152,8 @@ export default function TrailObstacleItem({
               {!isOwner && (
                 <Pressable
                   testID="vote-button"
+                  accessibilityRole="button"
+                  accessibilityLabel={hasVoted ? t("obstacle.undoTitle") : t("obstacle.markFixed")}
                   hitSlop={12}
                   onPress={() => (hasVoted ? openSignedIn("undoVote") : openUnlessBanned("vote"))}
                   disabled={voteMutation.isPending || undoVoteMutation.isPending}

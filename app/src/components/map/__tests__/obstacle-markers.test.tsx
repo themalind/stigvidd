@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { defined } from "@/test/defined";
+import { mapLayer, mapSource } from "@/test/maplibre";
 import ObstacleMarkers from "@/components/map/obstacle-markers";
 import { TrailObstacle } from "@/data/types";
 import { renderWithProviders } from "@/test/render";
@@ -25,13 +27,7 @@ function obstacle(identifier: string, issueType = "FallenTree", positioned = tru
 }
 
 function source() {
-  const node = screen.queryAllByTestId("maplibre-GeoJSONSource").find((n) => n.props.id === "follow-obstacles");
-  if (!node) throw new Error("expected the obstacle source");
-  return node;
-}
-
-function layer(id: string) {
-  return screen.queryAllByTestId("maplibre-Layer").find((node) => node.props.id === id);
+  return defined(mapSource("follow-obstacles"), "the obstacle source");
 }
 
 async function pressFeatures(...features: Record<string, unknown>[]) {
@@ -54,10 +50,6 @@ async function show(obstacles: TrailObstacle[], selectedIdentifier: string | nul
   );
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 it("puts one pin on the map per obstacle reported with a position", async () => {
   await show([obstacle("o1"), obstacle("o2", "Mud", false), obstacle("o3", "Mud")]);
 
@@ -69,7 +61,7 @@ it("registers a pin image for every issue type the layer can name", async () => 
   await show([obstacle("o1")]);
 
   const registered = Object.keys(screen.getByTestId("maplibre-Images").props.images);
-  const named = (layer("follow-obstacles-pins")?.props.layout["icon-image"] as unknown[]).filter(
+  const named = (mapLayer("follow-obstacles-pins")?.props.layout["icon-image"] as unknown[]).filter(
     (part): part is string => typeof part === "string" && part.startsWith("obstacle-pin-"),
   );
   expect(new Set(named)).toEqual(new Set(registered));
@@ -79,7 +71,7 @@ it("registers a pin image for every issue type the layer can name", async () => 
 it("picks the pin by issue type and falls back to the general one", async () => {
   await show([obstacle("o1")]);
 
-  const expression = layer("follow-obstacles-pins")?.props.layout["icon-image"] as unknown[];
+  const expression = mapLayer("follow-obstacles-pins")?.props.layout["icon-image"] as unknown[];
   expect(expression.slice(0, 4)).toEqual(["match", ["get", "issueType"], "FallenTree", "obstacle-pin-FallenTree"]);
   expect(expression.at(-1)).toBe("obstacle-pin-Other");
 });
@@ -87,7 +79,7 @@ it("picks the pin by issue type and falls back to the general one", async () => 
 it("stands each pin on its tip and keeps it visible where pins overlap", async () => {
   await show([obstacle("o1")]);
 
-  expect(layer("follow-obstacles-pins")?.props.layout).toMatchObject({
+  expect(mapLayer("follow-obstacles-pins")?.props.layout).toMatchObject({
     "icon-anchor": "bottom",
     "icon-allow-overlap": true,
     "icon-ignore-placement": true,
@@ -97,7 +89,7 @@ it("stands each pin on its tip and keeps it visible where pins overlap", async (
 it("enlarges the selected pin and draws it on top", async () => {
   await show([obstacle("o1"), obstacle("o2")], "o2");
 
-  const layout = layer("follow-obstacles-pins")?.props.layout;
+  const layout = mapLayer("follow-obstacles-pins")?.props.layout;
   expect(layout["icon-size"]).toEqual(["case", ["==", ["get", "identifier"], "o2"], 1.25, 1]);
   expect(layout["symbol-sort-key"]).toEqual(["case", ["==", ["get", "identifier"], "o2"], 1, 0]);
 });
@@ -130,8 +122,8 @@ it("hands over every obstacle under the finger, each once", async () => {
 
 it("stacks its layers above the given layer, and names none without one", async () => {
   const { rerender } = await show([obstacle("o1")]);
-  expect(layer("follow-obstacles-hit")?.props.afterId).toBeUndefined();
-  expect(layer("follow-obstacles-pins")?.props.afterId).toBeUndefined();
+  expect(mapLayer("follow-obstacles-hit")?.props.afterId).toBeUndefined();
+  expect(mapLayer("follow-obstacles-pins")?.props.afterId).toBeUndefined();
 
   await rerender(
     <ObstacleMarkers
@@ -144,17 +136,17 @@ it("stacks its layers above the given layer, and names none without one", async 
     />,
   );
 
-  expect(layer("follow-obstacles-hit")?.props.afterId).toBe("follow-route-line");
-  expect(layer("follow-obstacles-hit-selected")?.props.afterId).toBe("follow-obstacles-hit");
-  expect(layer("follow-obstacles-pins")?.props.afterId).toBe("follow-obstacles-hit-selected");
+  expect(mapLayer("follow-obstacles-hit")?.props.afterId).toBe("follow-route-line");
+  expect(mapLayer("follow-obstacles-hit-selected")?.props.afterId).toBe("follow-obstacles-hit");
+  expect(mapLayer("follow-obstacles-pins")?.props.afterId).toBe("follow-obstacles-hit-selected");
 });
 
 // keep-comment: a hit circle sized for the normal pin would leave the enlarged pin's head untappable
 it("gives the enlarged pin a hit circle that grows and rises with it", async () => {
   await show([obstacle("o1"), obstacle("o2")], "o2");
 
-  const normal = layer("follow-obstacles-hit")?.props;
-  const selected = layer("follow-obstacles-hit-selected")?.props;
+  const normal = mapLayer("follow-obstacles-hit")?.props;
+  const selected = mapLayer("follow-obstacles-hit-selected")?.props;
   if (!normal || !selected) throw new Error("expected both hit layers");
   expect(normal.filter).toEqual(["!=", ["get", "identifier"], "o2"]);
   expect(selected.filter).toEqual(["==", ["get", "identifier"], "o2"]);
@@ -166,6 +158,6 @@ it("gives the enlarged pin a hit circle that grows and rises with it", async () 
 it("keeps the hit circles on the pin heads when the map is rotated", async () => {
   await show([obstacle("o1")], "o1");
 
-  expect(layer("follow-obstacles-hit")?.props.paint["circle-translate-anchor"]).toBe("viewport");
-  expect(layer("follow-obstacles-hit-selected")?.props.paint["circle-translate-anchor"]).toBe("viewport");
+  expect(mapLayer("follow-obstacles-hit")?.props.paint["circle-translate-anchor"]).toBe("viewport");
+  expect(mapLayer("follow-obstacles-hit-selected")?.props.paint["circle-translate-anchor"]).toBe("viewport");
 });

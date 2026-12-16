@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,17 +11,9 @@ import type { AdminHikeSubmissionResponse, SimilarTrailResponse } from "@/api/ge
 import { renderWithProviders } from "@/testing/render";
 import type { LngLat } from "@/utils/geometry-edit";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
-vi.mock("sonner", () => toasts);
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 // keep-comment: MapLibre needs WebGL, which jsdom lacks, so each point is a button
 vi.mock("@/features/hike-submissions/components/submission-map", () => ({
@@ -99,7 +93,7 @@ let stored = detail();
 let similar: SimilarTrailResponse[] = [];
 
 const calls = (method: string, path: string) =>
-  api.mock.calls.filter((call) => call.method === method && call.path === path);
+  api.calls.filter((call) => call.method === method && call.path === path);
 
 function renderPage(loaded: AdminHikeSubmissionResponse = detail()) {
   stored = loaded;
@@ -113,37 +107,36 @@ function renderPage(loaded: AdminHikeSubmissionResponse = detail()) {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
+  api.reset();
   similar = [];
 
-  api.mock.on("GET", SUBMISSION, () => stored);
-  api.mock.on("GET", SIMILAR, () => similar);
-  api.mock.on("PUT", GEOMETRY, (body) => {
+  api.on("GET", SUBMISSION, () => stored);
+  api.on("GET", SIMILAR, () => similar);
+  api.on("PUT", GEOMETRY, (body) => {
     stored = { ...stored, coordinates: (body as { coordinates: string }).coordinates };
     return stored;
   });
-  api.mock.on("PUT", SUBMISSION, (body) => {
+  api.on("PUT", SUBMISSION, (body) => {
     stored = { ...stored, ...(body as Partial<AdminHikeSubmissionResponse>), lastUpdatedAt: "2026-10-23T10:00:00Z" };
     return stored;
   });
-  api.mock.on("DELETE", IMAGE, () => undefined);
-  api.mock.on("POST", APPROVE, () => ({ trailIdentifier: "trail-9" }));
-  api.mock.on("POST", REJECT, () => undefined);
+  api.on("DELETE", IMAGE, () => undefined);
+  api.on("POST", APPROVE, () => ({ trailIdentifier: "trail-9" }));
+  api.on("POST", REJECT, () => undefined);
 });
 
 const savedCoordinates = () => (calls("PUT", GEOMETRY)[0]?.body as { coordinates: string } | undefined)?.coordinates;
 
 it("says so, with a way to try again, when the submission cannot be loaded", async () => {
   const user = userEvent.setup();
-  api.mock.on("GET", SUBMISSION, () => {
+  api.on("GET", SUBMISSION, () => {
     throw new Error("down");
   });
   renderPage();
 
   expect(await screen.findByText("Could not load this submission.")).toBeInTheDocument();
 
-  api.mock.on("GET", SUBMISSION, () => stored);
+  api.on("GET", SUBMISSION, () => stored);
   await user.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("heading", { name: "Kvällsrunda" })).toBeInTheDocument();
@@ -176,7 +169,7 @@ describe("duplicate check", () => {
   });
 
   it("says so when the comparison fails, without hiding the rest of the page", async () => {
-    api.mock.on("GET", SIMILAR, () => {
+    api.on("GET", SIMILAR, () => {
       throw new Error("down");
     });
     renderPage();
@@ -194,7 +187,7 @@ describe("duplicate check", () => {
     await user.click(screen.getByRole("button", { name: "Save route" }));
 
     await waitFor(() => expect(calls("GET", SIMILAR)).toHaveLength(2));
-    expect(toasts.toast.success).toHaveBeenCalledWith("Route saved.");
+    expect(toast.success).toHaveBeenCalledWith("Route saved.");
   });
 });
 
@@ -260,7 +253,7 @@ describe("set start", () => {
     await user.click(screen.getByRole("button", { name: "Save route" }));
 
     await waitFor(() => expect(savedCoordinates()).toBe(JSON.stringify([B, C, far])));
-    expect(toasts.toast.info).toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalled();
   });
 });
 
@@ -309,7 +302,7 @@ describe("drawing tools", () => {
 
     await user.click(await screen.findByRole("button", { name: "Delete point" }));
     await user.click(screen.getByRole("button", { name: "point 1" }));
-    expect(screen.queryByRole("button", { name: "point 4" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "point 4" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByRole("button", { name: "point 4" })).toBeInTheDocument();
@@ -336,7 +329,7 @@ describe("saving the details", () => {
 
   it("explains a refused save", async () => {
     const user = userEvent.setup();
-    api.mock.on("PUT", SUBMISSION, () => {
+    api.on("PUT", SUBMISSION, () => {
       throw new Error("409");
     });
     renderPage();
@@ -344,7 +337,7 @@ describe("saving the details", () => {
     await user.type(await screen.findByLabelText("Name"), "!");
     await user.click(screen.getByRole("button", { name: "Save details" }));
 
-    await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith(expect.stringContaining("reload the page")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("reload the page")));
     expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled();
   });
 });
@@ -356,7 +349,7 @@ describe("photos", () => {
 
     await user.click(await screen.findByRole("button", { name: "Remove photo" }));
 
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove photo" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument());
     expect(calls("DELETE", IMAGE)).toHaveLength(1);
     expect(screen.getByText(/No photos/)).toBeInTheDocument();
   });
@@ -371,7 +364,7 @@ describe("deciding", () => {
 
     expect(await screen.findByText("The list")).toBeInTheDocument();
     expect(calls("POST", APPROVE)).toHaveLength(1);
-    expect(toasts.toast.success).toHaveBeenCalledWith("Published as a user walk.");
+    expect(toast.success).toHaveBeenCalledWith("Published as a user walk.");
   });
 
   it("will not approve with unsaved changes", async () => {
@@ -407,14 +400,14 @@ describe("deciding", () => {
 
   it("stays on the page and says so when approving fails", async () => {
     const user = userEvent.setup();
-    api.mock.on("POST", APPROVE, () => {
+    api.on("POST", APPROVE, () => {
       throw new Error("down");
     });
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Approve and publish" }));
 
-    await waitFor(() => expect(toasts.toast.error).toHaveBeenCalledWith("Could not approve the submission."));
-    expect(screen.queryByText("The list")).toBeNull();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Could not approve the submission."));
+    expect(screen.queryByText("The list")).not.toBeInTheDocument();
   });
 });

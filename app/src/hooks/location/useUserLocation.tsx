@@ -44,6 +44,11 @@ function startupDialogIsUp(): boolean {
 // keep-comment: module level, so it survives refetches and remounts
 let permissionAsked = false;
 
+// Makes the next fetch the launch's first, for tests.
+export function resetLocationPrompt(): void {
+  permissionAsked = false;
+}
+
 // keep-comment: prompts at most once per launch: the query refetches on focus, and the Android
 // keep-comment: dialog backgrounds the app, so an unconditional request loops on its own focus event
 async function ensureLocationPermission(): Promise<boolean> {

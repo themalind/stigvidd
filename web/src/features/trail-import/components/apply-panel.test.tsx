@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,17 +10,9 @@ import type { ApplyResult, Diff } from "@/features/trail-import/api/trail-import
 import { diff, session } from "@/testing/fixtures/trail-import";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import { ApplyPanel } from "./apply-panel";
 
@@ -41,7 +35,7 @@ const applied: ApplyResult = {
 let served: Diff = diff();
 
 const calls = (method: string, path: string) =>
-  api.mock.calls.filter((call) => call.method === method && call.path === path);
+  api.calls.filter((call) => call.method === method && call.path === path);
 
 function renderPanel(props: Partial<Parameters<typeof ApplyPanel>[0]> = {}) {
   const onApplied = vi.fn();
@@ -54,14 +48,16 @@ function renderPanel(props: Partial<Parameters<typeof ApplyPanel>[0]> = {}) {
 }
 
 const applyButton = () => screen.queryByRole("button", { name: /^Apply / });
-const review = () => userEvent.click(screen.getByRole("button", { name: /Review what applying would write/ }));
+const review = () => {
+  const user = userEvent.setup();
+  return user.click(screen.getByRole("button", { name: /Review what applying would write/ }));
+};
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
+  api.reset();
   served = diff();
-  api.mock.on("GET", DIFF, () => served);
-  api.mock.on("POST", APPLY, () => applied);
+  api.on("GET", DIFF, () => served);
+  api.on("POST", APPLY, () => applied);
 });
 
 describe("ApplyPanel", () => {
@@ -102,10 +98,11 @@ describe("ApplyPanel", () => {
   });
 
   it("reads the diff again each time it is opened", async () => {
+    const user = userEvent.setup();
     renderPanel();
 
     await review();
-    await userEvent.click(await screen.findByRole("button", { name: "Close" }));
+    await user.click(await screen.findByRole("button", { name: "Close" }));
     served = diff({ linksToWrite: 7 });
     await review();
 
@@ -114,48 +111,51 @@ describe("ApplyPanel", () => {
   });
 
   it("writes when apply is clicked", async () => {
+    const user = userEvent.setup();
     const { onApplied } = renderPanel();
 
     await review();
-    await userEvent.click(await screen.findByRole("button", { name: /^Apply / }));
+    await user.click(await screen.findByRole("button", { name: /^Apply / }));
 
     await waitFor(() => expect(calls("POST", APPLY)).toHaveLength(1));
     await waitFor(() => expect(onApplied).toHaveBeenCalledOnce());
-    expect(toasts.success).toHaveBeenCalledWith("Applied: 2 created, 3 updated, 41 links written.");
+    expect(toast.success).toHaveBeenCalledWith("Applied: 2 created, 3 updated, 41 links written.");
   });
 
   // Two clicks on an irreversible write must not be two writes.
   it("sends one request however fast the button is clicked twice", async () => {
+    const user = userEvent.setup();
     let release: (value: ApplyResult) => void = () => {};
-    api.mock.on("POST", APPLY, () => new Promise<ApplyResult>((resolve) => (release = resolve)));
+    api.on("POST", APPLY, () => new Promise<ApplyResult>((resolve) => (release = resolve)));
     renderPanel();
 
     await review();
     const apply = await screen.findByRole("button", { name: /^Apply / });
-    await userEvent.click(apply);
+    await user.click(apply);
 
     await waitFor(() => expect(apply).toBeDisabled());
-    await userEvent.click(apply);
+    await user.click(apply);
     expect(calls("POST", APPLY)).toHaveLength(1);
 
     release(applied);
   });
 
   it("does not report a session as applied when the write failed", async () => {
-    api.mock.on("POST", APPLY, () => {
+    const user = userEvent.setup();
+    api.on("POST", APPLY, () => {
       throw new Error("HTTP error 500");
     });
     const { onApplied } = renderPanel();
 
     await review();
-    await userEvent.click(await screen.findByRole("button", { name: /^Apply / }));
+    await user.click(await screen.findByRole("button", { name: /^Apply / }));
 
-    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith("The session could not be applied."));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The session could not be applied."));
     expect(onApplied).not.toHaveBeenCalled();
   });
 
   it("says so when the diff could not be read, and apply never appears", async () => {
-    api.mock.on("GET", DIFF, () => {
+    api.on("GET", DIFF, () => {
       throw new Error("HTTP error 503");
     });
     renderPanel();
@@ -167,14 +167,14 @@ describe("ApplyPanel", () => {
   });
 
   it("reads it again from the same button after a failure", async () => {
-    api.mock.on("GET", DIFF, () => {
+    api.on("GET", DIFF, () => {
       throw new Error("HTTP error 503");
     });
     renderPanel();
     await review();
     await screen.findByRole("alert");
 
-    api.mock.on("GET", DIFF, () => served);
+    api.on("GET", DIFF, () => served);
     await review();
 
     expect(await screen.findByRole("button", { name: /^Apply / })).toBeEnabled();

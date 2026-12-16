@@ -25,5 +25,5 @@ it("lets the insets size the image, overriding the asset's own size", async () =
       ["height", undefined],
     ]),
   );
-  expect(screen.getByText("content")).toBeTruthy();
+  expect(screen.getByText("content")).toBeOnTheScreen();
 });

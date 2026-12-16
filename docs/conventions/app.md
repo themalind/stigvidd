@@ -25,6 +25,7 @@ i18n/         translations
 assets/       images and fonts
 @types/       ambient type declarations
 test/         the test harness (render, flush, measure, scroll, maplibre)
+test/         the test harness (render, flush, deferred, fetch, location, platform, maplibre, fixtures/)
 ```
 
 ## Who may import whom
@@ -63,7 +64,8 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   list passes `data` and `renderItem` instead of children. Dialogs go beside it. A screen that scrolls itself uses the
   `ref` handle (`scrollToTop`, `scrollIntoView`). Not for maps, forms or inverted lists (the event board).
   Lint refuses a bare scroller in a route or a `*-screen.tsx`; the exceptions are listed in `eslint.config.js`.
-- Modals use `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
+- Modals use `Modal` from `components/dialog/modal` (never Paper's own, whose backdrop has an English name) and
+  `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
 - One border radius: `BORDER_RADIUS` (5) from the constants.
 - An icon name is typed `keyof typeof MaterialCommunityIcons.glyphMap`, never `string`, or `tsc` lets a
   missing glyph through (Paper's `Icon` is MCI). Facility icons come from `constants/facility-icons.ts`.

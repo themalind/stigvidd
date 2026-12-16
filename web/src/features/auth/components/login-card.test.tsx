@@ -4,7 +4,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { paths } from "@/config/paths";
 import { AuthContext, type AuthContextValue } from "@/features/auth/context/auth-context";
 import { InvalidCredentialsError, NotAuthorizedError } from "@/lib/keycloak-auth";
@@ -35,14 +35,11 @@ function show() {
 }
 
 async function signIn(email = "admin@stigvidd.se", password = "hemligt123") {
-  await userEvent.type(screen.getByLabelText("Epost"), email);
-  await userEvent.type(screen.getByLabelText("Lösenord"), password);
-  await userEvent.click(screen.getByRole("button", { name: "Logga in" }));
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Epost"), email);
+  await user.type(screen.getByLabelText("Lösenord"), password);
+  await user.click(screen.getByRole("button", { name: "Logga in" }));
 }
-
-beforeEach(() => {
-  login.mockReset();
-});
 
 it("signs in with what was typed and goes to the dashboard", async () => {
   login.mockResolvedValue(undefined);
@@ -75,13 +72,14 @@ describe("when the sign-in fails", () => {
   });
 
   it("clears the old message when the form is sent again", async () => {
+    const user = userEvent.setup();
     login.mockRejectedValueOnce(new InvalidCredentialsError()).mockReturnValueOnce(new Promise(() => {}));
     show();
 
     await signIn();
     expect(await screen.findByText("Invalid email or password.")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Logga in" }));
+    await user.click(screen.getByRole("button", { name: "Logga in" }));
 
     expect(screen.getByRole("button", { name: "Loggar in..." })).toBeDisabled();
     expect(screen.queryByText("Invalid email or password.")).not.toBeInTheDocument();

@@ -659,7 +659,7 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   re-renders only for fields read _during_ render. A test probe that assigns the whole result
   and reads `.data`, `isSuccess` or `staleTime` in the assertions afterwards never re-renders
   on a data-only change — `queryClient.getQueryData` holds the new value while the probe holds
-  the old one, with no error and no failing `act`, so `flushUntil` just runs out of ticks.
+  the old one, with no error and no failing `act`, so a `waitFor` on it just times out.
   Reading _nothing_ is safe and reading one field is not, and the first `pending -> success`
   transition always lands, so it only bites on a later `setQueryData` or refetch.
   `renderWithProviders` sets `notifyOnChangeProps: "all"` to switch the whole optimisation off
@@ -672,9 +672,8 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   bugs actually live in. Also: react-native-paper puts your `style` on derived testIDs —
   `<Button testID="x">` layout on `x-container-outer-layer`, colour on `x-container`,
   `<Dialog testID="x">` on `x-surface` — and `@expo/vector-icons` is mocked as `icon-<name>`.
-  Also covers driving the tree: `waitFor` costs ~900 ms per call here and makes suites flaky,
-  so flush an already-triggered change with `await act(async () => {})`, and flush between
-  interactions too or the next `fireEvent` runs against a stale closure; `Platform.OS` is
+  Also covers driving the tree: press and type with `userEvent`, wait with `findBy*` (about 1 ms, the
+  old 900 ms figure is gone), `settle()` and `drainTimers()` for the rest; `Platform.OS` is
   `"ios"` under jest-expo, so an Android branch (SelectInput rows vs the iOS Picker) needs an
   override; and an ESM-only package missing from `transformIgnorePatterns` fails as
   `SyntaxError: Cannot use import statement outside a module` pointing at your test file.
@@ -685,7 +684,7 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   `{list.length && <X/>}` renders when the list is empty) is a red box on a device and invisible
   to `queryByText` — `jest.after-env.js` now fails any test whose tree contains one; and a
   dismissed Paper `Dialog` lingers through its 220 ms exit animation, so `renderWithProviders`
-  scales Paper's animations to zero and `flushUntilGone` makes "the dialog closed" assertable.
+  scales Paper's animations to zero and a `waitFor` makes "the dialog closed" assertable.
   Plus: react-hook-form's `field.onChange` returns a promise, so a _synchronous_ `act()` around a
   hand-called `onChange` drops the update — it needs `await act(async () => {...})`.
   Plus: an _empty_ `<Text />` is the mirror case the guard misses — invisible to every query,

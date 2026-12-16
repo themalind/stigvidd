@@ -5,12 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { settle } from "@/test/flush";
+import { page } from "@/test/page";
 import { NOTIFICATION_HANDLERS, type PushType } from "@/services/notifications";
 import { openPushRoute } from "@/services/open-push-route";
 import { Stack, Tabs, router } from "expo-router";
 import { act, renderRouter, type RenderRouterResult } from "expo-router/testing-library";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
 import EventsStackLayout, * as eventsLayout from "@/app/(tabs)/events/_layout";
 import ProfileStackLayout, * as profileLayout from "@/app/(tabs)/(profile-stack)/_layout";
 
@@ -19,12 +20,6 @@ jest.mock("@/components/auth/auth-provider", () => ({
 }));
 
 jest.mock("expo-notifications", () => ({ setNotificationHandler: jest.fn() }));
-
-function page(label: string) {
-  return function Page() {
-    return <Text>{label}</Text>;
-  };
-}
 
 const PROFILE_SCREENS = [
   "login",
@@ -107,7 +102,7 @@ async function renderApp(onReady?: () => void) {
   await act(async () => {
     finishStartup();
   });
-  await act(async () => {});
+  await settle();
   return app;
 }
 
@@ -129,7 +124,7 @@ async function tap(type: PushType, eventIdentifier: string) {
   actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
   await pushTo(type, eventIdentifier);
   actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
-  await act(async () => {});
+  await settle();
 }
 
 type NavigationLevel = {

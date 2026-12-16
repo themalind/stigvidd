@@ -5,10 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { waitFor } from "@testing-library/react-native";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { useEventManageMutations } from "@/hooks/events/useEventManage";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { useQuery } from "@tanstack/react-query";
 
@@ -40,7 +40,8 @@ async function renderManage(identifier: string) {
   }
 
   const { store } = await renderWithProviders(<Probe />);
-  await flushUntil(() => fetchFeed.mock.calls.length === 1 && fetchDetail.mock.calls.length === 1);
+  await waitFor(() => expect(fetchFeed).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(fetchDetail).toHaveBeenCalledTimes(1));
   return {
     store,
     fetchDetail,
@@ -53,19 +54,13 @@ async function renderManage(identifier: string) {
   };
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 describe("deleting an event", () => {
   it("refreshes the lists without refetching the deleted event", async () => {
     mockDeleteEvent.mockResolvedValue(undefined);
     const harness = await renderManage("ev-1");
 
     await harness.manage().deleteMutation.mutateAsync();
-    await flushUntil(() => harness.fetchFeed.mock.calls.length === 2);
-
-    expect(harness.fetchFeed).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(harness.fetchFeed).toHaveBeenCalledTimes(2));
     expect(harness.fetchDetail).toHaveBeenCalledTimes(1);
     expect(harness.fetchParticipants).toHaveBeenCalledTimes(1);
   });
@@ -77,7 +72,7 @@ describe("cancelling an event", () => {
     const harness = await renderManage("ev-1");
 
     await harness.manage().cancelMutation.mutateAsync();
-    await flushUntil(() => harness.fetchFeed.mock.calls.length === 2);
+    await waitFor(() => expect(harness.fetchFeed).toHaveBeenCalledTimes(2));
 
     expect(mockCancelEvent).toHaveBeenCalledWith("ev-1");
     expect(harness.fetchFeed).toHaveBeenCalledTimes(2);
@@ -95,7 +90,7 @@ describe("changing a participant's role", () => {
     const harness = await renderManage("ev-1");
 
     await harness.manage().setRoleMutation.mutateAsync({ userIdentifier: "u-2", role: "CoHost" });
-    await flushUntil(() => harness.fetchParticipants.mock.calls.length === 2);
+    await waitFor(() => expect(harness.fetchParticipants).toHaveBeenCalledTimes(2));
 
     expect(mockSetRole).toHaveBeenCalledWith("ev-1", "u-2", "CoHost");
     expect(harness.fetchParticipants).toHaveBeenCalledTimes(2);
@@ -110,9 +105,7 @@ describe("inviting", () => {
     const harness = await renderManage("ev-1");
 
     await harness.manage().inviteMutation.mutateAsync(["anna", "bertil"]);
-    await flushUntil(() => harness.fetchParticipants.mock.calls.length === 2);
-
-    expect(harness.fetchParticipants).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(harness.fetchParticipants).toHaveBeenCalledTimes(2));
     expect(harness.store.get(snackbarAtom)).toMatchObject({
       type: "success",
       message: "2 inbjudningar skickade",
@@ -126,8 +119,8 @@ describe("inviting", () => {
     );
     const harness = await renderManage("ev-1");
 
-    await expect(harness.manage().inviteMutation.mutateAsync(["anna", "borta"])).rejects.toThrow();
-    await flushUntil(() => harness.manage().unknownNickNames.length === 1);
+    await expect(harness.manage().inviteMutation.mutateAsync(["anna", "borta"])).rejects.toThrow("invite failed");
+    await waitFor(() => expect(harness.manage().unknownNickNames).toHaveLength(1));
 
     expect(harness.manage().unknownNickNames).toEqual(["borta"]);
     expect(harness.store.get(snackbarAtom)).toMatchObject({
@@ -141,8 +134,8 @@ describe("inviting", () => {
     mockInviteToEvent.mockRejectedValue(new ApiError("invite failed", 500));
     const harness = await renderManage("ev-1");
 
-    await expect(harness.manage().inviteMutation.mutateAsync(["anna"])).rejects.toThrow();
-    await flushUntil(() => harness.store.get(snackbarAtom).visible);
+    await expect(harness.manage().inviteMutation.mutateAsync(["anna"])).rejects.toThrow("invite failed");
+    await waitFor(() => expect(harness.store.get(snackbarAtom).visible).toBeTruthy());
 
     expect(harness.manage().unknownNickNames).toEqual([]);
     expect(harness.store.get(snackbarAtom)).toMatchObject({ type: "error", message: "Något gick fel. Försök igen." });

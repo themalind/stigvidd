@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { render, renderHook } from "@testing-library/react";
+import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { useKeyboardShortcuts } from "./use-keyboard-shortcuts";
@@ -37,9 +37,9 @@ describe("useKeyboardShortcuts", () => {
     const user = userEvent.setup();
     const action = vi.fn();
     renderHook(() => useKeyboardShortcuts({ d: action }));
-    const { getByTestId } = render(field);
+    render(field);
 
-    await user.click(getByTestId("field"));
+    await user.click(screen.getByTestId("field"));
     await user.keyboard("d");
 
     expect(action).not.toHaveBeenCalled();

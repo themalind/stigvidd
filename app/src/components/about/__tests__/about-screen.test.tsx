@@ -14,10 +14,11 @@ import {
   TERMS_OF_USE_URL,
 } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Linking } from "react-native";
+
+const user = userEvent.setup();
 
 const mockBack = jest.fn();
 
@@ -44,44 +45,38 @@ function show(theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTh
 }
 
 async function press(label: string) {
-  await fireEvent.press(screen.getByText(label));
-  await settle();
+  await user.press(screen.getByText(label));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockVersion = "1.4.2";
   jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 it("says what the app is for", async () => {
   await show();
 
-  expect(screen.getByText("Stigvidd")).toBeTruthy();
-  expect(screen.getByText("Upptäck leder nära dig")).toBeTruthy();
-  expect(screen.getByText(/vandringsapp skapad som ett hobbyprojekt/)).toBeTruthy();
+  expect(screen.getByText("Stigvidd")).toBeOnTheScreen();
+  expect(screen.getByText("Upptäck leder nära dig")).toBeOnTheScreen();
+  expect(screen.getByText(/vandringsapp skapad som ett hobbyprojekt/)).toBeOnTheScreen();
 });
 
 // keep-comment: a missing array key empties the list silently, so the count is asserted
 it("lists every feature, each with its bullet", async () => {
   await show();
 
-  expect(screen.getByText("Det här kan du göra")).toBeTruthy();
+  expect(screen.getByText("Det här kan du göra")).toBeOnTheScreen();
   expect(screen.getAllByText("•")).toHaveLength(13);
-  expect(screen.getByText("Spela in dina vandringar med GPS och se hur långt du går")).toBeTruthy();
-  expect(screen.getByText("Dela dina inspelade vandringar med vänner")).toBeTruthy();
-  expect(screen.getByText("Skapa evenemang, bjud in vänner och gå tillsammans")).toBeTruthy();
-  expect(screen.getByText("Låt Stigvidd slumpa fram en promenad när du inte kan bestämma dig")).toBeTruthy();
+  expect(screen.getByText("Spela in dina vandringar med GPS och se hur långt du går")).toBeOnTheScreen();
+  expect(screen.getByText("Dela dina inspelade vandringar med vänner")).toBeOnTheScreen();
+  expect(screen.getByText("Skapa evenemang, bjud in vänner och gå tillsammans")).toBeOnTheScreen();
+  expect(screen.getByText("Låt Stigvidd slumpa fram en promenad när du inte kan bestämma dig")).toBeOnTheScreen();
 });
 
 it("offers a way to get in touch", async () => {
   await show();
 
-  expect(screen.getByText("Hör av dig")).toBeTruthy();
+  expect(screen.getByText("Hör av dig")).toBeOnTheScreen();
   await press(EMAIL);
 
   expect(Linking.openURL).toHaveBeenCalledWith(`mailto:${EMAIL}`);
@@ -101,8 +96,8 @@ it("links to the privacy policy and the terms of use", async () => {
   await show();
 
   // keep-comment: the privacy promise: statistics are opt-in and never include a position
-  expect(screen.getByText(/samlas bara in om du samtycker/)).toBeTruthy();
-  expect(screen.getByText(/innehåller aldrig din position/)).toBeTruthy();
+  expect(screen.getByText(/samlas bara in om du samtycker/)).toBeOnTheScreen();
+  expect(screen.getByText(/innehåller aldrig din position/)).toBeOnTheScreen();
 
   await press("Läs integritetspolicyn");
   expect(Linking.openURL).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
@@ -124,19 +119,19 @@ it("survives a link that will not open", async () => {
 it("credits the trail data and the map", async () => {
   await show();
 
-  expect(screen.getByText(/Borås Stads öppna dataportal/)).toBeTruthy();
-  expect(screen.getByText(/Creative Commons CC0 1.0/)).toBeTruthy();
-  expect(screen.getByText(/MapTiler och MapLibre/)).toBeTruthy();
-  expect(screen.getByText(/OpenStreetMap under ODbL 1.0/)).toBeTruthy();
+  expect(screen.getByText(/Borås Stads öppna dataportal/)).toBeOnTheScreen();
+  expect(screen.getByText(/Creative Commons CC0 1.0/)).toBeOnTheScreen();
+  expect(screen.getByText(/MapTiler och MapLibre/)).toBeOnTheScreen();
+  expect(screen.getByText(/OpenStreetMap under ODbL 1.0/)).toBeOnTheScreen();
 });
 
 // keep-comment: AGPL §13 source offer to the backend's users
 it("names both licences and offers the source", async () => {
   await show();
 
-  expect(screen.getByText("Öppen källkod")).toBeTruthy();
-  expect(screen.getByText(/Mozilla Public License 2.0/)).toBeTruthy();
-  expect(screen.getByText(/GNU Affero General Public License version 3/)).toBeTruthy();
+  expect(screen.getByText("Öppen källkod")).toBeOnTheScreen();
+  expect(screen.getByText(/Mozilla Public License 2.0/)).toBeOnTheScreen();
+  expect(screen.getByText(/GNU Affero General Public License version 3/)).toBeOnTheScreen();
 
   await press(SOURCE_LINK);
 
@@ -146,22 +141,21 @@ it("names both licences and offers the source", async () => {
 it("shows the build's version", async () => {
   await show();
 
-  expect(screen.getByText("Version 1.4.2")).toBeTruthy();
+  expect(screen.getByText("Version 1.4.2")).toBeOnTheScreen();
 });
 
 it("leaves the version out when the build has none, rather than an empty label", async () => {
   mockVersion = undefined;
   await show();
 
-  expect(screen.queryByText(/Version/)).toBeNull();
-  expect(screen.getByText("Skapad med omtanke om naturen")).toBeTruthy();
+  expect(screen.queryByText(/Version/)).not.toBeOnTheScreen();
+  expect(screen.getByText("Skapad med omtanke om naturen")).toBeOnTheScreen();
 });
 
 it("goes back from the header button", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("back-button"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Gå tillbaka" }));
 
   expect(mockBack).toHaveBeenCalled();
 });

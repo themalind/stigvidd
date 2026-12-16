@@ -5,19 +5,19 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { flushUntil } from "@/test/flush";
+import { resetNavigationGuard } from "@/utils/navigation";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { screen, userEvent, within } from "@testing-library/react-native";
 import FriendProfileScreen from "../friend-profile-screen";
+
+const user = userEvent.setup();
 
 const mockRemoveFriend = jest.fn();
 const mockBlock = jest.fn();
 const mockBack = jest.fn();
 const mockSetNote = jest.fn();
 const mockNavigate = jest.fn();
-let clock = 5_000_000;
-
 let mockFriends: {
   data?: { identifier: string; nickName: string; note?: string | null; friendsSince?: string }[];
   isPending: boolean;
@@ -122,13 +122,10 @@ function sharedHike(hikeName: string, sharedByIdentifier: string, sharedAt: stri
 
 async function show() {
   await renderWithProviders(<FriendProfileScreen />);
-  await flushUntil(
-    () => screen.queryByRole("header", { name: "anna" }) ?? screen.queryByText(/inte bland dina vänner/),
-  );
+  await screen.findAllByText(/^anna$|inte bland dina vänner/);
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockFriends = { data: [{ identifier: "id-anna", nickName: "anna" }], isPending: false, isError: false };
   mockShares = [];
   mockSharesFailed = false;
@@ -138,12 +135,6 @@ beforeEach(() => {
   mockProfileFailed = false;
   mockMyHikes = [];
   mockOrganized = [];
-  // keep-comment: guardedNavigate debounces on module state, so the clock only ever moves on, across tests too
-  jest.spyOn(Date, "now").mockImplementation(() => (clock += 1000));
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 function sentHike(hikeName: string, isOwnHike: boolean, ...recipients: [string, string][]) {
@@ -163,7 +154,7 @@ it("uses the shared header, with the friend's name beside the back button", asyn
   await show();
 
   expect(screen.getByTestId("friend-profile-top-bar")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
-  expect(within(screen.getByTestId("friend-profile-top-bar-bar")).getByTestId("back-button")).toBeTruthy();
+  expect(within(screen.getByTestId("friend-profile-top-bar-bar")).getByTestId("back-button")).toBeOnTheScreen();
   expect(screen.getByRole("header", { name: "anna" }).props.numberOfLines).toBe(1);
 });
 
@@ -171,8 +162,8 @@ it("keeps the way back on the screen when the friends fail to load", async () =>
   mockFriends = { isPending: false, isError: true };
   await renderWithProviders(<FriendProfileScreen />);
 
-  expect(screen.getByText("Försök igen")).toBeTruthy();
-  expect(screen.getByTestId("back-button")).toBeTruthy();
+  expect(screen.getByText("Försök igen")).toBeOnTheScreen();
+  expect(screen.getByTestId("back-button")).toBeOnTheScreen();
 });
 
 it("counts both directions in the tabs and lists what you sent on the second", async () => {
@@ -184,16 +175,16 @@ it("counts both directions in the tabs and lists what you sent on the second", a
   ];
   await show();
 
-  expect(screen.getByText("Från anna · 1")).toBeTruthy();
-  expect(screen.getByText("Från dig · 2")).toBeTruthy();
-  expect(screen.queryByText("Öresjö runt")).toBeNull();
+  expect(screen.getByText("Från anna · 1")).toBeOnTheScreen();
+  expect(screen.getByText("Från dig · 2")).toBeOnTheScreen();
+  expect(screen.queryByText("Öresjö runt")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("share-direction-to"));
+  await user.press(screen.getByRole("tab", { name: "Från dig · 2" }));
 
   const names = screen.getAllByText(/Öresjö runt|Ramnaparken/).map((n) => n.props.children);
   expect(names).toEqual(["Ramnaparken", "Öresjö runt"]);
-  expect(screen.queryByText("Bara till bo")).toBeNull();
-  expect(screen.queryByText("Rya åsar")).toBeNull();
+  expect(screen.queryByText("Bara till bo")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Rya åsar")).not.toBeOnTheScreen();
 });
 
 it("opens your own hike from the sent list, and a reshared one as a shared hike", async () => {
@@ -202,10 +193,11 @@ it("opens your own hike from the sent list, and a reshared one as a shared hike"
     sentHike("Vidaredelad", false, ["id-anna", "2026-10-02T10:00:00Z"]),
   ];
   await show();
-  await fireEvent.press(screen.getByTestId("share-direction-to"));
+  await user.press(screen.getByRole("tab", { name: "Från dig · 2" }));
 
-  await fireEvent.press(screen.getByText("Egen"));
-  await fireEvent.press(screen.getByText("Vidaredelad"));
+  await user.press(screen.getByText("Egen"));
+  resetNavigationGuard();
+  await user.press(screen.getByText("Vidaredelad"));
 
   expect(mockNavigate.mock.calls.map(([arg]) => arg.pathname)).toEqual([
     "/(tabs)/(profile-stack)/hike/[identifier]",
@@ -215,9 +207,9 @@ it("opens your own hike from the sent list, and a reshared one as a shared hike"
 
 it("says so when nothing has been sent to the friend", async () => {
   await show();
-  await fireEvent.press(screen.getByTestId("share-direction-to"));
+  await user.press(screen.getByRole("tab", { name: "Från dig · 0" }));
 
-  expect(screen.getByText("Du har inte delat någon tur med anna än.")).toBeTruthy();
+  expect(screen.getByText("Du har inte delat någon tur med anna än.")).toBeOnTheScreen();
 });
 
 it("shows the friend's hikes, newest first, and none from anyone else", async () => {
@@ -230,7 +222,7 @@ it("shows the friend's hikes, newest first, and none from anyone else", async ()
 
   const names = screen.getAllByText(/Rya åsar|Kypesjön runt/).map((n) => n.props.children);
   expect(names).toEqual(["Kypesjön runt", "Rya åsar"]);
-  expect(screen.queryByText("Öresjö runt")).toBeNull();
+  expect(screen.queryByText("Öresjö runt")).not.toBeOnTheScreen();
 });
 
 it("shows a hike's first image instead of its route, in both directions", async () => {
@@ -251,9 +243,9 @@ it("shows a hike's first image instead of its route, in both directions", async 
 
   const received = screen.getAllByTestId("hike-row-image");
   expect(received.map((img) => [img.props.source].flat())).toEqual([[{ uri: "https://media/first.jpg" }]]);
-  expect(screen.getByText("Utan bild")).toBeTruthy();
+  expect(screen.getByText("Utan bild")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("share-direction-to"));
+  await user.press(screen.getByRole("tab", { name: "Från dig · 1" }));
   expect([screen.getByTestId("hike-row-image").props.source].flat()).toEqual([{ uri: "https://media/sent.jpg" }]);
 });
 
@@ -266,15 +258,15 @@ it("totals what was shared in each direction and together", async () => {
   await show();
 
   expect(screen.getByTestId("together-total").props.children).toBe("12 km");
-  expect(within(screen.getByTestId("together-from-friend")).getByText("2 turer · 6,5 km")).toBeTruthy();
-  expect(within(screen.getByTestId("together-from-you")).getByText("1 tur · 5,0 km")).toBeTruthy();
+  expect(within(screen.getByTestId("together-from-friend")).getByText("2 turer · 6,5 km")).toBeOnTheScreen();
+  expect(within(screen.getByTestId("together-from-you")).getByText("1 tur · 5,0 km")).toBeOnTheScreen();
 });
 
 it("says so when nothing has been shared, without an empty total", async () => {
   await show();
 
-  expect(screen.getByText("anna har inte delat någon tur med dig än.")).toBeTruthy();
-  expect(screen.queryByTestId("together-card")).toBeNull();
+  expect(screen.getByText("anna har inte delat någon tur med dig än.")).toBeOnTheScreen();
+  expect(screen.queryByTestId("together-card")).not.toBeOnTheScreen();
 });
 
 it("shows how long you have been friends", async () => {
@@ -285,7 +277,7 @@ it("shows how long you have been friends", async () => {
   };
   await show();
 
-  expect(screen.getByText("Vänner sedan mars 2026")).toBeTruthy();
+  expect(screen.getByText("Vänner sedan mars 2026")).toBeOnTheScreen();
 });
 
 it("lists the friend's published trails and reviews, each opening the trail", async () => {
@@ -313,17 +305,18 @@ it("lists the friend's published trails and reviews, each opening the trail", as
   };
   await show();
 
-  expect(screen.getByText("Leder anna har publicerat")).toBeTruthy();
-  expect(screen.getByText("Recensioner av anna · 1")).toBeTruthy();
-  expect(screen.getByText("Fin utsikt")).toBeTruthy();
+  expect(screen.getByText("Leder anna har publicerat")).toBeOnTheScreen();
+  expect(screen.getByText("Recensioner av anna · 1")).toBeOnTheScreen();
+  expect(screen.getByText("Fin utsikt")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("published-trail-row"));
+  await user.press(screen.getByRole("button", { name: "Hålsjöleden" }));
   expect(mockNavigate).toHaveBeenLastCalledWith({
     pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
     params: { identifier: "trail-hal" },
   });
 
-  await fireEvent.press(screen.getByTestId("friend-review-row"));
+  resetNavigationGuard();
+  await user.press(screen.getByRole("button", { name: "Rya åsar" }));
   expect(mockNavigate).toHaveBeenLastCalledWith({
     pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
     params: { identifier: "trail-rya" },
@@ -333,8 +326,8 @@ it("lists the friend's published trails and reviews, each opening the trail", as
 it("hides published trails when there are none, but says there are no reviews", async () => {
   await show();
 
-  expect(screen.queryByTestId("published-trails")).toBeNull();
-  expect(screen.getByText("anna har inte recenserat någon led än.")).toBeTruthy();
+  expect(screen.queryByTestId("published-trails")).not.toBeOnTheScreen();
+  expect(screen.getByText("anna har inte recenserat någon led än.")).toBeOnTheScreen();
 });
 
 it("lists the events the friend arranges and opens one in the profile tab's own stack", async () => {
@@ -352,8 +345,8 @@ it("lists the events the friend arranges and opens one in the profile tab's own 
   await show();
 
   expect(mockOrganizerRequestedFor).toHaveBeenCalledWith("id-anna");
-  expect(screen.getByText("anna arrangerar")).toBeTruthy();
-  await fireEvent.press(screen.getByTestId("event-card-ev-rya"));
+  expect(screen.getByText("anna arrangerar")).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: /Kvällsvandring Rya åsar/ }));
   expect(mockNavigate).toHaveBeenLastCalledWith({
     pathname: "/(tabs)/(profile-stack)/event/[identifier]",
     params: { identifier: "ev-rya" },
@@ -363,7 +356,7 @@ it("lists the events the friend arranges and opens one in the profile tab's own 
 it("hides the arranged events when there are none", async () => {
   await show();
 
-  expect(screen.queryByTestId("friend-events")).toBeNull();
+  expect(screen.queryByTestId("friend-events")).not.toBeOnTheScreen();
 });
 
 it("picks one of your hikes and opens it ready to share with the friend", async () => {
@@ -380,12 +373,12 @@ it("picks one of your hikes and opens it ready to share with the friend", async 
   ];
   await show();
 
-  await fireEvent.press(screen.getByTestId("share-hike-with"));
-  await flushUntil(() => screen.queryByTestId("pick-hike-h-new"));
+  await user.press(screen.getByRole("button", { name: "Dela en tur med anna" }));
+  await screen.findByTestId("pick-hike-h-new");
   const names = screen.getAllByText(/Gammal tur|Ny tur/).map((n) => n.props.children);
   expect(names).toEqual(["Ny tur", "Gammal tur"]);
 
-  await fireEvent.press(screen.getByTestId("pick-hike-h-new"));
+  await user.press(screen.getByRole("button", { name: "Ny tur" }));
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
     params: { identifier: "h-new", shareWith: "anna" },
@@ -395,13 +388,13 @@ it("picks one of your hikes and opens it ready to share with the friend", async 
 it("removes the friend only after confirming, then leaves the profile", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("remove-friend"));
-  expect(screen.getByText(/avsluta din vänskap med anna/)).toBeTruthy();
+  await user.press(screen.getByRole("button", { name: "Ta bort vän" }));
+  expect(screen.getByText(/avsluta din vänskap med anna/)).toBeOnTheScreen();
   expect(mockRemoveFriend).not.toHaveBeenCalled();
 
   const confirm = screen.getAllByText("Ta bort").at(-1);
   if (!confirm) throw new Error("expected a confirm button");
-  await fireEvent.press(confirm);
+  await user.press(confirm);
 
   expect(mockRemoveFriend).toHaveBeenCalledWith("id-anna", expect.anything());
   const options = mockRemoveFriend.mock.calls[0][1];
@@ -412,13 +405,13 @@ it("removes the friend only after confirming, then leaves the profile", async ()
 it("blocks the friend only after confirming", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("block-friend"));
-  expect(screen.getByText("Blockera anna?")).toBeTruthy();
+  await user.press(screen.getByRole("button", { name: "Blockera" }));
+  expect(screen.getByText("Blockera anna?")).toBeOnTheScreen();
   expect(mockBlock).not.toHaveBeenCalled();
 
   const confirm = screen.getAllByText("Blockera").at(-1);
   if (!confirm) throw new Error("expected a confirm button");
-  await fireEvent.press(confirm);
+  await user.press(confirm);
 
   expect(mockBlock).toHaveBeenCalledWith("id-anna", expect.anything());
 });
@@ -426,10 +419,10 @@ it("blocks the friend only after confirming", async () => {
 it("offers to add a note when the friend has none", async () => {
   await show();
 
-  expect(screen.queryByTestId("friend-note")).toBeNull();
-  await fireEvent.press(screen.getByTestId("add-note"));
-  await fireEvent.changeText(screen.getByTestId("note-input"), "  Från jobbet  ");
-  await fireEvent.press(screen.getByTestId("note-save"));
+  expect(screen.queryByTestId("friend-note")).not.toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Lägg till anteckning" }));
+  await user.type(screen.getByLabelText("Anteckning"), "  Från jobbet  ");
+  await user.press(screen.getByRole("button", { name: "Spara" }));
 
   expect(mockSetNote).toHaveBeenCalledWith({ identifier: "id-anna", note: "Från jobbet" });
 });
@@ -442,10 +435,10 @@ it("shows the note and lets it be removed", async () => {
   };
   await show();
 
-  expect(screen.getByText("Från jobbet")).toBeTruthy();
-  expect(screen.queryByTestId("add-note")).toBeNull();
-  await fireEvent.press(screen.getByTestId("edit-note"));
-  await fireEvent.press(screen.getByTestId("note-remove"));
+  expect(screen.getByText("Från jobbet")).toBeOnTheScreen();
+  expect(screen.queryByTestId("add-note")).not.toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Anteckning: Från jobbet" }));
+  await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
   expect(mockSetNote).toHaveBeenCalledWith({ identifier: "id-anna", note: null });
 });
@@ -456,8 +449,8 @@ it("offers a retry for the trails and reviews when the profile fails, and still 
   await show();
 
   expect(screen.getAllByText("Kunde inte hämta profilen")).toHaveLength(2);
-  expect(screen.getByTestId("share-hike-with")).toBeTruthy();
-  await fireEvent.press(within(screen.getByTestId("friend-reviews")).getByText("Försök igen"));
+  expect(screen.getByTestId("share-hike-with")).toBeOnTheScreen();
+  await user.press(within(screen.getByTestId("friend-reviews")).getByText("Försök igen"));
   expect(mockRefetchProfile).toHaveBeenCalledTimes(1);
 });
 
@@ -465,8 +458,8 @@ it("keeps showing a profile it already has when a refetch fails", async () => {
   mockProfileFailed = true;
   await show();
 
-  expect(screen.queryByText("Kunde inte hämta profilen")).toBeNull();
-  expect(screen.getByText("anna har inte recenserat någon led än.")).toBeTruthy();
+  expect(screen.queryByText("Kunde inte hämta profilen")).not.toBeOnTheScreen();
+  expect(screen.getByText("anna har inte recenserat någon led än.")).toBeOnTheScreen();
 });
 
 it("offers a retry when the friend's hikes fail to load", async () => {
@@ -475,8 +468,8 @@ it("offers a retry when the friend's hikes fail to load", async () => {
   await show();
 
   const section = screen.getByTestId("friend-shares");
-  expect(within(section).getByText("Kunde inte hämta delade turer")).toBeTruthy();
-  await fireEvent.press(within(section).getByText("Försök igen"));
+  expect(within(section).getByText("Kunde inte hämta delade turer")).toBeOnTheScreen();
+  await user.press(within(section).getByText("Försök igen"));
   expect(mockRefetchShares).toHaveBeenCalledTimes(1);
 });
 
@@ -485,10 +478,10 @@ it("offers a retry when what you sent fails to load", async () => {
   mockOutgoingFailed = true;
   await show();
 
-  await fireEvent.press(screen.getByText("Från dig"));
+  await user.press(screen.getByText("Från dig"));
   const section = screen.getByTestId("sent-shares");
-  expect(within(section).getByText("Kunde inte hämta delade turer")).toBeTruthy();
-  await fireEvent.press(within(section).getByText("Försök igen"));
+  expect(within(section).getByText("Kunde inte hämta delade turer")).toBeOnTheScreen();
+  await user.press(within(section).getByText("Försök igen"));
   expect(mockRefetchOutgoing).toHaveBeenCalledTimes(1);
 });
 
@@ -496,16 +489,16 @@ it("shows no profile while the friend list is still loading", async () => {
   mockFriends = { data: undefined, isPending: true, isError: false };
   await renderWithProviders(<FriendProfileScreen />);
 
-  expect(screen.queryByText(/inte bland dina vänner/)).toBeNull();
-  expect(screen.queryByTestId("remove-friend")).toBeNull();
+  expect(screen.queryByText(/inte bland dina vänner/)).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("remove-friend")).not.toBeOnTheScreen();
 });
 
 it("says the person is no longer a friend rather than showing a stale profile", async () => {
   mockFriends = { data: [], isPending: false, isError: false };
   await show();
 
-  expect(screen.getByText(/inte bland dina vänner/)).toBeTruthy();
-  expect(screen.queryByTestId("remove-friend")).toBeNull();
+  expect(screen.getByText(/inte bland dina vänner/)).toBeOnTheScreen();
+  expect(screen.queryByTestId("remove-friend")).not.toBeOnTheScreen();
 });
 
 it("does not ask for the profile of someone who is no longer a friend", async () => {

@@ -71,7 +71,6 @@ function formBody(call: number): URLSearchParams {
 describe("keycloak-auth", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(ok(tokenResponse())));
-    Object.values(logger).forEach((log) => log.mockClear());
   });
 
   describe("passwordGrant", () => {

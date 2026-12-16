@@ -9,7 +9,9 @@ import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import SaveTrailButton from "@/components/trail/user-action-bar/save-trail-button";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 let mockIsAuthenticated = true;
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -33,7 +35,7 @@ async function show({ savedTrails = [] as { identifier: string }[], addPending =
       signInMessage="Logga in för att spara"
     />,
   );
-  return { ...rendered, press: () => fireEvent.press(screen.getByText("Spara")) };
+  return { ...rendered, press: () => user.press(screen.getByText("Spara")) };
 }
 
 beforeEach(() => {
@@ -44,23 +46,23 @@ beforeEach(() => {
 it("shows the saved icon only when this trail is on the list", async () => {
   await show({ savedTrails: SAVED });
 
-  expect(screen.getByTestId("icon-check")).toBeTruthy();
+  expect(screen.getByTestId("icon-check")).toBeOnTheScreen();
 });
 
 it("shows the unsaved icon when only another trail is on the list", async () => {
   await show({ savedTrails: [{ identifier: "trail-2" }] });
 
-  expect(screen.getByTestId("icon-add")).toBeTruthy();
+  expect(screen.getByTestId("icon-add")).toBeOnTheScreen();
 });
 
 it("adds a trail that is not on the list", async () => {
   const { press } = await show();
-  expect(screen.queryByText("Logga in för att spara")).toBeNull();
+  expect(screen.queryByText("Logga in för att spara")).not.toBeOnTheScreen();
   await press();
 
   expect(add).toHaveBeenCalledWith("trail-1", expect.anything());
   expect(remove).not.toHaveBeenCalled();
-  expect(screen.queryByText("Logga in för att spara")).toBeNull();
+  expect(screen.queryByText("Logga in för att spara")).not.toBeOnTheScreen();
 });
 
 it("removes a trail that is on the list", async () => {
@@ -76,7 +78,7 @@ it("asks a signed-out user to sign in instead of saving", async () => {
   const { press } = await show();
   await press();
 
-  expect(screen.getByText("Logga in för att spara")).toBeTruthy();
+  expect(screen.getByText("Logga in för att spara")).toBeOnTheScreen();
   expect(add).not.toHaveBeenCalled();
 });
 

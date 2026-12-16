@@ -8,9 +8,11 @@
 import RecordingBar from "@/components/hike/recording-bar";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
-import { flushUntil, settle } from "@/test/flush";
+import { drainTimers } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 const mockPathname = jest.fn();
@@ -44,12 +46,11 @@ function stored({ isTracking = false, segments = 0, totalDistance = 0 } = {}) {
 
 async function show({ signedIn = true, theme = AppDefaultTheme } = {}) {
   const rendered = await renderWithProviders(<RecordingBar signedIn={signedIn} />, { theme });
-  await flushUntil(() => screen.queryByTestId("recording-bar"), 5);
+  await drainTimers();
   return rendered;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockPathname.mockReturnValue("/");
 });
 
@@ -58,8 +59,8 @@ it("shows the distance while a hike is recording", async () => {
 
   await show();
 
-  expect(screen.getByText("Spelar in")).toBeTruthy();
-  expect(screen.getByText("2.41 km")).toBeTruthy();
+  expect(screen.getByText("Spelar in")).toBeOnTheScreen();
+  expect(screen.getByText("2.41 km")).toBeOnTheScreen();
 });
 
 it("says a hike with walked segments is paused", async () => {
@@ -67,19 +68,19 @@ it("says a hike with walked segments is paused", async () => {
 
   await show();
 
-  expect(screen.getByText("Pausad")).toBeTruthy();
-  expect(screen.getByText("1.20 km")).toBeTruthy();
+  expect(screen.getByText("Pausad")).toBeOnTheScreen();
+  expect(screen.getByText("1.20 km")).toBeOnTheScreen();
 });
 
 it("goes away as soon as the saved hike is cleared, not on the next poll", async () => {
   stored({ segments: 1, totalDistance: 1200 });
   await show();
+  expect(screen.getByTestId("recording-bar")).toBeOnTheScreen();
 
   stored();
-  mockHikeStateListeners.forEach((listener) => listener());
-  await settle();
+  await act(async () => mockHikeStateListeners.forEach((listener) => listener()));
 
-  expect(screen.queryByTestId("recording-bar")).toBeNull();
+  expect(screen.queryByTestId("recording-bar")).not.toBeOnTheScreen();
 });
 
 it("is not there without a hike in progress", async () => {
@@ -87,7 +88,7 @@ it("is not there without a hike in progress", async () => {
 
   await show();
 
-  expect(screen.queryByTestId("recording-bar")).toBeNull();
+  expect(screen.queryByTestId("recording-bar")).not.toBeOnTheScreen();
 });
 
 it("is not there on the recorder itself", async () => {
@@ -96,24 +97,23 @@ it("is not there on the recorder itself", async () => {
 
   await show();
 
-  expect(screen.queryByTestId("recording-bar")).toBeNull();
+  expect(screen.queryByTestId("recording-bar")).not.toBeOnTheScreen();
 });
 
 it("reads nothing for a signed-out user", async () => {
   stored({ isTracking: true });
 
   await show({ signedIn: false });
-  await settle();
 
   expect(mockReadHikeState).not.toHaveBeenCalled();
-  expect(screen.queryByTestId("recording-bar")).toBeNull();
+  expect(screen.queryByTestId("recording-bar")).not.toBeOnTheScreen();
 });
 
 it("opens the recorder with the profile page beneath it", async () => {
   stored({ isTracking: true, totalDistance: 500 });
   await show();
 
-  await fireEvent.press(screen.getByTestId("recording-bar"));
+  await user.press(screen.getByRole("button", { name: "Öppna inspelningen" }));
 
   expect(mockNavigate).toHaveBeenCalledWith(RECORDER_ROUTE, { withAnchor: true });
 });

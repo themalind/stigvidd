@@ -122,6 +122,12 @@ export default function UserTrailCollection({
             return (
               <Pressable
                 key={trail.identifier}
+                accessibilityRole="button"
+                // keep-comment: VoiceOver cannot reach the cross nested inside the card, so the card offers the same action
+                accessibilityActions={[{ name: "delete", label: t("common.delete") }]}
+                onAccessibilityAction={({ nativeEvent }) => {
+                  if (nativeEvent.actionName === "delete") onDelete(trail.identifier);
+                }}
                 onPress={() =>
                   guardedNavigate(() =>
                     router.navigate({
@@ -172,7 +178,12 @@ export default function UserTrailCollection({
                       )}
                     </View>
                   </View>
-                  <Pressable onPress={() => onDelete(trail.identifier)} style={s.trash}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("common.delete")}
+                    onPress={() => onDelete(trail.identifier)}
+                    style={s.trash}
+                  >
                     <Entypo name="cross" size={24} color={theme.colors.onBackground} />
                   </Pressable>
                 </View>

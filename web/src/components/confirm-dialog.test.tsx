@@ -34,7 +34,7 @@ it("answers yes only on the action", async () => {
   await user.click(screen.getByRole("button", { name: "Delete" }));
 
   expect(onAnswer).toHaveBeenCalledWith(true);
-  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
 
 it.each([

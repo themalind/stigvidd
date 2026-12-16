@@ -8,14 +8,13 @@
 import UserShare, { trailShareUrl } from "@/components/trail/user-action-bar/user-share";
 import { logger } from "@/services/logger";
 import { closestByType } from "@/test/composites";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Pressable, Share } from "react-native";
 
-jest.mock("@/services/logger", () => ({
-  logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() },
-}));
+const user = userEvent.setup();
+
+jest.mock("@/services/logger");
 
 const TRAIL = { identifier: "0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1", name: "Kronängsleden" };
 const URL = "https://link.stigvidd.se/trail/0a5f0f5e-1f65-4a52-9a2e-1e35a1c9c7b1";
@@ -27,15 +26,11 @@ describe("UserShare", () => {
     share = jest.spyOn(Share, "share").mockResolvedValue({ action: Share.sharedAction, activityType: undefined });
   });
 
-  afterEach(() => {
-    share.mockRestore();
-  });
-
   it("offers to share", async () => {
     await renderWithProviders(<UserShare trail={TRAIL} />);
 
-    expect(screen.getByText("Dela")).toBeTruthy();
-    expect(screen.getByTestId("icon-share")).toBeTruthy();
+    expect(screen.getByText("Dela")).toBeOnTheScreen();
+    expect(screen.getByTestId("icon-share")).toBeOnTheScreen();
   });
 
   it("shares nothing until pressed", async () => {
@@ -45,8 +40,7 @@ describe("UserShare", () => {
 
   it("opens the share sheet with the trail's name and its link", async () => {
     await renderWithProviders(<UserShare trail={TRAIL} />);
-    await fireEvent.press(screen.getByText("Dela"));
-    await settle();
+    await user.press(screen.getByText("Dela"));
 
     expect(share).toHaveBeenCalledWith({ message: `Kronängsleden på Stigvidd: ${URL}` });
   });
@@ -55,8 +49,7 @@ describe("UserShare", () => {
     share.mockRejectedValue(new Error("no activity"));
     await renderWithProviders(<UserShare trail={TRAIL} />);
 
-    await fireEvent.press(screen.getByText("Dela"));
-    await settle();
+    await user.press(screen.getByText("Dela"));
 
     expect(logger.warn).toHaveBeenCalledWith("Sharing a trail failed", { errorMessage: "Error: no activity" });
   });

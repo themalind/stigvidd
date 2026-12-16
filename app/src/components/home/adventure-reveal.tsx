@@ -43,6 +43,7 @@ export default function AdventureReveal({ trail, onOpen, onReroll }: Props) {
     <Animated.View key={trail.identifier} entering={FadeIn.duration(220)} testID="adventure-reveal" style={s.wrapper}>
       <Pressable
         testID="adventure-reveal-card"
+        accessibilityRole="button"
         onPress={onOpen}
         style={({ pressed }) => [s.card, { backgroundColor: theme.colors.surface }, pressed && { opacity: 0.85 }]}
       >
@@ -85,6 +86,7 @@ export default function AdventureReveal({ trail, onOpen, onReroll }: Props) {
       <View style={s.actions}>
         <Pressable
           testID="adventure-open"
+          accessibilityRole="button"
           onPress={onOpen}
           style={({ pressed }) => [s.action, { backgroundColor: theme.colors.primary }, pressed && { opacity: 0.85 }]}
         >
@@ -92,6 +94,7 @@ export default function AdventureReveal({ trail, onOpen, onReroll }: Props) {
         </Pressable>
         <Pressable
           testID="adventure-reroll"
+          accessibilityRole="button"
           onPress={onReroll}
           style={({ pressed }) => [
             s.action,

@@ -70,7 +70,7 @@ describe("hideOutcomeExplanation", () => {
   // Two rows with the same status but different effects in the app look like a bug unless
   // the queue explains which is which.
   it.each(["AlreadyHidden", "WithheldReporterDismissed"])("explains %s", (outcome) => {
-    expect(hideOutcomeExplanation(outcome)).toBeTruthy();
+    expect(hideOutcomeExplanation(outcome)).toEqual(expect.any(String));
     expect(didNotHide(outcome)).toBe(true);
   });
 });

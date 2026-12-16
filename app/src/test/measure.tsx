@@ -9,25 +9,18 @@ import { render } from "@testing-library/react-native";
 import { ComponentRef, createRef } from "react";
 import { View } from "react-native";
 
-type Rect = { x: number; y: number; width: number; height: number };
+type MeasureInWindow = (callback: (x: number, y: number, width: number, height: number) => void) => void;
 
+export const MEASURED_RECT = { x: 300, y: 50, width: 24, height: 24 };
+
+// Call in beforeEach; Jest restores it before the next test. keep-comment: package.json's restoreMocks
 // keep-comment: under Jest measureInWindow never calls back (no layout), so gated UI never appears
 // keep-comment: (docs/notes/app-component-testing-what-layout-can-be-asserted.md); the rect is made up
-export async function stubMeasureInWindow(rect: Rect = { x: 300, y: 50, width: 24, height: 24 }) {
+export async function stubMeasureInWindow({ x, y, width, height } = MEASURED_RECT) {
   const ref = createRef<ComponentRef<typeof View>>();
   const probe = await render(<View ref={ref} collapsable={false} />);
-  const prototype = Object.getPrototypeOf(ref.current) as {
-    measureInWindow?: (callback: (x: number, y: number, width: number, height: number) => void) => void;
-  };
-  const original = prototype.measureInWindow;
+  const prototype = Object.getPrototypeOf(ref.current) as { measureInWindow: MeasureInWindow };
   await probe.unmount();
 
-  prototype.measureInWindow = (callback) => callback(rect.x, rect.y, rect.width, rect.height);
-
-  return {
-    rect,
-    restore() {
-      prototype.measureInWindow = original;
-    },
-  };
+  jest.spyOn(prototype, "measureInWindow").mockImplementation((callback) => callback(x, y, width, height));
 }

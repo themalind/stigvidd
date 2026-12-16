@@ -10,9 +10,11 @@ import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { TrailCard, TrailShortInfoResponse } from "@/data/types";
 import { queryAllByType } from "@/test/composites";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { Image } from "expo-image";
+
+const user = userEvent.setup();
 
 let mockCard: { card: TrailCard | null; isLoading: boolean };
 
@@ -64,10 +66,10 @@ describe("AdventureReveal", () => {
     mockCard = { card: null, isLoading: true };
     await show();
 
-    expect(screen.getByText("Kypesjön runt")).toBeTruthy();
-    expect(screen.getByText("Borås")).toBeTruthy();
-    expect(screen.getByText("5.2 km")).toBeTruthy();
-    expect(screen.getByText("Lätt")).toBeTruthy();
+    expect(screen.getByText("Kypesjön runt")).toBeOnTheScreen();
+    expect(screen.getByText("Borås")).toBeOnTheScreen();
+    expect(screen.getByText("5.2 km")).toBeOnTheScreen();
+    expect(screen.getByText("Lätt")).toBeOnTheScreen();
   });
 
   it("shows no image while the card is loading", async () => {
@@ -83,7 +85,7 @@ describe("AdventureReveal", () => {
 
     expect(images()).toHaveLength(1);
     expect(images()[0]?.props.source).toEqual({ uri: "https://media.example/kype.jpg" });
-    expect(screen.getByText("★ 4.2")).toBeTruthy();
+    expect(screen.getByText("★ 4.2")).toBeOnTheScreen();
   });
 
   // "Inga recensioner" is as wide as a trail name and would squeeze it on a shared row.
@@ -91,7 +93,7 @@ describe("AdventureReveal", () => {
     mockCard = { card: { ...CARD, averageRating: 0 }, isLoading: false };
     await show();
 
-    expect(screen.getByText("Inga recensioner än")).toBeTruthy();
+    expect(screen.getByText("Inga recensioner än")).toBeOnTheScreen();
     // The box a Text lays out in is the nearest View above it, past the composite wrappers.
     let box = screen.getByText("Kypesjön runt").parent;
     while (box && box.type !== "View") {
@@ -114,27 +116,27 @@ describe("AdventureReveal", () => {
     mockCard = { card: null, isLoading: false };
     await show();
 
-    expect(screen.getByText("Kypesjön runt")).toBeTruthy();
-    expect(screen.queryByText(/★/)).toBeNull();
+    expect(screen.getByText("Kypesjön runt")).toBeOnTheScreen();
+    expect(screen.queryByText(/★/)).not.toBeOnTheScreen();
     // The placeholder stands in, so the card is never an empty box.
     expect(images()).toHaveLength(1);
   });
 
   it("marks an accessible trail and leaves the badge off an inaccessible one", async () => {
     await show({ ...TRAIL, accessibility: true });
-    expect(screen.getByTestId("icon-wheelchair-accessibility")).toBeTruthy();
+    expect(screen.getByTestId("icon-wheelchair-accessibility")).toBeOnTheScreen();
 
     await screen.unmount();
     await show({ ...TRAIL, accessibility: false });
-    expect(screen.queryByTestId("icon-wheelchair-accessibility")).toBeNull();
+    expect(screen.queryByTestId("icon-wheelchair-accessibility")).not.toBeOnTheScreen();
   });
 
   it("opens the trail from the card and from the button", async () => {
     const first = await show();
-    await fireEvent.press(screen.getByTestId("adventure-reveal-card"));
+    await user.press(screen.getByRole("button", { name: "Kypesjön runt Borås 5.2 km Lätt" }));
     expect(first.onOpen).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(screen.getByTestId("adventure-open"));
+    await user.press(screen.getByRole("button", { name: "Visa leden" }));
     expect(first.onOpen).toHaveBeenCalledTimes(2);
     expect(first.onReroll).not.toHaveBeenCalled();
   });
@@ -142,7 +144,7 @@ describe("AdventureReveal", () => {
   it("re-rolls without opening the trail", async () => {
     const { onOpen, onReroll } = await show();
 
-    await fireEvent.press(screen.getByTestId("adventure-reroll"));
+    await user.press(screen.getByRole("button", { name: "Slumpa igen" }));
 
     expect(onReroll).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();

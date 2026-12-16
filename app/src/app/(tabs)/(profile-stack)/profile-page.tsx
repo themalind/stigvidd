@@ -128,10 +128,10 @@ export default function ProfilePageScreen() {
             icon={<MaterialIcons name="perm-device-info" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <View testID="profile-account-actions" style={s.accountActionsContainer}>
-            <Pressable hitSlop={24} onPress={handleSignOut}>
+            <Pressable accessibilityRole="button" hitSlop={24} onPress={handleSignOut}>
               <Text style={s.actionText}>{t("auth.logout")}</Text>
             </Pressable>
-            <Pressable hitSlop={24} onPress={() => setVisible(true)}>
+            <Pressable accessibilityRole="button" hitSlop={24} onPress={() => setVisible(true)}>
               <Text style={s.actionText}>{t("profile.deleteAccount")}</Text>
             </Pressable>
           </View>

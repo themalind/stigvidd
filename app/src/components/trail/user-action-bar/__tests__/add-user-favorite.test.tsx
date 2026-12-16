@@ -7,7 +7,9 @@
 
 import AddToUserFavorite from "@/components/trail/user-action-bar/add-user-favorite";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 let mockIsAuthenticated = true;
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -28,7 +30,6 @@ jest.mock("@/atoms/user-atoms", () => {
 });
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockFavorites = [];
 });
@@ -36,8 +37,8 @@ beforeEach(() => {
 it("offers an outlined heart that adds the trail to the favourites", async () => {
   await renderWithProviders(<AddToUserFavorite trailIdentifier="trail-1" />);
 
-  expect(screen.getByTestId("icon-favorite-border")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Favorit"));
+  expect(screen.getByTestId("icon-favorite-border")).toBeOnTheScreen();
+  await user.press(screen.getByText("Favorit"));
 
   expect(mockAdd).toHaveBeenCalledWith("trail-1", expect.anything());
 });
@@ -46,8 +47,8 @@ it("offers a filled heart that removes a favourite", async () => {
   mockFavorites = [{ identifier: "trail-1" }];
   await renderWithProviders(<AddToUserFavorite trailIdentifier="trail-1" />);
 
-  expect(screen.getByTestId("icon-favorite")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Favorit"));
+  expect(screen.getByTestId("icon-favorite")).toBeOnTheScreen();
+  await user.press(screen.getByText("Favorit"));
 
   expect(mockRemove).toHaveBeenCalledWith("trail-1", expect.anything());
 });
@@ -55,7 +56,7 @@ it("offers a filled heart that removes a favourite", async () => {
 it("names the favourites when it asks for a sign-in", async () => {
   mockIsAuthenticated = false;
   await renderWithProviders(<AddToUserFavorite trailIdentifier="trail-1" />);
-  await fireEvent.press(screen.getByText("Favorit"));
+  await user.press(screen.getByText("Favorit"));
 
-  expect(screen.getByText("Du behöver vara inloggad för att lägga till i favoriter.")).toBeTruthy();
+  expect(screen.getByText("Du behöver vara inloggad för att lägga till i favoriter.")).toBeOnTheScreen();
 });

@@ -8,31 +8,27 @@
 import { userThemeAtom } from "@/atoms/user-theme-atom";
 import ThemeScreen from "@/components/settings/theme-screen";
 import { APP_THEMES, AppDefaultTheme, type ThemeChoice } from "@/constants/theme";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { screen, userEvent, within } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 function show(choice: ThemeChoice = "auto") {
   return renderWithProviders(<ThemeScreen />, { initialAtoms: [[userThemeAtom, choice]] });
 }
 
-beforeEach(async () => {
-  jest.clearAllMocks();
-  await AsyncStorage.clear();
-});
-
 it("uses the shared header", async () => {
   await show();
 
-  expect(within(screen.getByTestId("screen-header-bar")).getByTestId("back-button")).toBeTruthy();
-  expect(screen.getByRole("header", { name: "Tema" })).toBeTruthy();
+  expect(within(screen.getByTestId("screen-header-bar")).getByTestId("back-button")).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Tema" })).toBeOnTheScreen();
 });
 
 it("offers the system choice and every theme, by name", async () => {
   await show();
 
-  expect(screen.getByText("Följ systemet")).toBeTruthy();
+  expect(screen.getByText("Följ systemet")).toBeOnTheScreen();
   for (const name of [
     "Petroleum",
     "Havsbris",
@@ -45,7 +41,7 @@ it("offers the system choice and every theme, by name", async () => {
     "Ljungnatt",
     "Skifferkväll",
   ]) {
-    expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.getByText(name)).toBeOnTheScreen();
   }
   expect(screen.getAllByRole("radio")).toHaveLength(APP_THEMES.length + 1);
 });
@@ -71,8 +67,7 @@ it("marks only the current choice as checked", async () => {
 it("applies a picked theme at once and stores it for the next start", async () => {
   const { store } = await show();
 
-  await fireEvent.press(screen.getByTestId("theme-option-norrsken"));
-  await settle();
+  await user.press(screen.getByRole("radio", { name: "Norrsken" }));
 
   expect(store.get(userThemeAtom)).toBe("norrsken");
   expect(AsyncStorage.setItem).toHaveBeenCalledWith("my-theme", "norrsken");
@@ -83,8 +78,7 @@ it("applies a picked theme at once and stores it for the next start", async () =
 it("goes back to following the system", async () => {
   const { store } = await show("bivack");
 
-  await fireEvent.press(screen.getByTestId("theme-option-auto"));
-  await settle();
+  await user.press(screen.getByRole("radio", { name: /^Följ systemet/ }));
 
   expect(store.get(userThemeAtom)).toBe("auto");
   expect(AsyncStorage.setItem).toHaveBeenCalledWith("my-theme", "auto");
@@ -100,7 +94,7 @@ it("draws each row in its own theme's colours, not the one on screen", async () 
   [norrsken.colors.primary, norrsken.colors.secondary, norrsken.colors.tertiary].forEach((color, index) => {
     expect(screen.getByTestId(`theme-stripe-norrsken-${index}`)).toHaveStyle({ backgroundColor: color });
   });
-  expect(screen.queryByTestId("theme-stripe-norrsken-3")).toBeNull();
+  expect(screen.queryByTestId("theme-stripe-norrsken-3")).not.toBeOnTheScreen();
 });
 
 it("shows the system choice as one light and one dark stripe", async () => {
@@ -110,7 +104,7 @@ it("shows the system choice as one light and one dark stripe", async () => {
   expect(screen.getByTestId("theme-stripe-auto-1")).toHaveStyle({
     backgroundColor: themeOf("stjarnhimmel").colors.background,
   });
-  expect(screen.queryByTestId("theme-stripe-auto-2")).toBeNull();
+  expect(screen.queryByTestId("theme-stripe-auto-2")).not.toBeOnTheScreen();
 });
 
 function themeOf(id: ThemeChoice) {
@@ -130,8 +124,7 @@ it("previews the chosen theme", async () => {
 it("switches the preview as soon as another theme is picked", async () => {
   await show("lingonris");
 
-  await fireEvent.press(screen.getByTestId("theme-option-norrsken"));
-  await settle();
+  await user.press(screen.getByRole("radio", { name: "Norrsken" }));
 
   expect(screen.getByTestId("theme-preview")).toHaveStyle({
     backgroundColor: themeOf("norrsken").colors.elevation.level2,

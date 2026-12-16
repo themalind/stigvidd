@@ -9,14 +9,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import i18n, { changeLanguage, LANGUAGE_STORAGE_KEY, loadStoredLanguage } from "../index";
 
 beforeEach(async () => {
-  await AsyncStorage.clear();
   await i18n.changeLanguage("sv");
 });
 
 describe("changeLanguage", () => {
   it("persists the language to AsyncStorage", async () => {
     await changeLanguage("en");
-    expect(await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe("en");
+    await expect(AsyncStorage.getItem(LANGUAGE_STORAGE_KEY)).resolves.toBe("en");
   });
 
   it("updates the active i18n language", async () => {

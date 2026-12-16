@@ -44,6 +44,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
         <View style={s.header}>
           <Pressable
             testID="hike-filter-clear"
+            accessibilityRole="button"
             style={[s.clearButtonWrapper, { backgroundColor: theme.colors.secondary }]}
             onPress={onClearFilters}
           >
@@ -52,6 +53,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
           <Text style={s.headerTitle}>{t("filter.title")}</Text>
           <Pressable
             testID="hike-filter-done"
+            accessibilityRole="button"
             style={[s.doneButtonWrapper, { backgroundColor: theme.colors.primary }]}
             onPress={onClose}
           >
@@ -66,6 +68,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
               <View style={s.section}>
                 <Text style={s.sectionTitle}>{t("filter.sharedBy")}</Text>
                 <SelectInput
+                  title={t("filter.sharedBy")}
                   selectedValue={filters.sharedBy ?? ""}
                   onValueChange={(value) => onUpdateFilter("sharedBy", value === "" ? undefined : value)}
                   options={[

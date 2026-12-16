@@ -194,7 +194,6 @@ describe("importData", () => {
 
 describe("logging a failed transfer", () => {
   beforeEach(() => {
-    Object.values(logger).forEach((log) => log.mockClear());
     getValidAccessToken.mockResolvedValue("a-token");
   });
 

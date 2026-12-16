@@ -5,21 +5,21 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { createContentReport, getReportReasons } from "@/api/content-reports";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import ReportContentForm from "@/components/report/report-content-form";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { captureKeyboard } from "@/test/keyboard";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
-const mockCreate = jest.fn();
-const mockReasons = jest.fn();
+const user = userEvent.setup();
 
-jest.mock("@/api/content-reports", () => ({
-  createContentReport: (...args: unknown[]) => mockCreate(...args),
-  getReportReasons: () => mockReasons(),
-}));
+const mockCreate = jest.mocked(createContentReport);
+const mockReasons = jest.mocked(getReportReasons);
+
+jest.mock("@/api/content-reports");
 
 const onDismiss = jest.fn();
 const REASONS = ["Other", "Offensive", "Spam", "PersonalData", "Misinformation"];
@@ -39,15 +39,22 @@ function show(visible = true) {
 // The reason list arrives from a query the modal only enables once it is open.
 async function showLoaded() {
   const rendered = await show();
-  await flushUntil(() => mockReasons.mock.calls.length > 0);
+  await waitFor(() => expect(mockReasons).toHaveBeenCalled());
   await settle();
   return rendered;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockReasons.mockResolvedValue(REASONS);
-  mockCreate.mockResolvedValue({ identifier: "cr1", hideOutcome: "Hidden" });
+  mockCreate.mockResolvedValue({
+    identifier: "cr1",
+    contentType: "Review",
+    contentIdentifier: "r1",
+    reason: "Spam",
+    status: "Pending",
+    hideOutcome: "Hidden",
+    createdAt: "2026-10-15T10:00:00Z",
+  });
 });
 
 // The list is inside a modal that is always mounted next to the content it reports, so
@@ -68,9 +75,8 @@ it("looks up the reasons once it is opened", async () => {
 it("sends the reported content, the chosen reason and the note", async () => {
   await showLoaded();
 
-  await fireEvent.changeText(screen.getByTestId("report-note"), "Innehåller personuppgifter");
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.type(screen.getByLabelText("Kommentar (frivilligt)"), "Innehåller personuppgifter");
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(mockCreate).toHaveBeenCalledWith({
     contentType: "Review",
@@ -84,8 +90,7 @@ it("sends the reported content, the chosen reason and the note", async () => {
 it("leaves the note out when nothing was typed", async () => {
   await showLoaded();
 
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ reporterNote: undefined }));
 });
@@ -93,9 +98,8 @@ it("leaves the note out when nothing was typed", async () => {
 it("sends nothing when the note is longer than the limit", async () => {
   await showLoaded();
 
-  await fireEvent.changeText(screen.getByTestId("report-note"), "x".repeat(301));
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.paste(screen.getByLabelText("Kommentar (frivilligt)"), "x".repeat(301));
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(mockCreate).not.toHaveBeenCalled();
 });
@@ -103,8 +107,7 @@ it("sends nothing when the note is longer than the limit", async () => {
 it("closes the modal once the report is accepted", async () => {
   await showLoaded();
 
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(onDismiss).toHaveBeenCalled();
 });
@@ -114,8 +117,7 @@ it("closes the modal once the report is accepted", async () => {
 it("confirms in the snackbar that the report was sent", async () => {
   const { store } = await showLoaded();
 
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "success" });
 });
@@ -124,8 +126,7 @@ it("says so when this user has already reported the same content", async () => {
   mockCreate.mockRejectedValue(new ApiError("conflict", 409));
   const { store } = await showLoaded();
 
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(store.get(snackbarAtom)).toMatchObject({
     visible: true,
@@ -139,8 +140,7 @@ it("says something different when the daily cap is reached", async () => {
   mockCreate.mockRejectedValue(new ApiError("too many", 429));
   const { store } = await showLoaded();
 
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(store.get(snackbarAtom)).toMatchObject({
     visible: true,
@@ -153,8 +153,7 @@ it("falls back to a generic message on any other failure", async () => {
   mockCreate.mockRejectedValue(new ApiError("boom", 500));
   const { store } = await showLoaded();
 
-  await fireEvent.press(screen.getByTestId("report-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka" }));
 
   expect(store.get(snackbarAtom)).toMatchObject({
     visible: true,

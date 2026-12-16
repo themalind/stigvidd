@@ -7,7 +7,9 @@
 
 import Header from "@/components/layout/header";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 jest.mock("@/components/settings/drawer", () => {
   const { Pressable, Text } = jest.requireActual("react-native");
@@ -28,16 +30,16 @@ jest.mock("@/components/settings/drawer", () => {
 it("names the settings button for a screen reader", async () => {
   await renderWithProviders(<Header />);
 
-  expect(screen.getByRole("button", { name: "Inställningar" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Inställningar" })).toBeOnTheScreen();
 });
 
 it("opens the settings drawer, and closes it again", async () => {
   await renderWithProviders(<Header />);
-  expect(screen.queryByTestId("drawer")).toBeNull();
+  expect(screen.queryByTestId("drawer")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("header-settings"));
-  expect(screen.getByTestId("drawer")).toBeTruthy();
+  await user.press(screen.getByRole("button", { name: "Inställningar" }));
+  expect(screen.getByTestId("drawer")).toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("drawer"));
-  expect(screen.queryByTestId("drawer")).toBeNull();
+  await user.press(screen.getByTestId("drawer"));
+  expect(screen.queryByTestId("drawer")).not.toBeOnTheScreen();
 });

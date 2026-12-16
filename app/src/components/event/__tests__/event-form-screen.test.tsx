@@ -5,12 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { defined } from "@/test/defined";
+import { pickImages } from "@/utils/image/pick-images";
+import { createEvent, deleteEventImage, getEvent, inviteToEvent, setEventImage, updateEvent } from "@/api/events";
 import { userAtom } from "@/atoms/auth-atoms";
 import EventFormScreen from "@/components/event/event-form-screen";
 import { HikingEvent } from "@/data/types";
-import { flushUntil, settle } from "@/test/flush";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 type DateProps = { visible: boolean; onConfirm: (value: { date: Date }) => void };
 type TimeProps = { visible: boolean; onConfirm: (value: { hours: number; minutes: number }) => void };
@@ -31,24 +36,17 @@ jest.mock("react-native-paper-dates", () => ({
   },
 }));
 
-const mockCreate = jest.fn();
-const mockUpdate = jest.fn();
-const mockGetEvent = jest.fn();
-const mockInvite = jest.fn();
+const mockCreate = jest.mocked(createEvent);
+const mockUpdate = jest.mocked(updateEvent);
+const mockGetEvent = jest.mocked(getEvent);
+const mockInvite = jest.mocked(inviteToEvent);
 
-jest.mock("@/api/events", () => ({
-  createEvent: (...args: unknown[]) => mockCreate(...args),
-  updateEvent: (...args: unknown[]) => mockUpdate(...args),
-  getEvent: (...args: unknown[]) => mockGetEvent(...args),
-  inviteToEvent: (...args: unknown[]) => mockInvite(...args),
-  setEventImage: (...args: unknown[]) => mockSetImage(...args),
-  deleteEventImage: (...args: unknown[]) => mockDeleteImage(...args),
-}));
+jest.mock("@/api/events");
 
-const mockSetImage = jest.fn();
-const mockDeleteImage = jest.fn();
-const mockPickImages = jest.fn();
-jest.mock("@/utils/image/pick-images", () => ({ pickImages: (...args: unknown[]) => mockPickImages(...args) }));
+const mockSetImage = jest.mocked(setEventImage);
+const mockDeleteImage = jest.mocked(deleteEventImage);
+const mockPickImages = jest.mocked(pickImages);
+jest.mock("@/utils/image/pick-images");
 
 jest.mock("@/api/trails", () => ({
   getAllTrails: () =>
@@ -102,20 +100,17 @@ async function render() {
   await renderWithProviders(<EventFormScreen />, {
     initialAtoms: [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]],
   });
-  await flushUntil(() => screen.queryByTestId("event-form-submit") !== null);
+  await screen.findByTestId("event-form-submit");
 }
 
 async function pickStart() {
-  await fireEvent.press(screen.getByTestId("event-form-starts"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Start" }));
   const date = mockDateProps;
   if (!date) throw new Error("expected the date picker");
   await act(() => date.onConfirm({ date: TOMORROW }));
-  await settle();
   const time = mockTimeProps;
   if (!time) throw new Error("expected the time picker");
   await act(() => time.onConfirm({ hours: 18, minutes: 30 }));
-  await settle();
 }
 
 async function tapMap(lon: number, lat: number) {
@@ -154,7 +149,6 @@ function created(overrides: Partial<HikingEvent> = {}): HikingEvent {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockPickImages.mockResolvedValue(["file://picked.jpg"]);
   mockParams = {};
   mockDateProps = null;
@@ -168,28 +162,26 @@ describe("EventFormScreen", () => {
   it("shows what is missing and sends nothing", async () => {
     await render();
 
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
 
-    expect(screen.getByText("Ge evenemanget en titel.")).toBeTruthy();
-    expect(screen.getByText("Välj när evenemanget börjar.")).toBeTruthy();
-    expect(screen.getByText("Välj en led, en hike eller en samlingsplats.")).toBeTruthy();
+    expect(screen.getByText("Ge evenemanget en titel.")).toBeOnTheScreen();
+    expect(screen.getByText("Välj när evenemanget börjar.")).toBeOnTheScreen();
+    expect(screen.getByText("Välj en led, en hike eller en samlingsplats.")).toBeOnTheScreen();
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it("creates an open event at a tapped meeting point and opens it in place of the form", async () => {
     await render();
 
-    await fireEvent.changeText(screen.getByTestId("event-form-title"), "Kvällsvandring");
+    await user.type(screen.getByLabelText("Titel"), "Kvällsvandring");
     await pickStart();
     await tapMap(12.94, 57.72);
-    await settle();
-    await fireEvent.changeText(screen.getByTestId("event-form-meeting-name"), "Parkeringen");
-    await fireEvent.changeText(screen.getByTestId("event-form-max"), "8");
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockReplace.mock.calls.length > 0);
+    await user.type(screen.getByLabelText("Namn på samlingsplatsen"), "Parkeringen");
+    await user.type(screen.getByLabelText("Max antal deltagare"), "8");
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
 
-    const request = mockCreate.mock.calls[0][0];
+    const [request] = defined(mockCreate.mock.calls[0], "the create request");
     expect(request).toMatchObject({
       title: "Kvällsvandring",
       visibility: "Open",
@@ -210,55 +202,53 @@ describe("EventFormScreen", () => {
     mockCreate.mockRejectedValueOnce(new Error("offline"));
     await render();
 
-    await fireEvent.changeText(screen.getByTestId("event-form-title"), "Kvällsvandring");
+    await user.type(screen.getByLabelText("Titel"), "Kvällsvandring");
     await pickStart();
     await tapMap(12.94, 57.72);
-    await settle();
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockCreate.mock.calls.length === 1);
-    await settle();
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockReplace.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Skapa" })).toBeEnabled());
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
 
-    const [[first], [retry]] = mockCreate.mock.calls;
-    expect(first.clientRequestId).toEqual(expect.any(String));
-    expect(retry.clientRequestId).toBe(first.clientRequestId);
+    const [first, retry] = mockCreate.mock.calls.map(([request]) => request.clientRequestId);
+    expect(first).toEqual(expect.any(String));
+    expect(retry).toBe(first);
   });
 
   it("follows a trail picked from the route picker", async () => {
     await render();
-    await fireEvent.changeText(screen.getByTestId("event-form-title"), "Kvällsvandring");
+    await user.type(screen.getByLabelText("Titel"), "Kvällsvandring");
     await pickStart();
 
-    await fireEvent.press(screen.getByTestId("event-form-choose-route"));
-    await flushUntil(() => screen.queryByTestId("event-route-trail-t1") !== null);
-    await fireEvent.press(screen.getByTestId("event-route-trail-t1"));
-    await flushUntil(() => screen.queryByTestId("event-form-route") !== null);
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockCreate.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "Välj led eller hike" }));
+    await screen.findByTestId("event-route-trail-t1");
+    await user.press(screen.getByRole("button", { name: "Rya åsar Borås · 4,5 km" }));
+    await screen.findByTestId("event-form-route");
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
 
-    expect(mockCreate.mock.calls[0][0]).toMatchObject({ trailIdentifier: "t1", hikeIdentifier: null });
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ trailIdentifier: "t1", hikeIdentifier: null }));
   });
 
   it("invites the chosen people once a private event exists", async () => {
     await render();
-    await fireEvent.changeText(screen.getByTestId("event-form-title"), "Kvällsvandring");
+    await user.type(screen.getByLabelText("Titel"), "Kvällsvandring");
     await pickStart();
     await tapMap(12.94, 57.72);
-    await fireEvent.press(screen.getByTestId("event-form-private"));
-    await settle();
+    await user.press(screen.getByRole("radio", { name: "Privat Bara de du bjuder in" }));
 
-    await fireEvent.press(screen.getByTestId("event-form-choose-invitees"));
-    await flushUntil(() => screen.queryByTestId("user-picker-row-maja") !== null);
-    await fireEvent.press(screen.getByTestId("user-picker-row-maja"));
-    await fireEvent.press(screen.getByText("Bjud in (1)"));
-    await flushUntil(() => screen.queryByTestId("event-form-invitee-maja") !== null);
+    await user.press(screen.getByRole("button", { name: "Välj personer" }));
+    await screen.findByTestId("user-picker-row-maja");
+    await user.press(screen.getByRole("checkbox", { name: "maja" }));
+    await user.press(screen.getByText("Bjud in (1)"));
+    await screen.findByTestId("event-form-invitee-maja");
 
-    expect(screen.getByText("Skapa och bjud in 1")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockInvite.mock.calls.length > 0);
+    expect(screen.getByText("Skapa och bjud in 1")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Skapa och bjud in 1" }));
+    await waitFor(() => expect(mockInvite).toHaveBeenCalled());
 
-    expect(mockCreate.mock.calls[0][0]).toMatchObject({ visibility: "Private" });
+    expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ visibility: "Private" }));
     expect(mockInvite).toHaveBeenCalledWith("new-1", ["maja"]);
   });
 
@@ -273,12 +263,12 @@ describe("EventFormScreen", () => {
       }),
     );
     await render();
-    await flushUntil(() => screen.queryByTestId("event-form-route") !== null);
+    await screen.findByTestId("event-form-route");
 
-    expect(screen.queryByTestId("event-form-private")).toBeNull();
-    await fireEvent.press(screen.getByTestId("event-form-route-clear"));
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockBack.mock.calls.length > 0);
+    expect(screen.queryByTestId("event-form-private")).not.toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Ta bort rutten" }));
+    await user.press(screen.getByRole("button", { name: "Spara" }));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
 
     expect(mockUpdate).toHaveBeenCalledWith("e1", expect.objectContaining({ removeRoute: true }));
     expect(mockBack).toHaveBeenCalled();
@@ -287,28 +277,26 @@ describe("EventFormScreen", () => {
   it("uploads a picked cover with the framing the user dragged it to", async () => {
     mockSetImage.mockResolvedValue({ identifier: "img-1", imageUrl: "https://media/new.jpg" });
     await render();
-    await fireEvent.changeText(screen.getByTestId("event-form-title"), "Kvällsvandring");
+    await user.type(screen.getByLabelText("Titel"), "Kvällsvandring");
     await pickStart();
     await tapMap(12.94, 57.72);
-    await fireEvent.press(screen.getByTestId("event-form-cover-add"));
-    await flushUntil(() => screen.queryByTestId("event-form-cover-image") !== null);
-    await act(async () => {
-      await fireEvent(screen.getByTestId("event-form-cover"), "layout", {
-        nativeEvent: { layout: { width: 300, height: 150 } },
-      });
-      screen
-        .getByTestId("event-form-cover-image")
-        .props.onLoad({ nativeEvent: { source: { width: 1000, height: 1000 } } });
+    await user.press(screen.getByRole("button", { name: "Lägg till omslagsbild (valfritt)" }));
+    await screen.findByTestId("event-form-cover-image");
+    await fireEvent(screen.getByTestId("event-form-cover"), "layout", {
+      nativeEvent: { layout: { width: 300, height: 150 } },
+    });
+    await fireEvent(screen.getByTestId("event-form-cover-image"), "load", {
+      nativeEvent: { source: { width: 1000, height: 1000 } },
     });
     const frame = screen.getByTestId("event-form-cover-frame");
     await fireEvent(frame, "responderGrant", { nativeEvent: { pageY: 100 } });
     await fireEvent(frame, "responderMove", { nativeEvent: { pageY: 160 } });
     await fireEvent(frame, "responderRelease");
 
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockSetImage.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
+    await waitFor(() => expect(mockSetImage).toHaveBeenCalled());
 
-    const [identifier, uri, focusY] = mockSetImage.mock.calls[0];
+    const [identifier, uri, focusY] = defined(mockSetImage.mock.calls[0], "the image upload");
     expect(identifier).toBe("new-1");
     expect(uri).toBe("file://picked.jpg");
     expect(focusY).toBeCloseTo(0.1);
@@ -316,18 +304,17 @@ describe("EventFormScreen", () => {
 
   it("drops an unsaved cover without asking the server to delete one", async () => {
     await render();
-    await fireEvent.changeText(screen.getByTestId("event-form-title"), "Kvällsvandring");
+    await user.type(screen.getByLabelText("Titel"), "Kvällsvandring");
     await pickStart();
     await tapMap(12.94, 57.72);
-    await fireEvent.press(screen.getByTestId("event-form-cover-add"));
-    await flushUntil(() => screen.queryByTestId("event-form-cover-remove") !== null);
+    await user.press(screen.getByRole("button", { name: "Lägg till omslagsbild (valfritt)" }));
+    await screen.findByTestId("event-form-cover-remove");
     expect(mockPickImages).toHaveBeenCalledWith({ limit: 1 });
-    await fireEvent.press(screen.getByTestId("event-form-cover-remove"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort" }));
 
-    expect(screen.getByTestId("event-form-cover-add")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockCreate.mock.calls.length > 0);
+    expect(screen.getByTestId("event-form-cover-add")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
+    await waitFor(() => expect(mockCreate).toHaveBeenCalled());
     await settle();
 
     expect(mockSetImage).not.toHaveBeenCalled();
@@ -345,11 +332,11 @@ describe("EventFormScreen", () => {
       }),
     );
     await render();
-    await flushUntil(() => screen.queryByTestId("event-form-cover-remove") !== null);
+    await screen.findByTestId("event-form-cover-remove");
 
-    await fireEvent.press(screen.getByTestId("event-form-cover-remove"));
-    await fireEvent.press(screen.getByTestId("event-form-submit"));
-    await flushUntil(() => mockDeleteImage.mock.calls.length > 0);
+    await user.press(screen.getByRole("button", { name: "Ta bort" }));
+    await user.press(screen.getByRole("button", { name: "Spara" }));
+    await waitFor(() => expect(mockDeleteImage).toHaveBeenCalled());
 
     expect(mockDeleteImage).toHaveBeenCalledWith("new-1");
   });

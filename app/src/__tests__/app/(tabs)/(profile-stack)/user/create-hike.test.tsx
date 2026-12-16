@@ -5,30 +5,34 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { permission } from "@/test/location";
+import {
+  getBackgroundPermissionsAsync,
+  getForegroundPermissionsAsync,
+  requestForegroundPermissionsAsync,
+} from "expo-location";
+import { setPlatform } from "@/test/platform";
 import { ApiError } from "@/api/core/api-error";
 import CreateHikeScreen from "@/app/(tabs)/(profile-stack)/user/create-hike";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { getByType } from "@/test/composites";
-import { flushUntil, settle } from "@/test/flush";
+import { queryByType } from "@/test/composites";
+import { settle } from "@/test/flush";
 import { renderWithProviders, SeededAtom } from "@/test/render";
 import { QueryClient } from "@tanstack/react-query";
-import { fireEvent, screen, within } from "@testing-library/react-native";
-import { ActivityIndicator, AppState, AppStateStatus, Linking, Platform } from "react-native";
+import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { ActivityIndicator, AppState, AppStateStatus, Linking } from "react-native";
 
-const mockGetPermissions = jest.fn();
-const mockRequestPermissions = jest.fn();
-const mockGetBackgroundPermissions = jest.fn();
+const user = userEvent.setup();
+
+const mockGetPermissions = jest.mocked(getForegroundPermissionsAsync);
+const mockRequestPermissions = jest.mocked(requestForegroundPermissionsAsync);
+const mockGetBackgroundPermissions = jest.mocked(getBackgroundPermissionsAsync);
 const mockBack = jest.fn();
 const mockCanGoBack = jest.fn();
 
-jest.mock("expo-location", () => ({
-  getForegroundPermissionsAsync: () => mockGetPermissions(),
-  getBackgroundPermissionsAsync: () => mockGetBackgroundPermissions(),
-  requestForegroundPermissionsAsync: () => mockRequestPermissions(),
-  Accuracy: { Balanced: 3 },
-}));
+jest.mock("expo-location");
 
 jest.mock("expo-router", () => ({
   router: {
@@ -65,7 +69,7 @@ interface UserState {
   error?: unknown;
 }
 
-function user({ isLoading = false, isError = false, error = null }: UserState = {}) {
+function userAtoms({ isLoading = false, isError = false, error = null }: UserState = {}) {
   return [[stigviddUserAtom, { isLoading, isError, error }] as SeededAtom];
 }
 
@@ -75,10 +79,9 @@ const mockRemoveListener = jest.fn();
 let invalidate: jest.SpyInstance;
 
 beforeEach(() => {
-  jest.clearAllMocks();
   onAppState = null;
   mockCanGoBack.mockReturnValue(false);
-  mockGetBackgroundPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockGetBackgroundPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
   mockHasHikeInProgress.mockResolvedValue(false);
   jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
     onAppState = listener;
@@ -86,10 +89,6 @@ beforeEach(() => {
   });
   // renderWithProviders builds the client, so the screen's invalidation is observed on the prototype.
   invalidate = jest.spyOn(QueryClient.prototype, "invalidateQueries");
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 async function foreground(state: AppStateStatus = "active") {
@@ -100,28 +99,28 @@ async function foreground(state: AppStateStatus = "active") {
 
 type AppTheme = typeof AppDefaultTheme | typeof AppDarkTheme;
 
-async function showGranted(atoms = user(), theme: AppTheme = AppDefaultTheme) {
-  mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+async function showGranted(atoms = userAtoms(), theme: AppTheme = AppDefaultTheme) {
+  mockGetPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
   const rendered = await renderWithProviders(<CreateHikeScreen />, { initialAtoms: atoms, theme });
-  await flushUntil(() => screen.queryByTestId("create-hike-screen"));
+  await screen.findByTestId("create-hike-screen");
   return rendered;
 }
 
-async function showDisclosure({ foregroundGranted = false, atoms = user() } = {}) {
-  mockGetPermissions.mockResolvedValue({ granted: foregroundGranted, canAskAgain: true });
+async function showDisclosure({ foregroundGranted = false, atoms = userAtoms() } = {}) {
+  mockGetPermissions.mockResolvedValue(permission({ granted: foregroundGranted, canAskAgain: true }));
   const rendered = await renderWithProviders(<CreateHikeScreen />, { initialAtoms: atoms });
-  await flushUntil(() => screen.queryByText("Stigvidd behöver din plats"));
+  await screen.findByText("Stigvidd behöver din plats");
   return rendered;
 }
 
 // The denied screen is reached only by refusing the prompt.
-async function showDenied({ canAskAgain = true, atoms = user(), theme = AppDefaultTheme } = {}) {
-  mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
-  mockRequestPermissions.mockResolvedValue({ granted: false, canAskAgain });
+async function showDenied({ canAskAgain = true, atoms = userAtoms(), theme = AppDefaultTheme } = {}) {
+  mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
+  mockRequestPermissions.mockResolvedValue(permission({ granted: false, canAskAgain }));
   const rendered = await renderWithProviders(<CreateHikeScreen />, { initialAtoms: atoms, theme });
-  await flushUntil(() => screen.queryByText("Fortsätt"));
-  await fireEvent.press(screen.getByText("Fortsätt"));
-  await flushUntil(() => screen.queryByTestId("create-hike-denied"));
+  await screen.findByText("Fortsätt");
+  await user.press(screen.getByText("Fortsätt"));
+  await screen.findByTestId("create-hike-denied");
   return rendered;
 }
 
@@ -142,81 +141,75 @@ it("reads the current permission on arrival and never prompts for it", async () 
 
 it("shows nothing but a spinner while the status is still being read", async () => {
   mockGetPermissions.mockReturnValue(new Promise(() => {}));
-  await renderWithProviders(<CreateHikeScreen />, { initialAtoms: user() });
+  await renderWithProviders(<CreateHikeScreen />, { initialAtoms: userAtoms() });
 
-  expect(getByType(ActivityIndicator)).toBeTruthy();
-  expect(screen.queryByText("Stigvidd behöver din plats")).toBeNull();
-  expect(screen.queryByTestId("hike-recorder")).toBeNull();
+  expect(queryByType(ActivityIndicator)).not.toBeNull();
+  expect(screen.queryByText("Stigvidd behöver din plats")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("hike-recorder")).not.toBeOnTheScreen();
 });
 
 it("does not hold the creator back while the user profile is still loading", async () => {
-  await showGranted(user({ isLoading: true }));
+  await showGranted(userAtoms({ isLoading: true }));
 
-  expect(screen.getByTestId("hike-recorder")).toBeTruthy();
+  expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
 });
 
 // An already-granted permission is not prompted for again.
 it("goes straight to the creator when the permission is already granted", async () => {
   await showGranted();
 
-  expect(screen.getByTestId("hike-recorder")).toBeTruthy();
-  expect(screen.queryByText("Stigvidd behöver din plats")).toBeNull();
+  expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
+  expect(screen.queryByText("Stigvidd behöver din plats")).not.toBeOnTheScreen();
 });
 
 it("puts the disclosure in the way when the permission is missing", async () => {
   await showDisclosure();
 
-  expect(screen.getByText("Stigvidd behöver din plats")).toBeTruthy();
-  expect(screen.getByText(/spelar Stigvidd in var du befinner dig/)).toBeTruthy();
-  expect(screen.getByText(/appen är stängd eller inte används/)).toBeTruthy();
-  expect(screen.getByText(/delas inte med någon annan/)).toBeTruthy();
-  expect(screen.getByText(/medan du aktivt spelar in/)).toBeTruthy();
-  expect(screen.queryByTestId("hike-recorder")).toBeNull();
+  expect(screen.getByText("Stigvidd behöver din plats")).toBeOnTheScreen();
+  expect(screen.getByText(/spelar Stigvidd in var du befinner dig/)).toBeOnTheScreen();
+  expect(screen.getByText(/appen är stängd eller inte används/)).toBeOnTheScreen();
+  expect(screen.getByText(/delas inte med någon annan/)).toBeOnTheScreen();
+  expect(screen.getByText(/medan du aktivt spelar in/)).toBeOnTheScreen();
+  expect(screen.queryByTestId("hike-recorder")).not.toBeOnTheScreen();
 });
 
 describe("on Android", () => {
   beforeEach(() => {
-    Platform.OS = "android";
-  });
-
-  afterEach(() => {
-    Platform.OS = "ios";
+    setPlatform("android");
   });
 
   it("shows the disclosure when foreground is granted but background is not", async () => {
-    mockGetBackgroundPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
+    mockGetBackgroundPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
 
     await showDisclosure({ foregroundGranted: true });
 
-    expect(screen.getByText("Stigvidd behöver din plats")).toBeTruthy();
-    expect(screen.queryByTestId("hike-recorder")).toBeNull();
+    expect(screen.getByText("Stigvidd behöver din plats")).toBeOnTheScreen();
+    expect(screen.queryByTestId("hike-recorder")).not.toBeOnTheScreen();
   });
 
   it("leaves a hike under way on screen when background is not granted", async () => {
-    mockGetBackgroundPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
+    mockGetBackgroundPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
     mockHasHikeInProgress.mockResolvedValue(true);
 
     await showGranted();
 
-    expect(screen.getByTestId("hike-recorder")).toBeTruthy();
-    expect(screen.queryByText("Stigvidd behöver din plats")).toBeNull();
+    expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
+    expect(screen.queryByText("Stigvidd behöver din plats")).not.toBeOnTheScreen();
   });
 
   it("opens the creator after Fortsätt without a second disclosure", async () => {
-    mockGetBackgroundPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
+    mockGetBackgroundPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
     await showDisclosure({ foregroundGranted: true });
-    mockRequestPermissions.mockResolvedValue({ granted: true, canAskAgain: true });
+    mockRequestPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: true }));
 
-    await fireEvent.press(screen.getByText("Fortsätt"));
-    await flushUntil(() => screen.queryByTestId("hike-recorder"));
-
-    expect(screen.getByTestId("hike-recorder")).toBeTruthy();
+    await user.press(screen.getByText("Fortsätt"));
+    expect(await screen.findByTestId("hike-recorder")).toBeOnTheScreen();
   });
 
   it("goes straight to the creator when background is granted too", async () => {
     await showGranted();
 
-    expect(screen.getByTestId("hike-recorder")).toBeTruthy();
+    expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
     expect(mockGetBackgroundPermissions).toHaveBeenCalled();
   });
 
@@ -225,16 +218,16 @@ describe("on Android", () => {
 
     await showDisclosure({ foregroundGranted: true });
 
-    expect(screen.getByText("Stigvidd behöver din plats")).toBeTruthy();
+    expect(screen.getByText("Stigvidd behöver din plats")).toBeOnTheScreen();
   });
 });
 
 it("does not read the background status on iOS", async () => {
-  mockGetBackgroundPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
+  mockGetBackgroundPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
 
   await showGranted();
 
-  expect(screen.getByTestId("hike-recorder")).toBeTruthy();
+  expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
   expect(mockGetBackgroundPermissions).not.toHaveBeenCalled();
 });
 
@@ -242,10 +235,9 @@ it("does not read the background status on iOS", async () => {
 it("does not let the disclosure be tapped away", async () => {
   await showDisclosure();
 
-  await fireEvent.press(screen.getByTestId("location-disclosure-backdrop"));
-  await settle();
+  await user.press(screen.getByTestId("location-disclosure-backdrop"));
 
-  expect(screen.getByText("Stigvidd behöver din plats")).toBeTruthy();
+  expect(screen.getByText("Stigvidd behöver din plats")).toBeOnTheScreen();
   expect(mockRequestPermissions).not.toHaveBeenCalled();
   expect(mockBack).not.toHaveBeenCalled();
   expect(mockCanGoBack).not.toHaveBeenCalled();
@@ -253,33 +245,30 @@ it("does not let the disclosure be tapped away", async () => {
 
 it("raises the system prompt on Fortsätt", async () => {
   await showDisclosure();
-  mockRequestPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockRequestPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
 
-  await fireEvent.press(screen.getByText("Fortsätt"));
-  await settle();
+  await user.press(screen.getByText("Fortsätt"));
 
   expect(mockRequestPermissions).toHaveBeenCalled();
 });
 
 it("opens the creator once the prompt is granted", async () => {
   await showDisclosure();
-  mockRequestPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockRequestPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
 
-  await fireEvent.press(screen.getByText("Fortsätt"));
-  await flushUntil(() => screen.queryByTestId("hike-recorder"));
-
-  expect(screen.getByTestId("hike-recorder")).toBeTruthy();
-  expect(screen.queryByText("Stigvidd behöver din plats")).toBeNull();
+  await user.press(screen.getByText("Fortsätt"));
+  expect(await screen.findByTestId("hike-recorder")).toBeOnTheScreen();
+  expect(screen.queryByText("Stigvidd behöver din plats")).not.toBeOnTheScreen();
 });
 
 // A permission granted in-app refreshes the shared userLocation query, which otherwise keeps the
 // Borås fallback for the home hero, the map camera and every trail distance.
 it("refreshes the shared location query when the permission arrives", async () => {
   await showDisclosure();
-  mockRequestPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockRequestPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
 
-  await fireEvent.press(screen.getByText("Fortsätt"));
-  await flushUntil(() => screen.queryByTestId("hike-recorder"));
+  await user.press(screen.getByText("Fortsätt"));
+  await screen.findByTestId("hike-recorder");
 
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userLocation"] });
 });
@@ -287,8 +276,8 @@ it("refreshes the shared location query when the permission arrives", async () =
 it("shows the denied screen when the prompt is refused", async () => {
   await showDenied();
 
-  expect(screen.getByText("Platsåtkomst behövs")).toBeTruthy();
-  expect(screen.getByText(/Du behöver dela din plats/)).toBeTruthy();
+  expect(screen.getByText("Platsåtkomst behövs")).toBeOnTheScreen();
+  expect(screen.getByText(/Du behöver dela din plats/)).toBeOnTheScreen();
   expect(paperIcon("map-marker-off-outline")).toBeTruthy();
 });
 
@@ -296,8 +285,7 @@ it("leaves the screen on Inte nu when there is somewhere to go back to", async (
   mockCanGoBack.mockReturnValue(true);
   await showDisclosure();
 
-  await fireEvent.press(screen.getByText("Inte nu"));
-  await settle();
+  await user.press(screen.getByText("Inte nu"));
 
   expect(mockBack).toHaveBeenCalled();
 });
@@ -305,13 +293,13 @@ it("leaves the screen on Inte nu when there is somewhere to go back to", async (
 // There is no back stack on the tab's first screen, so the dialog cannot close through router.back().
 it("falls back to the denied screen on Inte nu when there is no back stack", async () => {
   mockCanGoBack.mockReturnValue(false);
-  mockGetBackgroundPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockGetBackgroundPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
   await showDisclosure();
 
-  await fireEvent.press(screen.getByText("Inte nu"));
-  await flushUntil(() => screen.queryByTestId("create-hike-denied"));
+  await user.press(screen.getByText("Inte nu"));
+  await screen.findByTestId("create-hike-denied");
 
-  expect(screen.getByText("Platsåtkomst behövs")).toBeTruthy();
+  expect(screen.getByText("Platsåtkomst behövs")).toBeOnTheScreen();
   expect(mockBack).not.toHaveBeenCalled();
 });
 
@@ -320,36 +308,33 @@ it("falls back to the denied screen on Inte nu when there is no back stack", asy
 it("offers another try while the OS still allows the prompt", async () => {
   await showDenied({ canAskAgain: true });
 
-  expect(screen.getByText("Tillåt plats")).toBeTruthy();
-  expect(screen.queryByText(/under Plats i appens inställningar/)).toBeNull();
-  expect(screen.queryByText("Öppna inställningar")).toBeNull();
+  expect(screen.getByText("Tillåt plats")).toBeOnTheScreen();
+  expect(screen.queryByText(/under Plats i appens inställningar/)).not.toBeOnTheScreen();
+  expect(screen.queryByText("Öppna inställningar")).not.toBeOnTheScreen();
 });
 
 it("asks again from the denied screen, and moves on when it is granted", async () => {
   await showDenied({ canAskAgain: true });
-  mockRequestPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockRequestPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
 
-  await fireEvent.press(screen.getByText("Tillåt plats"));
-  await flushUntil(() => screen.queryByTestId("hike-recorder"));
-
-  expect(screen.getByTestId("hike-recorder")).toBeTruthy();
+  await user.press(screen.getByText("Tillåt plats"));
+  expect(await screen.findByTestId("hike-recorder")).toBeOnTheScreen();
 });
 
 // Once the OS stops offering the prompt, the only way back is the settings app.
 it("sends the user to settings once the OS stops offering the prompt", async () => {
   await showDenied({ canAskAgain: false });
 
-  expect(screen.queryByText("Tillåt plats")).toBeNull();
-  expect(screen.getByText(/under Plats i appens inställningar/)).toBeTruthy();
-  expect(screen.getByText("Öppna inställningar")).toBeTruthy();
+  expect(screen.queryByText("Tillåt plats")).not.toBeOnTheScreen();
+  expect(screen.getByText(/under Plats i appens inställningar/)).toBeOnTheScreen();
+  expect(screen.getByText("Öppna inställningar")).toBeOnTheScreen();
 });
 
 it("opens the system settings from that button", async () => {
   const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
   await showDenied({ canAskAgain: false });
 
-  await fireEvent.press(screen.getByText("Öppna inställningar"));
-  await settle();
+  await user.press(screen.getByText("Öppna inställningar"));
 
   expect(openSettings).toHaveBeenCalled();
 });
@@ -359,10 +344,9 @@ it("survives a settings call the platform refuses", async () => {
   jest.spyOn(Linking, "openSettings").mockRejectedValue(new Error("unsupported"));
   await showDenied({ canAskAgain: false });
 
-  await fireEvent.press(screen.getByText("Öppna inställningar"));
-  await settle();
+  await user.press(screen.getByText("Öppna inställningar"));
 
-  expect(screen.getByTestId("create-hike-denied")).toBeTruthy();
+  expect(screen.getByTestId("create-hike-denied")).toBeOnTheScreen();
 });
 
 // --- the return from settings ----------------------------------------------------------
@@ -382,7 +366,7 @@ it("reads the status on a foreground return rather than prompting again", async 
   await showDenied();
   mockGetPermissions.mockClear();
   mockRequestPermissions.mockClear();
-  mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: true });
+  mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: true }));
 
   await foreground();
 
@@ -393,24 +377,24 @@ it("reads the status on a foreground return rather than prompting again", async 
 it("picks up a permission granted in the settings app", async () => {
   await showDenied();
   invalidate.mockClear();
-  mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockGetPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
 
   await foreground();
 
-  expect(screen.getByTestId("hike-recorder")).toBeTruthy();
+  expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userLocation"] });
 });
 
 // The user may have switched "ask every time" to "never" while away, which kills the retry button.
 it("refreshes whether the OS will still ask, on the way back", async () => {
   await showDenied({ canAskAgain: true });
-  expect(screen.getByText("Tillåt plats")).toBeTruthy();
+  expect(screen.getByText("Tillåt plats")).toBeOnTheScreen();
 
-  mockGetPermissions.mockResolvedValue({ granted: false, canAskAgain: false });
+  mockGetPermissions.mockResolvedValue(permission({ granted: false, canAskAgain: false }));
   await foreground();
 
-  expect(screen.queryByText("Tillåt plats")).toBeNull();
-  expect(screen.getByText("Öppna inställningar")).toBeTruthy();
+  expect(screen.queryByText("Tillåt plats")).not.toBeOnTheScreen();
+  expect(screen.getByText("Öppna inställningar")).toBeOnTheScreen();
 });
 
 it("ignores transitions that are not a return to the foreground", async () => {
@@ -426,7 +410,7 @@ it("ignores transitions that are not a return to the foreground", async () => {
 // The listener has no business being live during a recording.
 it("drops the listener once the permission comes through", async () => {
   await showDenied();
-  mockGetPermissions.mockResolvedValue({ granted: true, canAskAgain: false });
+  mockGetPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
 
   await foreground();
 
@@ -437,18 +421,18 @@ it("drops the listener once the permission comes through", async () => {
 
 // A recording in progress must stay reachable when the profile cannot be fetched.
 it("keeps the creator when the user profile fails with 401", async () => {
-  await showGranted(user({ isError: true, error: new ApiError("expired", 401) }));
+  await showGranted(userAtoms({ isError: true, error: new ApiError("expired", 401) }));
 
-  expect(screen.getByTestId("hike-recorder")).toBeTruthy();
-  expect(screen.queryByText("Inte inloggad")).toBeNull();
+  expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
+  expect(screen.queryByText("Inte inloggad")).not.toBeOnTheScreen();
 });
 
 // Both are broken, but only one of them is something the user can act on from here.
 it("puts the permission problem ahead of the failed user load", async () => {
-  await showDenied({ atoms: user({ isError: true, error: new ApiError("nope", 404) }) });
+  await showDenied({ atoms: userAtoms({ isError: true, error: new ApiError("nope", 404) }) });
 
-  expect(screen.getByText("Platsåtkomst behövs")).toBeTruthy();
-  expect(screen.queryByText("Hittades inte")).toBeNull();
+  expect(screen.getByText("Platsåtkomst behövs")).toBeOnTheScreen();
+  expect(screen.queryByText("Hittades inte")).not.toBeOnTheScreen();
 });
 
 // --- chrome ----------------------------------------------------------------------------
@@ -456,56 +440,50 @@ it("puts the permission problem ahead of the failed user load", async () => {
 it("heads the creator with a back button, the title and the info button", async () => {
   await showGranted();
 
-  expect(screen.getByText("Skapa promenad")).toBeTruthy();
-  expect(screen.getByTestId("create-hike-info")).toBeTruthy();
-  expect(screen.getByTestId("back-button")).toBeTruthy();
+  expect(screen.getByText("Skapa promenad")).toBeOnTheScreen();
+  expect(screen.getByTestId("create-hike-info")).toBeOnTheScreen();
+  expect(screen.getByTestId("back-button")).toBeOnTheScreen();
 });
 
 it("leaves the back arrow to Android's own header", async () => {
-  Platform.OS = "android";
-  try {
-    await showGranted();
-    expect(screen.queryByTestId("back-button")).toBeNull();
-    expect(screen.getByText("Skapa promenad")).toBeTruthy();
-  } finally {
-    Platform.OS = "ios";
-  }
+  setPlatform("android");
+  await showGranted();
+  expect(screen.queryByTestId("back-button")).not.toBeOnTheScreen();
+  expect(screen.getByText("Skapa promenad")).toBeOnTheScreen();
 });
 
 it("keeps the recording rules behind the info button", async () => {
   await showGranted();
-  expect(screen.queryByText("Innan du börjar")).toBeNull();
+  expect(screen.queryByText("Innan du börjar")).not.toBeOnTheScreen();
 
-  await fireEvent.press(screen.getByTestId("create-hike-info"));
-  await flushUntil(() => screen.queryByText("Innan du börjar"));
+  await user.press(screen.getByRole("button", { name: "Innan du börjar" }));
+  await screen.findByText("Innan du börjar");
 
-  expect(screen.getByText(/Inspelningen fortsätter i bakgrunden/)).toBeTruthy();
-  expect(screen.getByText(/60 minuter stoppas inspelningen/)).toBeTruthy();
-  expect(screen.getByText(/efter 12 timmar/)).toBeTruthy();
-  expect(screen.getByText(/trimma början och slutet/)).toBeTruthy();
+  expect(screen.getByText(/Inspelningen fortsätter i bakgrunden/)).toBeOnTheScreen();
+  expect(screen.getByText(/60 minuter stoppas inspelningen/)).toBeOnTheScreen();
+  expect(screen.getByText(/efter 12 timmar/)).toBeOnTheScreen();
+  expect(screen.getByText(/trimma början och slutet/)).toBeOnTheScreen();
 });
 
 // Opened as a reference, the dialog drops the Start button and the "don't show again" opt-out.
 it("opens that dialog as a reference, not as the start confirmation", async () => {
   await showGranted();
 
-  await fireEvent.press(screen.getByTestId("create-hike-info"));
-  await flushUntil(() => screen.queryByText("Innan du börjar"));
+  await user.press(screen.getByRole("button", { name: "Innan du börjar" }));
+  await screen.findByText("Innan du börjar");
 
-  expect(screen.getByText("Ok")).toBeTruthy();
-  expect(screen.queryByText("Starta vandring")).toBeNull();
-  expect(screen.queryByText("Visa inte detta igen")).toBeNull();
+  expect(screen.getByText("Ok")).toBeOnTheScreen();
+  expect(screen.queryByText("Starta vandring")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Visa inte detta igen")).not.toBeOnTheScreen();
 });
 
 it("closes the info dialog again", async () => {
   await showGranted();
-  await fireEvent.press(screen.getByTestId("create-hike-info"));
-  await flushUntil(() => screen.queryByText("Innan du börjar"));
+  await user.press(screen.getByRole("button", { name: "Innan du börjar" }));
+  await screen.findByText("Innan du börjar");
 
-  await fireEvent.press(screen.getByText("Ok"));
-  await flushUntil(() => !screen.queryByText("Innan du börjar"));
-
-  expect(screen.queryByText("Innan du börjar")).toBeNull();
+  await user.press(screen.getByText("Ok"));
+  await waitFor(() => expect(screen.queryByText("Innan du börjar")).not.toBeOnTheScreen());
 });
 
 // --- layout and colour -----------------------------------------------------------------
@@ -517,7 +495,7 @@ it("sits on the theme's background, in both themes", async () => {
   });
 
   await screen.unmount();
-  await showGranted(user(), AppDarkTheme);
+  await showGranted(userAtoms(), AppDarkTheme);
   expect(screen.getByTestId("create-hike-screen")).toHaveStyle({
     backgroundColor: AppDarkTheme.colors.background,
   });
@@ -538,9 +516,9 @@ it("uses the shared header: back button, title and info on one row", async () =>
 
   expect(screen.getByTestId("create-hike-header")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
   const bar = screen.getByTestId("create-hike-header-bar");
-  expect(within(bar).getByTestId("back-button")).toBeTruthy();
-  expect(within(bar).getByRole("header", { name: "Skapa promenad" })).toBeTruthy();
-  expect(within(bar).getByTestId("create-hike-info")).toBeTruthy();
+  expect(within(bar).getByTestId("back-button")).toBeOnTheScreen();
+  expect(within(bar).getByRole("header", { name: "Skapa promenad" })).toBeOnTheScreen();
+  expect(within(bar).getByTestId("create-hike-info")).toBeOnTheScreen();
 });
 
 it("draws the denied state's icon as a filled circle in the theme's container colour", async () => {
@@ -567,8 +545,6 @@ it("centres the denied explanation and caps its width", async () => {
 
 it("offers the disclosure when the permission status cannot be read", async () => {
   mockGetPermissions.mockRejectedValue(new Error("location service unavailable"));
-  await renderWithProviders(<CreateHikeScreen />, { initialAtoms: user() });
-  await flushUntil(() => screen.queryByText("Stigvidd behöver din plats"));
-
-  expect(screen.getByText("Stigvidd behöver din plats")).toBeTruthy();
+  await renderWithProviders(<CreateHikeScreen />, { initialAtoms: userAtoms() });
+  expect(await screen.findByText("Stigvidd behöver din plats")).toBeOnTheScreen();
 });

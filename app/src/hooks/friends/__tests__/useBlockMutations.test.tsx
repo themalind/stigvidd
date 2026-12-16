@@ -5,19 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { blockUser, unblockUser } from "@/api/friends";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { useBlockMutations } from "@/hooks/friends/useBlockMutations";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act } from "@testing-library/react-native";
+import { act, waitFor } from "@testing-library/react-native";
 
-const mockBlock = jest.fn();
-const mockUnblock = jest.fn();
+const mockBlock = jest.mocked(blockUser);
+const mockUnblock = jest.mocked(unblockUser);
 
-jest.mock("@/api/friends", () => ({
-  blockUser: (...args: unknown[]) => mockBlock(...args),
-  unblockUser: (...args: unknown[]) => mockUnblock(...args),
-}));
+jest.mock("@/api/friends");
 
 const FRIENDS = ["friends", "u1"];
 const BLOCKS = ["blocks"];
@@ -52,14 +49,13 @@ async function render() {
     ...rendered,
     run: async (name: MutationName, arg: string) => {
       await act(() => mutation(name).mutate(arg));
-      await flushUntil(() => mutation(name).isError || mutation(name).isSuccess);
+      await waitFor(() => expect(mutation(name).isError || mutation(name).isSuccess).toBeTruthy());
     },
     invalidated: (key: unknown[]) => rendered.queryClient.getQueryState(key)?.isInvalidated === true,
   };
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockBlock.mockResolvedValue({ success: true });
   mockUnblock.mockResolvedValue({ success: true });
 });

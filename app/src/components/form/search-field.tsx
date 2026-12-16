@@ -33,6 +33,7 @@ export default function SearchField({
 
   return (
     <TextInput
+      accessibilityLabel={rest.placeholder ?? t("common.search")}
       {...rest}
       mode="outlined"
       value={value}

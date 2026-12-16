@@ -134,6 +134,7 @@ export default function RoutePreviewMap({
             style={StyleSheet.absoluteFill}
             onPress={onOpen}
             accessibilityRole="button"
+            accessibilityLabel={label ?? t("map.showMapView")}
           />
         ))}
     </View>

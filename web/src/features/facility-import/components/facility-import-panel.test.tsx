@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { toast } from "sonner";
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -18,17 +20,9 @@ import { ApiError } from "@/api/mutator";
 import { answerConfirm } from "@/testing/confirm";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
-vi.mock("sonner", () => ({ toast: toasts }));
+vi.mock("sonner", () => import("@/testing/fake-sonner"));
 
 import { FacilityImportPanel } from "./facility-import-panel";
 
@@ -157,7 +151,7 @@ function previewFor(request: FacilityImportRequest): FacilityImportPreviewRespon
   };
 }
 
-const calls = (path: string) => api.mock.calls.filter((call) => call.method === "POST" && call.path === path);
+const calls = (path: string) => api.calls.filter((call) => call.method === "POST" && call.path === path);
 const continueButton = () => screen.getByRole("button", { name: "Continue" });
 const compareButton = () => screen.getByRole("button", { name: "Compare with what we have" });
 const saveButton = () => screen.getByRole("button", { name: "Save import" });
@@ -179,54 +173,60 @@ function group(title: string): HTMLElement {
 }
 
 async function choose(label: string, name: string) {
+  const user = userEvent.setup();
   await screen.findByRole("option", { name });
   await waitFor(() => expect(screen.getByLabelText(label)).toBeEnabled());
-  await userEvent.selectOptions(screen.getByLabelText(label), name);
+  await user.selectOptions(screen.getByLabelText(label), name);
 }
 
 async function chooseBadplatser() {
+  const user = userEvent.setup();
   await choose("Municipality", "Borås");
-  await userEvent.click(screen.getByRole("button", { name: /^Badplatser/ }));
-  await userEvent.click(continueButton());
+  await user.click(screen.getByRole("button", { name: /^Badplatser/ }));
+  await user.click(continueButton());
 }
 
 async function addSource(name: string) {
+  const user = userEvent.setup();
   await choose("Municipality", "Borås");
-  await userEvent.click(screen.getByRole("button", { name: /A new data source/ }));
-  await userEvent.type(screen.getByLabelText("Name it after what the file holds"), name);
-  await userEvent.click(continueButton());
+  await user.click(screen.getByRole("button", { name: /A new data source/ }));
+  await user.type(screen.getByLabelText("Name it after what the file holds"), name);
+  await user.click(continueButton());
   await screen.findByLabelText("File");
 }
 
 async function chooseFile(content = GEOJSON) {
-  await userEvent.upload(
+  const user = userEvent.setup();
+  await user.upload(
     screen.getByLabelText("File"),
     new File([content], "anlaggningar.geojson", { type: "application/geo+json" }),
   );
 }
 
 async function continueToFields(content = GEOJSON) {
+  const user = userEvent.setup();
   await chooseFile(content);
   await waitFor(() => expect(continueButton()).toBeEnabled());
-  await userEvent.click(continueButton());
+  await user.click(continueButton());
 }
 
 async function previewBoras() {
+  const user = userEvent.setup();
   renderPanel();
   await chooseBadplatser();
   await continueToFields();
-  await userEvent.click(compareButton());
+  await user.click(compareButton());
   await screen.findByRole("heading", { name: "Check before saving" });
 }
 
 async function save() {
-  await userEvent.click(saveButton());
+  const user = userEvent.setup();
+  await user.click(saveButton());
   return answerConfirm("yes");
 }
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  api.mock.reset();
+  api.reset();
   hasWork = true;
   allUnchanged = false;
   suggest = true;
@@ -234,15 +234,15 @@ beforeEach(() => {
   notes = [];
   municipalities = [BORAS];
   sources = [BADPLATSER];
-  api.mock.on("GET", MUNICIPALITIES, () => municipalities);
-  api.mock.on("POST", MUNICIPALITIES, (body) => {
+  api.on("GET", MUNICIPALITIES, () => municipalities);
+  api.on("POST", MUNICIPALITIES, (body) => {
     const name = (body as CreateMunicipalityRequest).name ?? "";
     const created = { identifier: `m-${name.toLowerCase()}`, name, slug: name.toLowerCase() };
     municipalities = [...municipalities, created];
     return created;
   });
-  api.mock.on("GET", SOURCES, () => sources);
-  api.mock.on("POST", SOURCES, (body) => {
+  api.on("GET", SOURCES, () => sources);
+  api.on("POST", SOURCES, (body) => {
     const request = body as CreateFacilityImportSourceRequest;
     const municipality = municipalities.find((m) => m.identifier === request.municipalityIdentifier);
     const name = request.name ?? "";
@@ -258,19 +258,20 @@ beforeEach(() => {
     sources = [...sources, created];
     return created;
   });
-  api.mock.on("POST", PREVIEW, (body) => previewFor(body as FacilityImportRequest));
-  api.mock.on("POST", APPLY, () => ({ created: 0, linked: 1, updated: 1, unchanged: 1, missing: 0 }));
+  api.on("POST", PREVIEW, (body) => previewFor(body as FacilityImportRequest));
+  api.on("POST", APPLY, () => ({ created: 0, linked: 1, updated: 1, unchanged: 1, missing: 0 }));
 });
 
 describe("FacilityImportPanel, source and file", () => {
   it("asks for a municipality and a data source before going on", async () => {
+    const user = userEvent.setup();
     renderPanel();
 
     expect(continueButton()).toBeDisabled();
     expect(screen.getByText("Choose a municipality to continue.")).toBeInTheDocument();
     await choose("Municipality", "Borås");
     expect(screen.getByText("Choose a data source to continue.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Badplatser/ }));
+    await user.click(screen.getByRole("button", { name: /^Badplatser/ }));
 
     expect(screen.getByRole("button", { name: /^Badplatser/ })).toHaveAttribute("aria-pressed", "true");
     expect(continueButton()).toBeEnabled();
@@ -278,11 +279,12 @@ describe("FacilityImportPanel, source and file", () => {
   });
 
   it("adds a municipality from the list and picks it", async () => {
+    const user = userEvent.setup();
     renderPanel();
 
     await choose("Municipality", "Add a municipality…");
-    await userEvent.type(screen.getByLabelText("New municipality"), "Ulricehamn");
-    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await user.type(screen.getByLabelText("New municipality"), "Ulricehamn");
+    await user.click(screen.getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(screen.getByLabelText("Municipality")).toHaveValue("m-ulricehamn"));
     expect(calls(MUNICIPALITIES)[0]?.body).toEqual({ name: "Ulricehamn" });
@@ -300,15 +302,16 @@ describe("FacilityImportPanel, source and file", () => {
   });
 
   it("asks a new data source for a name, then adds it under the municipality", async () => {
+    const user = userEvent.setup();
     renderPanel();
     await choose("Municipality", "Borås");
-    await userEvent.click(screen.getByRole("button", { name: /A new data source/ }));
+    await user.click(screen.getByRole("button", { name: /A new data source/ }));
 
     expect(screen.getByText("Give the new data source a name to continue.")).toBeInTheDocument();
     expect(continueButton()).toBeDisabled();
 
-    await userEvent.type(screen.getByLabelText("Name it after what the file holds"), "Grillplatser");
-    await userEvent.click(continueButton());
+    await user.type(screen.getByLabelText("Name it after what the file holds"), "Grillplatser");
+    await user.click(continueButton());
 
     await screen.findByLabelText("File");
     expect(calls(SOURCES)[0]?.body).toEqual({ municipalityIdentifier: "m-boras", name: "Grillplatser" });
@@ -338,6 +341,7 @@ describe("FacilityImportPanel, source and file", () => {
   });
 
   it("keeps the newest file when an earlier one finishes reading last", async () => {
+    const user = userEvent.setup();
     renderPanel();
     await chooseBadplatser();
     let finishFirst: (text: string) => void = () => {};
@@ -349,7 +353,7 @@ describe("FacilityImportPanel, source and file", () => {
         }),
     });
 
-    await userEvent.upload(screen.getByLabelText("File"), slow);
+    await user.upload(screen.getByLabelText("File"), slow);
     await chooseFile();
     await waitFor(() => expect(continueButton()).toBeEnabled());
     await act(async () => {
@@ -375,6 +379,7 @@ describe("FacilityImportPanel, fields", () => {
   });
 
   it("guesses a new data source's columns and maps each kind", async () => {
+    const user = userEvent.setup();
     renderPanel();
     await addSource("Grillplatser");
     await continueToFields(OUTDOOR);
@@ -388,7 +393,7 @@ describe("FacilityImportPanel, fields", () => {
     expect(screen.getByLabelText("Toalett")).toHaveValue("0");
     expect(within(screen.getByRole("table")).getByText("Left out")).toBeInTheDocument();
 
-    await userEvent.click(compareButton());
+    await user.click(compareButton());
 
     await waitFor(() => expect(calls(PREVIEW)).toHaveLength(1));
     expect(calls(PREVIEW)[0]?.body).toMatchObject({
@@ -408,6 +413,7 @@ describe("FacilityImportPanel, fields", () => {
   });
 
   it("asks for one type when every place is the same kind", async () => {
+    const user = userEvent.setup();
     renderPanel();
     await addSource("Bad");
     await continueToFields();
@@ -415,18 +421,19 @@ describe("FacilityImportPanel, fields", () => {
     expect(screen.getByText("Choose a facility type for the file.")).toBeInTheDocument();
     expect(compareButton()).toBeDisabled();
 
-    await userEvent.selectOptions(screen.getByLabelText("Every place in the file becomes"), "Swimming area");
+    await user.selectOptions(screen.getByLabelText("Every place in the file becomes"), "Swimming area");
 
     expect(compareButton()).toBeEnabled();
   });
 
   it("lets points without a kind be given a type or left out", async () => {
+    const user = userEvent.setup();
     renderPanel();
     await addSource("Grillplatser");
     await continueToFields(fileOf(feature({ namn: "Grillen", typ: "Grillplats" }), feature({ namn: "Okänd" })));
 
     expect(screen.getByLabelText("(no value)")).toHaveValue("0");
-    await userEvent.click(compareButton());
+    await user.click(compareButton());
     await waitFor(() => expect(calls(PREVIEW)).toHaveLength(1));
     expect(calls(PREVIEW)[0]?.body).toMatchObject({
       mapping: {
@@ -451,17 +458,18 @@ describe("FacilityImportPanel, fields", () => {
   });
 
   it("shows the server's reason once when the preview is refused, and stays on the fields", async () => {
+    const user = userEvent.setup();
     const reason = "The file uses the coordinate system EPSG:3006. Export it as WGS84 (EPSG:4326).";
-    api.mock.on("POST", PREVIEW, () => {
+    api.on("POST", PREVIEW, () => {
       throw new ApiError(reason, 400);
     });
     renderPanel();
     await chooseBadplatser();
     await continueToFields();
 
-    await userEvent.click(compareButton());
+    await user.click(compareButton());
 
-    await waitFor(() => expect(toasts.error).toHaveBeenCalledExactlyOnceWith(reason));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledExactlyOnceWith(reason));
     expect(compareButton()).toBeEnabled();
   });
 });
@@ -485,15 +493,16 @@ describe("FacilityImportPanel, review", () => {
   });
 
   it("sums up the earlier steps, each with a way back", async () => {
+    const user = userEvent.setup();
     await previewBoras();
 
     expect(screen.getByText("Borås · Badplatser")).toBeInTheDocument();
     expect(screen.getByText("anlaggningar.geojson · 1 point")).toBeInTheDocument();
     expect(screen.getByText("Name from name · id from place_id · all Swimming area")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Change fields" }));
-    await userEvent.selectOptions(screen.getByLabelText("Description (optional)"), "None");
-    await userEvent.click(compareButton());
+    await user.click(screen.getByRole("button", { name: "Change fields" }));
+    await user.selectOptions(screen.getByLabelText("Description (optional)"), "None");
+    await user.click(compareButton());
 
     await waitFor(() => expect(calls(PREVIEW)).toHaveLength(2));
     expect(calls(PREVIEW)[1]?.body).toMatchObject({ mapping: { descriptionField: null } });
@@ -509,9 +518,10 @@ describe("FacilityImportPanel, review", () => {
   });
 
   it("previews again when a twin is created new, so the changes shown are the ones saved", async () => {
+    const user = userEvent.setup();
     await previewBoras();
 
-    await userEvent.click(createButton());
+    await user.click(createButton());
 
     await waitFor(() => expect(calls(PREVIEW)).toHaveLength(2));
     expect(calls(PREVIEW)[1]?.body).toEqual({
@@ -536,6 +546,7 @@ describe("FacilityImportPanel, review", () => {
   });
 
   it("does not link a twin to a facility another place has taken", async () => {
+    const user = userEvent.setup();
     extraRows = [
       {
         sourceId: "boras-badplatser:1490-6475",
@@ -551,9 +562,9 @@ describe("FacilityImportPanel, review", () => {
     ];
     await previewBoras();
 
-    await userEvent.click(createButton());
+    await user.click(createButton());
     await waitFor(() => expect(createButton()).toHaveAttribute("aria-pressed", "true"));
-    await userEvent.selectOptions(screen.getByLabelText("Import as"), "Link to Almenäs");
+    await user.selectOptions(screen.getByLabelText("Import as"), "Link to Almenäs");
 
     await waitFor(() => expect(screen.getByLabelText("Import as")).toHaveValue("mock-almenas"));
     expect(linkButton()).toBeDisabled();
@@ -569,20 +580,22 @@ describe("FacilityImportPanel, review", () => {
   });
 
   it("offers to keep only a value we hold, and nothing on a place that becomes new", async () => {
+    const user = userEvent.setup();
     await previewBoras();
 
     expect(screen.getByLabelText("Keep our name")).toBeInTheDocument();
     expect(screen.queryByLabelText("Keep our position")).not.toBeInTheDocument();
 
-    await userEvent.click(createButton());
+    await user.click(createButton());
 
     await waitFor(() => expect(screen.queryByLabelText("Keep our name")).not.toBeInTheDocument());
   });
 
   it("shows a keep at once and holds back saving while the server re-plans", async () => {
+    const user = userEvent.setup();
     await previewBoras();
     let answer: () => void = () => {};
-    api.mock.on(
+    api.on(
       "POST",
       PREVIEW,
       (body) =>
@@ -591,7 +604,7 @@ describe("FacilityImportPanel, review", () => {
         }),
     );
 
-    await userEvent.click(screen.getByLabelText("Keep our description"));
+    await user.click(screen.getByLabelText("Keep our description"));
 
     expect(screen.getByLabelText("Keep our description")).toBeChecked();
     expect(screen.getByLabelText("Keep our name")).toBeEnabled();
@@ -632,9 +645,10 @@ describe("FacilityImportPanel, saving", () => {
   });
 
   it("saves with our text kept when asked to", async () => {
+    const user = userEvent.setup();
     await previewBoras();
 
-    await userEvent.click(screen.getByLabelText("Keep our description"));
+    await user.click(screen.getByLabelText("Keep our description"));
     await waitFor(() => expect(calls(PREVIEW)).toHaveLength(2));
     expect(calls(PREVIEW)[1]?.body).toMatchObject({
       kept: [{ sourceId: "boras-badplatser:1490-6473", field: "Description" }],
@@ -651,9 +665,10 @@ describe("FacilityImportPanel, saving", () => {
   });
 
   it("sends nothing when the confirmation is cancelled", async () => {
+    const user = userEvent.setup();
     await previewBoras();
 
-    await userEvent.click(saveButton());
+    await user.click(saveButton());
     await answerConfirm("no");
 
     expect(calls(APPLY)).toHaveLength(0);
@@ -671,22 +686,24 @@ describe("FacilityImportPanel, saving", () => {
   });
 
   it("says what saving does when only the baseline is refreshed", async () => {
+    const user = userEvent.setup();
     allUnchanged = true;
     await previewBoras();
     expect(screen.getByRole("button", { name: "Show 3 unchanged" })).toBeInTheDocument();
 
-    await userEvent.click(saveButton());
+    await user.click(saveButton());
     const asked = await answerConfirm("no");
 
     expect(asked).toContain("saved as the baseline");
   });
 
   it("starts another file from the same data source", async () => {
+    const user = userEvent.setup();
     await previewBoras();
     await save();
     await screen.findByRole("heading", { name: "Imported" });
 
-    await userEvent.click(screen.getByRole("button", { name: "Import another file" }));
+    await user.click(screen.getByRole("button", { name: "Import another file" }));
 
     expect(screen.getByText("Choose a file to continue.")).toBeInTheDocument();
     expect(screen.getByText("Borås · Badplatser")).toBeInTheDocument();

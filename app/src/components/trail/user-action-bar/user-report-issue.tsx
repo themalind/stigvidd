@@ -28,7 +28,7 @@ export default function UserReportIssue({ trailIdentifier }: Props) {
 
   return (
     <View>
-      <Pressable onPress={() => setDialog(reason ?? "form")} style={s.pressable}>
+      <Pressable accessibilityRole="button" onPress={() => setDialog(reason ?? "form")} style={s.pressable}>
         <MaterialIcons name="warning-amber" size={30} color={theme.colors.onSurface} />
         <Text style={[s.text, { color: theme.colors.onSurface }]}>{t("obstacle.report")}</Text>
       </Pressable>

@@ -8,7 +8,9 @@
 import { loginReturnPathAtom, userAtom } from "@/atoms/auth-atoms";
 import SignInPrompt from "@/components/auth/sign-in-prompt";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 
@@ -17,15 +19,11 @@ jest.mock("expo-router", () => ({
   usePathname: () => "/events/event/ev1",
 }));
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 describe("SignInPrompt", () => {
   it("remembers the screen it was shown on and opens the login", async () => {
     const { store } = await renderWithProviders(<SignInPrompt message="Logga in" />);
 
-    await fireEvent.press(screen.getByTestId("sign-in-prompt-login"));
+    await user.press(screen.getByRole("button", { name: "Logga in" }));
 
     expect(store.get(loginReturnPathAtom)).toBe("/events/event/ev1");
     expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
@@ -33,7 +31,7 @@ describe("SignInPrompt", () => {
 
   it("forgets the screen when the user leaves it still signed out", async () => {
     const { store, unmount } = await renderWithProviders(<SignInPrompt message="Logga in" />);
-    await fireEvent.press(screen.getByTestId("sign-in-prompt-login"));
+    await user.press(screen.getByRole("button", { name: "Logga in" }));
 
     await unmount();
 
@@ -42,7 +40,7 @@ describe("SignInPrompt", () => {
 
   it("keeps the screen when it goes away because the login succeeded", async () => {
     const { store, unmount } = await renderWithProviders(<SignInPrompt message="Logga in" />);
-    await fireEvent.press(screen.getByTestId("sign-in-prompt-login"));
+    await user.press(screen.getByRole("button", { name: "Logga in" }));
 
     await act(() => {
       store.set(userAtom, { id: "u1", email: "a@b.se", username: "jag" });

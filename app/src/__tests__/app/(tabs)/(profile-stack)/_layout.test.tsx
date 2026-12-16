@@ -5,10 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { page } from "@/test/page";
+import { userEvent } from "@testing-library/react-native";
 import { Tabs, router } from "expo-router";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
-import { Text } from "react-native";
+import { act, renderRouter, screen } from "expo-router/testing-library";
 import ProfileStackLayout, { unstable_settings } from "@/app/(tabs)/(profile-stack)/_layout";
+
+const user = userEvent.setup();
 
 let mockAuthenticated = true;
 
@@ -19,12 +22,6 @@ jest.mock("@/components/auth/auth-provider", () => ({
 beforeEach(() => {
   mockAuthenticated = true;
 });
-
-function page(label: string) {
-  return function Page() {
-    return <Text>{label}</Text>;
-  };
-}
 
 const PROFILE_SCREENS = [
   "login",
@@ -67,7 +64,7 @@ function renderApp() {
 
 // The stack pops to its top a frame after the press, and renderRouter fakes the timers. keep-comment: native-stack's tabPress listener uses requestAnimationFrame
 async function pressTab(testID: string) {
-  await fireEvent.press(screen.getByTestId(testID));
+  await user.press(screen.getByTestId(testID));
   await act(async () => {
     jest.runOnlyPendingTimers();
   });
@@ -85,7 +82,7 @@ it("puts the profile page beneath a screen a notification opens in an unvisited 
 
   await act(() => router.back());
   expect(app.getPathname()).toBe("/profile-page");
-  expect(screen.getByText("profile-page")).toBeTruthy();
+  expect(screen.getByText("profile-page")).toBeOnTheScreen();
 });
 
 it("returns to the profile page when the tab is pressed on a screen a notification opened", async () => {
@@ -95,7 +92,7 @@ it("returns to the profile page when the tab is pressed on a screen a notificati
   await pressTab("profile-tab");
 
   expect(app.getPathname()).toBe("/profile-page");
-  expect(screen.getByText("profile-page")).toBeTruthy();
+  expect(screen.getByText("profile-page")).toBeOnTheScreen();
 });
 
 it("puts the profile page beneath the friends list a friend request opens in an unvisited tab", async () => {
@@ -184,7 +181,7 @@ it("leaves the tab when a signed-out user goes back from login", async () => {
   await act(() => router.back());
 
   expect(app.getPathname()).toBe("/");
-  expect(screen.getByText("Start")).toBeTruthy();
+  expect(screen.getByText("Start")).toBeOnTheScreen();
 });
 
 it("puts the profile page beneath recording opened from the start page", async () => {
@@ -215,5 +212,5 @@ it("opens login for a signed-out user, though the anchor is a signed-in screen",
   await act(() => router.navigate("/(tabs)/(profile-stack)/login", { withAnchor: true }));
 
   expect(app.getPathname()).toBe("/login");
-  expect(screen.getByText("login")).toBeTruthy();
+  expect(screen.getByText("login")).toBeOnTheScreen();
 });

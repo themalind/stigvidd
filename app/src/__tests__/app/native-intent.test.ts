@@ -58,7 +58,7 @@ describe("redirectSystemPath", () => {
   });
 
   it("leaves other links in a running app to the router", () => {
-    (router.navigate as jest.Mock).mockClear();
+    jest.mocked(router.navigate).mockClear();
 
     expect(redirectSystemPath({ path: "stigvidd://hike/abc-123", initial: false })).toBe("stigvidd://hike/abc-123");
     expect(router.navigate).not.toHaveBeenCalled();

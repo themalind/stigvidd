@@ -139,6 +139,7 @@ export default function RegisterScreen() {
                     onChangeText={onChange}
                     value={value}
                     label={t("auth.nickname")}
+                    accessibilityLabel={t("auth.nickname")}
                     autoCapitalize="words"
                     autoCorrect={false}
                     spellCheck={false}
@@ -176,6 +177,7 @@ export default function RegisterScreen() {
                     onChangeText={onChange}
                     value={value}
                     label={t("auth.email")}
+                    accessibilityLabel={t("auth.email")}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="email-address"

@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { hikeSubmission } from "@/test/fixtures/hike";
+import { createHikeSubmission } from "@/api/hike-submissions";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import PublishHikeModal, { PUBLISH_CONSENT_VERSION } from "@/components/hike/publish-hike-modal";
@@ -12,16 +14,15 @@ import { lengthOfPath } from "@/components/map/route-trimmer";
 import { Hike } from "@/data/types";
 import en from "@/i18n/locales/en.json";
 import sv from "@/i18n/locales/sv.json";
-import { flushUntil, settle } from "@/test/flush";
 import { captureKeyboard } from "@/test/keyboard";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen, within } from "@testing-library/react-native";
+import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
 
-const mockCreateSubmission = jest.fn();
-jest.mock("@/api/hike-submissions", () => ({
-  createHikeSubmission: (...args: unknown[]) => mockCreateSubmission(...args),
-}));
+const user = userEvent.setup();
+
+const mockCreateSubmission = jest.mocked(createHikeSubmission);
+jest.mock("@/api/hike-submissions");
 
 const onDismiss = jest.fn();
 
@@ -52,9 +53,13 @@ async function open(overrides: Partial<Hike> = {}, city = "Borås") {
   const rendered = await renderWithProviders(
     <PublishHikeModal hike={hike(overrides)} nickName="Vandrarvennen" onDismiss={onDismiss} />,
   );
-  await flushUntil(() => screen.queryByTestId("publish-submit"));
-  await fireEvent.changeText(screen.getByTestId("publish-city"), city);
+  await screen.findByTestId("publish-submit");
+  await user.type(screen.getByLabelText("Stad eller ort *"), city);
   return rendered;
+}
+
+async function giveConsent() {
+  await user.press(screen.getByRole("checkbox", { name: /^Jag ger Stigvidd rätt att publicera/ }));
 }
 
 function isDisabled(testID: string) {
@@ -62,8 +67,7 @@ function isDisabled(testID: string) {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockCreateSubmission.mockResolvedValue({ identifier: "s1" });
+  mockCreateSubmission.mockResolvedValue(hikeSubmission());
 });
 
 it("keeps the submit button disabled until the transfer is accepted", async () => {
@@ -71,43 +75,40 @@ it("keeps the submit button disabled until the transfer is accepted", async () =
 
   expect(isDisabled("publish-submit")).toBe(true);
 
-  await fireEvent.press(screen.getByTestId("publish-consent"));
+  await giveConsent();
 
   expect(isDisabled("publish-submit")).toBe(false);
 });
 
 it("requires a difficulty before sending", async () => {
   await open();
-  await fireEvent.press(screen.getByTestId("publish-consent"));
+  await giveConsent();
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
 
   expect(mockCreateSubmission).not.toHaveBeenCalled();
-  expect(screen.getByText("Välj svårighetsgrad")).toBeTruthy();
+  expect(screen.getByText("Välj svårighetsgrad")).toBeOnTheScreen();
 });
 
 it("requires a description and how to get there, but not parking", async () => {
   await open({ description: undefined, gettingThere: undefined });
-  await fireEvent.press(screen.getByTestId("publish-consent"));
-  await fireEvent.press(screen.getByTestId("publish-difficulty-2"));
+  await giveConsent();
+  await user.press(screen.getByRole("radio", { name: "Medel" }));
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
 
   expect(mockCreateSubmission).not.toHaveBeenCalled();
-  expect(screen.getByText("Beskriv leden")).toBeTruthy();
-  expect(screen.getByText("Berätta hur man tar sig dit")).toBeTruthy();
+  expect(screen.getByText("Beskriv leden")).toBeOnTheScreen();
+  expect(screen.getByText("Berätta hur man tar sig dit")).toBeOnTheScreen();
 });
 
 it("sends the untrimmed walk with all photos, the nickname choice and the consent", async () => {
   const { store } = await open();
-  await fireEvent.press(screen.getByTestId("publish-difficulty-2"));
-  await fireEvent.press(screen.getByTestId("publish-consent"));
+  await user.press(screen.getByRole("radio", { name: "Medel" }));
+  await giveConsent();
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await flushUntil(() => mockCreateSubmission.mock.calls.length > 0);
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
+  await waitFor(() => expect(mockCreateSubmission).toHaveBeenCalled());
 
   expect(mockCreateSubmission).toHaveBeenCalledWith({
     hikeIdentifier: "hike-1",
@@ -133,48 +134,47 @@ it("sends the untrimmed walk with all photos, the nickname choice and the consen
 
 it("requires a city, since every trail is listed under one", async () => {
   await open({}, "   ");
-  await fireEvent.press(screen.getByTestId("publish-consent"));
-  await fireEvent.press(screen.getByTestId("publish-difficulty-2"));
+  await giveConsent();
+  await user.press(screen.getByRole("radio", { name: "Medel" }));
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
 
   expect(mockCreateSubmission).not.toHaveBeenCalled();
-  expect(screen.getByText("Ange stad eller ort")).toBeTruthy();
+  expect(screen.getByText("Ange stad eller ort")).toBeOnTheScreen();
 });
 
 it("sends the city trimmed", async () => {
   await open({}, "  Ulricehamn ");
-  await fireEvent.press(screen.getByTestId("publish-difficulty-2"));
-  await fireEvent.press(screen.getByTestId("publish-consent"));
+  await user.press(screen.getByRole("radio", { name: "Medel" }));
+  await giveConsent();
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await flushUntil(() => mockCreateSubmission.mock.calls.length > 0);
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
+  await waitFor(() => expect(mockCreateSubmission).toHaveBeenCalled());
 
   expect(mockCreateSubmission).toHaveBeenCalledWith(expect.objectContaining({ city: "Ulricehamn" }));
 });
 
 it("sends the variation, trimmed", async () => {
   await open();
-  await fireEvent.press(screen.getByTestId("publish-difficulty-2"));
-  await fireEvent.press(screen.getByTestId("publish-consent"));
-  await fireEvent.changeText(screen.getByTestId("publish-accessibilityInfo"), "  Grus och rötter  ");
+  await user.press(screen.getByRole("radio", { name: "Medel" }));
+  await giveConsent();
+  await user.type(screen.getByLabelText("Variation, t.ex. underlag och terräng (valfritt)"), "  Grus och rötter  ");
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await flushUntil(() => mockCreateSubmission.mock.calls.length > 0);
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
+  await waitFor(() => expect(mockCreateSubmission).toHaveBeenCalled());
 
   expect(mockCreateSubmission).toHaveBeenCalledWith(expect.objectContaining({ accessibilityInfo: "Grus och rötter" }));
 });
 
 it("leaves out deselected photos and the nickname when unticked", async () => {
   await open();
-  await fireEvent.press(screen.getByTestId("publish-image-img-1"));
-  await fireEvent.press(screen.getByTestId("publish-show-name"));
-  await fireEvent.press(screen.getByTestId("publish-difficulty-1"));
-  await fireEvent.press(screen.getByTestId("publish-consent"));
+  await user.press(screen.getByRole("checkbox", { name: "Bild 1 av 2" }));
+  await user.press(screen.getByRole("checkbox", { name: "Visa mitt smeknamn Vandrarvennen på leden" }));
+  await user.press(screen.getByRole("radio", { name: "Lätt" }));
+  await giveConsent();
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await flushUntil(() => mockCreateSubmission.mock.calls.length > 0);
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
+  await waitFor(() => expect(mockCreateSubmission).toHaveBeenCalled());
 
   expect(mockCreateSubmission).toHaveBeenCalledWith(
     expect.objectContaining({ imageIdentifiers: ["img-2"], showSubmitterName: false, classification: 1 }),
@@ -185,11 +185,11 @@ it("says the walk is already sent in or published when the server answers 409, a
   mockCreateSubmission.mockRejectedValue(new ApiError("conflict", 409));
   const { store, queryClient } = await open();
   const invalidate = jest.spyOn(queryClient, "invalidateQueries");
-  await fireEvent.press(screen.getByTestId("publish-difficulty-3"));
-  await fireEvent.press(screen.getByTestId("publish-consent"));
+  await user.press(screen.getByRole("radio", { name: "Svår" }));
+  await giveConsent();
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await flushUntil(() => store.get(snackbarAtom).visible);
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
+  await waitFor(() => expect(store.get(snackbarAtom).visible).toBeTruthy());
 
   expect(store.get(snackbarAtom)).toMatchObject({
     type: "error",
@@ -202,11 +202,11 @@ it("says the walk is already sent in or published when the server answers 409, a
 it("says the limit is reached when the server answers 429", async () => {
   mockCreateSubmission.mockRejectedValue(new ApiError("too many", 429));
   const { store } = await open();
-  await fireEvent.press(screen.getByTestId("publish-difficulty-3"));
-  await fireEvent.press(screen.getByTestId("publish-consent"));
+  await user.press(screen.getByRole("radio", { name: "Svår" }));
+  await giveConsent();
 
-  await fireEvent.press(screen.getByTestId("publish-submit"));
-  await flushUntil(() => store.get(snackbarAtom).visible);
+  await user.press(screen.getByRole("button", { name: "Skicka in för granskning" }));
+  await waitFor(() => expect(store.get(snackbarAtom).visible).toBeTruthy());
 
   expect(store.get(snackbarAtom)).toMatchObject({
     type: "error",
@@ -217,39 +217,39 @@ it("says the limit is reached when the server answers 429", async () => {
 it("explains what to write in each field from the info button by the heading", async () => {
   await open();
 
-  await fireEvent.press(screen.getByLabelText("Vad ska jag skriva?"));
+  await user.press(screen.getByLabelText("Vad ska jag skriva?"));
 
   const dialog = screen.getByTestId("info-dialog");
-  expect(within(dialog).getByText("Beskrivning")).toBeTruthy();
-  expect(within(dialog).getByText("Hur man hittar till starten.")).toBeTruthy();
-  expect(within(dialog).getByText("T.ex. Runt Ballasjön")).toBeTruthy();
+  expect(within(dialog).getByText("Beskrivning")).toBeOnTheScreen();
+  expect(within(dialog).getByText("Hur man hittar till starten.")).toBeOnTheScreen();
+  expect(within(dialog).getByText("T.ex. Runt Ballasjön")).toBeOnTheScreen();
 });
 
 it("gives photo advice from the info button by the photos heading", async () => {
   await open();
 
-  await fireEvent.press(screen.getByLabelText("Tips om bilder"));
+  await user.press(screen.getByLabelText("Tips om bilder"));
 
   const dialog = screen.getByTestId("info-dialog");
-  expect(within(dialog).getByText("Undvik")).toBeTruthy();
-  expect(within(dialog).getByText("Bilder där människor syns")).toBeTruthy();
+  expect(within(dialog).getByText("Undvik")).toBeOnTheScreen();
+  expect(within(dialog).getByText("Bilder där människor syns")).toBeOnTheScreen();
 });
 
 it("tells a walk without photos that example images are used", async () => {
   await open({ images: [] });
 
-  expect(screen.getByText("Promenaden har inga bilder, så vi lägger in exempelbilder tills vidare.")).toBeTruthy();
+  expect(screen.getByText("Promenaden har inga bilder, så vi lägger in exempelbilder tills vidare.")).toBeOnTheScreen();
 });
 
 it("opens the difficulty guide from the info icon", async () => {
   await open();
 
-  await fireEvent.press(screen.getByTestId("publish-difficulty-help"));
-  await flushUntil(() => screen.queryByTestId("difficulty-info"));
+  await user.press(screen.getByRole("button", { name: "Svårighetsgrader" }));
+  await screen.findByTestId("difficulty-info");
 
   expect(screen.getAllByTestId("difficulty-info-card")).toHaveLength(4);
   // keep-comment: a walk being published has no level yet, so the guide must not pre-mark one
-  expect(screen.queryByText("Den här leden")).toBeNull();
+  expect(screen.queryByText("Den här leden")).not.toBeOnTheScreen();
 });
 
 it("measures a path in metres", () => {

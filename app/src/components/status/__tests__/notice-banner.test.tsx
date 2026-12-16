@@ -8,14 +8,16 @@
 import NoticeBanner from "@/components/status/notice-banner";
 import { AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 describe("NoticeBanner", () => {
   it("is plain text with no chevron when there is nothing to open", async () => {
     await renderWithProviders(<NoticeBanner testID="notice" icon="history" title="Evenemanget har redan varit." />);
 
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByTestId("icon-chevron-right")).toBeNull();
+    expect(screen.queryByRole("button")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("icon-chevron-right")).not.toBeOnTheScreen();
     expect(screen.getByTestId("notice")).toHaveStyle({
       backgroundColor: AppDefaultTheme.colors.surfaceVariant,
       borderLeftColor: AppDefaultTheme.colors.outline,
@@ -28,10 +30,10 @@ describe("NoticeBanner", () => {
       <NoticeBanner testID="notice" tone="error" icon="warning-amber" title="Hinder på leden" onPress={onPress} />,
     );
 
-    await fireEvent.press(screen.getByRole("button"));
+    await user.press(screen.getByRole("button"));
 
     expect(onPress).toHaveBeenCalled();
-    expect(screen.getByTestId("icon-chevron-right")).toBeTruthy();
+    expect(screen.getByTestId("icon-chevron-right")).toBeOnTheScreen();
     expect(screen.getByTestId("notice")).toHaveStyle({
       backgroundColor: AppDefaultTheme.colors.errorContainer,
       borderLeftColor: AppDefaultTheme.colors.error,

@@ -50,7 +50,11 @@ const HikeRow = memo(function HikeRow({ hike, onPress }: HikeRowProps) {
   const theme = useTheme();
 
   return (
-    <Pressable style={[s.hikePressable, { backgroundColor: theme.colors.surface }]} onPress={() => onPress(hike)}>
+    <Pressable
+      accessibilityRole="button"
+      style={[s.hikePressable, { backgroundColor: theme.colors.surface }]}
+      onPress={() => onPress(hike)}
+    >
       <View style={s.hikeItem}>
         <RouteThumbnail coordinates={hike.coordinates} identifier={hike.identifier} />
         <View style={s.flex}>

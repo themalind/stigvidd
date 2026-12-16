@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { screen } from "@testing-library/react-native";
+
 // keep-comment: the mock records its imperative handles, so a test can assert camera moves the tree never shows
 
 export interface MapLibreHandle {
@@ -44,4 +46,12 @@ export function sourceHandle(id: string) {
 // keep-comment: call in beforeEach, since handles outlive their render
 export function resetMapHandles() {
   maplibre.resetHandles();
+}
+
+export function mapLayer(id: string) {
+  return screen.queryAllByTestId("maplibre-Layer").find((node) => node.props.id === id);
+}
+
+export function mapSource(id: string) {
+  return screen.queryAllByTestId("maplibre-GeoJSONSource").find((node) => node.props.id === id);
 }

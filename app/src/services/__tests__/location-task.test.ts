@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { defined } from "@/test/defined";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LocationData } from "@/data/types";
 import * as Location from "expo-location";
@@ -60,11 +61,11 @@ jest.mock("geolib", () => ({
   getDistance: jest.fn(),
 }));
 
-const mockGetItem = AsyncStorage.getItem as jest.Mock;
-const mockSetItem = AsyncStorage.setItem as jest.Mock;
-const mockGetDistance = getDistance as jest.Mock;
-const mockHasStarted = Location.hasStartedLocationUpdatesAsync as jest.Mock;
-const mockStopUpdates = Location.stopLocationUpdatesAsync as jest.Mock;
+const mockGetItem = jest.mocked(AsyncStorage.getItem);
+const mockSetItem = jest.mocked(AsyncStorage.setItem);
+const mockGetDistance = jest.mocked(getDistance);
+const mockHasStarted = jest.mocked(Location.hasStartedLocationUpdatesAsync);
+const mockStopUpdates = jest.mocked(Location.stopLocationUpdatesAsync);
 
 // The synthetic timestamps below sit near this value, so an active test segment is never stale.
 // Tests of the auto-stop path move the clock forward.
@@ -101,9 +102,11 @@ const activeState: StoredHikeState = {
   currentSegment: baseSegment,
 };
 
-describe("readHikeState", () => {
-  beforeEach(() => jest.clearAllMocks());
+function writtenState() {
+  return JSON.parse(defined(mockSetItem.mock.calls[0], "a stored hike")[1]);
+}
 
+describe("readHikeState", () => {
   it("returns defaultHikeState when nothing is stored", async () => {
     mockGetItem.mockResolvedValue(null);
 
@@ -133,14 +136,18 @@ describe("readHikeState", () => {
     mockGetItem.mockRejectedValue(new Error("database or disk is full"));
 
     await expect(readHikeState()).rejects.toThrow("database or disk is full");
-    await expect(mutateHikeState((state) => ({ ...state, isTracking: true }))).rejects.toThrow();
+    await expect(mutateHikeState((state) => ({ ...state, isTracking: true }))).rejects.toThrow(
+      "database or disk is full",
+    );
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 });
 
 describe("location background task", () => {
+  // keep-comment: kept here, since a test below that reloads the module registers its own copy
+  const runTask = locationTaskCallback;
+
   beforeEach(() => {
-    jest.clearAllMocks();
     // Pin the clock near the synthetic timestamps so segments aren't seen as stale.
     jest.spyOn(Date, "now").mockReturnValue(NOW);
     // Default: valid active state in storage
@@ -153,7 +160,7 @@ describe("location background task", () => {
   it("logs a task error and leaves the stored hike alone", async () => {
     const error = jest.spyOn(logger, "error").mockImplementation(() => undefined);
 
-    await locationTaskCallback({ data: { locations: [] }, error: { message: "GPS failure" } });
+    await runTask({ data: { locations: [] }, error: { message: "GPS failure" } });
 
     expect(error).toHaveBeenCalledWith("Background location task error", { errorMessage: "GPS failure" });
     error.mockRestore();
@@ -162,14 +169,14 @@ describe("location background task", () => {
   });
 
   it("does nothing when the locations array is empty", async () => {
-    await locationTaskCallback({ data: { locations: [] }, error: null });
+    await runTask({ data: { locations: [] }, error: null });
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
   it("skips a native wake-up that carries no locations at all", async () => {
-    await expect(locationTaskCallback({ data: {}, error: null })).resolves.toBeUndefined();
-    await expect(locationTaskCallback({ data: undefined, error: null })).resolves.toBeUndefined();
+    await expect(runTask({ data: {}, error: null })).resolves.toBeUndefined();
+    await expect(runTask({ data: undefined, error: null })).resolves.toBeUndefined();
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
@@ -178,7 +185,7 @@ describe("location background task", () => {
     const pausedState: StoredHikeState = { ...activeState, isTracking: false };
     mockGetItem.mockResolvedValue(JSON.stringify(pausedState));
 
-    await locationTaskCallback({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
+    await runTask({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
@@ -187,39 +194,39 @@ describe("location background task", () => {
     const noSegmentState: StoredHikeState = { ...activeState, currentSegment: null };
     mockGetItem.mockResolvedValue(JSON.stringify(noSegmentState));
 
-    await locationTaskCallback({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
+    await runTask({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
   it("discards a location whose accuracy is worse than 40m", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, 45)] },
       error: null,
     });
 
     // State is read but no valid point was added — write still happens with unchanged segment
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(0);
   });
 
   it("discards a location with null accuracy", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, null)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(0);
   });
 
   it("accepts the first point in a segment (no previous point) with 0 distance added", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, 10)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(1);
     expect(written.hike.totalDistance).toBe(0);
   });
@@ -235,12 +242,12 @@ describe("location background task", () => {
     mockGetItem.mockResolvedValue(JSON.stringify(stateWithPoint));
     mockGetDistance.mockReturnValue(2); // 2m — below MIN_DISTANCE of 3m
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.70001, 11.97, 10, NOW + 3000)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(1); // original point unchanged
     expect(written.hike.totalDistance).toBe(0);
   });
@@ -259,12 +266,12 @@ describe("location background task", () => {
     // while the user kept walking, so this is legitimate travel, not a teleport.
     mockGetDistance.mockReturnValue(170);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.702, 11.97, 10, NOW)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(2);
     expect(written.hike.totalDistance).toBe(170);
   });
@@ -281,12 +288,12 @@ describe("location background task", () => {
     mockGetDistance.mockReturnValue(150); // 150m — above MAX_DISTANCE of 100m
 
     // Same timestamp ⇒ dt = 0, so the speed check cannot apply and the absolute distance cap catches it.
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.702, 11.97, 10, NOW)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(1);
     expect(written.hike.totalDistance).toBe(0);
   });
@@ -303,12 +310,12 @@ describe("location background task", () => {
     // 80m (< 100m cap) but only 1s elapsed ⇒ 80 m/s: a GPS teleport, not travel.
     mockGetDistance.mockReturnValue(80);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7007, 11.97, 10, NOW)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(1); // unchanged
     expect(written.hike.totalDistance).toBe(0);
   });
@@ -325,12 +332,12 @@ describe("location background task", () => {
     // An 8 m hop at 20 m accuracy is inside the iOS noise envelope (half the radius), so it is rejected.
     mockGetDistance.mockReturnValue(8);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.70007, 11.97, 20, NOW + 3000)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(1); // unchanged
     expect(written.hike.totalDistance).toBe(0);
   });
@@ -347,12 +354,12 @@ describe("location background task", () => {
     mockGetDistance.mockReturnValue(50); // valid: between 3m and 100m
 
     // 50m over 6s = ~8 m/s — under the speed cap.
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7005, 11.97, 10, NOW + 6000)] },
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.currentSegment.coordinates).toHaveLength(2);
     expect(written.currentSegment.distance).toBe(50);
     expect(written.hike.totalDistance).toBe(50);
@@ -372,7 +379,7 @@ describe("location background task", () => {
     mockGetItem.mockResolvedValue(JSON.stringify(stateWithPoint));
 
     // Gaps large enough to keep the accepted hops under the speed cap: 50 m/~8 s and 30 m/5 s.
-    await locationTaskCallback({
+    await runTask({
       data: {
         locations: [
           makeLocation(57.7005, 11.97, 10, NOW + 8000),
@@ -383,14 +390,14 @@ describe("location background task", () => {
       error: null,
     });
 
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     // 1 original + 2 accepted (the 1m point is skipped)
     expect(written.currentSegment.coordinates).toHaveLength(3);
     expect(written.hike.totalDistance).toBe(80); // 50 + 30
   });
 
   it("writes to AsyncStorage only once per batch regardless of how many locations are processed", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: {
         locations: [
           makeLocation(57.7, 11.97, 10, NOW + 1),
@@ -402,7 +409,7 @@ describe("location background task", () => {
     });
 
     expect(mockSetItem).toHaveBeenCalledTimes(1);
-    expect(mockSetItem.mock.calls[0][0]).toBe(HIKE_STORAGE_KEY);
+    expect(mockSetItem).toHaveBeenCalledWith(HIKE_STORAGE_KEY, expect.any(String));
   });
 
   it("auto-stops and finalizes when the session has gone inactive", async () => {
@@ -417,15 +424,15 @@ describe("location background task", () => {
     mockGetItem.mockResolvedValue(JSON.stringify(stateWithPoint));
     mockHasStarted.mockResolvedValue(true);
     // Jump the clock past the inactivity window with no new accepted point.
-    (Date.now as jest.Mock).mockReturnValue(NOW + INACTIVITY_TIMEOUT + 5000);
+    jest.mocked(Date.now).mockReturnValue(NOW + INACTIVITY_TIMEOUT + 5000);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, 45)] }, // bad accuracy → no new movement
       error: null,
     });
 
     expect(mockStopUpdates).toHaveBeenCalled();
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.isTracking).toBe(false);
     expect(written.currentSegment).toBeNull();
     expect(written.hike.segments).toHaveLength(1);
@@ -575,8 +582,6 @@ describe("finalizeActiveSegment", () => {
 // foreground live tail). getDistance is mocked so each test sets the metres between two points.
 // Jest runs as iOS, so these cover the iOS tuning: 40 m gate, half-accuracy noise floor.
 describe("evaluatePoint", () => {
-  beforeEach(() => jest.clearAllMocks());
-
   const point = (timeStamp: number): LocationData => ({ data: { latitude: 57.7, longitude: 11.97 }, timeStamp });
 
   it("accepts the first point (no previous) with zero distance", () => {
@@ -721,7 +726,7 @@ describe("evaluatePoint — Android platform divergence", () => {
       // Dynamic require is required to re-load the module under the forced platform.
       /* eslint-disable @typescript-eslint/no-require-imports */
       evaluatePointFn = require("../location-task").evaluatePoint;
-      getDistanceMock = require("geolib").getDistance as jest.Mock;
+      getDistanceMock = jest.mocked(require("geolib").getDistance);
       /* eslint-enable @typescript-eslint/no-require-imports */
     });
     jest.dontMock("react-native");
@@ -804,12 +809,12 @@ describe("ingestFixes — what it hands the filter", () => {
       /* eslint-disable @typescript-eslint/no-require-imports */
       mod = require("../location-task");
       const storage = require("@react-native-async-storage/async-storage");
-      getDistance = require("geolib").getDistance as jest.Mock;
+      getDistance = jest.mocked(require("geolib").getDistance);
       info = jest.spyOn(require("../logger").logger, "info").mockImplementation(() => undefined);
       /* eslint-enable @typescript-eslint/no-require-imports */
       getDistance.mockReturnValue(0);
-      getItem = storage.getItem as jest.Mock;
-      setItem = storage.setItem as jest.Mock;
+      getItem = jest.mocked(storage.getItem);
+      setItem = jest.mocked(storage.setItem);
     });
     jest.dontMock("react-native");
     setItem.mockResolvedValue(undefined);
@@ -832,7 +837,6 @@ describe("ingestFixes — what it hands the filter", () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
     jest.spyOn(Date, "now").mockReturnValue(NOW);
   });
 
@@ -1002,7 +1006,6 @@ describe("ingestFixes — what it hands the filter", () => {
 // state, atomically. The Android task and the iOS native drain both go through it.
 describe("ingestFixes", () => {
   beforeEach(() => {
-    jest.clearAllMocks();
     jest.spyOn(Date, "now").mockReturnValue(NOW);
     mockGetItem.mockResolvedValue(JSON.stringify(activeState));
     mockSetItem.mockResolvedValue(undefined);
@@ -1042,7 +1045,7 @@ describe("ingestFixes", () => {
     expect(result.notTracking).toBe(false);
     expect(result.didFinalize).toBe(false);
     expect(result.resultPts).toBe(3); // 1 existing + 2 accepted
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.hike.totalDistance).toBe(80);
   });
 
@@ -1056,13 +1059,13 @@ describe("ingestFixes", () => {
       },
     };
     mockGetItem.mockResolvedValue(JSON.stringify(stateWithPoint));
-    (Date.now as jest.Mock).mockReturnValue(NOW + INACTIVITY_TIMEOUT + 5000);
+    jest.mocked(Date.now).mockReturnValue(NOW + INACTIVITY_TIMEOUT + 5000);
 
     // Bad accuracy → no accepted movement, so the session goes stale and finalizes.
     const result = await ingestFixes([fix(45)]);
 
     expect(result.didFinalize).toBe(true);
-    const written = JSON.parse(mockSetItem.mock.calls[0][1]);
+    const written = writtenState();
     expect(written.isTracking).toBe(false);
     expect(written.hike.segments).toHaveLength(1);
   });
@@ -1099,16 +1102,14 @@ describe("survivedRestart", () => {
 });
 
 describe("hasHikeInProgress", () => {
-  beforeEach(() => jest.clearAllMocks());
-
   it("is false with nothing stored", async () => {
     mockGetItem.mockResolvedValue(null);
-    expect(await hasHikeInProgress()).toBe(false);
+    await expect(hasHikeInProgress()).resolves.toBe(false);
   });
 
   it("is true while recording", async () => {
     mockGetItem.mockResolvedValue(JSON.stringify(activeState));
-    expect(await hasHikeInProgress()).toBe(true);
+    await expect(hasHikeInProgress()).resolves.toBe(true);
   });
 
   it("is true for a paused hike with walked segments", async () => {
@@ -1118,13 +1119,11 @@ describe("hasHikeInProgress", () => {
       hike: { segments: [{ ...baseSegment, endTime: NOW }], totalDistance: 400, totalTime: 1000 },
     };
     mockGetItem.mockResolvedValue(JSON.stringify(paused));
-    expect(await hasHikeInProgress()).toBe(true);
+    await expect(hasHikeInProgress()).resolves.toBe(true);
   });
 });
 
 describe("onHikeStateChange", () => {
-  beforeEach(() => jest.clearAllMocks());
-
   it("tells listeners when the hike is cleared, not on every write, until they unsubscribe", async () => {
     mockGetItem.mockResolvedValue(null);
     mockSetItem.mockResolvedValue(undefined);

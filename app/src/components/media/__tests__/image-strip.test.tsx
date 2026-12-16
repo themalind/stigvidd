@@ -10,12 +10,13 @@ import { ViewerImage } from "@/components/media/image-viewer";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { getAllByType, getByType } from "@/test/composites";
 import { defined } from "@/test/defined";
-import { flushUntilGone, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import { ScrollView, StyleSheet } from "react-native";
 import { Surface } from "react-native-paper";
+
+const user = userEvent.setup();
 
 const onAdd = jest.fn();
 const onRemove = jest.fn();
@@ -44,19 +45,14 @@ function thumbSources() {
     .map((image) => image.props.source.uri);
 }
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
 describe("without images", () => {
   it("invites the owner to add some, with the caller's hint", async () => {
     await show();
 
-    const empty = screen.getByTestId("image-strip-empty");
-    expect(screen.getByText("Lägg till bilder")).toBeTruthy();
-    expect(screen.getByText("Upp till 10 bilder")).toBeTruthy();
+    expect(screen.getByText("Lägg till bilder")).toBeOnTheScreen();
+    expect(screen.getByText("Upp till 10 bilder")).toBeOnTheScreen();
 
-    await fireEvent.press(empty);
+    await user.press(screen.getByRole("button", { name: "Lägg till bilder" }));
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
@@ -70,14 +66,14 @@ describe("without images", () => {
   it("shows nothing at all to someone who may not edit", async () => {
     await show({ canEdit: false });
 
-    expect(screen.queryByTestId("image-strip-empty")).toBeNull();
-    expect(screen.queryByTestId("image-strip")).toBeNull();
+    expect(screen.queryByTestId("image-strip-empty")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("image-strip")).not.toBeOnTheScreen();
   });
 
   it("goes straight to the strip while the first upload is running", async () => {
     await show({ uploadingCount: 2 });
 
-    expect(screen.queryByTestId("image-strip-empty")).toBeNull();
+    expect(screen.queryByTestId("image-strip-empty")).not.toBeOnTheScreen();
     expect(screen.getAllByTestId("image-strip-uploading")).toHaveLength(2);
   });
 });
@@ -103,8 +99,7 @@ describe("with images", () => {
   it("opens the tapped image full screen", async () => {
     await show({ list: images(3) });
 
-    await fireEvent.press(defined(screen.getAllByTestId("image-strip-thumb")[2], "third thumb"));
-    await settle();
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 3 av 3" }));
 
     expect(screen.getByTestId("image-viewer-list").props.initialScrollIndex).toBe(2);
   });
@@ -112,13 +107,13 @@ describe("with images", () => {
   it("shows the caller's title", async () => {
     await show({ list: images(1) });
 
-    expect(screen.getByText("Bilder")).toBeTruthy();
+    expect(screen.getByText("Bilder")).toBeOnTheScreen();
   });
 
   it("leaves the title out when the caller has its own heading", async () => {
     await show({ list: images(1), withTitle: false });
 
-    expect(screen.queryByText("Bilder")).toBeNull();
+    expect(screen.queryByText("Bilder")).not.toBeOnTheScreen();
     expect(screen.getByTestId("image-strip-count")).toHaveTextContent("1/10");
   });
 
@@ -131,7 +126,7 @@ describe("with images", () => {
   it("lets the owner add more from the header", async () => {
     await show({ list: images(6) });
 
-    await fireEvent.press(screen.getByTestId("image-strip-add"));
+    await user.press(screen.getByRole("button", { name: "Lägg till" }));
 
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
@@ -139,20 +134,20 @@ describe("with images", () => {
   it("hides the add button once the limit is reached", async () => {
     await show({ list: images(10) });
 
-    expect(screen.queryByTestId("image-strip-add")).toBeNull();
+    expect(screen.queryByTestId("image-strip-add")).not.toBeOnTheScreen();
     expect(screen.getByTestId("image-strip-count")).toHaveTextContent("10/10");
   });
 
   it("counts running uploads towards the limit", async () => {
     await show({ list: images(8), uploadingCount: 2 });
 
-    expect(screen.queryByTestId("image-strip-add")).toBeNull();
+    expect(screen.queryByTestId("image-strip-add")).not.toBeOnTheScreen();
   });
 
   it("keeps the add button but disables it while an upload is running", async () => {
     await show({ list: images(3), uploadingCount: 1 });
 
-    await fireEvent.press(screen.getByTestId("image-strip-add"));
+    await user.press(screen.getByRole("button", { name: "Lägg till" }));
 
     expect(onAdd).not.toHaveBeenCalled();
   });
@@ -168,9 +163,9 @@ describe("with images", () => {
     await show({ list: images(3), canEdit: false });
 
     expect(screen.getAllByTestId("image-strip-thumb")).toHaveLength(3);
-    expect(screen.queryByTestId("image-strip-count")).toBeNull();
-    expect(screen.queryByTestId("image-strip-add")).toBeNull();
-    expect(screen.queryByTestId("image-strip-remove")).toBeNull();
+    expect(screen.queryByTestId("image-strip-count")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("image-strip-add")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("image-strip-remove")).not.toBeOnTheScreen();
   });
 });
 
@@ -184,11 +179,10 @@ describe("removing", () => {
   it("hands back the image of the pressed cross, without opening it", async () => {
     await show({ list: images(3) });
 
-    await fireEvent.press(defined(screen.getAllByTestId("image-strip-remove")[1], "second cross"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Ta bort bild 2 av 3" }));
 
     expect(onRemove).toHaveBeenCalledWith(images(3)[1]);
-    expect(screen.queryByTestId("image-viewer-list")).toBeNull();
+    expect(screen.queryByTestId("image-viewer-list")).not.toBeOnTheScreen();
   });
 
   it("puts the cross in the top corner as a square with the app's radius", async () => {
@@ -205,7 +199,7 @@ describe("removing", () => {
   it("names the image the cross removes", async () => {
     await show({ list: images(2) });
 
-    expect(screen.getByLabelText("Ta bort bild 2 av 2")).toBeTruthy();
+    expect(screen.getByLabelText("Ta bort bild 2 av 2")).toBeOnTheScreen();
   });
 });
 
@@ -214,7 +208,7 @@ describe("inside another card", () => {
     await renderWithProviders(<ImageStrip images={images(2)} variant="plain" />);
 
     expect(StyleSheet.flatten(getByType(Surface).props.style).paddingVertical).toBeUndefined();
-    expect(screen.queryByTestId("image-strip-count")).toBeNull();
+    expect(screen.queryByTestId("image-strip-count")).not.toBeOnTheScreen();
     expect(screen.getAllByTestId("image-strip-thumb")).toHaveLength(2);
   });
 
@@ -237,21 +231,19 @@ describe("reporting", () => {
   it("closes the viewer and hands over the image on screen", async () => {
     await renderWithProviders(<ImageStrip images={images(2)} onReport={onReport} />);
 
-    await fireEvent.press(defined(screen.getAllByTestId("image-strip-thumb")[1], "second thumb"));
-    await settle();
-    await fireEvent.press(screen.getByTestId("image-viewer-report"));
-    await flushUntilGone(() => screen.queryByTestId("image-viewer-list"));
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 2 av 2" }));
+    await user.press(screen.getByRole("button", { name: "Anmäl innehåll" }));
+    await waitFor(() => expect(screen.queryByTestId("image-viewer-list")).not.toBeOnTheScreen());
 
     expect(onReport).toHaveBeenCalledWith(images(2)[1]);
-    expect(screen.queryByTestId("image-viewer-list")).toBeNull();
+    expect(screen.queryByTestId("image-viewer-list")).not.toBeOnTheScreen();
   });
 
   it("offers no report flag when the caller did not ask for one", async () => {
     await renderWithProviders(<ImageStrip images={images(2)} />);
 
-    await fireEvent.press(defined(screen.getAllByTestId("image-strip-thumb")[0], "first thumb"));
-    await settle();
+    await user.press(screen.getByRole("imagebutton", { name: "Visa bild 1 av 2" }));
 
-    expect(screen.queryByTestId("image-viewer-report")).toBeNull();
+    expect(screen.queryByTestId("image-viewer-report")).not.toBeOnTheScreen();
   });
 });

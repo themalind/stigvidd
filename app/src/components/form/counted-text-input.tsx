@@ -17,7 +17,8 @@ type Props = ComponentProps<typeof TextInput> & {
 export default function CountedTextInput(props: Props) {
   return (
     <>
-      <TextInput {...props} />
+      {/* keep-comment: Paper draws the label but never names the native field with it */}
+      <TextInput accessibilityLabel={typeof props.label === "string" ? props.label : props.placeholder} {...props} />
       <CharacterCount testID={`${props.testID}-count`} value={props.value} max={props.maxLength} />
     </>
   );

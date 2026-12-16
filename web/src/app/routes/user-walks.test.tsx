@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,14 +9,7 @@ import { QueryBoundary } from "@/components/query-boundary";
 import { trailListItem } from "@/testing/fixtures/trails";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
 import UserWalksPage from "./user-walks";
 
@@ -31,8 +25,8 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  api.mock.reset();
-  api.mock.on("GET", TRAILS, () => [
+  api.reset();
+  api.on("GET", TRAILS, () => [
     trailListItem(),
     trailListItem({
       identifier: "walk-1",
@@ -91,10 +85,11 @@ describe("the user walk list", () => {
   });
 
   it("narrows the list by search", async () => {
+    const user = userEvent.setup();
     renderPage();
     await screen.findByText("2 of 2 user walks");
 
-    await userEvent.type(screen.getByLabelText("Search user walks"), "skog");
+    await user.type(screen.getByLabelText("Search user walks"), "skog");
 
     expect(screen.getByText("1 of 2 user walks")).toBeInTheDocument();
   });

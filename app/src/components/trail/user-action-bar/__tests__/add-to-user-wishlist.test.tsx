@@ -7,7 +7,9 @@
 
 import AddToUserWishlist from "@/components/trail/user-action-bar/add-to-user-wishlist";
 import { renderWithProviders } from "@/test/render";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 let mockIsAuthenticated = true;
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -28,7 +30,6 @@ jest.mock("@/atoms/user-atoms", () => {
 });
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockWishlist = [];
 });
@@ -36,8 +37,8 @@ beforeEach(() => {
 it("offers a plus that adds the trail to the wishlist", async () => {
   await renderWithProviders(<AddToUserWishlist trailIdentifier="trail-1" />);
 
-  expect(screen.getByTestId("icon-add")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Vill gå"));
+  expect(screen.getByTestId("icon-add")).toBeOnTheScreen();
+  await user.press(screen.getByText("Vill gå"));
 
   expect(mockAdd).toHaveBeenCalledWith("trail-1", expect.anything());
 });
@@ -46,8 +47,8 @@ it("offers a check that removes the trail from the wishlist", async () => {
   mockWishlist = [{ identifier: "trail-1" }];
   await renderWithProviders(<AddToUserWishlist trailIdentifier="trail-1" />);
 
-  expect(screen.getByTestId("icon-check")).toBeTruthy();
-  await fireEvent.press(screen.getByText("Vill gå"));
+  expect(screen.getByTestId("icon-check")).toBeOnTheScreen();
+  await user.press(screen.getByText("Vill gå"));
 
   expect(mockRemove).toHaveBeenCalledWith("trail-1", expect.anything());
 });
@@ -55,7 +56,7 @@ it("offers a check that removes the trail from the wishlist", async () => {
 it("names the wishlist when it asks for a sign-in", async () => {
   mockIsAuthenticated = false;
   await renderWithProviders(<AddToUserWishlist trailIdentifier="trail-1" />);
-  await fireEvent.press(screen.getByText("Vill gå"));
+  await user.press(screen.getByText("Vill gå"));
 
-  expect(screen.getByText("Du behöver vara inloggad för att spara promenader.")).toBeTruthy();
+  expect(screen.getByText("Du behöver vara inloggad för att spara promenader.")).toBeOnTheScreen();
 });

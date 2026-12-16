@@ -5,14 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { mapLayer, mapSource } from "@/test/maplibre";
 import { ROUTE_LINE_COLOR } from "@/components/map/marker-styles";
 import RoutePreviewMap from "@/components/map/route-preview-map";
 import { SCREEN_PADDING } from "@/constants/constants";
-import { settle } from "@/test/flush";
 import { getDialog, hideDialog } from "@/services/dialog";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent } from "@testing-library/react-native";
 import { Linking, StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 // The camera is driven through an imperative handle, so its moves show on the mock's handle.
 const maplibre = jest.requireMock("@maplibre/maplibre-react-native");
@@ -27,14 +29,12 @@ const onOpen = jest.fn();
 let openURL: jest.SpyInstance;
 
 beforeEach(() => {
-  jest.clearAllMocks();
   maplibre.resetHandles();
   openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 });
 
 afterEach(() => {
   hideDialog();
-  openURL.mockRestore();
 });
 
 function shownDialog() {
@@ -62,13 +62,6 @@ function camera() {
 }
 
 // Every marker mounts layers of its own, so a layer is found by the id its owner gave it.
-function layer(id: string) {
-  return screen.queryAllByTestId("maplibre-Layer").find((node) => node.props.id === id);
-}
-
-function source(id: string) {
-  return screen.queryAllByTestId("maplibre-GeoJSONSource").find((node) => node.props.id === id);
-}
 
 // The map reports itself ready once the style has loaded, which is when the camera can be moved.
 async function mapLoaded() {
@@ -80,52 +73,52 @@ async function mapLoaded() {
 it("draws the recorded walk as a line through every point", async () => {
   await show();
 
-  expect(source("hike-route")?.props.data).toEqual({
+  expect(mapSource("hike-route")?.props.data).toEqual({
     type: "Feature",
     properties: {},
     geometry: { type: "LineString", coordinates: PATH },
   });
-  expect(layer("hike-route-line")?.props.type).toBe("line");
+  expect(mapLayer("hike-route-line")?.props.type).toBe("line");
 });
 
 it("draws the line in the route colour, rounded at its joins and ends", async () => {
   await show();
 
-  expect(layer("hike-route-line")?.props.paint).toEqual({ "line-color": ROUTE_LINE_COLOR, "line-width": 3 });
-  expect(layer("hike-route-line")?.props.layout).toEqual({ "line-join": "round", "line-cap": "round" });
+  expect(mapLayer("hike-route-line")?.props.paint).toEqual({ "line-color": ROUTE_LINE_COLOR, "line-width": 3 });
+  expect(mapLayer("hike-route-line")?.props.layout).toEqual({ "line-join": "round", "line-cap": "round" });
 });
 
 it("marks the start of the walk", async () => {
   await show();
 
-  expect(source("hike-start")?.props.data.geometry.coordinates).toEqual(PATH[0]);
-  expect(layer("hike-start-label")?.props.layout["text-field"]).toBe("Start");
+  expect(mapSource("hike-start")?.props.data.geometry.coordinates).toEqual(PATH[0]);
+  expect(mapLayer("hike-start-label")?.props.layout["text-field"]).toBe("Start");
 });
 
 // MapLibre keys sources and layers by id, so two previews on one screen need distinct prefixes.
 it("keeps each preview's sources and layers under its own prefix", async () => {
   await show({ idPrefix: "delad-tur" });
 
-  expect(source("delad-tur-route")).toBeTruthy();
-  expect(source("delad-tur-start")).toBeTruthy();
-  expect(layer("delad-tur-route-line")).toBeTruthy();
-  expect(source("hike-route")).toBeFalsy();
+  expect(mapSource("delad-tur-route")).toBeTruthy();
+  expect(mapSource("delad-tur-start")).toBeTruthy();
+  expect(mapLayer("delad-tur-route-line")).toBeTruthy();
+  expect(mapSource("hike-route")).toBeFalsy();
 });
 
 // A route still loading has no coordinates, and an empty line would put an empty source on the map.
 it("draws no map at all for a route with no points", async () => {
   await show({ path: [], onOpen });
 
-  expect(screen.queryByTestId("maplibre-Map")).toBeNull();
-  expect(screen.queryByLabelText("Visa kartvy")).toBeNull();
+  expect(screen.queryByTestId("maplibre-Map")).not.toBeOnTheScreen();
+  expect(screen.queryByLabelText("Visa kartvy")).not.toBeOnTheScreen();
 });
 
 // One point is a real walk — a recording with a single fix — and it has a trailhead but no line.
 it("marks the start of a one-point walk without drawing a line", async () => {
   await show({ path: PATH.slice(0, 1) });
 
-  expect(source("hike-route")).toBeFalsy();
-  expect(source("hike-start")).toBeTruthy();
+  expect(mapSource("hike-route")).toBeFalsy();
+  expect(mapSource("hike-start")).toBeTruthy();
 });
 
 it("fits the whole walk on screen once the map is ready", async () => {
@@ -159,7 +152,7 @@ it("waits for the map before moving the camera", async () => {
 it("leaves the live position to the fullscreen view", async () => {
   await show();
 
-  expect(screen.queryByTestId("maplibre-UserLocation")).toBeNull();
+  expect(screen.queryByTestId("maplibre-UserLocation")).not.toBeOnTheScreen();
 });
 
 // The bottom corners hold the overlay's pills, and a card has no safe-area inset to clear.
@@ -194,8 +187,7 @@ it("leaves a preview with nothing to open pannable", async () => {
 it("opens the fullscreen view when the preview is pressed", async () => {
   await show({ onOpen });
 
-  await fireEvent.press(screen.getByLabelText("Visa kartvy"));
-  await settle();
+  await user.press(screen.getByLabelText("Visa kartvy"));
 
   expect(onOpen).toHaveBeenCalledTimes(1);
 });
@@ -203,28 +195,27 @@ it("opens the fullscreen view when the preview is pressed", async () => {
 it("says on the badge what the press will open", async () => {
   await show({ onOpen, label: "Visa turen" });
 
-  expect(screen.getByText("Visa turen")).toBeTruthy();
-  expect(screen.queryByText("Visa kartvy")).toBeNull();
+  expect(screen.getByText("Visa turen")).toBeOnTheScreen();
+  expect(screen.queryByText("Visa kartvy")).not.toBeOnTheScreen();
 });
 
 it("shows no badge on a preview that opens nothing", async () => {
   await show();
 
-  expect(screen.queryByText("Visa kartvy")).toBeNull();
-  expect(screen.queryByLabelText("Vägbeskrivning")).toBeNull();
+  expect(screen.queryByText("Visa kartvy")).not.toBeOnTheScreen();
+  expect(screen.queryByLabelText("Vägbeskrivning")).not.toBeOnTheScreen();
 });
 
 // The map swallows touches, so the cover is what lets the whole surface take the tap.
 it("covers a badgeless preview with a button of its own", async () => {
   await show({ onOpen, showBadge: false });
 
-  expect(screen.queryByText("Visa kartvy")).toBeNull();
+  expect(screen.queryByText("Visa kartvy")).not.toBeOnTheScreen();
   const cover = screen.getByTestId("route-preview-cover");
   expect(cover).toHaveStyle({ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 });
   expect(cover.props.accessibilityRole).toBe("button");
 
-  await fireEvent.press(cover);
-  await settle();
+  await user.press(cover);
 
   expect(onOpen).toHaveBeenCalledTimes(1);
 });
@@ -232,8 +223,7 @@ it("covers a badgeless preview with a button of its own", async () => {
 it("offers directions to the start of the walk", async () => {
   await show({ onOpen });
 
-  await fireEvent.press(screen.getByLabelText("Vägbeskrivning"));
-  await settle();
+  await user.press(screen.getByLabelText("Vägbeskrivning"));
 
   expect(shownDialog()).toMatchObject({
     title: "Vägbeskrivning",
@@ -245,7 +235,7 @@ it("offers directions to the start of the walk", async () => {
 it("sends the maps app the start point, latitude first", async () => {
   await show({ onOpen });
 
-  await fireEvent.press(screen.getByLabelText("Vägbeskrivning"));
+  await user.press(screen.getByLabelText("Vägbeskrivning"));
   await confirmDirections();
 
   expect(openURL).toHaveBeenCalledWith(expect.stringContaining("57.72,12.94"));
@@ -255,28 +245,27 @@ it("sends the maps app the start point, latitude first", async () => {
 it("leaves out the directions pill where there is no room for it", async () => {
   await show({ onOpen, showDirections: false });
 
-  expect(screen.queryByLabelText("Vägbeskrivning")).toBeNull();
-  expect(screen.getByLabelText("Visa kartvy")).toBeTruthy();
+  expect(screen.queryByLabelText("Vägbeskrivning")).not.toBeOnTheScreen();
+  expect(screen.getByLabelText("Visa kartvy")).toBeOnTheScreen();
 });
 
 // Without the overlay there is no pill, so the marker carries the tap; with it, the cover would swallow it.
 it("makes the start marker itself tappable only when nothing covers it", async () => {
   await show();
-  expect(layer("hike-start-hit")).toBeTruthy();
+  expect(mapLayer("hike-start-hit")).toBeTruthy();
 
   await screen.unmount();
   await show({ onOpen });
 
-  expect(layer("hike-start-hit")).toBeFalsy();
+  expect(mapLayer("hike-start-hit")).toBeFalsy();
 });
 
 it("opens directions to the start from the marker itself when there is no pill", async () => {
   await show();
 
-  const start = source("hike-start");
+  const start = mapSource("hike-start");
   if (!start) throw new Error("expected the start marker");
   await fireEvent(start, "press", { nativeEvent: { features: [] }, stopPropagation: () => {} });
-  await settle();
   expect(shownDialog().title).toBe("Vägbeskrivning");
   await confirmDirections();
 

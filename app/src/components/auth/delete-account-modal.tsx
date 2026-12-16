@@ -10,13 +10,15 @@ import { asTranslationKey } from "@/i18n";
 import { InvalidCredentialsError } from "@/services/keycloak-auth";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { zodResolver } from "@hookform/resolvers/zod";
+import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
+import CloseButton from "@/components/display/close-button";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Dimensions, Pressable, StyleSheet, View } from "react-native";
-import { Button, Icon, Modal, Portal, Text, useTheme } from "react-native-paper";
+import { Dimensions, StyleSheet, View } from "react-native";
+import { Button, Portal, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import PasswordInputField from "./password-input-field";
@@ -82,9 +84,7 @@ export default function DeleteAccountModal({ visible, onDismiss }: Props) {
         <View style={{ gap: 20, padding: 20 }}>
           <View style={s.titleDismissView}>
             <Text style={s.textTitle}>{t("auth.deleteAccount")} </Text>
-            <Pressable testID="delete-account-close" hitSlop={12} onPress={onDismiss}>
-              <Icon source="close" size={24} />
-            </Pressable>
+            <CloseButton testID="delete-account-close" onPress={onDismiss} />
           </View>
           <Text>{t("auth.enterYourPassword")}</Text>
           <View style={s.textInputContainer}>

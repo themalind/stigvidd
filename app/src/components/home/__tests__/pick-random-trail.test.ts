@@ -47,11 +47,7 @@ describe("pickRandomTrail", () => {
 
   it("defaults to Math.random", () => {
     const spy = jest.spyOn(Math, "random").mockReturnValue(0.5);
-    try {
-      expect(pickRandomTrail(TRAILS)?.identifier).toBe("b");
-      expect(spy).toHaveBeenCalled();
-    } finally {
-      spy.mockRestore();
-    }
+    expect(pickRandomTrail(TRAILS)?.identifier).toBe("b");
+    expect(spy).toHaveBeenCalled();
   });
 });

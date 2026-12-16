@@ -6,8 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
+import CloseButton from "@/components/display/close-button";
 import { useThemeChoice } from "@/hooks/theme/useThemeChoice";
-import { MaterialIcons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -75,7 +75,8 @@ export default function SettingsDrawer({ visible, onDismiss }: Props) {
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
-      <Pressable testID="drawer-backdrop" style={s.backdrop} onPress={onDismiss}>
+      {/* The close button is the way out for a screen reader. */}
+      <Pressable testID="drawer-backdrop" accessible={false} style={s.backdrop} onPress={onDismiss}>
         <BlurView intensity={80} tint={theme.dark ? "dark" : "light"} style={StyleSheet.absoluteFill} />
       </Pressable>
       <View
@@ -93,9 +94,12 @@ export default function SettingsDrawer({ visible, onDismiss }: Props) {
         <View style={s.stigviddContainer}>
           <Image style={s.image} contentFit="contain" source={require("../../assets/images/mammaapp.png")} />
           <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>Stigvidd</Text>
-          <Pressable testID="drawer-close" hitSlop={12} onPress={onDismiss} style={s.closeButton}>
-            <MaterialIcons name="close" size={24} color={theme.colors.onSurfaceVariant} />
-          </Pressable>
+          <CloseButton
+            testID="drawer-close"
+            color={theme.colors.onSurfaceVariant}
+            onPress={onDismiss}
+            style={s.closeButton}
+          />
         </View>
         <View testID="drawer-items" style={s.drawerItemContainer}>
           <Divider bold style={{ marginHorizontal: 16 }} />

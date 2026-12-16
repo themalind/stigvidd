@@ -9,11 +9,12 @@ import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { userThemeAtom } from "@/atoms/user-theme-atom";
 import SettingsDrawer from "@/components/settings/drawer";
 import { AppDarkTheme, AppDefaultTheme, type ThemeChoice } from "@/constants/theme";
-import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { screen, userEvent } from "@testing-library/react-native";
 import { Dimensions, StyleSheet } from "react-native";
+
+const user = userEvent.setup();
 
 const mockLogout = jest.fn();
 const mockNavigate = jest.fn();
@@ -51,12 +52,10 @@ function show({
 }
 
 async function press(label: string) {
-  await fireEvent.press(screen.getByText(label));
-  await settle();
+  await user.press(screen.getByText(label));
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockAuthenticated = false;
   mockLogout.mockResolvedValue(undefined);
 });
@@ -64,26 +63,25 @@ beforeEach(() => {
 it("renders nothing while it is closed", async () => {
   await show({ visible: false });
 
-  expect(screen.queryByTestId("drawer-panel")).toBeNull();
-  expect(screen.queryByText("Tema")).toBeNull();
+  expect(screen.queryByTestId("drawer-panel")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Tema")).not.toBeOnTheScreen();
 });
 
 it("lists every setting, under the app's name", async () => {
   await show();
 
-  expect(screen.getByText("Stigvidd")).toBeTruthy();
-  expect(screen.getByText("Tema")).toBeTruthy();
-  expect(screen.getByText("Om Stigvidd")).toBeTruthy();
+  expect(screen.getByText("Stigvidd")).toBeOnTheScreen();
+  expect(screen.getByText("Tema")).toBeOnTheScreen();
+  expect(screen.getByText("Om Stigvidd")).toBeOnTheScreen();
   // The guide lives on each trail's page, not among the settings.
-  expect(screen.queryByText("Naturguide")).toBeNull();
+  expect(screen.queryByText("Naturguide")).not.toBeOnTheScreen();
 });
 
 // The panel covers most of the screen, so the way out has to be obvious.
 it("closes when the backdrop behind it is tapped", async () => {
   await show();
 
-  await fireEvent.press(screen.getByTestId("drawer-backdrop"));
-  await settle();
+  await user.press(screen.getByTestId("drawer-backdrop"));
 
   expect(onDismiss).toHaveBeenCalled();
 });
@@ -91,9 +89,7 @@ it("closes when the backdrop behind it is tapped", async () => {
 it("closes on the close icon", async () => {
   await show();
 
-  expect(screen.getByTestId("icon-close")).toBeTruthy();
-  await fireEvent.press(screen.getByTestId("drawer-close"));
-  await settle();
+  await user.press(screen.getByRole("button", { name: "Stäng" }));
 
   expect(onDismiss).toHaveBeenCalled();
 });
@@ -110,8 +106,8 @@ it("closes itself on the way to the about screen", async () => {
 it("offers login, and not logout, to a signed-out user", async () => {
   await show();
 
-  expect(screen.getByText("Logga in")).toBeTruthy();
-  expect(screen.queryByText("Logga ut")).toBeNull();
+  expect(screen.getByText("Logga in")).toBeOnTheScreen();
+  expect(screen.queryByText("Logga ut")).not.toBeOnTheScreen();
 });
 
 // The (settings) stack has nowhere to land after a login, so the profile stack takes it.
@@ -128,8 +124,8 @@ it("offers logout, and not login, to a signed-in user", async () => {
   mockAuthenticated = true;
   await show();
 
-  expect(screen.getByText("Logga ut")).toBeTruthy();
-  expect(screen.queryByText("Logga in")).toBeNull();
+  expect(screen.getByText("Logga ut")).toBeOnTheScreen();
+  expect(screen.queryByText("Logga in")).not.toBeOnTheScreen();
 });
 
 // The profile-stack guard swaps the screen when the user atom flips, so navigating here would compete.

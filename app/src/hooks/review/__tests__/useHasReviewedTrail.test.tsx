@@ -5,15 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { hasReviewedTrail } from "@/api/reviews";
+import { drainTimers } from "@/test/flush";
+import { waitFor } from "@testing-library/react-native";
 import { useHasReviewedTrail } from "@/hooks/review/useHasReviewedTrail";
-import { flushUntil } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 
-const mockHasReviewedTrail = jest.fn();
+const mockHasReviewedTrail = jest.mocked(hasReviewedTrail);
 
-jest.mock("@/api/reviews", () => ({
-  hasReviewedTrail: (...args: unknown[]) => mockHasReviewedTrail(...args),
-}));
+jest.mock("@/api/reviews");
 
 let mockIsAuthenticated = true;
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -40,7 +40,7 @@ async function render() {
   const rendered = await renderWithProviders(<Probe />);
   return {
     ...rendered,
-    settled: () => flushUntil(() => hook.isSuccess || hook.isError),
+    settled: () => waitFor(() => expect(hook.isSuccess || hook.isError).toBeTruthy()),
     // A function, not a getter: Babel's object-spread transform snapshots a getter declared
     // in the same literal as a spread, freezing it on the first render.
     hook: () => hook,
@@ -48,7 +48,6 @@ async function render() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockIsAuthenticated = true;
   mockUser = { identifier: "me" };
   mockHasReviewedTrail.mockResolvedValue(true);
@@ -80,7 +79,7 @@ describe("useHasReviewedTrail", () => {
   it("asks nothing while signed out", async () => {
     mockIsAuthenticated = false;
     const harness = await render();
-    await harness.settled();
+    await drainTimers();
 
     expect(mockHasReviewedTrail).not.toHaveBeenCalled();
     expect(harness.hook().data).toBeUndefined();
@@ -89,8 +88,8 @@ describe("useHasReviewedTrail", () => {
   // The key needs the identifier, so asking before it arrives would cache under the wrong key.
   it("asks nothing before the user is known", async () => {
     mockUser = undefined;
-    const harness = await render();
-    await harness.settled();
+    await render();
+    await drainTimers();
 
     expect(mockHasReviewedTrail).not.toHaveBeenCalled();
   });

@@ -31,13 +31,14 @@ function Harness() {
 
 describe("PickOrAdd", () => {
   it("goes back to the earlier choice when adding is cancelled", async () => {
+    const user = userEvent.setup();
     render(<Harness />);
     const select = screen.getByLabelText("Municipality");
 
-    await userEvent.selectOptions(select, "+ Add municipality");
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.selectOptions(select, "+ Add municipality");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(select).toHaveValue("boras");
-    expect(screen.queryByLabelText("New municipality")).toBeNull();
+    expect(screen.queryByLabelText("New municipality")).not.toBeInTheDocument();
   });
 });

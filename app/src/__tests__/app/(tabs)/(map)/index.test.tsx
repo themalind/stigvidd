@@ -13,15 +13,16 @@ import { UserLocation } from "@/hooks/location/useUserLocation";
 import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { onlineManager } from "@tanstack/react-query";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 const mockFlyTo = jest.fn();
 
 let mockLocation: UserLocation | null = null;
 
-// guardedNavigate debounces on Date.now() in module state, so the tests drive a fake clock.
-let mockNow = 1_700_000_000_000;
+let mockNow: number;
 
 type Listeners = Record<string, Set<() => void>>;
 
@@ -115,17 +116,12 @@ const TAP = { coordinate: [12.5, 57.5] as [number, number], radius: 26 };
 type AppTheme = typeof AppDefaultTheme | typeof AppDarkTheme;
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockMap.props = null;
   mockCarousel.props = null;
   mockLocation = HERE;
   // Past every debounce window the previous test may have opened.
-  mockNow += 10_000;
+  mockNow = 1_700_000_000_000;
   jest.spyOn(Date, "now").mockImplementation(() => mockNow);
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
 });
 
 async function show(theme: AppTheme = AppDefaultTheme) {
@@ -170,11 +166,9 @@ async function openCluster(identifiers: string[], expansionZoom?: number) {
   });
 }
 
-async function toggleFilter(key: keyof MapMarkerFilter) {
-  await fireEvent.press(screen.getByTestId("map-filter-trigger"));
-  await settle();
-  await fireEvent.press(screen.getByTestId(`map-filter-row-${key}`));
-  await settle();
+async function toggleFilter(label: string) {
+  await user.press(screen.getByRole("button", { name: "Filter 2" }));
+  await user.press(screen.getByRole("checkbox", { name: label }));
 }
 
 describe("MapScreen — the map and its cover", () => {
@@ -209,7 +203,7 @@ describe("MapScreen — the map and its cover", () => {
 
     await mapReady();
 
-    expect(screen.queryByTestId("map-cover")).toBeNull();
+    expect(screen.queryByTestId("map-cover")).not.toBeOnTheScreen();
   });
 
   it("paints the cover in the theme background", async () => {
@@ -230,8 +224,7 @@ describe("MapScreen — the map and its cover", () => {
 
 describe("MapScreen — the filter menu", () => {
   async function openFilter() {
-    await fireEvent.press(screen.getByTestId("map-filter-trigger"));
-    await settle();
+    await user.press(screen.getByRole("button", { name: "Filter 2" }));
     expect(screen.getByTestId("map-filter-panel")).toBeOnTheScreen();
   }
 
@@ -244,7 +237,7 @@ describe("MapScreen — the filter menu", () => {
       map().onDismiss();
     });
 
-    expect(screen.queryByTestId("map-filter-panel")).toBeNull();
+    expect(screen.queryByTestId("map-filter-panel")).not.toBeOnTheScreen();
   });
 
   it("closes when a marker opens its cards", async () => {
@@ -254,7 +247,7 @@ describe("MapScreen — the filter menu", () => {
 
     await openCluster(["t1"]);
 
-    expect(screen.queryByTestId("map-filter-panel")).toBeNull();
+    expect(screen.queryByTestId("map-filter-panel")).not.toBeOnTheScreen();
   });
 
   it("stays open while its own rows are toggled", async () => {
@@ -262,22 +255,17 @@ describe("MapScreen — the filter menu", () => {
     await mapReady();
     await openFilter();
 
-    await fireEvent.press(screen.getByTestId("map-filter-row-shelters"));
-    await settle();
+    await user.press(screen.getByRole("checkbox", { name: "Vindskydd" }));
 
     expect(screen.getByTestId("map-filter-panel")).toBeOnTheScreen();
   });
 });
 
 describe("MapScreen — offline", () => {
-  afterEach(() => {
-    onlineManager.setOnline(true);
-  });
-
   it("shows the map as usual while online", async () => {
     await show();
 
-    expect(screen.queryByTestId("map-offline-screen")).toBeNull();
+    expect(screen.queryByTestId("map-offline-screen")).not.toBeOnTheScreen();
   });
 
   // The style never loads offline, so the screen says so the way every other tab does.
@@ -294,9 +282,9 @@ describe("MapScreen — offline", () => {
     onlineManager.setOnline(false);
     await show();
 
-    expect(screen.queryByTestId("map-top-bar")).toBeNull();
-    expect(screen.queryByTestId("map-filter-trigger")).toBeNull();
-    expect(screen.queryByTestId("center-on-user")).toBeNull();
+    expect(screen.queryByTestId("map-top-bar")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("map-filter-trigger")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("center-on-user")).not.toBeOnTheScreen();
   });
 
   it("gives the map back once the connection returns", async () => {
@@ -305,7 +293,7 @@ describe("MapScreen — offline", () => {
 
     await act(async () => onlineManager.setOnline(true));
 
-    expect(screen.queryByTestId("map-offline-screen")).toBeNull();
+    expect(screen.queryByTestId("map-offline-screen")).not.toBeOnTheScreen();
     expect(screen.getByTestId("map-filter-trigger")).toBeOnTheScreen();
   });
 
@@ -316,7 +304,7 @@ describe("MapScreen — offline", () => {
 
     await act(async () => onlineManager.setOnline(false));
 
-    expect(screen.queryByTestId("map-offline-screen")).toBeNull();
+    expect(screen.queryByTestId("map-offline-screen")).not.toBeOnTheScreen();
     expect(screen.getByTestId("map-filter-trigger")).toBeOnTheScreen();
     expect(screen.getByTestId("center-on-user")).toBeOnTheScreen();
   });
@@ -329,7 +317,7 @@ describe("MapScreen — leaving and returning to the tab", () => {
 
     await blur();
 
-    expect(screen.queryByTestId("trail-markers-map")).toBeNull();
+    expect(screen.queryByTestId("trail-markers-map")).not.toBeOnTheScreen();
   });
 
   it("keeps the map while a screen is pushed over it in the same tab", async () => {
@@ -341,7 +329,7 @@ describe("MapScreen — leaving and returning to the tab", () => {
     });
 
     expect(screen.getByTestId("trail-markers-map")).toBeOnTheScreen();
-    expect(screen.queryByTestId("map-cover")).toBeNull();
+    expect(screen.queryByTestId("map-cover")).not.toBeOnTheScreen();
   });
 
   it("stops tracking the user under a pushed screen, and resumes on return", async () => {
@@ -440,7 +428,7 @@ describe("MapScreen — opening on the user", () => {
     await mapReady();
 
     mockLocation = HERE;
-    await toggleFilter("shelters");
+    await toggleFilter("Vindskydd");
 
     expect(mockFlyTo).toHaveBeenCalledWith({ center: [HERE.longitude, HERE.latitude], zoom: 12, duration: 1000 });
   });
@@ -451,7 +439,7 @@ describe("MapScreen — opening on the user", () => {
     await mapReady();
 
     mockLocation = { latitude: 58.9, longitude: 11.1, isFallback: false };
-    await toggleFilter("shelters");
+    await toggleFilter("Vindskydd");
 
     expect(mockFlyTo).toHaveBeenCalledTimes(1);
   });
@@ -464,7 +452,7 @@ describe("MapScreen — opening on the user", () => {
     await mapReady();
 
     mockLocation = { latitude: 58.9, longitude: 11.1, isFallback: false };
-    await toggleFilter("shelters");
+    await toggleFilter("Vindskydd");
 
     expect(mockFlyTo).toHaveBeenCalledTimes(1);
   });
@@ -513,7 +501,7 @@ describe("MapScreen — the carousel", () => {
     await show();
     await mapReady();
 
-    expect(screen.queryByTestId("trail-card-carousel")).toBeNull();
+    expect(screen.queryByTestId("trail-card-carousel")).not.toBeOnTheScreen();
   });
 
   it("opens on the tapped cluster's trails", async () => {
@@ -553,7 +541,7 @@ describe("MapScreen — the carousel", () => {
 
     await act(async () => mockCarousel.props?.onClose());
 
-    expect(screen.queryByTestId("trail-card-carousel")).toBeNull();
+    expect(screen.queryByTestId("trail-card-carousel")).not.toBeOnTheScreen();
   });
 
   it("drops the ring when the cards close", async () => {
@@ -573,7 +561,7 @@ describe("MapScreen — the carousel", () => {
 
     await act(async () => map().onDismiss());
 
-    expect(screen.queryByTestId("trail-card-carousel")).toBeNull();
+    expect(screen.queryByTestId("trail-card-carousel")).not.toBeOnTheScreen();
   });
 
   // Two controls in the same corner: the locate button steps aside for the cards.
@@ -583,7 +571,7 @@ describe("MapScreen — the carousel", () => {
 
     await openCluster(["t-1"]);
 
-    expect(screen.queryByTestId("center-on-user")).toBeNull();
+    expect(screen.queryByTestId("center-on-user")).not.toBeOnTheScreen();
   });
 
   it("brings the locate button back once they close", async () => {
@@ -647,7 +635,7 @@ describe("MapScreen — the zoom band that dismisses the cards", () => {
 
     await pan(13);
 
-    expect(screen.queryByTestId("trail-card-carousel")).toBeNull();
+    expect(screen.queryByTestId("trail-card-carousel")).not.toBeOnTheScreen();
   });
 
   it("dismisses them once it merges into a bigger cluster", async () => {
@@ -658,7 +646,7 @@ describe("MapScreen — the zoom band that dismisses the cards", () => {
 
     await pan(9.5);
 
-    expect(screen.queryByTestId("trail-card-carousel")).toBeNull();
+    expect(screen.queryByTestId("trail-card-carousel")).not.toBeOnTheScreen();
   });
 
   // A lone trail never splits, so zooming in on it is not a reason to dismiss it.
@@ -681,7 +669,7 @@ describe("MapScreen — the zoom band that dismisses the cards", () => {
 
     await pan(9.5);
 
-    expect(screen.queryByTestId("trail-card-carousel")).toBeNull();
+    expect(screen.queryByTestId("trail-card-carousel")).not.toBeOnTheScreen();
   });
 
   // The restore on return is a programmatic move, so it does not dismiss the cards.
@@ -802,7 +790,7 @@ describe("MapScreen — the marker filter", () => {
     await show();
     await mapReady();
 
-    await toggleFilter("swimming");
+    await toggleFilter("Badplatser");
 
     expect(map().filter).toEqual({
       trails: true,
@@ -818,7 +806,7 @@ describe("MapScreen — the marker filter", () => {
     await show();
     await mapReady();
 
-    await toggleFilter("trails");
+    await toggleFilter("Leder");
 
     expect(map().filter.trails).toBe(false);
   });
@@ -847,7 +835,7 @@ describe("MapScreen — the locate button", () => {
     await mapReady();
     mockFlyTo.mockClear();
 
-    await fireEvent.press(screen.getByTestId("center-on-user"));
+    await user.press(screen.getByRole("button", { name: "Visa min position" }));
 
     expect(mockFlyTo).toHaveBeenCalledWith({ center: [HERE.longitude, HERE.latitude], zoom: 14, duration: 800 });
   });

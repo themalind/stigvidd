@@ -5,18 +5,18 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { waitFor } from "@testing-library/react-native";
 import NetInfo, { NetInfoState } from "@react-native-community/netinfo";
 import { MutationObserver, onlineManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { createQueryClient } from "@/api/core/query-client";
-import { flushUntil } from "@/test/flush";
 import { initOnlineStatus } from "../online-status";
 
-const mockAddEventListener = NetInfo.addEventListener as jest.Mock;
+const mockAddEventListener = jest.mocked(NetInfo.addEventListener);
 
 function netInfoListener(): (state: Pick<NetInfoState, "isConnected">) => void {
   const listener = mockAddEventListener.mock.calls.at(-1)?.[0];
   if (!listener) throw new Error("expected a NetInfo listener");
-  return listener;
+  return listener as (state: Pick<NetInfoState, "isConnected">) => void;
 }
 
 let client: QueryClient;
@@ -31,7 +31,6 @@ beforeEach(() => {
 afterEach(() => {
   client.unmount();
   client.clear();
-  onlineManager.setOnline(true);
 });
 
 it("tells React Query when the connection drops and comes back", () => {
@@ -63,7 +62,7 @@ it("reloads a query that failed offline once the connection returns", async () =
   expect(observer.getCurrentResult().isError).toBe(true);
 
   netInfoListener()({ isConnected: true });
-  await flushUntil(() => observer.getCurrentResult().data === "trail");
+  await waitFor(() => expect(observer.getCurrentResult().data).toBe("trail"));
 
   expect(queryFn).toHaveBeenCalledTimes(2);
   unsubscribe();

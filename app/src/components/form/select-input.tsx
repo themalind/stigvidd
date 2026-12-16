@@ -18,6 +18,8 @@ interface SelectOption {
 }
 
 interface SelectInputProps {
+  // The heading above the field, read out after the chosen value, which alone ("All") says too little.
+  title: string;
   selectedValue: string;
   onValueChange: (value: string) => void;
   options: SelectOption[];
@@ -26,7 +28,7 @@ interface SelectInputProps {
 
 // keep-comment: never a Picker on Android: both its native components double-free on teardown (RN 0.81 +
 // keep-comment: new arch) and crash the app; iOS keeps the wheel, PickerIOS is unaffected
-export default function SelectInput({ selectedValue, onValueChange, options, placeholder }: SelectInputProps) {
+export default function SelectInput({ title, selectedValue, onValueChange, options, placeholder }: SelectInputProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -36,6 +38,9 @@ export default function SelectInput({ selectedValue, onValueChange, options, pla
   return (
     <>
       <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${selectedLabel}, ${title}`}
         style={[s.button, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.outline }]}
         onPress={() => setOpen(true)}
       >
@@ -44,11 +49,12 @@ export default function SelectInput({ selectedValue, onValueChange, options, pla
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={s.backdrop} onPress={() => setOpen(false)} />
+        {/* The done button is the way out for a screen reader. */}
+        <Pressable accessible={false} style={s.backdrop} onPress={() => setOpen(false)} />
         {/* keep-comment: without the bottom inset Android's navigation bar covers the last row */}
         <SafeAreaView edges={["bottom"]} style={[s.sheet, { backgroundColor: theme.colors.surface }]}>
           <View style={[s.header, { borderBottomColor: theme.colors.outline }]}>
-            <Pressable onPress={() => setOpen(false)}>
+            <Pressable accessibilityRole="button" onPress={() => setOpen(false)}>
               <Text style={{ color: theme.colors.primary, fontSize: 16 }}>{t("common.done")}</Text>
             </Pressable>
           </View>
@@ -70,6 +76,8 @@ export default function SelectInput({ selectedValue, onValueChange, options, pla
                 return (
                   <Pressable
                     key={opt.value}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: opt.value === selectedValue }}
                     onPress={() => {
                       onValueChange(opt.value);
                       setOpen(false);

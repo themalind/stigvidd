@@ -1,19 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { api } from "@/testing/fake-mutator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { QueryBoundary } from "@/components/query-boundary";
 import { renderWithProviders } from "@/testing/render";
 
-const api = await vi.hoisted(async () => {
-  const { createApiMock } = await import("@/testing/mock-api");
-  return { mock: createApiMock() };
-});
-vi.mock("@/api/mutator", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/api/mutator")>()),
-  customFetch: api.mock.customFetch,
-}));
+vi.mock("@/api/mutator", () => import("@/testing/fake-mutator"));
 
 import MailTemplatesPage from "./mail-templates";
 
@@ -43,12 +37,12 @@ function row(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
-  api.mock.reset();
+  api.reset();
 });
 
 describe("the mail template list", () => {
   it("links each template to its editor", async () => {
-    api.mock.on("GET", LIST, () => [row()]);
+    api.on("GET", LIST, () => [row()]);
 
     renderPage();
 
@@ -57,7 +51,7 @@ describe("the mail template list", () => {
   });
 
   it("flags a template that cannot be sent and one no code sends", async () => {
-    api.mock.on("GET", LIST, () => [row({ isKnown: false, unknownTokenCount: 2, missingTokenCount: 1 })]);
+    api.on("GET", LIST, () => [row({ isKnown: false, unknownTokenCount: 2, missingTokenCount: 1 })]);
 
     renderPage();
 
@@ -67,7 +61,7 @@ describe("the mail template list", () => {
   });
 
   it("says so when there are none", async () => {
-    api.mock.on("GET", LIST, () => []);
+    api.on("GET", LIST, () => []);
 
     renderPage();
 

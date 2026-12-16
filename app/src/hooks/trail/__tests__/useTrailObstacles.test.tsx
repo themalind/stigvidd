@@ -5,21 +5,20 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trailObstacle } from "@/test/fixtures/trail";
+import { getTrailObstaclesByTrailIdentifier } from "@/api/trail-obstacles";
 import { userAtom } from "@/atoms/auth-atoms";
 import { TRAIL_DETAIL_STALE_TIME } from "@/constants/cache";
 import { useTrailObstacles } from "@/hooks/trail/useTrailObstacles";
-import { flushUntil } from "@/test/flush";
 import { staleTimeOf } from "@/test/query";
 import { renderWithProviders } from "@/test/render";
-import { act, screen } from "@testing-library/react-native";
+import { act, screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
 
-const mockGetObstacles = jest.fn();
+const mockGetObstacles = jest.mocked(getTrailObstaclesByTrailIdentifier);
 const SIGNED_IN = { id: "u1", email: "a@b.se", username: "jag" };
 
-jest.mock("@/api/trail-obstacles", () => ({
-  getTrailObstaclesByTrailIdentifier: (...args: unknown[]) => mockGetObstacles(...args),
-}));
+jest.mock("@/api/trail-obstacles");
 
 function Probe({ identifier }: { identifier: string | undefined }) {
   const { data } = useTrailObstacles(identifier);
@@ -31,13 +30,12 @@ function shown() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockGetObstacles.mockResolvedValue([{ identifier: "o1" }]);
+  mockGetObstacles.mockResolvedValue([trailObstacle()]);
 });
 
 it("loads the trail's obstacles", async () => {
   await renderWithProviders(<Probe identifier="trail-1" />);
-  await flushUntil(() => shown() === "o1");
+  await waitFor(() => expect(shown()).toBe("o1"));
 
   expect(mockGetObstacles).toHaveBeenCalledWith("trail-1");
 });
@@ -52,20 +50,20 @@ it("asks for nothing without a trail", async () => {
 // keep-comment: a vote, edit or delete invalidates ["obstacles", trail]; both screens must refetch on it
 it("refetches when the trail's obstacles are invalidated", async () => {
   const { queryClient } = await renderWithProviders(<Probe identifier="trail-1" />);
-  await flushUntil(() => shown() === "o1");
+  await waitFor(() => expect(shown()).toBe("o1"));
   mockGetObstacles.mockResolvedValue([]);
 
   await act(async () => {
     await queryClient.invalidateQueries({ queryKey: ["obstacles", "trail-1"] });
   });
-  await flushUntil(() => shown() === "");
+  await waitFor(() => expect(shown()).toBe(""));
 
   expect(mockGetObstacles).toHaveBeenCalledTimes(2);
 });
 
 it("keeps showing the trail's obstacles while a sign-in refetches them", async () => {
   const { store } = await renderWithProviders(<Probe identifier="trail-1" />);
-  await flushUntil(() => shown() === "o1");
+  await waitFor(() => expect(shown()).toBe("o1"));
   mockGetObstacles.mockReturnValue(new Promise(() => {}));
 
   await act(async () => {
@@ -78,7 +76,7 @@ it("keeps showing the trail's obstacles while a sign-in refetches them", async (
 
 it("never shows one trail's obstacles while another trail's load", async () => {
   const { rerender } = await renderWithProviders(<Probe identifier="trail-1" />);
-  await flushUntil(() => shown() === "o1");
+  await waitFor(() => expect(shown()).toBe("o1"));
   mockGetObstacles.mockReturnValue(new Promise(() => {}));
 
   await rerender(<Probe identifier="trail-2" />);
@@ -88,7 +86,7 @@ it("never shows one trail's obstacles while another trail's load", async () => {
 
 it("keeps the obstacles as long as the trail's other details", async () => {
   const { queryClient } = await renderWithProviders(<Probe identifier="trail-1" />);
-  await flushUntil(() => shown() === "o1");
+  await waitFor(() => expect(shown()).toBe("o1"));
 
   expect(staleTimeOf(queryClient, ["obstacles", "trail-1", undefined])).toBe(TRAIL_DETAIL_STALE_TIME);
 });

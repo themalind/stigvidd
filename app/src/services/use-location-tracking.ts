@@ -47,6 +47,11 @@ const POLL_INTERVAL = 2000;
 // keep-comment: module scope tells a killed recording (new process) from a remount (same process)
 let recoveryAttempted = false;
 
+// For tests: false makes the next mount the first of its process, true a later one.
+export function setHikeRecoveryAttempted(attempted: boolean): void {
+  recoveryAttempted = attempted;
+}
+
 async function startLocationTask(options: Location.LocationTaskOptions): Promise<void> {
   try {
     await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, options);

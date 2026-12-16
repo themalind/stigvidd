@@ -5,14 +5,18 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { eventSummary } from "@/test/fixtures/event";
+import { acceptEventInvitation, getEventInvitations, getEvents, getMyEvents } from "@/api/events";
 import { loginReturnPathAtom, userAtom } from "@/atoms/auth-atoms";
 import EventsListScreen from "@/components/event/events-list-screen";
 import { EventSummary } from "@/data/types";
-import { flushUntil } from "@/test/flush";
+import { drainTimers } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { FAR_DOWN, scrollTo } from "@/test/scroll";
 import { BORDER_RADIUS } from "@/constants/constants";
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
+
+const user = userEvent.setup();
 
 // Explicit, so the component and requireMock share one instance of the root manual mock. keep-comment: why the explicit mock
 jest.mock("react-native-paper-dates");
@@ -20,23 +24,13 @@ const { mockPickers } = jest.requireMock<{
   mockPickers: { date: { onConfirm: (range: { startDate?: Date; endDate?: Date }) => void } | null };
 }>("react-native-paper-dates");
 
-const mockGetEvents = jest.fn();
-const mockGetMine = jest.fn();
-const mockGetInvitations = jest.fn();
-const mockAccept = jest.fn();
+const mockGetEvents = jest.mocked(getEvents);
+const mockGetMine = jest.mocked(getMyEvents);
+const mockGetInvitations = jest.mocked(getEventInvitations);
+const mockAccept = jest.mocked(acceptEventInvitation);
 const mockNavigate = jest.fn();
 
-jest.mock("@/api/events", () => ({
-  getEvents: (...args: unknown[]) => mockGetEvents(...args),
-  getMyEvents: (...args: unknown[]) => mockGetMine(...args),
-  getEventInvitations: (...args: unknown[]) => mockGetInvitations(...args),
-  acceptEventInvitation: (...args: unknown[]) => mockAccept(...args),
-  declineEventInvitation: jest.fn(),
-  joinEvent: jest.fn(),
-  leaveEvent: jest.fn(),
-  markEventInterested: jest.fn(),
-  unmarkEventInterested: jest.fn(),
-}));
+jest.mock("@/api/events");
 
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn(), canGoBack: () => true },
@@ -56,41 +50,31 @@ jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: mockSignedIn, logout: jest.fn() }),
 }));
 
-function summary(identifier: string, title: string, overrides: Partial<EventSummary> = {}): EventSummary {
-  return {
-    identifier,
-    title,
-    startsAt: "2026-11-05T17:30:00Z",
-    visibility: "Open",
-    status: "Published",
-    participantCount: 2,
-    unreadPostCount: 0,
-    ...overrides,
-  };
+function summary(identifier: string, title: string, overrides: Partial<EventSummary> = {}) {
+  return eventSummary({ identifier, title, ...overrides });
 }
 
 async function show() {
   await renderWithProviders(<EventsListScreen />, {
     initialAtoms: [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]],
   });
-  await flushUntil(() => screen.queryByText("Fikapromenad") !== null);
+  await screen.findByText("Fikapromenad");
 }
 
 async function showMine() {
   await show();
-  await fireEvent.press(screen.getByTestId("events-tabs-mine"));
-  await flushUntil(() => screen.queryByTestId("event-invitations") !== null);
+  await user.press(screen.getByRole("tab", { name: /^Mina/ }));
+  await screen.findByTestId("event-invitations");
 }
 
 async function showSignedOut() {
   mockSignedIn = false;
   const rendered = await renderWithProviders(<EventsListScreen />);
-  await flushUntil(() => screen.queryByText("Fikapromenad") !== null);
+  await screen.findByText("Fikapromenad");
   return rendered;
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
   mockSignedIn = true;
   mockLocation = null;
   mockGetInvitations.mockResolvedValue([
@@ -111,24 +95,24 @@ describe("EventsListScreen", () => {
 
     expect(mockGetEvents).toHaveBeenCalledWith(expect.objectContaining({ excludeMine: true }));
     expect(screen.getByTestId("events-tabs-explore")).toBeSelected();
-    expect(screen.getByText("Fikapromenad")).toBeTruthy();
-    expect(screen.queryByText("Min tur")).toBeNull();
-    expect(screen.queryByTestId("event-invitations")).toBeNull();
+    expect(screen.getByText("Fikapromenad")).toBeOnTheScreen();
+    expect(screen.queryByText("Min tur")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("event-invitations")).not.toBeOnTheScreen();
   });
 
   it("starts the next tab at the top, without the last tab's back-to-top button", async () => {
     await show();
     await scrollTo("events-list", FAR_DOWN);
-    expect(screen.getByTestId("back-to-top")).toBeTruthy();
+    expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByTestId("events-tabs-mine"));
+    await user.press(screen.getByTestId("events-tabs-mine"));
 
-    expect(screen.queryByTestId("back-to-top")).toBeNull();
+    expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
   });
 
   it("counts the invitations on the Mina tab", async () => {
     await show();
-    await flushUntil(() => screen.queryByTestId("events-tabs-mine-badge") !== null);
+    await screen.findByTestId("events-tabs-mine-badge");
 
     expect(screen.getByTestId("events-tabs-mine-badge")).toHaveTextContent("1");
   });
@@ -136,14 +120,14 @@ describe("EventsListScreen", () => {
   it("lists invitations above one's own events under Mina", async () => {
     await showMine();
 
-    expect(screen.getByText(/Hemlig tur/)).toBeTruthy();
-    expect(screen.getByText("Dina kommande")).toBeTruthy();
-    expect(screen.getByText("Min tur")).toBeTruthy();
-    expect(screen.queryByText("Fikapromenad")).toBeNull();
+    expect(screen.getByText(/Hemlig tur/)).toBeOnTheScreen();
+    expect(screen.getByText("Dina kommande")).toBeOnTheScreen();
+    expect(screen.getByText("Min tur")).toBeOnTheScreen();
+    expect(screen.queryByText("Fikapromenad")).not.toBeOnTheScreen();
   });
 
   it("pages one's own events when the Mina list reaches its end", async () => {
-    mockGetMine.mockImplementation(({ past, cursor }: { past: boolean; cursor?: string }) => {
+    mockGetMine.mockImplementation(({ past, cursor } = {}) => {
       if (past) return Promise.resolve({ items: [], nextCursor: null });
       return Promise.resolve(
         cursor
@@ -152,13 +136,11 @@ describe("EventsListScreen", () => {
       );
     });
     await showMine();
-    await flushUntil(() => screen.queryByText("Min tur") !== null);
+    await screen.findByText("Min tur");
 
     await fireEvent(screen.getByTestId("events-list"), "endReached");
-    await flushUntil(() => screen.queryByText("Andra egna") !== null);
-
-    expect(screen.getByText("Andra egna")).toBeTruthy();
-    expect(screen.getByText("Min tur")).toBeTruthy();
+    expect(await screen.findByText("Andra egna")).toBeOnTheScreen();
+    expect(screen.getByText("Min tur")).toBeOnTheScreen();
     expect(mockGetMine).toHaveBeenCalledWith(expect.objectContaining({ past: false, cursor: "c1" }));
   });
 
@@ -168,7 +150,7 @@ describe("EventsListScreen", () => {
       { event: summary("inv2", "Andra turen"), invitedByNickName: "olle", invitedAt: "2026-11-01T11:00:00Z" },
     ]);
     await showMine();
-    await flushUntil(() => screen.queryByTestId("event-invitation-inv2") !== null);
+    await screen.findByTestId("event-invitation-inv2");
 
     for (const id of ["event-invitation-inv", "event-invitation-inv2"]) {
       expect(screen.getByTestId(id)).toHaveStyle({ padding: 12, borderRadius: BORDER_RADIUS });
@@ -177,19 +159,19 @@ describe("EventsListScreen", () => {
 
   it("puts the event's name and the inviter in bold", async () => {
     await showMine();
-    await flushUntil(() => screen.queryByTestId("event-invitation-inviter") !== null);
+    await screen.findByTestId("event-invitation-inviter");
 
     expect(screen.getByTestId("event-invitation-title")).toHaveTextContent("Hemlig tur");
     expect(screen.getByTestId("event-invitation-title")).toHaveStyle({ fontFamily: "Inter_600SemiBold" });
     expect(screen.getByTestId("event-invitation-inviter")).toHaveTextContent("maja");
     expect(screen.getByTestId("event-invitation-inviter")).toHaveStyle({ fontFamily: "Inter_600SemiBold" });
-    expect(screen.getByText(/Inbjuden av/)).toBeTruthy();
+    expect(screen.getByText(/Inbjuden av/)).toBeOnTheScreen();
   });
 
   it("opens a feed event in the events tab", async () => {
     await show();
 
-    await fireEvent.press(screen.getByText("Fikapromenad"));
+    await user.press(screen.getByText("Fikapromenad"));
 
     expect(mockNavigate).toHaveBeenCalledWith({
       pathname: "/(tabs)/events/event/[identifier]",
@@ -200,7 +182,7 @@ describe("EventsListScreen", () => {
   it("opens the create form", async () => {
     await show();
 
-    await fireEvent.press(screen.getByTestId("events-create"));
+    await user.press(screen.getByRole("button", { name: "Skapa" }));
 
     expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/events/create");
   });
@@ -208,14 +190,14 @@ describe("EventsListScreen", () => {
   it("accepts an invitation inline", async () => {
     await showMine();
 
-    await fireEvent.press(screen.getByText("Tacka ja"));
-    await flushUntil(() => mockAccept.mock.calls.length > 0);
+    await user.press(screen.getByText("Tacka ja"));
+    await waitFor(() => expect(mockAccept).toHaveBeenCalled());
 
     expect(mockAccept).toHaveBeenCalledWith("inv");
   });
 
   it("loads past events before the Tidigare tab is opened, and pages them at the list's end", async () => {
-    mockGetMine.mockImplementation(({ past, cursor }: { past: boolean; cursor?: string }) => {
+    mockGetMine.mockImplementation(({ past, cursor } = {}) => {
       if (!past) return Promise.resolve({ items: [], nextCursor: null });
       return Promise.resolve(
         cursor
@@ -226,31 +208,27 @@ describe("EventsListScreen", () => {
     await show();
     expect(mockGetMine).toHaveBeenCalledWith(expect.objectContaining({ past: true }));
 
-    await fireEvent.press(screen.getByTestId("events-tabs-past"));
-    expect(screen.queryByTestId("events-search")).toBeTruthy();
-    await flushUntil(() => screen.queryByText("Höstpromenaden") !== null);
+    await user.press(screen.getByRole("tab", { name: "Tidigare" }));
+    expect(screen.getByTestId("events-search")).toBeOnTheScreen();
+    await screen.findByText("Höstpromenaden");
 
-    expect(screen.queryByText("Fikapromenad")).toBeNull();
+    expect(screen.queryByText("Fikapromenad")).not.toBeOnTheScreen();
     expect(screen.getAllByTestId("event-past-tag")).toHaveLength(1);
     expect(screen.getByTestId("event-card-old1")).toHaveTextContent(/Avslutat/);
 
     await fireEvent(screen.getByTestId("events-list"), "endReached");
-    await flushUntil(() => screen.queryByText("Svampturen") !== null);
-
-    expect(screen.getByText("Svampturen")).toBeTruthy();
-    expect(screen.getByText("Höstpromenaden")).toBeTruthy();
+    expect(await screen.findByText("Svampturen")).toBeOnTheScreen();
+    expect(screen.getByText("Höstpromenaden")).toBeOnTheScreen();
   });
 
   it("says so when there are no past events", async () => {
-    mockGetMine.mockImplementation(() => Promise.resolve({ items: [], nextCursor: null }));
+    mockGetMine.mockResolvedValue({ items: [], nextCursor: null });
     await show();
 
-    await fireEvent.press(screen.getByTestId("events-tabs-past"));
-    await flushUntil(() => screen.queryByText("Du har inga tidigare evenemang.") !== null);
-
-    expect(screen.getByText("Du har inga tidigare evenemang.")).toBeTruthy();
-    expect(screen.queryByTestId("events-empty-mine")).toBeNull();
-    expect(screen.queryByTestId("events-search")).toBeNull();
+    await user.press(screen.getByRole("tab", { name: "Tidigare" }));
+    expect(await screen.findByText("Du har inga tidigare evenemang.")).toBeOnTheScreen();
+    expect(screen.queryByTestId("events-empty-mine")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("events-search")).not.toBeOnTheScreen();
   });
 
   describe("empty lists", () => {
@@ -264,14 +242,14 @@ describe("EventsListScreen", () => {
       await renderWithProviders(<EventsListScreen />, {
         initialAtoms: [[userAtom, { id: "u1", email: "a@b.se", username: "jag" }]],
       });
-      await flushUntil(() => screen.queryByTestId("events-empty-explore") !== null);
+      await screen.findByTestId("events-empty-explore");
     }
 
     it("invites to create the first event when Utforska is empty", async () => {
       await showEmpty();
 
-      expect(screen.getByText("Här samlas evenemangen")).toBeTruthy();
-      await fireEvent.press(screen.getByTestId("events-empty-create-button"));
+      expect(screen.getByText("Här samlas evenemangen")).toBeOnTheScreen();
+      await user.press(screen.getByRole("button", { name: "Skapa evenemang" }));
 
       expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/events/create");
     });
@@ -279,54 +257,52 @@ describe("EventsListScreen", () => {
     it("asks a signed-out visitor to log in from the empty card", async () => {
       mockSignedIn = false;
       await renderWithProviders(<EventsListScreen />);
-      await flushUntil(() => screen.queryByTestId("events-empty-explore") !== null);
+      await screen.findByTestId("events-empty-explore");
 
-      await fireEvent.press(screen.getByTestId("events-empty-create-button"));
+      await user.press(screen.getByRole("button", { name: "Skapa evenemang" }));
 
-      expect(screen.getByTestId("not-authenticated-dialog")).toBeTruthy();
+      expect(screen.getByTestId("not-authenticated-dialog")).toBeOnTheScreen();
       expect(mockNavigate).not.toHaveBeenCalledWith("/(tabs)/events/create");
     });
 
     it("sends an empty Mina back to Utforska", async () => {
       await showEmpty();
-      await fireEvent.press(screen.getByTestId("events-tabs-mine"));
-      await flushUntil(() => screen.queryByTestId("events-empty-mine") !== null);
+      await user.press(screen.getByRole("tab", { name: "Mina" }));
+      await screen.findByTestId("events-empty-mine");
 
-      await fireEvent.press(screen.getByTestId("events-empty-explore-button"));
+      await user.press(screen.getByRole("button", { name: "Utforska" }));
 
       expect(screen.getByTestId("events-tabs-explore")).toBeSelected();
-      expect(screen.getByTestId("events-empty-explore")).toBeTruthy();
+      expect(screen.getByTestId("events-empty-explore")).toBeOnTheScreen();
     });
 
     it("hides the search and quick filters behind the card", async () => {
       await showEmpty();
 
-      expect(screen.queryByTestId("events-search")).toBeNull();
-      expect(screen.queryByTestId("events-chip-weekend")).toBeNull();
+      expect(screen.queryByTestId("events-search")).not.toBeOnTheScreen();
+      expect(screen.queryByTestId("events-chip-weekend")).not.toBeOnTheScreen();
     });
 
     it("shows the search on the tab that has events while another tab is empty", async () => {
       mockGetMine.mockResolvedValue({ items: [summary("mine", "Min tur")], nextCursor: null });
       await showEmpty();
 
-      await fireEvent.press(screen.getByTestId("events-tabs-mine"));
-      await flushUntil(() => screen.queryByText("Min tur") !== null);
+      await user.press(screen.getByRole("tab", { name: "Mina" }));
+      await screen.findByText("Min tur");
 
-      expect(screen.getByTestId("events-search")).toBeTruthy();
+      expect(screen.getByTestId("events-search")).toBeOnTheScreen();
     });
 
     it("keeps the search and the no-matches text when a search finds nothing", async () => {
-      mockGetEvents.mockImplementation(({ search }: { search?: string }) =>
+      mockGetEvents.mockImplementation(({ search } = {}) =>
         Promise.resolve({ items: search ? [] : [summary("open", "Fikapromenad")], nextCursor: null }),
       );
       await show();
 
-      await fireEvent.changeText(screen.getByTestId("events-search"), "kype");
-      await flushUntil(() => screen.queryByTestId("events-no-matches") !== null);
-
-      expect(screen.getByTestId("events-no-matches")).toBeTruthy();
-      expect(screen.getByTestId("events-search")).toBeTruthy();
-      expect(screen.queryByTestId("events-empty-explore")).toBeNull();
+      await user.type(screen.getByLabelText("Sök evenemang, plats, led eller arrangör"), "kype");
+      expect(await screen.findByTestId("events-no-matches")).toBeOnTheScreen();
+      expect(screen.getByTestId("events-search")).toBeOnTheScreen();
+      expect(screen.queryByTestId("events-empty-explore")).not.toBeOnTheScreen();
     });
   });
 
@@ -336,9 +312,9 @@ describe("EventsListScreen", () => {
 
       await showSignedOut();
 
-      expect(screen.getByText("Fikapromenad")).toBeTruthy();
-      expect(screen.queryByTestId("sign-in-prompt")).toBeNull();
-      expect(screen.queryByTestId("events-tabs")).toBeNull();
+      expect(screen.getByText("Fikapromenad")).toBeOnTheScreen();
+      expect(screen.queryByTestId("sign-in-prompt")).not.toBeOnTheScreen();
+      expect(screen.queryByTestId("events-tabs")).not.toBeOnTheScreen();
       expect(mockGetInvitations).not.toHaveBeenCalled();
       expect(mockGetMine).not.toHaveBeenCalled();
     });
@@ -346,11 +322,11 @@ describe("EventsListScreen", () => {
     it("asks for a login instead of opening the create form, and returns here after it", async () => {
       const { store } = await showSignedOut();
 
-      await fireEvent.press(screen.getByTestId("events-create"));
-      expect(screen.getByTestId("not-authenticated-dialog")).toBeTruthy();
+      await user.press(screen.getByRole("button", { name: "Skapa" }));
+      expect(screen.getByTestId("not-authenticated-dialog")).toBeOnTheScreen();
       expect(mockNavigate).not.toHaveBeenCalledWith("/(tabs)/events/create");
 
-      await fireEvent.press(screen.getByText("Logga in"));
+      await user.press(screen.getByText("Logga in"));
 
       expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
       expect(store.get(loginReturnPathAtom)).toBe("/events");
@@ -361,14 +337,14 @@ describe("EventsListScreen", () => {
     const lastFeedQuery = () => mockGetEvents.mock.lastCall?.[0];
 
     async function settleOn(check: () => boolean) {
-      await flushUntil(check);
+      await drainTimers();
       expect(check()).toBe(true);
     }
 
     it("sends the typed text to the server, trimmed", async () => {
       await show();
 
-      await fireEvent.changeText(screen.getByTestId("events-search"), "  kype ");
+      await user.type(screen.getByLabelText("Sök evenemang, plats, led eller arrangör"), "  kype ");
 
       await settleOn(() => lastFeedQuery()?.search === "kype");
       expect(lastFeedQuery()).toEqual(expect.objectContaining({ excludeMine: true, search: "kype" }));
@@ -377,10 +353,10 @@ describe("EventsListScreen", () => {
     it("sends a weekend window from the quick filter and counts it on the filter button", async () => {
       await show();
 
-      await fireEvent.press(screen.getByTestId("events-chip-weekend"));
+      await user.press(screen.getByRole("button", { name: "I helgen" }));
 
       await settleOn(() => lastFeedQuery()?.from !== undefined);
-      const { from, to } = lastFeedQuery();
+      const { from = "", to = "" } = lastFeedQuery() ?? {};
       expect(new Date(to).getTime() - new Date(from).getTime()).toBeGreaterThanOrEqual(23 * 3600 * 1000);
       expect(new Date(from).getDay()).toBe(new Date().getDay() === 0 ? 0 : 6);
       expect(screen.getByTestId("events-filter-button-count")).toHaveTextContent("1");
@@ -389,12 +365,12 @@ describe("EventsListScreen", () => {
 
     it("offers near me only with a position, and then sorts by distance", async () => {
       await show();
-      expect(screen.queryByTestId("events-chip-near-me")).toBeNull();
+      expect(screen.queryByTestId("events-chip-near-me")).not.toBeOnTheScreen();
 
       await screen.unmount();
       mockLocation = { latitude: 57.72106, longitude: 12.93987 };
       await show();
-      await fireEvent.press(screen.getByTestId("events-chip-near-me"));
+      await user.press(screen.getByRole("button", { name: "Nära mig" }));
 
       await settleOn(() => lastFeedQuery()?.sort === "Distance");
       expect(lastFeedQuery()).toEqual(
@@ -403,31 +379,31 @@ describe("EventsListScreen", () => {
     });
 
     it("says nothing matches, and clearing brings the plain feed back", async () => {
-      mockGetEvents.mockImplementation((query: { search?: string }) =>
-        Promise.resolve({ items: query.search ? [] : [summary("open", "Fikapromenad")], nextCursor: null }),
+      mockGetEvents.mockImplementation(({ search } = {}) =>
+        Promise.resolve({ items: search ? [] : [summary("open", "Fikapromenad")], nextCursor: null }),
       );
       await show();
 
-      await fireEvent.changeText(screen.getByTestId("events-search"), "kajak");
+      await user.type(screen.getByLabelText("Sök evenemang, plats, led eller arrangör"), "kajak");
       await settleOn(() => screen.queryByTestId("events-no-matches") !== null);
-      expect(screen.getByText("Inga evenemang matchar")).toBeTruthy();
+      expect(screen.getByText("Inga evenemang matchar")).toBeOnTheScreen();
 
-      await fireEvent.press(screen.getByTestId("events-clear-filters"));
+      await user.press(screen.getByRole("button", { name: "Rensa filter" }));
       await settleOn(() => screen.queryByText("Fikapromenad") !== null);
       expect(lastFeedQuery()?.search).toBeUndefined();
-      expect(screen.queryByTestId("events-clear-filters")).toBeNull();
+      expect(screen.queryByTestId("events-clear-filters")).not.toBeOnTheScreen();
     });
 
     it("searches past events too, without the date filters", async () => {
-      mockGetMine.mockImplementation((query: { past?: boolean }) =>
-        Promise.resolve({ items: query.past ? [summary("old", "Gammal tur")] : [], nextCursor: null }),
+      mockGetMine.mockImplementation(({ past } = {}) =>
+        Promise.resolve({ items: past ? [summary("old", "Gammal tur")] : [], nextCursor: null }),
       );
       await show();
-      await fireEvent.press(screen.getByTestId("events-tabs-past"));
+      await user.press(screen.getByRole("tab", { name: "Tidigare" }));
       await settleOn(() => screen.queryByText("Gammal tur") !== null);
 
-      expect(screen.queryByTestId("events-chip-today")).toBeNull();
-      await fireEvent.changeText(screen.getByTestId("events-search"), "gammal");
+      expect(screen.queryByTestId("events-chip-today")).not.toBeOnTheScreen();
+      await user.type(screen.getByLabelText("Sök evenemang, plats, led eller arrangör"), "gammal");
 
       await settleOn(() => mockGetMine.mock.lastCall?.[0]?.search === "gammal");
       expect(mockGetMine.mock.lastCall?.[0]).toEqual(expect.objectContaining({ past: true, search: "gammal" }));
@@ -436,26 +412,26 @@ describe("EventsListScreen", () => {
 
     it("does not count a date choice on the past tab, where it does not apply", async () => {
       await show();
-      await fireEvent.press(screen.getByTestId("events-chip-weekend"));
+      await user.press(screen.getByRole("button", { name: "I helgen" }));
       await settleOn(() => screen.queryByTestId("events-filter-button-count") !== null);
 
-      await fireEvent.press(screen.getByTestId("events-tabs-past"));
+      await user.press(screen.getByRole("tab", { name: "Tidigare" }));
       await settleOn(() => screen.queryByTestId("event-past-tag") !== null);
 
-      expect(screen.queryByTestId("events-filter-button-count")).toBeNull();
-      expect(screen.queryByTestId("events-clear-filters")).toBeNull();
-      expect(screen.queryByTestId("events-no-matches")).toBeNull();
+      expect(screen.queryByTestId("events-filter-button-count")).not.toBeOnTheScreen();
+      expect(screen.queryByTestId("events-clear-filters")).not.toBeOnTheScreen();
+      expect(screen.queryByTestId("events-no-matches")).not.toBeOnTheScreen();
     });
 
     it("clears the filters from the sheet but keeps the typed text", async () => {
       await show();
-      await fireEvent.press(screen.getByTestId("events-chip-spots"));
+      await user.press(screen.getByRole("button", { name: "Platser kvar" }));
       await settleOn(() => lastFeedQuery()?.onlyWithSpots === true);
-      await fireEvent.changeText(screen.getByTestId("events-search"), "kype");
+      await user.type(screen.getByLabelText("Sök evenemang, plats, led eller arrangör"), "kype");
       await settleOn(() => lastFeedQuery()?.search === "kype");
 
-      await fireEvent.press(screen.getByTestId("events-filter-button"));
-      await fireEvent.press(screen.getByTestId("filter-sheet-clear"));
+      await user.press(screen.getByRole("button", { name: "Filter" }));
+      await user.press(screen.getByRole("button", { name: "Rensa" }));
 
       await settleOn(() => lastFeedQuery()?.onlyWithSpots === undefined);
       expect(lastFeedQuery()?.search).toBe("kype");
@@ -464,10 +440,10 @@ describe("EventsListScreen", () => {
 
     it("applies the length, route and spots choices from the filter sheet", async () => {
       await show();
-      await fireEvent.press(screen.getByTestId("events-filter-button"));
+      await user.press(screen.getByRole("button", { name: "Filter" }));
 
-      await fireEvent.press(screen.getByTestId("event-length-mid"));
-      await fireEvent.press(screen.getByTestId("event-route-own"));
+      await user.press(screen.getByRole("button", { name: "5–15 km, Längd på rutten" }));
+      await user.press(screen.getByRole("button", { name: "Egen rutt, Rutt" }));
       await fireEvent(screen.getByTestId("event-filter-spots"), "valueChange", true);
 
       await settleOn(() => lastFeedQuery()?.onlyWithSpots === true);
@@ -477,10 +453,19 @@ describe("EventsListScreen", () => {
       expect(screen.getByTestId("events-filter-button-count")).toHaveTextContent("3");
     });
 
+    it("tells a screen reader which filter each 'all' belongs to", async () => {
+      await show();
+      await user.press(screen.getByRole("button", { name: "Filter" }));
+
+      for (const name of ["Alla, När", "Alla, Längd på rutten", "Alla, Rutt"]) {
+        expect(screen.getByRole("button", { name })).toBeOnTheScreen();
+      }
+    });
+
     it("sends a picked date range with its last day included", async () => {
       await show();
-      await fireEvent.press(screen.getByTestId("events-filter-button"));
-      await fireEvent.press(screen.getByTestId("event-when-custom"));
+      await user.press(screen.getByRole("button", { name: "Filter" }));
+      await user.press(screen.getByRole("button", { name: "Välj datum…, När" }));
 
       const picker = mockPickers.date;
       if (!picker) throw new Error("expected the range picker to open");
@@ -495,7 +480,7 @@ describe("EventsListScreen", () => {
           to: new Date(2030, 4, 13).toISOString(),
         }),
       );
-      expect(screen.getByText(/10 maj – 12 maj/)).toBeTruthy();
+      expect(screen.getByText(/10 maj – 12 maj/)).toBeOnTheScreen();
     });
   });
 });
