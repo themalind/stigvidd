@@ -5,6 +5,7 @@ using Core.Telemetry;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using System.Linq.Expressions;
@@ -22,7 +23,8 @@ public class HikeServiceTests
         Mock<IHikeShareRecipientRepository>? shareRepo = null,
         Mock<IWebDavService>? webDav = null,
         Mock<IMediaUploadService>? mediaUpload = null,
-        StigviddMetrics? metrics = null)
+        StigviddMetrics? metrics = null,
+        ILogger<HikeService>? logger = null)
     {
         return new(
             (hikeRepo ?? new Mock<IHikeRepository>()).Object,
@@ -32,7 +34,7 @@ public class HikeServiceTests
             (webDav ?? Utilities.MockFactory.WebDavService()).Object,
             (mediaUpload ?? Utilities.MockFactory.MediaUploadService()).Object,
             metrics ?? new StigviddMetrics(),
-            NullLogger<HikeService>.Instance);
+            logger ?? NullLogger<HikeService>.Instance);
     }
 
     private static CreateHikeRequest ValidRequest()
@@ -57,7 +59,7 @@ public class HikeServiceTests
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
             .Callback<Hike, CancellationToken>((h, _) => saved = h)
-            .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
+            .ReturnsAsync(Utilities.Stubs.Hike());
 
         // Act
         var result = await Build(hikeRepo, UserExistsRepo()).CreateHikeAsync(ValidRequest(), Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -88,7 +90,7 @@ public class HikeServiceTests
 
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
+            .ReturnsAsync(Utilities.Stubs.Hike());
 
         var service = Build(userRepo: userRepo, hikeRepo: hikeRepo);
 
@@ -186,23 +188,6 @@ public class HikeServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(400);
-    }
-
-    [Fact]
-    public async Task CreateHike_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.CreateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Error());
-
-        // Act
-        var result = await Build(userRepo: UserExistsRepo(), hikeRepo: hikeRepo).CreateHikeAsync(ValidRequest(), Utilities.Identifiers.User, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -403,7 +388,7 @@ public class HikeServiceTests
         ];
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikesAsync(It.IsAny<int?>(), It.IsAny<Expression<Func<Hike, HikeOverviewResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<HikeOverviewResponse>>.Success(list));
+            .ReturnsAsync(list);
 
         // Act
         var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById(7)).GetHikesAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -422,7 +407,7 @@ public class HikeServiceTests
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikesAsync(It.IsAny<int?>(), It.IsAny<Expression<Func<Hike, HikeOverviewResponse>>>(), It.IsAny<CancellationToken>()))
             .Callback<int?, Expression<Func<Hike, HikeOverviewResponse>>, CancellationToken>((id, _, _) => passedUserId = id)
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<HikeOverviewResponse>>.Success([]));
+            .ReturnsAsync([]);
 
         // Act
         var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById(7)).GetHikesAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -466,23 +451,6 @@ public class HikeServiceTests
     }
 
     [Fact]
-    public async Task GetHikes_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.GetHikesAsync(It.IsAny<int?>(), It.IsAny<Expression<Func<Hike, HikeOverviewResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<HikeOverviewResponse>>.Error());
-
-        // Act
-        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById()).GetHikesAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task UpdateHike_WhenOwner_ReturnsSuccess()
     {
         // Arrange
@@ -492,8 +460,6 @@ public class HikeServiceTests
             .ReturnsAsync(RepositoryResult<int>.Success(1));
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
-        hikeRepo.Setup(r => r.UpdateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
 
         // Act
@@ -521,8 +487,6 @@ public class HikeServiceTests
             .ReturnsAsync(RepositoryResult<int>.Success(1));
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
-        hikeRepo.Setup(r => r.UpdateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
 
         // Act
@@ -603,25 +567,26 @@ public class HikeServiceTests
     }
 
     [Fact]
-    public async Task UpdateHike_WhenHikeRepositoryErrors_ReturnsInternalServerError()
+    public async Task UpdateHike_WhenTheSaveThrows_PassesTheErrorOn()
     {
         // Arrange
+        var broken = new InvalidOperationException("the database is gone");
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.Success(1));
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Error());
+            .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
+        hikeRepo.Setup(r => r.UpdateHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(broken);
 
         // Act
-        var result = await Build(hikeRepo, userRepo).UpdateHikeAsync(
+        var update = () => Build(hikeRepo, userRepo).UpdateHikeAsync(
             Utilities.Identifiers.Hike1, Utilities.Identifiers.User,
             "NewName", null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        (await update.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
     }
 
     [Fact]
@@ -656,17 +621,16 @@ public class HikeServiceTests
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
         hikeRepo.Setup(r => r.DeleteHikeAsync(hike, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
-        hikeRepo.Setup(r => r.HikeHasSharesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
-        hikeRepo.Setup(r => r.GetHikeImageUrlsByHikeIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<string>>.Success([]));
+            .ReturnsAsync(["hikes/a.jpeg"]);
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier()).DeleteHikeAsync(Utilities.Identifiers.Hike1, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
+        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier(), webDav: webDav)
+            .DeleteHikeAsync(Utilities.Identifiers.Hike1, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
+        webDav.Verify(w => w.DeleteFileAsync("hikes/a.jpeg"), Times.Once);
     }
 
     [Fact]
@@ -727,55 +691,25 @@ public class HikeServiceTests
     }
 
     [Fact]
-    public async Task DeleteHike_WhenHikeIsShared_LeavesTheImageFilesAlone()
-    {
-        // Arrange — a shared hike is kept for its recipients, so its files must survive with it
-        var hike = Utilities.Stubs.Hike();
-        var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
-        hikeRepo.Setup(r => r.HikeHasSharesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(true));
-        hikeRepo.Setup(r => r.DeleteHikeAsync(hike, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
-
-        var webDav = Utilities.MockFactory.WebDavService();
-
-        // Act
-        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier(), webDav: webDav)
-            .DeleteHikeAsync(Utilities.Identifiers.Hike1, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
-
-        // Assert — the URLs are never even fetched for a hike that is not going away
-        result.Success.Should().BeTrue();
-        hikeRepo.Verify(r => r.GetHikeImageUrlsByHikeIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task DeleteHike_WhenRowDeleteFails_ReturnsInternalServerErrorAndKeepsTheFiles()
+    public async Task DeleteHike_WhenTheDeleteThrows_PassesTheErrorOnAndKeepsTheFiles()
     {
         // Arrange
-        var hike = Utilities.Stubs.Hike();
+        var broken = new InvalidOperationException("the database is gone");
+        var hike = HikeWithImages(1);
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
-        hikeRepo.Setup(r => r.HikeHasSharesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
-        hikeRepo.Setup(r => r.GetHikeImageUrlsByHikeIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<string>>.Success(["hikes/a.jpeg"]));
         hikeRepo.Setup(r => r.DeleteHikeAsync(hike, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
+            .ThrowsAsync(broken);
 
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier(), webDav: webDav)
+        var delete = () => Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier(), webDav: webDav)
             .DeleteHikeAsync(Utilities.Identifiers.Hike1, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        (await delete.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
         webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
@@ -787,12 +721,8 @@ public class HikeServiceTests
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
-        hikeRepo.Setup(r => r.HikeHasSharesAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
-        hikeRepo.Setup(r => r.GetHikeImageUrlsByHikeIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<string>>.Success(["hikes/a.jpeg", "hikes/b.jpeg"]));
         hikeRepo.Setup(r => r.DeleteHikeAsync(hike, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync(["hikes/a.jpeg", "hikes/b.jpeg"]);
 
         var webDav = new Mock<IWebDavService>();
         webDav.Setup(w => w.DeleteFileAsync(It.IsAny<string>()))
@@ -808,46 +738,56 @@ public class HikeServiceTests
     }
 
     [Fact]
-    public async Task CleanUpOrphanedHikes_DeletesTheImageFilesAfterTheRows()
+    public async Task CleanUpOrphanedHikes_DeletesTheirImageFiles()
     {
         // Arrange
-        var callOrder = new List<string>();
         var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.GetOrphanedHikeImageUrlsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<string>>.Success(["hikes/a.jpeg"]));
         hikeRepo.Setup(r => r.DeleteOrphanedHikesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success())
-            .Callback(() => callOrder.Add("rows"));
-
+            .ReturnsAsync(["hikes/a.jpeg"]);
         var webDav = Utilities.MockFactory.WebDavService();
-        webDav.Setup(w => w.DeleteFileAsync(It.IsAny<string>()))
-            .ReturnsAsync(Result.Ok(true))
-            .Callback<string>(url => callOrder.Add(url));
 
         // Act
         await Build(hikeRepo, webDav: webDav).CleanUpOrphanedHikesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        callOrder.Should().Equal("rows", "hikes/a.jpeg");
+        webDav.Verify(w => w.DeleteFileAsync("hikes/a.jpeg"), Times.Once);
     }
 
     [Fact]
-    public async Task CleanUpOrphanedHikes_WhenRowDeleteFails_DoesNotTouchWebDav()
+    public async Task CleanUpOrphanedHikes_WhenTheDeleteThrows_LogsItAndLeavesTheCallersRequestAlone()
     {
-        // Arrange — the rows are still there, so their files must stay too
+        // Arrange
+        var broken = new InvalidOperationException("the database is gone");
         var hikeRepo = new Mock<IHikeRepository>();
-        hikeRepo.Setup(r => r.GetOrphanedHikeImageUrlsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<string>>.Success(["hikes/a.jpeg"]));
         hikeRepo.Setup(r => r.DeleteOrphanedHikesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        var webDav = Utilities.MockFactory.WebDavService();
+            .ThrowsAsync(broken);
+        var logger = new RecordingLogger<HikeService>();
 
         // Act
-        await Build(hikeRepo, webDav: webDav).CleanUpOrphanedHikesAsync(TestContext.Current.CancellationToken);
+        var cleanUp = () => Build(hikeRepo, logger: logger).CleanUpOrphanedHikesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
+        await cleanUp.Should().NotThrowAsync();
+        logger.Entries.Should().ContainSingle().Which.Exception.Should().BeSameAs(broken);
+    }
+
+    [Fact]
+    public async Task CleanUpOrphanedHikes_WhenTheCallerHungUp_LogsNoError()
+    {
+        // Arrange
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await caller.CancelAsync();
+        var hikeRepo = new Mock<IHikeRepository>();
+        hikeRepo.Setup(r => r.DeleteOrphanedHikesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var logger = new RecordingLogger<HikeService>();
+
+        // Act
+        var cleanUp = () => Build(hikeRepo, logger: logger).CleanUpOrphanedHikesAsync(caller.Token);
+
+        // Assert
+        await cleanUp.Should().ThrowAsync<OperationCanceledException>();
+        logger.Entries.Should().BeEmpty();
     }
 
     private static Hike HikeWithImages(int count, int ownerId = 1)
@@ -871,10 +811,6 @@ public class HikeServiceTests
             .ReturnsAsync(RepositoryResult<Hike>.NotFound());
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(hike.Identifier, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
-        hikeRepo.Setup(r => r.AddHikeImageAsync(It.IsAny<HikeImage>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((HikeImage image, CancellationToken _) => RepositoryResult<HikeImage>.Success(image));
-        hikeRepo.Setup(r => r.DeleteHikeImageAsync(It.IsAny<HikeImage>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
 
         return (hikeRepo, userRepo);
     }
@@ -1028,24 +964,50 @@ public class HikeServiceTests
     }
 
     [Fact]
-    public async Task AddHikeImage_WhenSaveFails_DeletesTheUploadedFile()
+    public async Task AddHikeImage_WhenTheSaveThrows_DeletesTheUploadedFileAndPassesTheErrorOn()
     {
         // Arrange
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        var broken = new InvalidOperationException("the database is gone");
         var hike = HikeWithImages(0);
         var (hikeRepo, userRepo) = ImageRepos(hike);
         hikeRepo.Setup(r => r.AddHikeImageAsync(It.IsAny<HikeImage>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<HikeImage>.Error());
+            .ThrowsAsync(broken);
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(hikeRepo, userRepo, webDav: webDav)
+        var add = () => Build(hikeRepo, userRepo, webDav: webDav, metrics: metrics)
             .AddHikeImageAsync(hike.Identifier, Utilities.Identifiers.User, Utilities.Stubs.FakeFile(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        (await add.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
         webDav.Verify(w => w.DeleteFileAsync("hikes/test-image.jpg"), Times.Once);
+        recorded.For(MetricNames.HikeImageChanged).Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", "error");
+    }
+
+    [Fact]
+    public async Task DeleteHikeImage_WhenTheDeleteThrows_KeepsTheFileAndCountsIt()
+    {
+        // Arrange
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        var hike = HikeWithImages(1);
+        var (hikeRepo, userRepo) = ImageRepos(hike);
+        hikeRepo.Setup(r => r.DeleteHikeImageAsync(It.IsAny<HikeImage>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("the database is gone"));
+        var webDav = Utilities.MockFactory.WebDavService();
+
+        // Act
+        var delete = () => Build(hikeRepo, userRepo, webDav: webDav, metrics: metrics)
+            .DeleteHikeImageAsync(hike.Identifier, "image-0", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
+
+        // Assert
+        await delete.Should().ThrowAsync<InvalidOperationException>();
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
+        recorded.For(MetricNames.HikeImageChanged).Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", "error");
     }
 
     [Fact]

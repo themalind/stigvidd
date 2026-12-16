@@ -12,7 +12,7 @@ public static class MediaFiles
     // keep-comment: the upload service strips EXIF/GPS; each path is added as it lands so the caller can roll back a partial upload
     public static async Task<bool> UploadAsync(
         IMediaUploadService mediaUploadService,
-        IFormFileCollection? images,
+        IEnumerable<IFormFile>? images,
         string subDirectory,
         List<string> uploadedUrls)
     {

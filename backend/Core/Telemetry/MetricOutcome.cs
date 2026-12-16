@@ -49,4 +49,30 @@ public static class MetricOutcome
             _ => MetricTags.Values.OutcomeError,
         };
     }
+
+    /// <summary>
+    /// Runs the operation and records its outcome once: as cancelled when the caller hung up, as an
+    /// error when it throws anything else.
+    /// </summary>
+    public static async Task<TResult> RecordAsync<TResult>(Func<Task<TResult>> operation, Action<string> record, CancellationToken ctoken)
+        where TResult : Result
+    {
+        var outcome = MetricTags.Values.OutcomeError;
+
+        try
+        {
+            var result = await operation();
+            outcome = From(result);
+            return result;
+        }
+        catch (OperationCanceledException) when (ctoken.IsCancellationRequested)
+        {
+            outcome = MetricTags.Values.OutcomeCancelled;
+            throw;
+        }
+        finally
+        {
+            record(outcome);
+        }
+    }
 }

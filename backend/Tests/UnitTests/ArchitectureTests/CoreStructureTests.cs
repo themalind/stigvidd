@@ -67,11 +67,12 @@ public class CoreStructureTests
     [Fact]
     public void Repositories_ShouldExtendRepositoryBase()
     {
-        // keep-comment: no database; handles errors per claim; the last two leave unexpected errors to the global exception handler
+        // keep-comment: no database; handles errors per claim; the rest leave unexpected errors to the global exception handler
         Type[] exceptions =
         [
             typeof(Core.Repositories.Account.KeycloakAdminRepository),
             typeof(Core.Repositories.DomainEvents.DomainEventRepository),
+            typeof(Core.Repositories.Hikes.HikeRepository),
             typeof(Core.Repositories.Trails.ReviewRepository),
             typeof(Core.Repositories.Trails.TrailObstacleRepository),
         ];

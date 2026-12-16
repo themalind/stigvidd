@@ -211,24 +211,24 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     public async Task Hike_WhoseFirstAttemptIsStillInFlight_AnswersWithTheWinner()
     {
         var key = Guid.NewGuid();
-        var repo = new HikeRepository(Racing(NewHike(key)), NullLogger<HikeRepository>.Instance);
+        var winner = NewHike(key);
+        var repo = new HikeRepository(Racing(winner));
 
-        var result = await repo.CreateHikeAsync(NewHike(key), Token);
+        var created = await repo.CreateHikeAsync(NewHike(key), Token);
 
-        result.IsSuccess.Should().BeTrue();
+        created.Identifier.Should().Be(winner.Identifier);
         (await CountAsync(db => db.Hikes.Where(h => h.ClientRequestId == key))).Should().Be(1);
     }
 
     [Fact]
-    public async Task Hike_FailingForAnotherReason_IsStillAnError()
+    public async Task Hike_FailingForAnotherReason_StillThrows()
     {
         var hike = NewHike(Guid.NewGuid());
         hike.UserId = 999_999;
-        var repo = new HikeRepository(Db, NullLogger<HikeRepository>.Instance);
 
-        var result = await repo.CreateHikeAsync(hike, Token);
+        var create = () => new HikeRepository(Db).CreateHikeAsync(hike, Token);
 
-        result.Status.Should().Be(RepositoryResultStatus.Error);
+        await create.Should().ThrowAsync<DbUpdateException>();
     }
 
     [Fact]

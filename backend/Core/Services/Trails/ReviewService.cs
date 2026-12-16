@@ -260,27 +260,10 @@ public class ReviewService : IReviewService
         return Result.Ok(_reviewResponseFactory.Create(updateResult.Value.Review));
     }
 
-    // Counts the change once: as cancelled when the caller hung up, as an error when it throws anything else.
-    private async Task<TResult> RecordChangeAsync<TResult>(string operation, Func<Task<TResult>> change, CancellationToken ctoken)
+    private Task<TResult> RecordChangeAsync<TResult>(string operation, Func<Task<TResult>> change, CancellationToken ctoken)
         where TResult : Result
     {
-        var outcome = MetricTags.Values.OutcomeError;
-
-        try
-        {
-            var result = await change();
-            outcome = MetricOutcome.From(result);
-            return result;
-        }
-        catch (OperationCanceledException) when (ctoken.IsCancellationRequested)
-        {
-            outcome = MetricTags.Values.OutcomeCancelled;
-            throw;
-        }
-        finally
-        {
-            _metrics.RecordReviewChange(operation, outcome);
-        }
+        return MetricOutcome.RecordAsync(change, outcome => _metrics.RecordReviewChange(operation, outcome), ctoken);
     }
 
     private Task RollBackUploadsAsync(IEnumerable<string> uploadedUrls, string logContext)

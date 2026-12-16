@@ -4,7 +4,6 @@
 using Core.Telemetry;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
-using Microsoft.Extensions.Logging;
 using Moq;
 using System.Linq.Expressions;
 using UnitTests.Telemetry;
@@ -33,9 +32,7 @@ public class HikeShareServiceTests
             hikeRepositoryMock?.Object ?? new Mock<IHikeRepository>().Object,
             HikeShareDistributorTests.Distributor(userRepository, friendRepositoryMock, shareRepository, pushQueueMock),
             Utilities.Stubs.HikeResponseFactory(),
-            metrics ?? new StigviddMetrics(),
-            new Mock<ILogger<HikeShareService>>().Object
-        );
+            metrics ?? new StigviddMetrics());
     }
 
     private static Mock<IUserRepository> SenderFound()
@@ -256,22 +253,25 @@ public class HikeShareServiceTests
     }
 
     [Fact]
-    public async Task ShareHikeAsync_WhenHikeRepositoryErrors_ReturnsServerError()
+    public async Task ShareHikeAsync_WhenTheDatabaseFails_PassesTheErrorOnAndCountsIt()
     {
         // Arrange
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        var broken = new InvalidOperationException("the database is gone");
         var hikeRepoMock = new Mock<IHikeRepository>();
         hikeRepoMock.Setup(r => r.GetHikeByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Error());
+            .ThrowsAsync(broken);
 
-        var service = Build(userRepositoryMock: SenderFound(), hikeRepositoryMock: hikeRepoMock);
+        var service = Build(userRepositoryMock: SenderFound(), hikeRepositoryMock: hikeRepoMock, metrics: metrics);
 
         // Act
-        var result = await service.ShareHikeAsync(OwnerIdentifier, "hike-identifier", ["Vän"], allowResharing: false, TestContext.Current.CancellationToken);
+        var share = () => service.ShareHikeAsync(OwnerIdentifier, "hike-identifier", ["Vän"], allowResharing: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        (await share.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
+        recorded.For(MetricNames.HikeShareCreated).Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", "error");
     }
 
     [Fact]

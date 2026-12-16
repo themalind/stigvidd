@@ -66,9 +66,6 @@ public class HikeSubmissionService : IHikeSubmissionService
 
         var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(request.HikeIdentifier, ctoken);
 
-        if (hikeResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<HikeSubmissionResponse>(new Message(500, "An error occurred while fetching the hike."));
-
         if (!hikeResult.IsSuccess)
             return Result.Fail<HikeSubmissionResponse>(new Message(404, "Hike not found"));
 
