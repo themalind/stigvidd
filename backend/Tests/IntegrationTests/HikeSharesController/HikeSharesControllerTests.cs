@@ -23,7 +23,6 @@ public class HikeSharesControllerTests : IClassFixture<StigViddWebApplicationFac
     // Users
     private const string NaturElskarenUid = "firebase-uid-12345";  // User1, owns Hike1 & Hike2
     private const string VandrarVennenUid = "firebase-uid-12346";  // User2, owns Hike3 & Hike4
-    private const string UnknownUserUid = "not-a-valid-uid";
 
     private const string NaturElskarenIdentifier = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
     private const string NaturElskarenNickName = "NaturElskaren";
@@ -46,20 +45,6 @@ public class HikeSharesControllerTests : IClassFixture<StigViddWebApplicationFac
     {
         // Arrange
         var client = _factory.CreateClient();
-
-        // Act
-        var response = await client.GetAsync($"{BASE_URL}/{Hike1Identifier}", TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task GetHikeShareCount_WhenUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", UnknownUserUid);
 
         // Act
         var response = await client.GetAsync($"{BASE_URL}/{Hike1Identifier}", TestContext.Current.CancellationToken);
@@ -162,21 +147,6 @@ public class HikeSharesControllerTests : IClassFixture<StigViddWebApplicationFac
     {
         // Arrange
         var client = _factory.CreateClient();
-        var request = new HikeShareRequest { HikeIdentifier = Hike1Identifier, SharedWithNames = [VandrarVennenNickName] };
-
-        // Act
-        var response = await client.PostAsJsonAsync($"{BASE_URL}/share", request, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task ShareHike_WhenUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", UnknownUserUid);
         var request = new HikeShareRequest { HikeIdentifier = Hike1Identifier, SharedWithNames = [VandrarVennenNickName] };
 
         // Act

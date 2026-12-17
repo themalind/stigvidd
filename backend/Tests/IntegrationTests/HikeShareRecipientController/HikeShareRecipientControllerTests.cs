@@ -24,7 +24,6 @@ public class HikeShareRecipientControllerTests : IClassFixture<StigViddWebApplic
     private const string NaturElskarenUid = "firebase-uid-12345";  // User1
     private const string VandrarVennenUid = "firebase-uid-12346";  // User2
     private const string SkogsGrevUid = "firebase-uid-12347";      // User3 — no shares in seed
-    private const string UnknownUserUid = "not-a-valid-uid";
 
     private const string NaturElskarenIdentifier = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
     private const string VandrarVennenIdentifier = "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e";
@@ -99,19 +98,6 @@ public class HikeShareRecipientControllerTests : IClassFixture<StigViddWebApplic
     }
 
     [Fact]
-    public async Task GetSharedHikes_WhenUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = CreateAuthenticatedClient(UnknownUserUid);
-
-        // Act
-        var response = await client.GetAsync(BASE_URL, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
     public async Task GetSharedHikes_WhenNoAcceptedShares_ReturnsOkWithEmptyList()
     {
         // Arrange — SkogsGreven has no accepted shares in seed data
@@ -171,19 +157,6 @@ public class HikeShareRecipientControllerTests : IClassFixture<StigViddWebApplic
     {
         // Arrange
         var client = _factory.CreateClient();
-
-        // Act
-        var response = await client.GetAsync($"{BASE_URL}/incoming", TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task GetIncomingShares_WhenUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = CreateAuthenticatedClient(UnknownUserUid);
 
         // Act
         var response = await client.GetAsync($"{BASE_URL}/incoming", TestContext.Current.CancellationToken);

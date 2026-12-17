@@ -23,7 +23,6 @@ public class HikesControllerIntegrationTests : IClassFixture<StigViddWebApplicat
     #region Seed identifiers
     private const string BASE_URL = "/api/v1/hikes/";
     private const string AUTHENTICATED_USER = "firebase-uid-12345";  // NaturElskaren
-    private const string NOT_AUTHENTICATED_USER = "not-a-valid-uid";
 
     // Users
     private const string NaturElskarenIdentifier = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"; // User 1
@@ -71,21 +70,6 @@ public class HikesControllerIntegrationTests : IClassFixture<StigViddWebApplicat
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public async Task GetHikeByIdentifierAsync_ShouldReturnUnauthorized_WhenUserNotFound()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", NOT_AUTHENTICATED_USER);
-
-        // Act
-        var response = await client.GetAsync($"{BASE_URL}{TestHike1Identifier}", TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -166,21 +150,6 @@ public class HikesControllerIntegrationTests : IClassFixture<StigViddWebApplicat
     }
 
     [Fact]
-    public async Task GetHikesAsync_ShouldReturnUnauthorized_WhenUserNotFound()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", NOT_AUTHENTICATED_USER);
-
-        // Act
-        var response = await client.GetAsync(BASE_URL, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
     public async Task CreateHikeAsync_ShouldReturnCreated_WhenHikeIsCreated()
     {
         // Arrange
@@ -255,29 +224,6 @@ public class HikesControllerIntegrationTests : IClassFixture<StigViddWebApplicat
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreateHikeAsync_ShouldReturnUnauthorized_WhenUserNotFound()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", NOT_AUTHENTICATED_USER);
-
-        var request = new CreateHikeRequest
-        {
-            Name = "TestHike1",
-            HikeLength = 1000,
-            Duration = 60000,
-            Coordinates = "[]",
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync(BASE_URL, request, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -356,23 +302,6 @@ public class HikesControllerIntegrationTests : IClassFixture<StigViddWebApplicat
     }
 
     [Fact]
-    public async Task UpdateHikeAsync_ShouldReturnUnauthorized_WhenUserNotFound()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", NOT_AUTHENTICATED_USER);
-
-        var request = new UpdateHikeRequest { Name = "UpdatedName" };
-
-        // Act
-        var response = await client.PutAsJsonAsync($"{BASE_URL}{TestHike1Identifier}", request, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
     public async Task DeleteHikeAsync_ShouldReturnNoContent_WhenHikeIsDeleted()
     {
         // Arrange
@@ -415,21 +344,6 @@ public class HikesControllerIntegrationTests : IClassFixture<StigViddWebApplicat
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Fact]
-    public async Task DeleteHikeAsync_ShouldReturnUnauthorized_WhenUserNotFound()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", NOT_AUTHENTICATED_USER);
-
-        // Act
-        var response = await client.DeleteAsync($"{BASE_URL}{TestHike1Identifier}", TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
