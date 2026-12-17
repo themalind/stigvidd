@@ -53,6 +53,23 @@ public class UserWithoutAnAccountTests : IClassFixture<StigViddWebApplicationFac
     [InlineData("GET", "reviews/trail/some-trail/mine")]
     [InlineData("GET", "reviews/trail/some-trail/mine/review")]
     [InlineData("DELETE", "reviews/some-review")]
+    [InlineData("GET", "friends")]
+    [InlineData("GET", "friends/some-user/profile")]
+    [InlineData("DELETE", "friends/some-user")]
+    [InlineData("DELETE", "friends/reject/some-user")]
+    [InlineData("GET", "friends/requests/incoming")]
+    [InlineData("GET", "friends/requests/outgoing")]
+    [InlineData("PUT", "friends/requests/accept/some-user")]
+    [InlineData("GET", "friends/blocks")]
+    [InlineData("POST", "friends/blocks/some-user")]
+    [InlineData("DELETE", "friends/blocks/some-user")]
+    [InlineData("GET", "users/favorites")]
+    [InlineData("GET", "users/wishlist")]
+    [InlineData("GET", "users/check-username?username=VandrarVennen")]
+    [InlineData("GET", "users/search?username=VandrarVennen")]
+    [InlineData("DELETE", $"users/favorites/{Tiveden}")]
+    [InlineData("DELETE", $"users/wishlist/{Tiveden}")]
+    [InlineData("DELETE", "users/delete")]
     public async Task RequestWithoutABody_IsRefusedWithAMessage(string method, string path)
     {
         // Act
@@ -67,6 +84,10 @@ public class UserWithoutAnAccountTests : IClassFixture<StigViddWebApplicationFac
     [InlineData("PUT", "hikes/some-hike", """{"name":"Runt sjön"}""")]
     [InlineData("POST", "hikeshares/share", $$"""{"hikeIdentifier":"{{Hike}}","sharedWithNames":["VandrarVennen"]}""")]
     [InlineData("POST", "hikesharerecipient/re-share", $$"""{"hikeIdentifier":"{{Hike}}","reShareToNames":["VandrarVennen"]}""")]
+    [InlineData("POST", "friends/requests", """{"receiverNickName":"VandrarVennen"}""")]
+    [InlineData("PUT", "friends/some-user/note", """{"note":"Från jobbet"}""")]
+    [InlineData("POST", "users/favorites", $$"""{"trailIdentifier":"{{Tiveden}}"}""")]
+    [InlineData("POST", "users/wishlist", $$"""{"trailIdentifier":"{{Tiveden}}"}""")]
     public async Task RequestWithJson_IsRefusedWithAMessage(string method, string path, string json)
     {
         // Act
@@ -95,6 +116,16 @@ public class UserWithoutAnAccountTests : IClassFixture<StigViddWebApplicationFac
 
         // Assert
         await ShouldBeRefusedAsync(response);
+    }
+
+    [Fact]
+    public async Task ReadingTheirOwnAccount_IsNotFound()
+    {
+        // Act
+        var response = await SendAsync("GET", "users");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

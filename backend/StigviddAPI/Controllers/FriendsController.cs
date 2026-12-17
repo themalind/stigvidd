@@ -11,33 +11,27 @@ namespace StigviddAPI.Controllers;
 [ApiController]
 [Route("api/v1/[controller]")]
 [Authorize]
+[RequireUser]
 public class FriendsController : StigViddController
 {
     private readonly IFriendService _friendService;
     private readonly IFriendProfileService _friendProfileService;
     private readonly IUserBlockService _userBlockService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public FriendsController(IFriendService friendService, IFriendProfileService friendProfileService, IUserBlockService userBlockService, IUserService userService)
+    public FriendsController(IFriendService friendService, IFriendProfileService friendProfileService, IUserBlockService userBlockService, ICurrentUser currentUser)
     {
         _friendService = friendService;
         _friendProfileService = friendProfileService;
         _userBlockService = userBlockService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpGet]
     [Route("blocks")]
     public async Task<ActionResult<IReadOnlyCollection<BlockedUserResponse>>> GetBlockedUsers(CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _userBlockService.GetBlockedUsersAsync(userResponse.Identifier, ctoken);
+        var result = await _userBlockService.GetBlockedUsersAsync(_currentUser.Identifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -52,14 +46,7 @@ public class FriendsController : StigViddController
     [Route("blocks/{identifier}")]
     public async Task<ActionResult> BlockUser([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _userBlockService.BlockUserAsync(userResponse.Identifier, identifier, ctoken);
+        var result = await _userBlockService.BlockUserAsync(_currentUser.Identifier, identifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -74,14 +61,7 @@ public class FriendsController : StigViddController
     [Route("blocks/{identifier}")]
     public async Task<ActionResult> UnblockUser([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _userBlockService.UnblockUserAsync(userResponse.Identifier, identifier, ctoken);
+        var result = await _userBlockService.UnblockUserAsync(_currentUser.Identifier, identifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -95,14 +75,7 @@ public class FriendsController : StigViddController
     [Route("")]
     public async Task<ActionResult> GetFriends(CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _friendService.GetFriendsAsync(userResponse.Identifier, ctoken);
+        var result = await _friendService.GetFriendsAsync(_currentUser.Identifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -116,14 +89,7 @@ public class FriendsController : StigViddController
     [Route("{identifier}/profile")]
     public async Task<ActionResult<FriendProfileResponse>> GetFriendProfile([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _friendProfileService.GetProfileAsync(userResponse.Identifier, identifier, ctoken);
+        var result = await _friendProfileService.GetProfileAsync(_currentUser.Identifier, identifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -137,14 +103,7 @@ public class FriendsController : StigViddController
     [Route("{identifier}/note")]
     public async Task<ActionResult> SetFriendNote([FromRoute] string identifier, [FromBody] SetFriendNoteRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _friendService.SetNoteAsync(userResponse.Identifier, identifier, request.Note, ctoken);
+        var result = await _friendService.SetNoteAsync(_currentUser.Identifier, identifier, request.Note, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -158,14 +117,7 @@ public class FriendsController : StigViddController
     [Route("requests/incoming")]
     public async Task<ActionResult> GetIncomingFriendRequests(CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _friendService.GetIncomingRequestsAsync(userResponse.Identifier, ctoken);
+        var result = await _friendService.GetIncomingRequestsAsync(_currentUser.Identifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -179,14 +131,7 @@ public class FriendsController : StigViddController
     [Route("requests/outgoing")]
     public async Task<ActionResult<IReadOnlyCollection<OutgoingFriendRequestResponse>>> GetOutgoingFriendRequests(CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _friendService.GetOutgoingRequestsAsync(userResponse.Identifier, ctoken);
+        var result = await _friendService.GetOutgoingRequestsAsync(_currentUser.Identifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -200,14 +145,7 @@ public class FriendsController : StigViddController
     [Route("requests")]
     public async Task<ActionResult> SendFriendRequest([FromBody] SendFriendRequestRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _friendService.SendFriendRequestAsync(userResponse.Identifier, request.ReceiverNickName, ctoken);
+        var result = await _friendService.SendFriendRequestAsync(_currentUser.Identifier, request.ReceiverNickName, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -221,16 +159,13 @@ public class FriendsController : StigViddController
     [Route("requests/accept/{requesterIdentifier}")]
     public async Task<ActionResult> AcceptFriendRequest(string requesterIdentifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-        var result = await _friendService.AcceptFriendRequestAsync(userResponse.Identifier, requesterIdentifier, ctoken);
+        var result = await _friendService.AcceptFriendRequestAsync(_currentUser.Identifier, requesterIdentifier, ctoken);
+
         if (!result.Success && result.Message != null)
         {
             return ToActionResult(result.Message);
         }
+
         return Ok(result);
     }
 
@@ -239,16 +174,13 @@ public class FriendsController : StigViddController
     [Route("reject/{otherIdentifier}")]
     public async Task<ActionResult> RemoveConnection(string otherIdentifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-        var result = await _friendService.RemoveConnectionAsync(userResponse.Identifier, otherIdentifier, ctoken);
+        var result = await _friendService.RemoveConnectionAsync(_currentUser.Identifier, otherIdentifier, ctoken);
+
         if (!result.Success && result.Message != null)
         {
             return ToActionResult(result.Message);
         }
+
         return Ok(result);
     }
 
@@ -257,16 +189,13 @@ public class FriendsController : StigViddController
     [Route("{friendIdentifier}")]
     public async Task<ActionResult> RemoveFriend(string friendIdentifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-        var result = await _friendService.RemoveConnectionAsync(userResponse.Identifier, friendIdentifier, ctoken);
+        var result = await _friendService.RemoveConnectionAsync(_currentUser.Identifier, friendIdentifier, ctoken);
+
         if (!result.Success && result.Message != null)
         {
             return ToActionResult(result.Message);
         }
+
         return Ok(result);
     }
 }
