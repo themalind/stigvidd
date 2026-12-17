@@ -11,6 +11,8 @@ namespace Core.Repositories.Account;
 
 public class UserRepository : IUserRepository
 {
+    private const int MaxSearchResults = 50;
+
     private readonly IDbContextFactory<StigViddDbContext> _context;
     private readonly ILogger<UserRepository> _logger;
 
@@ -121,12 +123,17 @@ public class UserRepository : IUserRepository
     {
         try
         {
+            var text = nickName.ToLowerInvariant();
+
             using var context = await _context.CreateDbContextAsync(ctoken);
 
             var results = await context.Users
                 .AsNoTracking()
-                .Where(u => u.Identifier != excludeUserIdentifier && EF.Functions.ILike(u.NickName, $"%{nickName}%"))
+                .Where(u => u.Identifier != excludeUserIdentifier && u.NickName.ToLower().Contains(text))
                 .Where(u => !hiddenUserIds.Contains(u.Id))
+                .OrderBy(u => u.NickName.Length)
+                .ThenBy(u => u.NickName)
+                .Take(MaxSearchResults)
                 .Select(selector)
                 .ToListAsync(ctoken);
 
