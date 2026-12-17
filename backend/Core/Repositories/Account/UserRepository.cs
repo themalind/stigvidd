@@ -11,6 +11,8 @@ namespace Core.Repositories.Account;
 // Returns the outcomes a caller can act on; any other exception goes on to the caller.
 public class UserRepository : IUserRepository
 {
+    private const int MaxSearchResults = 50;
+
     private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
 
     public UserRepository(IDbContextFactory<StigViddDbContext> contextFactory)
@@ -85,12 +87,17 @@ public class UserRepository : IUserRepository
         Expression<Func<User, T>> selector,
         CancellationToken ctoken)
     {
+        var text = nickName.ToLowerInvariant();
+
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
         return await context.Users
             .AsNoTracking()
-            .Where(u => u.Identifier != excludeUserIdentifier && EF.Functions.ILike(u.NickName, $"%{nickName}%"))
+            .Where(u => u.Identifier != excludeUserIdentifier && u.NickName.ToLower().Contains(text))
             .Where(u => !hiddenUserIds.Contains(u.Id))
+            .OrderBy(u => u.NickName.Length)
+            .ThenBy(u => u.NickName)
+            .Take(MaxSearchResults)
             .Select(selector)
             .ToListAsync(ctoken);
     }
