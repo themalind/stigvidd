@@ -3,7 +3,6 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using System.Security.Claims;
 
 namespace StigviddAPI.Authorization;
 
@@ -15,12 +14,12 @@ public class BannedUserWriteFilter : IAsyncActionFilter
 {
     private static readonly string[] ReadMethods = ["GET", "HEAD", "OPTIONS", "TRACE"];
 
-    private readonly IUserRepository _userRepository;
+    private readonly IUserLookupService _userLookup;
     private readonly ILogger<BannedUserWriteFilter> _logger;
 
-    public BannedUserWriteFilter(IUserRepository userRepository, ILogger<BannedUserWriteFilter> logger)
+    public BannedUserWriteFilter(IUserLookupService userLookup, ILogger<BannedUserWriteFilter> logger)
     {
-        _userRepository = userRepository;
+        _userLookup = userLookup;
         _logger = logger;
     }
 
@@ -43,7 +42,7 @@ public class BannedUserWriteFilter : IAsyncActionFilter
         if (context.ActionDescriptor.EndpointMetadata.OfType<AllowWhenBannedAttribute>().Any())
             return false;
 
-        var subjectId = context.HttpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var subjectId = RequestLoggingMiddleware.SubjectId(context.HttpContext.User);
 
         if (string.IsNullOrEmpty(subjectId))
             return false;
@@ -65,10 +64,9 @@ public class BannedUserWriteFilter : IAsyncActionFilter
     {
         try
         {
-            var result = await _userRepository.GetUserBySubjectAsync(
-                subjectId, u => u.Bans.Any(b => b.LiftedAt == null), ctoken);
+            var result = await _userLookup.IsBannedAsync(subjectId, ctoken);
 
-            return result.IsSuccess && result.Value;
+            return result.Value;
         }
         catch (Exception ex) when (!ctoken.IsCancellationRequested)
         {

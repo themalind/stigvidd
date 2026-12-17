@@ -13,12 +13,12 @@ namespace StigviddAPI.Controllers;
 public class ReviewsController : StigViddController
 {
     private readonly IReviewService _reviewService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public ReviewsController(IReviewService service, IUserService userService)
+    public ReviewsController(IReviewService service, ICurrentUser currentUser)
     {
         _reviewService = service;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [AllowAnonymous]
@@ -32,9 +32,9 @@ public class ReviewsController : StigViddController
     {
         // AllowAnonymous skips authorization, not authentication, so a signed-in reader is still
         // known here and gets their blocks applied. A signed-out one resolves to null and sees all.
-        var viewer = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var viewerIdentifier = await _currentUser.FindIdentifierAsync(ctoken);
 
-        var result = await _reviewService.GetReviewsByTrailIdentifierAsync(trailIdentifier, page, limit, viewer?.Identifier, ctoken);
+        var result = await _reviewService.GetReviewsByTrailIdentifierAsync(trailIdentifier, page, limit, viewerIdentifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -45,20 +45,14 @@ public class ReviewsController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [HttpGet]
     [Route("trail/{trailIdentifier}/mine")]
     public async Task<ActionResult<bool>> HasReviewedTrail(
         [FromRoute] string trailIdentifier,
         CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _reviewService.HasUserReviewedTrailAsync(userResponse.Identifier, trailIdentifier, ctoken);
+        var result = await _reviewService.HasUserReviewedTrailAsync(_currentUser.Identifier, trailIdentifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -69,20 +63,14 @@ public class ReviewsController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [HttpGet]
     [Route("trail/{trailIdentifier}/mine/review")]
     public async Task<ActionResult<ReviewResponse>> GetOwnReview(
         [FromRoute] string trailIdentifier,
         CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _reviewService.GetOwnReviewAsync(userResponse.Identifier, trailIdentifier, ctoken);
+        var result = await _reviewService.GetOwnReviewAsync(_currentUser.Identifier, trailIdentifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -93,6 +81,7 @@ public class ReviewsController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [HttpPost]
     [Route("create")]
     public async Task<ActionResult> CreateReview(
@@ -100,14 +89,7 @@ public class ReviewsController : StigViddController
         [FromForm] IFormFileCollection? images,
         CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _reviewService.AddReviewAsync(userResponse.Identifier, request.TrailIdentifier, request.TrailReview, request.Rating, images, ctoken);
+        var result = await _reviewService.AddReviewAsync(_currentUser.Identifier, request.TrailIdentifier, request.TrailReview, request.Rating, images, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -123,6 +105,7 @@ public class ReviewsController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [HttpPut]
     [Route("{reviewIdentifier}")]
     public async Task<ActionResult<ReviewResponse>> UpdateReview(
@@ -131,14 +114,7 @@ public class ReviewsController : StigViddController
         [FromForm] IFormFileCollection? images,
         CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _reviewService.UpdateReviewAsync(reviewIdentifier, userResponse.Identifier, request, images, ctoken);
+        var result = await _reviewService.UpdateReviewAsync(reviewIdentifier, _currentUser.Identifier, request, images, ctoken);
 
         if (!result.Success && result.Message != null)
         {
@@ -149,6 +125,7 @@ public class ReviewsController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [AllowWhenBanned]
     [HttpDelete]
     [Route("{reviewIdentifier}")]
@@ -156,16 +133,9 @@ public class ReviewsController : StigViddController
         [FromRoute] string reviewIdentifier,
         CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
         var result = await _reviewService.DeleteReviewAsync(
             reviewIdentifier,
-            userResponse.Identifier,
+            _currentUser.Identifier,
             ctoken
         );
 

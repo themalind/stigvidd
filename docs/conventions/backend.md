@@ -93,7 +93,7 @@ test file. EF-generated migrations are exempt from all four style rules.
 
 | Layer | Must not depend on | Why |
 | --- | --- | --- |
-| Controllers | repositories, `Infrastructure.Data` | Controllers are thin and call services |
+| StigviddAPI, except `BackgroundServices/` and `HealthChecks/` | repositories, `Infrastructure.Data` | The API is thin and calls services |
 | Repositories | service interfaces | Data access does not call back up into logic |
 | Factories | repositories, services, `StigViddDbContext` | A factory maps what it is given and reads nothing |
 | Validators | repositories, services (interfaces and `Core.Services.<Domain>`), `StigViddDbContext` | A validator checks the request's shape |
@@ -117,6 +117,10 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
 
 - A controller action is thin: it validates, calls one service and maps the `Result`. Admin
   controllers live in `Controllers/Admin/` with `[Authorize(Policy = "AdminOnly")]`.
+- An action that needs the signed-in user has `[RequireUser]` and reads `_currentUser.Identifier` (`ICurrentUser`); the
+  attribute answers 401 when there is no account, and `RequireUserTests` fails if it is missing. Where signing in is
+  optional, use `await _currentUser.FindIdentifierAsync(ctoken)`, which may be null. `ReviewsController` is the model;
+  the controllers that still call `GetAuthenticatedUserAsync` move over one at a time.
 - Services return `Result`, and repositories return `RepositoryResult`. Neither throws for an expected failure.
 - A repository opens its own context (`await using var context = await _contextFactory.CreateDbContextAsync(ctoken);`)
   and catches only what it can name, such as `UniqueViolation.Is(ex)`. Any other exception goes on to the global

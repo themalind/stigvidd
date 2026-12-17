@@ -86,6 +86,7 @@ public static class ServiceCollectionExtensions
         // Services
         services.AddTransient<ITrailService, TrailService>();
         services.AddTransient<IUserService, UserService>();
+        services.AddTransient<IUserLookupService, UserLookupService>();
         services.AddTransient<IReviewService, ReviewService>();
         Core.Services.Events.EventLimits.Register(services);
         services.AddTransient<Core.Services.Events.EventLoader>();
