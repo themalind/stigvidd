@@ -157,6 +157,26 @@ public class AccountControllerTests : IClassFixture<StigViddWebApplicationFactor
             Times.Once);
     }
 
+    [Theory]
+    [InlineData("not-an-email", "FreshNick")]
+    [InlineData("newbie@test.local", "a")]
+    [InlineData("newbie@test.local", "ANickNameOfTwentyOneX")]
+    public async Task Register_WithAnInvalidEmailOrNickName_ReturnsBadRequestAndProvisionsNobody(string email, string nickName)
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+        var request = new RegisterRequest { Email = email, NickName = nickName, Password = "Password123!" };
+
+        // Act
+        var response = await client.PostAsJsonAsync(RegisterUrl, request, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        _factory.KeycloakAdminMock.Verify(
+            k => k.CreateUserAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     [Fact]
     public async Task Register_WhenKeycloakReportsConflict_ReturnsTheEmailConflictCode()
     {

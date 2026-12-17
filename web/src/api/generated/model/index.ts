@@ -63,7 +63,6 @@ export * from "./createHikeRequest";
 export * from "./createHikeSubmissionRequest";
 export * from "./createMediaReprocessJobRequest";
 export * from "./createMunicipalityRequest";
-export * from "./createUserRequest";
 export * from "./dataTransferImportResponse";
 export * from "./dataTransferInfoResponse";
 export * from "./decideContentReportRequest";

@@ -3,19 +3,19 @@
 
 using Core.Validators.Account;
 using AwesomeAssertions;
-using WebDataContracts.RequestModels.User;
+using WebDataContracts.RequestModels.Account;
 
 namespace UnitTests.ValidatorTests;
 
-public class CreateUserRequestValidatorTests
+public class RegisterRequestValidatorTests
 {
-    private readonly CreateUserRequestValidator _validator = new();
+    private readonly RegisterRequestValidator _validator = new();
 
     [Fact]
     public void Validate_WithValidData_ShouldPass()
     {
         // Arrange
-        var request = new CreateUserRequest { Email = "test@example.com", NickName = "Vandrar" };
+        var request = new RegisterRequest { Password = "Password123!",Email = "test@example.com", NickName = "Vandrar" };
 
         // Act
         var result = _validator.Validate(request);
@@ -28,7 +28,7 @@ public class CreateUserRequestValidatorTests
     public void Validate_WithEmptyEmail_ShouldFail()
     {
         // Arrange
-        var request = new CreateUserRequest { Email = string.Empty, NickName = "Vandrar" };
+        var request = new RegisterRequest { Password = "Password123!",Email = string.Empty, NickName = "Vandrar" };
 
         // Act
         var result = _validator.Validate(request);
@@ -41,7 +41,7 @@ public class CreateUserRequestValidatorTests
     public void Validate_WithInvalidEmailFormat_ShouldFail()
     {
         // Arrange
-        var request = new CreateUserRequest { Email = "not-an-email", NickName = "Vandrar" };
+        var request = new RegisterRequest { Password = "Password123!",Email = "not-an-email", NickName = "Vandrar" };
 
         // Act
         var result = _validator.Validate(request);
@@ -54,7 +54,7 @@ public class CreateUserRequestValidatorTests
     public void Validate_WithEmptyNickName_ShouldFail()
     {
         // Arrange
-        var request = new CreateUserRequest { Email = "test@example.com", NickName = string.Empty };
+        var request = new RegisterRequest { Password = "Password123!",Email = "test@example.com", NickName = string.Empty };
 
         // Act
         var result = _validator.Validate(request);
@@ -69,7 +69,25 @@ public class CreateUserRequestValidatorTests
     public void Validate_NickNameMinimumIsTwoCharacters(string nickName, bool expectedValid)
     {
         // Arrange
-        var request = new CreateUserRequest { Email = "test@example.com", NickName = nickName };
+        var request = new RegisterRequest { Password = "Password123!",Email = "test@example.com", NickName = nickName };
+
+        // Act
+        var result = _validator.Validate(request);
+
+        // Assert
+        result.IsValid.Should().Be(expectedValid);
+    }
+
+    [Theory]
+    [InlineData("Åsa_Örn-75", true)]
+    [InlineData("Vandrar ", false)]
+    [InlineData("Vandrar\n", false)]
+    [InlineData("Vand\u200Brar", false)]
+    [InlineData("Vand rar", false)]
+    public void Validate_NickNameAllowsOnlyLettersDigitsUnderscoreAndHyphen(string nickName, bool expectedValid)
+    {
+        // Arrange
+        var request = new RegisterRequest { Password = "Password123!", Email = "test@example.com", NickName = nickName };
 
         // Act
         var result = _validator.Validate(request);
@@ -82,7 +100,7 @@ public class CreateUserRequestValidatorTests
     public void Validate_WithNickNameExceeding20Characters_ShouldFail()
     {
         // Arrange
-        var request = new CreateUserRequest { Email = "test@example.com", NickName = new string('a', 21) };
+        var request = new RegisterRequest { Password = "Password123!",Email = "test@example.com", NickName = new string('a', 21) };
 
         // Act
         var result = _validator.Validate(request);
@@ -95,7 +113,7 @@ public class CreateUserRequestValidatorTests
     public void Validate_WithNickNameExactly20Characters_ShouldPass()
     {
         // Arrange
-        var request = new CreateUserRequest { Email = "test@example.com", NickName = new string('a', 20) };
+        var request = new RegisterRequest { Password = "Password123!",Email = "test@example.com", NickName = new string('a', 20) };
 
         // Act
         var result = _validator.Validate(request);

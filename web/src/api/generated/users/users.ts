@@ -26,7 +26,6 @@ import type {
 import type {
   AddToUserFavoritesRequest,
   AddToUserWishlistRequest,
-  CreateUserRequest,
   SearchFriendResultResponse,
   UserFavoritesTrailResponse,
   UserNameResponse,
@@ -81,80 +80,6 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getUsersCreateUserUrl = () => {
-  return `/api/v1/Users/create`;
-};
-
-export const usersCreateUser = async (
-  createUserRequest: CreateUserRequest,
-  options?: Parameters<typeof customFetch>[1],
-): Promise<UserResponse> => {
-  return customFetch<UserResponse>(getUsersCreateUserUrl(), {
-    ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(createUserRequest),
-  });
-};
-
-export const getUsersCreateUserMutationKey = () => ["usersCreateUser"] as const;
-
-export const getUsersCreateUserMutationOptions = <TError = unknown, TContext = unknown>(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof usersCreateUser>>,
-    TError,
-    UsersCreateUserMutationVariables,
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof usersCreateUser>>,
-  TError,
-  UsersCreateUserMutationVariables,
-  TContext
-> => {
-  const mutationKey = getUsersCreateUserMutationKey();
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<Awaited<ReturnType<typeof usersCreateUser>>, UsersCreateUserMutationVariables> = (
-    props,
-  ) => {
-    const { data } = props ?? {};
-
-    return usersCreateUser(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type UsersCreateUserMutationResult = NonNullable<Awaited<ReturnType<typeof usersCreateUser>>>;
-export type UsersCreateUserMutationBody = CreateUserRequest;
-export type UsersCreateUserMutationError = unknown;
-export type UsersCreateUserMutationVariables = { data: CreateUserRequest };
-
-export const useUsersCreateUser = <TError = unknown, TContext = unknown>(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<ReturnType<typeof usersCreateUser>>,
-      TError,
-      UsersCreateUserMutationVariables,
-      TContext
-    >;
-    request?: SecondParameter<typeof customFetch>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof usersCreateUser>>,
-  TError,
-  UsersCreateUserMutationVariables,
-  TContext
-> => {
-  return useMutation(getUsersCreateUserMutationOptions(options), queryClient);
-};
 export const getUsersGetStigViddUserUrl = () => {
   return `/api/v1/Users`;
 };

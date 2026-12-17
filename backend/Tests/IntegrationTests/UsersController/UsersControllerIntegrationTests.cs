@@ -392,69 +392,6 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task CreateStigViddUser_WithValidRequest_ReturnsCreated()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", "firebase-uid-new-user-1");
-
-        var userRequest = new CreateUserRequest
-        {
-            NickName = "newuser",
-            Email = "newuser@test.local"
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-    }
-
-    [Fact]
-    public async Task CreateStigViddUser_WithInvalidEmail_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", "firebase-uid-new-user-2");
-
-        var userRequest = new CreateUserRequest
-        {
-            NickName = "invaliduser",
-            Email = "invalid.email.com"
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreateStigViddUser_WithNoName_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", "firebase-uid-new-user-3");
-
-        var userRequest = new CreateUserRequest
-        {
-            NickName = "",
-            Email = "test@test.local"
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
     // VandrarVennen (firebase-uid-12346) is used as the deletion candidate because they own
     // the full set of user-generated data at seed time:
     //   - Review 1 (with review images) — anonymized: rating kept, text and images removed

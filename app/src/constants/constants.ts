@@ -31,7 +31,7 @@ export const MIN_OBSTACLE_DESCRIPTION_LENGTH = 15;
 export const MAX_OBSTACLE_DESCRIPTION_LENGTH = 500;
 // keep-comment: must match the review request validators in the backend
 export const MAX_REVIEW_LENGTH = 500;
-// keep-comment: must match CreateUserRequestValidator in the backend
+// keep-comment: must match RegisterRequestValidator in the backend
 export const MIN_NICKNAME_LENGTH = 2;
 // keep-comment: must not exceed the shortest nickname any existing account has, or that account can't be found
 export const MIN_USER_SEARCH_LENGTH = 2;

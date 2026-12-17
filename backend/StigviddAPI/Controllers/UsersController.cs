@@ -26,32 +26,6 @@ public class UsersController : StigViddController
         _logger = logger;
     }
 
-    [HttpPost]
-    [Route("create")]
-    public async Task<ActionResult<UserResponse?>> CreateUser(
-        [FromBody] CreateUserRequest createUserRequest,
-              CancellationToken ctoken)
-    {
-        var subjectId = RequestLoggingMiddleware.SubjectId(User);
-        if (string.IsNullOrEmpty(subjectId))
-        {
-            _logger.LogInformation("UsersController: CreateUser -> the token carries no subject id.");
-            return Unauthorized("Subject id not found in token.");
-        }
-
-        var result = await _userService.CreateUserAsync(createUserRequest.Email, createUserRequest.NickName, subjectId, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value is null)
-            return StatusCode(500);
-
-        return Created($"{result.Value.Identifier}", result.Value);
-    }
-
     [HttpGet]
     [Route("")]
     public async Task<ActionResult<UserResponse?>> GetStigViddUser(

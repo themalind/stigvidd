@@ -4,7 +4,6 @@
 using AwesomeAssertions;
 using StigviddAPI;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using WebDataContracts.RequestModels.User;
 
@@ -25,46 +24,6 @@ public class AuthenticationIntegrationTests : IClassFixture<StigViddWebApplicati
         _factory = factory;
         _factory.SeedDatabase();
         // Client will be created in each test to allow different authentication settings
-    }
-
-    [Fact]
-    public async Task CreateStigviddUser_WhenNotAuthenticated_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-
-        var createUserRequest = new CreateUserRequest
-        {
-            Email = "test1@test.local",
-            NickName = "Testsson",
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", createUserRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task CreateStigviddUser_WhenAuthenticated_ReturnsOK()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-        new AuthenticationHeaderValue("Bearer", "test-token");
-
-        var createUserRequest = new CreateUserRequest
-        {
-            Email = "test2@test.local",
-            NickName = "Test",
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", createUserRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
