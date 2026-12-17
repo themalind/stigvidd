@@ -201,15 +201,17 @@ public class AccountControllerTests : IClassFixture<StigViddWebApplicationFactor
         body.Trim('"').Should().Be(StigviddAPI.Controllers.AccountController.EmailTakenCode);
     }
 
-    [Fact]
-    public async Task Register_WhenNickNameIsTaken_ReturnsTheNickNameConflictCode()
+    [Theory]
+    [InlineData(TakenNickName)]
+    [InlineData("naturELSKAREN")]
+    public async Task Register_WhenNickNameIsTakenWhateverTheCase_ReturnsTheNickNameConflictCode(string nickName)
     {
         // Arrange: only the nickname collides, and it is checked before provisioning.
         var client = _factory.CreateClient();
         var request = new RegisterRequest
         {
             Email = "nickclash@test.local",
-            NickName = TakenNickName,
+            NickName = nickName,
             Password = "Password123!",
         };
 

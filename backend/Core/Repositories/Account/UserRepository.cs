@@ -104,9 +104,11 @@ public class UserRepository : IUserRepository
 
     public async Task<bool> NickNameExistsAsync(string nickName, CancellationToken ctoken)
     {
+        var text = nickName.ToLowerInvariant();
+
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        return await context.Users.AnyAsync(u => u.NickName == nickName, ctoken);
+        return await context.Users.AnyAsync(u => u.NickName.ToLower() == text, ctoken);
     }
 
     public async Task<IReadOnlyCollection<T>> GetFavoritesByUserIdentifierAsync<T>(string userIdentifier, Expression<Func<Trail, T>> selector, CancellationToken ctoken)
