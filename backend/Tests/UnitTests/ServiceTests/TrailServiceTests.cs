@@ -39,7 +39,7 @@ public class TrailServiceTests
     {
         return TrailResponse.Create(Utilities.Identifiers.Trail4, "Vildmarksleden Årås", 8.5M, 2, true,
             "Info", "Symbol", "SymbolImg", "Desc", "FullDesc", "Tags",
-            "user-id", true, "Arås", null, null, null);
+            true, "Arås", null, null, null);
     }
 
     private static UpdateTrailRequest ValidUpdateRequest()
@@ -118,34 +118,6 @@ public class TrailServiceTests
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Identifier.Should().Be(Utilities.Identifiers.Trail4);
-    }
-
-    [Fact]
-    public async Task GetTrailByIdentifier_WhenCreatorIsNull_SendsEmptyString()
-    {
-        // Arrange
-        Expression<Func<Trail, TrailWithContributionProjection>>? selector = null;
-        var repo = new Mock<ITrailRepository>();
-        repo.Setup(r => r.GetTrailByIdentifierAsync(Utilities.Identifiers.Trail4, It.IsAny<Expression<Func<Trail, TrailWithContributionProjection>>>(), It.IsAny<CancellationToken>()))
-            .Callback<string, Expression<Func<Trail, TrailWithContributionProjection>>, CancellationToken>((_, s, _) => selector = s)
-            .ReturnsAsync(RepositoryResult<TrailWithContributionProjection>.NotFound());
-        await Build(repo).GetTrailByIdentifierWithoutCoordinatesAsync(Utilities.Identifiers.Trail4, TestContext.Current.CancellationToken);
-        selector.Should().NotBeNull();
-        var trail = new Trail
-        {
-            Identifier = Utilities.Identifiers.Trail4,
-            Name = "Sjöleden",
-            TrailLength = 4.2M,
-            CreatedBy = null,
-            TrailImages = [],
-            TrailLinks = [],
-        };
-
-        // Act
-        var projected = selector.Compile()(trail);
-
-        // Assert
-        projected.Trail.CreatedBy.Should().Be(string.Empty);
     }
 
     [Fact]

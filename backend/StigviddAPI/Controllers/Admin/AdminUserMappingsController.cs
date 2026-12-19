@@ -25,7 +25,7 @@ public class AdminUserMappingsController : StigViddController
     {
         var result = await _mappings.GetAsync(ctoken);
 
-        return result.IsFailure && result.Message is not null ? ToActionResult(result.Message) : Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPut("user-mappings/{packageUserId:int}")]
@@ -36,7 +36,7 @@ public class AdminUserMappingsController : StigViddController
     {
         var result = await _mappings.SaveAsync(packageUserId, request, ctoken);
 
-        return result.IsFailure && result.Message is not null ? ToActionResult(result.Message) : NoContent();
+        return NoContentOr(result);
     }
 
     [HttpDelete("user-mappings/{packageUserId:int}")]
@@ -44,7 +44,7 @@ public class AdminUserMappingsController : StigViddController
     {
         var result = await _mappings.DeleteAsync(packageUserId, ctoken);
 
-        return result.IsFailure && result.Message is not null ? ToActionResult(result.Message) : NoContent();
+        return NoContentOr(result);
     }
 
     [HttpGet("keycloak-users")]
@@ -54,6 +54,6 @@ public class AdminUserMappingsController : StigViddController
     {
         var result = await _mappings.SearchKeycloakUsersAsync(search, ctoken);
 
-        return result.IsFailure && result.Message is not null ? ToActionResult(result.Message) : Ok(result.Value);
+        return OkOr(result);
     }
 }

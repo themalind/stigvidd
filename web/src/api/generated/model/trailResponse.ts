@@ -24,7 +24,6 @@ export interface TrailResponse {
   /** @nullable */
   coordinates?: string | null;
   tags: string;
-  createdBy: string;
   isVerified: boolean;
   city: string;
   visitorInformation?: VisitorInformationResponse | null;

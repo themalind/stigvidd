@@ -59,7 +59,6 @@ public class TrailResponseFactory
         trail.FullDescription ?? string.Empty,
         GeoPathSerializer.ToCoordinateJson(trail.GeoPath),
         trail.Tags ?? string.Empty,
-        trail.CreatedBy ?? string.Empty,
         trail.IsVerified,
         trail.City ?? string.Empty,
         images,

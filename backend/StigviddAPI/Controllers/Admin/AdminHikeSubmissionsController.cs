@@ -79,7 +79,7 @@ public class AdminHikeSubmissionsController : StigViddController
     [HttpPost("{identifier}/approve")]
     public async Task<ActionResult<ApproveHikeSubmissionResponse>> ApproveSubmission(string identifier, CancellationToken ctoken)
     {
-        var result = await _submissionService.ApproveAsync(identifier, CurrentUser(), ctoken);
+        var result = await _submissionService.ApproveAsync(identifier, User.AdminName(), ctoken);
 
         if (!result.Success && result.Message != null)
             return ToActionResult(result.Message);
@@ -93,13 +93,8 @@ public class AdminHikeSubmissionsController : StigViddController
         [FromBody] RejectHikeSubmissionRequest request,
         CancellationToken ctoken)
     {
-        var result = await _submissionService.RejectAsync(identifier, request, CurrentUser(), ctoken);
+        var result = await _submissionService.RejectAsync(identifier, request, User.AdminName(), ctoken);
 
         return NoContentOr(result);
-    }
-
-    private string CurrentUser()
-    {
-        return User.Identity?.Name ?? "unknown";
     }
 }

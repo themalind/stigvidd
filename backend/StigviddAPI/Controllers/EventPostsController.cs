@@ -32,12 +32,7 @@ public class EventPostsController : StigViddController
     {
         var result = await _boardService.GetBoardAsync(_currentUser.Identifier, identifier, query, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]
@@ -69,12 +64,7 @@ public class EventPostsController : StigViddController
     {
         var result = await _boardService.UpdatePostAsync(_currentUser.Identifier, postIdentifier, request, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowWhenBanned]

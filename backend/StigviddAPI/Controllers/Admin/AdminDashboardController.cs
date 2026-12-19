@@ -24,10 +24,7 @@ public class AdminDashboardController : StigViddController
     {
         var result = await _dashboardService.GetDashboardAsync(ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("attention")]
@@ -35,9 +32,6 @@ public class AdminDashboardController : StigViddController
     {
         var result = await _dashboardService.GetAttentionAsync(ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 }

@@ -37,12 +37,7 @@ public class EventInvitationsController : StigViddController
     {
         var result = await _invitationService.GetPendingAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]

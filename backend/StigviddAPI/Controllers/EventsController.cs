@@ -45,12 +45,7 @@ public class EventsController : StigViddController
 
         var result = await _eventService.GetFeedAsync(viewerIdentifier, query, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]
@@ -60,12 +55,7 @@ public class EventsController : StigViddController
     {
         var result = await _eventService.GetMineAsync(_currentUser.Identifier, query, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     // The link.stigvidd.se share page reads this without a token. keep-comment: why one event route is anonymous
@@ -76,12 +66,7 @@ public class EventsController : StigViddController
     {
         var result = await _eventService.GetPreviewAsync(identifier, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -93,12 +78,7 @@ public class EventsController : StigViddController
 
         var result = await _eventService.GetAsync(viewerIdentifier, identifier, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]
@@ -108,12 +88,7 @@ public class EventsController : StigViddController
     {
         var result = await _eventService.UpdateAsync(_currentUser.Identifier, identifier, request, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]

@@ -59,12 +59,7 @@ public class EventParticipantsController : StigViddController
     {
         var result = await _participationService.GetParticipantsAsync(_currentUser.Identifier, identifier, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpDelete]

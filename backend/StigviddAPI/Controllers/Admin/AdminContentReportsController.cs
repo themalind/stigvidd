@@ -19,14 +19,10 @@ namespace StigviddAPI.Controllers.Admin;
 public class AdminContentReportsController : StigViddController
 {
     private readonly IContentReportService _reportService;
-    private readonly ILogger<AdminContentReportsController> _logger;
 
-    public AdminContentReportsController(
-        IContentReportService reportService,
-        ILogger<AdminContentReportsController> logger)
+    public AdminContentReportsController(IContentReportService reportService)
     {
         _reportService = reportService;
-        _logger = logger;
     }
 
     /// <summary>The queue, oldest pending first. Page numbers are 1-indexed.</summary>
@@ -41,10 +37,7 @@ public class AdminContentReportsController : StigViddController
     {
         var result = await _reportService.GetQueueAsync(status, contentType, hideOutcome, page, pageSize, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>One report, with the author's strike count and the reporter's record.</summary>
@@ -55,10 +48,7 @@ public class AdminContentReportsController : StigViddController
     {
         var result = await _reportService.GetDetailAsync(identifier, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("counts")]
@@ -66,10 +56,7 @@ public class AdminContentReportsController : StigViddController
     {
         var result = await _reportService.GetCountsAsync(ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -86,15 +73,9 @@ public class AdminContentReportsController : StigViddController
         DecideContentReportRequest request,
         CancellationToken ctoken)
     {
-        var result = await _reportService.DecideAsync(identifier, request, CurrentUser(), ctoken);
+        var result = await _reportService.DecideAsync(identifier, request, User.AdminName(), ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-        {
-            _logger.LogInformation("Decide: {decision} on report {identifier} was rejected.", request.Decision, identifier);
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -109,10 +90,7 @@ public class AdminContentReportsController : StigViddController
     {
         var result = await _reportService.GetReporterStatisticsAsync(page, pageSize, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>Strikes per author, counted on distinct content, most first.</summary>
@@ -124,10 +102,7 @@ public class AdminContentReportsController : StigViddController
     {
         var result = await _reportService.GetAuthorStatisticsAsync(page, pageSize, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>The enum names the admin filters are built from.</summary>
@@ -141,10 +116,5 @@ public class AdminContentReportsController : StigViddController
             reasons = Enum.GetNames<ReportReason>(),
             statuses = Enum.GetNames<ReportStatus>(),
         });
-    }
-
-    private string CurrentUser()
-    {
-        return User.Identity?.Name ?? "unknown";
     }
 }
