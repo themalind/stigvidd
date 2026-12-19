@@ -24,12 +24,7 @@ public class FacilitiesController : StigViddController
     {
         var result = await _facilityService.GetAllAsync(ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowAnonymous]
@@ -39,11 +34,6 @@ public class FacilitiesController : StigViddController
     {
         var result = await _facilityService.GetByIdentifierAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 }

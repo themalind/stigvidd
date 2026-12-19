@@ -2,49 +2,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Moq;
+using StigviddAPI.Authorization;
 using StigviddAPI.Controllers;
-using System.Security.Claims;
 using WebDataContracts.RequestModels.PushToken;
-using WebDataContracts.ResponseModels.User;
 
 namespace UnitTests.ControllerTests;
 
 public class NotificationsControllerTests
 {
-    private static NotificationsController BuildController(
-        Mock<IPushNotificationService>? pushServiceMock = null,
-        Mock<IUserService>? userServiceMock = null,
-        string? subjectId = "firebase-uid")
+    private static NotificationsController BuildController(Mock<IPushNotificationService> pushServiceMock)
     {
-        var controller = new NotificationsController(
-            pushServiceMock?.Object ?? new Mock<IPushNotificationService>().Object,
-            userServiceMock?.Object ?? BuildAuthenticatedUserService().Object
-        );
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(u => u.Identifier).Returns(Utilities.Identifiers.User);
 
-        controller.ControllerContext = new ControllerContext
-        {
-            HttpContext = new DefaultHttpContext
-            {
-                User = subjectId is null
-                    ? new ClaimsPrincipal()
-                    : new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, subjectId)]))
-            }
-        };
-
-        return controller;
-    }
-
-    private static Mock<IUserService> BuildAuthenticatedUserService(UserResponse? user = null)
-    {
-        var mock = new Mock<IUserService>();
-        var response = user ?? UserResponse.Create(Utilities.Identifiers.User, "NaturElskaren", "natur@example.local");
-        mock.Setup(u => u.GetUserBySubjectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<UserResponse?>(response));
-        return mock;
+        return new NotificationsController(pushServiceMock.Object, currentUser.Object);
     }
 
     private static RegisterPushTokenRequest ValidRegisterRequest()
@@ -57,30 +31,6 @@ public class NotificationsControllerTests
     }
 
     // RegisterTokenAsync
-
-    [Fact]
-    public async Task RegisterTokenAsync_WhenNoAuthClaim_ReturnsUnauthorized()
-    {
-        var controller = BuildController(subjectId: null);
-
-        var result = await controller.RegisterTokenAsync(ValidRegisterRequest(), TestContext.Current.CancellationToken);
-
-        result.Should().BeOfType<UnauthorizedResult>();
-    }
-
-    [Fact]
-    public async Task RegisterTokenAsync_WhenUserNotFoundInService_ReturnsUnauthorized()
-    {
-        var userServiceMock = new Mock<IUserService>();
-        userServiceMock.Setup(u => u.GetUserBySubjectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<UserResponse?>(null));
-
-        var controller = BuildController(userServiceMock: userServiceMock);
-
-        var result = await controller.RegisterTokenAsync(ValidRegisterRequest(), TestContext.Current.CancellationToken);
-
-        result.Should().BeOfType<UnauthorizedResult>();
-    }
 
     [Fact]
     public async Task RegisterTokenAsync_WhenPushServiceReturnsNotFound_Returns404()
@@ -127,30 +77,6 @@ public class NotificationsControllerTests
     }
 
     // DeleteTokenAsync
-
-    [Fact]
-    public async Task DeleteTokenAsync_WhenNoAuthClaim_ReturnsUnauthorized()
-    {
-        var controller = BuildController(subjectId: null);
-
-        var result = await controller.DeleteTokenAsync("ExponentPushToken[xxx]", TestContext.Current.CancellationToken);
-
-        result.Should().BeOfType<UnauthorizedResult>();
-    }
-
-    [Fact]
-    public async Task DeleteTokenAsync_WhenUserNotFoundInService_ReturnsUnauthorized()
-    {
-        var userServiceMock = new Mock<IUserService>();
-        userServiceMock.Setup(u => u.GetUserBySubjectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok<UserResponse?>(null));
-
-        var controller = BuildController(userServiceMock: userServiceMock);
-
-        var result = await controller.DeleteTokenAsync("ExponentPushToken[xxx]", TestContext.Current.CancellationToken);
-
-        result.Should().BeOfType<UnauthorizedResult>();
-    }
 
     [Fact]
     public async Task DeleteTokenAsync_WhenPushServiceReturnsNotFound_Returns404()

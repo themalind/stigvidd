@@ -15,14 +15,12 @@ namespace StigviddAPI.Controllers;
 public class TrailObstaclesController : StigViddController
 {
     private readonly ITrailObstaclesService _obstaclesService;
-    private readonly IUserService _userService;
-    private readonly ILogger<TrailObstaclesController> _logger;
+    private readonly ICurrentUser _currentUser;
 
-    public TrailObstaclesController(ITrailObstaclesService obstaclesService, IUserService userService, ILogger<TrailObstaclesController> logger)
+    public TrailObstaclesController(ITrailObstaclesService obstaclesService, ICurrentUser currentUser)
     {
         _obstaclesService = obstaclesService;
-        _userService = userService;
-        _logger = logger;
+        _currentUser = currentUser;
     }
 
     [AllowAnonymous]
@@ -34,19 +32,11 @@ public class TrailObstaclesController : StigViddController
     {
         // AllowAnonymous skips authorization, not authentication, so a signed-in reader is
         // still known here and gets their blocks applied.
-        var viewer = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var viewerIdentifier = await _currentUser.FindIdentifierAsync(ctoken);
 
-        var result = await _obstaclesService.GetTrailObstaclesByTrailIdentifierAsync(trailIdentifier, viewer?.Identifier, ctoken);
+        var result = await _obstaclesService.GetTrailObstaclesByTrailIdentifierAsync(trailIdentifier, viewerIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation(
-                "GetTrailObstacles: Failed to fetch obstacles for trail with identifier: {identifier}.", trailIdentifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowAnonymous]
@@ -59,21 +49,15 @@ public class TrailObstaclesController : StigViddController
 
     // keep-comment: kept for app builds from before obstacle images; current builds use it for text-only reports too
     [Authorize]
+    [RequireUser]
     [HttpPost]
     [Route("")]
     public async Task<ActionResult> CreateTrailObstacle(
        TrailObstacleRequest obstacleRequest,
         CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
         var result = await _obstaclesService.AddTrailObstacle(
-            user.Identifier,
+            _currentUser.Identifier,
             obstacleRequest.TrailIdentifier,
             obstacleRequest.Description,
             obstacleRequest.IssueType,
@@ -85,7 +69,6 @@ public class TrailObstaclesController : StigViddController
 
         if (!result.Success && result.Message != null)
         {
-            _logger.LogInformation("AddTrailObstacle: Failed to save trail obstacle for user {user}", user.Identifier);
             return ToActionResult(result.Message);
         }
 
@@ -93,6 +76,7 @@ public class TrailObstaclesController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [HttpPost]
     [Route("with-images")]
     public async Task<ActionResult<TrailObstacleResponse>> CreateTrailObstacleWithImages(
@@ -100,15 +84,8 @@ public class TrailObstaclesController : StigViddController
         [FromForm] IFormFileCollection? images,
         CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
         var result = await _obstaclesService.AddTrailObstacle(
-            user.Identifier,
+            _currentUser.Identifier,
             request.TrailIdentifier,
             request.Description,
             request.IssueType,
@@ -120,7 +97,6 @@ public class TrailObstaclesController : StigViddController
 
         if (!result.Success && result.Message != null)
         {
-            _logger.LogInformation("CreateTrailObstacleWithImages: Failed to save trail obstacle for user {user}", user.Identifier);
             return ToActionResult(result.Message);
         }
 
@@ -133,23 +109,15 @@ public class TrailObstaclesController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [HttpPost]
     [Route("solve/{trailObstacleIdentifier}")]
     public async Task<ActionResult> AddSolvedVote([FromRoute] string trailObstacleIdentifier, CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _obstaclesService.AddSolvedVoteAsync(user.Identifier, trailObstacleIdentifier, ctoken);
+        var result = await _obstaclesService.AddSolvedVoteAsync(_currentUser.Identifier, trailObstacleIdentifier, ctoken);
 
         if (!result.Success && result.Message != null)
         {
-            _logger.LogInformation("AddSolvedVote: Failed to add solved vote for user: {userIdentifier}", user.Identifier);
-
             return ToActionResult(result.Message);
         }
 
@@ -157,6 +125,7 @@ public class TrailObstaclesController : StigViddController
     }
 
     [Authorize]
+    [RequireUser]
     [HttpPut]
     [Route("{trailObstacleIdentifier}/with-images")]
     public async Task<ActionResult<TrailObstacleResponse>> UpdateTrailObstacleWithImages(
@@ -165,26 +134,14 @@ public class TrailObstaclesController : StigViddController
         [FromForm] IFormFileCollection? images,
         CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _obstaclesService.UpdateTrailObstacleWithImagesAsync(_currentUser.Identifier, trailObstacleIdentifier, request, images, ctoken);
 
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _obstaclesService.UpdateTrailObstacleWithImagesAsync(user.Identifier, trailObstacleIdentifier, request, images, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation("UpdateTrailObstacleWithImages: Failed to update trail obstacle for user: {userIdentifier}", user.Identifier);
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     // keep-comment: kept for app builds from before obstacle image editing
     [Authorize]
+    [RequireUser]
     [HttpPut]
     [Route("{trailObstacleIdentifier}")]
     public async Task<ActionResult> UpdateTrailObstacle(
@@ -192,76 +149,37 @@ public class TrailObstaclesController : StigViddController
         TrailObstacleUpdateRequest updateRequest,
         CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
         var result = await _obstaclesService.UpdateTrailObstacleAsync(
-            user.Identifier,
+            _currentUser.Identifier,
             trailObstacleIdentifier,
             updateRequest.Description,
             updateRequest.IssueType,
             ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation("UpdateTrailObstacle: Failed to update trail obstacle for user: {userIdentifier}", user.Identifier);
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [Authorize]
+    [RequireUser]
     [AllowWhenBanned]
     [HttpDelete]
     [Route("solve/{trailObstacleIdentifier}")]
     public async Task<ActionResult> DeleteSolvedVoteByUserIdentifier([FromRoute] string trailObstacleIdentifier, CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _obstaclesService.DeleteSolvedVoteByUserIdentifierAsync(_currentUser.Identifier, trailObstacleIdentifier, ctoken);
 
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _obstaclesService.DeleteSolvedVoteByUserIdentifierAsync(user.Identifier, trailObstacleIdentifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation("DeleteSolvedVoteByUserIdentifier: Failed to delete solved vote for user: {userIdentifier}", user.Identifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [Authorize]
+    [RequireUser]
     [AllowWhenBanned]
     [HttpDelete]
     [Route("{trailObstacleIdentifier}")]
     public async Task<ActionResult> DeleteTrailObstacle([FromRoute] string trailObstacleIdentifier, CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _obstaclesService.DeleteTrailObstacleAsync(_currentUser.Identifier, trailObstacleIdentifier, ctoken);
 
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _obstaclesService.DeleteTrailObstacleAsync(user.Identifier, trailObstacleIdentifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation($"DeleteTrailObstacle: Failed to delete trail obstacle for user: {user.Identifier}");
-
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 }

@@ -11,15 +11,16 @@ namespace StigviddAPI.Controllers;
 [ApiController]
 [Route("api/v1/[controller]")]
 [Authorize]
+[RequireUser]
 public class HikeSubmissionsController : StigViddController
 {
     private readonly IHikeSubmissionService _submissionService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public HikeSubmissionsController(IHikeSubmissionService submissionService, IUserService userService)
+    public HikeSubmissionsController(IHikeSubmissionService submissionService, ICurrentUser currentUser)
     {
         _submissionService = submissionService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpPost]
@@ -27,12 +28,7 @@ public class HikeSubmissionsController : StigViddController
         [FromBody] CreateHikeSubmissionRequest request,
         CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-            return Unauthorized("User not found");
-
-        var result = await _submissionService.CreateAsync(request, userResponse.Identifier, ctoken);
+        var result = await _submissionService.CreateAsync(request, _currentUser.Identifier, ctoken);
 
         if (!result.Success && result.Message != null)
             return ToActionResult(result.Message);
@@ -46,33 +42,17 @@ public class HikeSubmissionsController : StigViddController
     [HttpGet]
     public async Task<ActionResult<IReadOnlyCollection<HikeSubmissionResponse>>> GetMySubmissions(CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _submissionService.GetMineAsync(_currentUser.Identifier, ctoken);
 
-        if (userResponse == null)
-            return Unauthorized("User not found");
-
-        var result = await _submissionService.GetMineAsync(userResponse.Identifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowWhenBanned]
     [HttpDelete("{identifier}")]
     public async Task<ActionResult> WithdrawSubmission(string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _submissionService.WithdrawAsync(identifier, _currentUser.Identifier, ctoken);
 
-        if (userResponse == null)
-            return Unauthorized("User not found");
-
-        var result = await _submissionService.WithdrawAsync(identifier, userResponse.Identifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
+        return NoContentOr(result);
     }
 }

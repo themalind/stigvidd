@@ -115,12 +115,15 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
 
 ### By review (not checked automatically)
 
-- A controller action is thin: it validates, calls one service and maps the `Result`. Admin
+- A controller action is thin: it validates, calls one service and maps the `Result` with `OkOr(result)` or
+  `NoContentOr(result)` from `StigViddController`; any other answer uses `ToActionResult(result.Message)`. Admin
   controllers live in `Controllers/Admin/` with `[Authorize(Policy = "AdminOnly")]`.
 - An action that needs the signed-in user has `[RequireUser]` and reads `_currentUser.Identifier` (`ICurrentUser`); the
   attribute answers 401 when there is no account, and `RequireUserTests` fails if it is missing. Where signing in is
-  optional, use `await _currentUser.FindIdentifierAsync(ctoken)`, which may be null. `ReviewsController` is the model;
-  the controllers that still call `GetAuthenticatedUserAsync` move over one at a time.
+  optional, use `await _currentUser.FindIdentifierAsync(ctoken)`, which may be null. `ReviewsController` is the model.
+- Every rule the app enforces in a form is also in the request's validator: anyone can call the API without the app.
+- Search typed text with `x.Name.ToLower().Contains(text)` (`text` lower-cased first) plus an ordered `Take`. Never
+  `EF.Functions.ILike`: `%` and `_` in the text match everything, and it throws on SQLite, so no test can cover it.
 - Services return `Result`, and repositories return `RepositoryResult`. Neither throws for an expected failure.
 - A repository opens its own context (`await using var context = await _contextFactory.CreateDbContextAsync(ctoken);`)
   and catches only what it can name, such as `UniqueViolation.Is(ex)`. Any other exception goes on to the global

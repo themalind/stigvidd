@@ -141,7 +141,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task SendFriendRequest_ToExistingUser_ReturnsOk()
+    public async Task SendFriendRequest_ToExistingUser_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -152,7 +152,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.PostAsJsonAsync($"{BASE_URL}/requests", request, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task AcceptFriendRequest_WhenRequestExists_ReturnsOk()
+    public async Task AcceptFriendRequest_WhenRequestExists_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -276,7 +276,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.PutAsync($"{BASE_URL}/requests/accept/{NaturElskarenIdentifier}", null, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     #endregion
@@ -311,7 +311,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task RejectConnection_WhenPendingRequestExists_ReturnsOk()
+    public async Task RejectConnection_WhenPendingRequestExists_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -323,7 +323,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.DeleteAsync($"{BASE_URL}/reject/{NaturElskarenIdentifier}", TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     #endregion
@@ -358,7 +358,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task RemoveFriend_WhenFriendshipExists_ReturnsOk()
+    public async Task RemoveFriend_WhenFriendshipExists_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -372,7 +372,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.DeleteAsync($"{BASE_URL}/{NaturElskarenIdentifier}", TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     #endregion

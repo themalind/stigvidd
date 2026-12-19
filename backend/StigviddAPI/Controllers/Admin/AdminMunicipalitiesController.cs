@@ -25,12 +25,7 @@ public class AdminMunicipalitiesController : StigViddController
     {
         var result = await _municipalityService.GetAllAsync(ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]
@@ -39,11 +34,6 @@ public class AdminMunicipalitiesController : StigViddController
     {
         var result = await _municipalityService.CreateAsync(request, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 }

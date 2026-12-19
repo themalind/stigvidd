@@ -15,7 +15,6 @@ public class NotificationsControllerTests : IClassFixture<StigViddWebApplication
     private const string BASE_URL = "/api/v1/notifications";
     private const string NaturElskarenUid = "firebase-uid-12345"; // User 1
     private const string VandrarVennenUid = "firebase-uid-12346"; // User 2
-    private const string UnknownUserUid = "firebase-uid-99999";   // Not in DB
     private const string TestToken = "test-expo-push-token";
 
     private readonly StigViddWebApplicationFactory<Program> _factory;
@@ -49,19 +48,6 @@ public class NotificationsControllerTests : IClassFixture<StigViddWebApplication
     {
         // Arrange
         var client = _factory.CreateClient();
-
-        // Act
-        var response = await client.PostAsJsonAsync($"{BASE_URL}/tokens", ValidRequest(), TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task RegisterToken_WhenUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = CreateAuthenticatedClient(UnknownUserUid);
 
         // Act
         var response = await client.PostAsJsonAsync($"{BASE_URL}/tokens", ValidRequest(), TestContext.Current.CancellationToken);
@@ -159,19 +145,6 @@ public class NotificationsControllerTests : IClassFixture<StigViddWebApplication
     {
         // Arrange
         var client = _factory.CreateClient();
-
-        // Act
-        var response = await client.DeleteAsync($"{BASE_URL}/tokens/{TestToken}", TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task DeleteToken_WhenUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = CreateAuthenticatedClient(UnknownUserUid);
 
         // Act
         var response = await client.DeleteAsync($"{BASE_URL}/tokens/{TestToken}", TestContext.Current.CancellationToken);

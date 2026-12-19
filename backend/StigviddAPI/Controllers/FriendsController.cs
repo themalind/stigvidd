@@ -33,12 +33,7 @@ public class FriendsController : StigViddController
     {
         var result = await _userBlockService.GetBlockedUsersAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowWhenBanned]
@@ -48,12 +43,7 @@ public class FriendsController : StigViddController
     {
         var result = await _userBlockService.BlockUserAsync(_currentUser.Identifier, identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [AllowWhenBanned]
@@ -63,12 +53,7 @@ public class FriendsController : StigViddController
     {
         var result = await _userBlockService.UnblockUserAsync(_currentUser.Identifier, identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpGet]
@@ -77,12 +62,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.GetFriendsAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -91,12 +71,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendProfileService.GetProfileAsync(_currentUser.Identifier, identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPut]
@@ -105,12 +80,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.SetNoteAsync(_currentUser.Identifier, identifier, request.Note, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpGet]
@@ -119,12 +89,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.GetIncomingRequestsAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -133,12 +98,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.GetOutgoingRequestsAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]
@@ -147,12 +107,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.SendFriendRequestAsync(_currentUser.Identifier, request.ReceiverNickName, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result);
+        return NoContentOr(result);
     }
 
     [HttpPut]
@@ -161,12 +116,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.AcceptFriendRequestAsync(_currentUser.Identifier, requesterIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result);
+        return NoContentOr(result);
     }
 
     [AllowWhenBanned]
@@ -176,12 +126,7 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.RemoveConnectionAsync(_currentUser.Identifier, otherIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result);
+        return NoContentOr(result);
     }
 
     [AllowWhenBanned]
@@ -191,11 +136,6 @@ public class FriendsController : StigViddController
     {
         var result = await _friendService.RemoveConnectionAsync(_currentUser.Identifier, friendIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result);
+        return NoContentOr(result);
     }
 }

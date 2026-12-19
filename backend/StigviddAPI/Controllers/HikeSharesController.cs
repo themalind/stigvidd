@@ -29,12 +29,7 @@ public class HikeSharesController : StigViddController
     {
         var result = await _hikeShareService.GetOutgoingSharesAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -43,12 +38,7 @@ public class HikeSharesController : StigViddController
     {
         var result = await _hikeShareService.GetHikeShareCountAsync(_currentUser.Identifier, hikeIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]

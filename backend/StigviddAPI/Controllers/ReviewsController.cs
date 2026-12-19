@@ -34,14 +34,7 @@ public class ReviewsController : StigViddController
         // known here and gets their blocks applied. A signed-out one resolves to null and sees all.
         var viewerIdentifier = await _currentUser.FindIdentifierAsync(ctoken);
 
-        var result = await _reviewService.GetReviewsByTrailIdentifierAsync(trailIdentifier, page, limit, viewerIdentifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(await _reviewService.GetReviewsByTrailIdentifierAsync(trailIdentifier, page, limit, viewerIdentifier, ctoken));
     }
 
     [Authorize]
@@ -52,14 +45,7 @@ public class ReviewsController : StigViddController
         [FromRoute] string trailIdentifier,
         CancellationToken ctoken)
     {
-        var result = await _reviewService.HasUserReviewedTrailAsync(_currentUser.Identifier, trailIdentifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(await _reviewService.HasUserReviewedTrailAsync(_currentUser.Identifier, trailIdentifier, ctoken));
     }
 
     [Authorize]
@@ -70,14 +56,7 @@ public class ReviewsController : StigViddController
         [FromRoute] string trailIdentifier,
         CancellationToken ctoken)
     {
-        var result = await _reviewService.GetOwnReviewAsync(_currentUser.Identifier, trailIdentifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(await _reviewService.GetOwnReviewAsync(_currentUser.Identifier, trailIdentifier, ctoken));
     }
 
     [Authorize]
@@ -114,14 +93,7 @@ public class ReviewsController : StigViddController
         [FromForm] IFormFileCollection? images,
         CancellationToken ctoken)
     {
-        var result = await _reviewService.UpdateReviewAsync(reviewIdentifier, _currentUser.Identifier, request, images, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(await _reviewService.UpdateReviewAsync(reviewIdentifier, _currentUser.Identifier, request, images, ctoken));
     }
 
     [Authorize]
@@ -133,17 +105,6 @@ public class ReviewsController : StigViddController
         [FromRoute] string reviewIdentifier,
         CancellationToken ctoken)
     {
-        var result = await _reviewService.DeleteReviewAsync(
-            reviewIdentifier,
-            _currentUser.Identifier,
-            ctoken
-        );
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(await _reviewService.DeleteReviewAsync(reviewIdentifier, _currentUser.Identifier, ctoken));
     }
 }

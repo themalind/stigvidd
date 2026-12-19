@@ -30,12 +30,7 @@ public class AdminFacilitiesController : StigViddController
     {
         var result = await _facilityService.GetAllIncludingUnmappedAsync(ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]
@@ -43,12 +38,7 @@ public class AdminFacilitiesController : StigViddController
     {
         var result = await _facilityService.CreateFacilityAsync(request, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPut("{identifier}")]
@@ -58,12 +48,7 @@ public class AdminFacilitiesController : StigViddController
     {
         var result = await _facilityService.UpdateFacilityAsync(identifier, request, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpDelete("{identifier}")]
@@ -71,12 +56,7 @@ public class AdminFacilitiesController : StigViddController
     {
         var result = await _facilityService.DeleteAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpPost("{identifier}/images")]
@@ -88,12 +68,7 @@ public class AdminFacilitiesController : StigViddController
     {
         var result = await _facilityService.AddFacilityImagesAsync(identifier, images, options.ToOptions(), ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpDelete("images/{imageIdentifier}")]
@@ -101,11 +76,6 @@ public class AdminFacilitiesController : StigViddController
     {
         var result = await _facilityService.DeleteFacilityImageAsync(imageIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 }

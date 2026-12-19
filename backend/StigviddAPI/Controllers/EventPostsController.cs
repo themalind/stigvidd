@@ -14,29 +14,23 @@ namespace StigviddAPI.Controllers;
 [ApiController]
 [Route("api/v1/events")]
 [Authorize]
+[RequireUser]
 public class EventPostsController : StigViddController
 {
     private readonly IEventBoardService _boardService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public EventPostsController(IEventBoardService boardService, IUserService userService)
+    public EventPostsController(IEventBoardService boardService, ICurrentUser currentUser)
     {
         _boardService = boardService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpGet]
     [Route("{identifier}/posts")]
     public async Task<ActionResult<EventBoardResponse>> GetPosts([FromRoute] string identifier, [FromQuery] EventBoardQuery query, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _boardService.GetBoardAsync(userResponse.Identifier, identifier, query, ctoken);
+        var result = await _boardService.GetBoardAsync(_currentUser.Identifier, identifier, query, ctoken);
 
         if (!result.Success || result.Value is null)
         {
@@ -51,14 +45,7 @@ public class EventPostsController : StigViddController
     [EnableRateLimiting(RateLimitingExtensions.EventPosts)]
     public async Task<ActionResult<EventPostResponse>> CreatePost([FromRoute] string identifier, [FromBody] EventPostRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _boardService.CreatePostAsync(userResponse.Identifier, identifier, request, ctoken);
+        var result = await _boardService.CreatePostAsync(_currentUser.Identifier, identifier, request, ctoken);
 
         if (!result.Success || result.Value is null)
         {
@@ -73,28 +60,14 @@ public class EventPostsController : StigViddController
     [Route("{identifier}/posts/read")]
     public async Task<ActionResult> MarkPostsRead([FromRoute] string identifier, [FromBody] EventPostsReadRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _boardService.MarkReadAsync(userResponse.Identifier, identifier, request, ctoken));
+        return NoContentOr(await _boardService.MarkReadAsync(_currentUser.Identifier, identifier, request, ctoken));
     }
 
     [HttpPut]
     [Route("posts/{postIdentifier}")]
     public async Task<ActionResult<EventPostResponse>> UpdatePost([FromRoute] string postIdentifier, [FromBody] EventPostRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _boardService.UpdatePostAsync(userResponse.Identifier, postIdentifier, request, ctoken);
+        var result = await _boardService.UpdatePostAsync(_currentUser.Identifier, postIdentifier, request, ctoken);
 
         if (!result.Success || result.Value is null)
         {
@@ -109,37 +82,13 @@ public class EventPostsController : StigViddController
     [Route("posts/{postIdentifier}")]
     public async Task<ActionResult> DeletePost([FromRoute] string postIdentifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _boardService.DeletePostAsync(userResponse.Identifier, postIdentifier, ctoken));
+        return NoContentOr(await _boardService.DeletePostAsync(_currentUser.Identifier, postIdentifier, ctoken));
     }
 
     [HttpPut]
     [Route("posts/{postIdentifier}/pin")]
     public async Task<ActionResult> SetPostPinned([FromRoute] string postIdentifier, [FromBody] EventPostPinRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _boardService.SetPinnedAsync(userResponse.Identifier, postIdentifier, request, ctoken));
-    }
-
-    private ActionResult NoContentOr(Result result)
-    {
-        if (!result.Success)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return NoContent();
+        return NoContentOr(await _boardService.SetPinnedAsync(_currentUser.Identifier, postIdentifier, request, ctoken));
     }
 }

@@ -29,12 +29,7 @@ public class HikeShareRecipientController : StigViddController
     {
         var result = await _hikeShareRecipientService.GetAllHikesSharedWithUserAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -43,12 +38,7 @@ public class HikeShareRecipientController : StigViddController
     {
         var result = await _hikeShareRecipientService.GetIncomingPendingShareAsync(_currentUser.Identifier, hikeIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -57,12 +47,7 @@ public class HikeShareRecipientController : StigViddController
     {
         var result = await _hikeShareRecipientService.GetIncomingPendingSharesAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowWhenBanned]

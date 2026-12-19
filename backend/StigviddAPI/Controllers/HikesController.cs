@@ -31,12 +31,7 @@ public class HikesController : StigViddController
     {
         var result = await _hikeService.GetHikeByIdentifierAsync(hikeIdentifier, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -52,12 +47,7 @@ public class HikesController : StigViddController
 
         var result = await _hikeService.GetHikesAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowWhenBanned]
@@ -94,12 +84,7 @@ public class HikesController : StigViddController
             request.GettingThere,
             request.ParkingInfo, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [AllowWhenBanned]
@@ -111,12 +96,7 @@ public class HikesController : StigViddController
     {
         var result = await _hikeService.DeleteHikeAsync(hikeIdentifier, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpPost("{hikeIdentifier}/images")]
@@ -147,11 +127,6 @@ public class HikesController : StigViddController
     {
         var result = await _hikeService.DeleteHikeImageAsync(hikeIdentifier, imageIdentifier, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 }

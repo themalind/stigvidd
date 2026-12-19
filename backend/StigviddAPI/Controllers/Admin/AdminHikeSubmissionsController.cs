@@ -27,10 +27,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.ListForAdminAsync(status, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("{identifier}")]
@@ -38,10 +35,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.GetForAdminAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("{identifier}/similar-routes")]
@@ -49,10 +43,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.GetSimilarRoutesAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPut("{identifier}")]
@@ -63,10 +54,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.UpdateAsync(identifier, request, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPut("{identifier}/geometry")]
@@ -77,10 +65,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.UpdateGeometryAsync(identifier, request, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpDelete("{identifier}/images/{imageIdentifier}")]
@@ -88,10 +73,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.DeleteImageAsync(identifier, imageIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpPost("{identifier}/approve")]
@@ -113,10 +95,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.RejectAsync(identifier, request, CurrentUser(), ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     private string CurrentUser()

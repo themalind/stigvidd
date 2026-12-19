@@ -40,11 +40,7 @@ public class UsersController : StigViddController
 
         var result = await _userService.GetUserBySubjectAsync(subjectId, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]
@@ -55,12 +51,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.GetFavoritesByUserIdentifierAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]
@@ -71,12 +62,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.GetWishListByUserIdentifierAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]
@@ -86,12 +72,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.CheckForUsername(request.Username, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]
@@ -155,12 +136,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.RemoveTrailFromUserFavoritesListAsync(_currentUser.Identifier, request.TrailIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [RequireUser]
@@ -172,12 +148,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.RemoveTrailFromUserWishListAsync(_currentUser.Identifier, request.TrailIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [RequireUser]
@@ -188,11 +159,6 @@ public class UsersController : StigViddController
     {
         var result = await _userService.DeleteUserAsync(_currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 }
