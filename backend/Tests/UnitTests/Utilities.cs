@@ -785,22 +785,6 @@ public static class Utilities
             return mock;
         }
 
-        public static Mock<IUserService> UserServiceFoundById(int id = 1)
-        {
-            var mock = new Mock<IUserService>();
-            mock.Setup(u => u.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Ok(id));
-            return mock;
-        }
-
-        public static Mock<IUserService> UserServiceNotFoundById()
-        {
-            var mock = new Mock<IUserService>();
-            mock.Setup(u => u.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Fail<int>(new Message(404, "User not found")));
-            return mock;
-        }
-
         public static Mock<ITrailService> TrailServiceFound(int id = 1)
         {
             var mock = new Mock<ITrailService>();
@@ -833,15 +817,6 @@ public static class Utilities
             mock.Setup(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
                 .ReturnsAsync((Stream _, string subDir, ImageProcessingOptions _) =>
                     Result.Ok(new UploadedMedia($"{subDir}/test-image.jpg", 800, 600, 12345)));
-            return mock;
-        }
-
-        public static Mock<IUserRepository> UserRepositoryFoundByIdentifier()
-        {
-            var user = new User { Id = 1, Identifier = Identifiers.User, NickName = "Nick", Email = "nick@test.com", SubjectId = "uid" };
-            var mock = new Mock<IUserRepository>();
-            mock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, User>>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(RepositoryResult<User>.Success(user));
             return mock;
         }
 

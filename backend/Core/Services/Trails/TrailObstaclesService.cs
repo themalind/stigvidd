@@ -16,7 +16,7 @@ public class TrailObstaclesService : ITrailObstaclesService
     private readonly ITrailObstacleRepository _obstacleRepository;
     private readonly IUserBlockService _userBlockService;
     private readonly TrailObstaclesResponseFactory _responseFactory;
-    private readonly IUserService _userService;
+    private readonly IUserRepository _userRepository;
     private readonly ITrailService _trailService;
     private readonly IMediaUploadService _mediaUploadService;
     private readonly IWebDavService _webDavService;
@@ -26,7 +26,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         ITrailObstacleRepository obstacleResponseRepository,
         IUserBlockService userBlockService,
         TrailObstaclesResponseFactory responseFactory,
-        IUserService userService,
+        IUserRepository userRepository,
         ITrailService trailService,
         IMediaUploadService mediaUploadService,
         IWebDavService webDavService,
@@ -35,7 +35,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         _obstacleRepository = obstacleResponseRepository;
         _userBlockService = userBlockService;
         _responseFactory = responseFactory;
-        _userService = userService;
+        _userRepository = userRepository;
         _trailService = trailService;
         _mediaUploadService = mediaUploadService;
         _webDavService = webDavService;
@@ -61,7 +61,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         if (imageCount > TrailObstacleLimits.Images)
             return Result.Fail<TrailObstacleResponse?>(TooManyImages());
 
-        var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
         if (userIdResult.Message is not null)
             return Result.Fail<TrailObstacleResponse?>(userIdResult.Message);
@@ -99,7 +99,7 @@ public class TrailObstaclesService : ITrailObstaclesService
 
     public async Task<Result> AddSolvedVoteAsync(string userIdentifier, string trailObstacleIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
         if (userIdResult.Message is not null)
             return Result.Fail(userIdResult.Message);
@@ -130,7 +130,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         if (!string.IsNullOrEmpty(issueType) && !TryParseIssueType(issueType, out issueTypeResult))
             return Result.Fail(UnknownIssueType(issueType));
 
-        var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
         if (userIdResult.Message is not null)
             return Result.Fail(userIdResult.Message);
@@ -158,7 +158,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         if (!TryParseIssueType(request.IssueType, out var issueType))
             return Result.Fail<TrailObstacleResponse>(UnknownIssueType(request.IssueType));
 
-        var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
         if (userIdResult.Message is not null)
             return Result.Fail<TrailObstacleResponse>(userIdResult.Message);
@@ -221,7 +221,7 @@ public class TrailObstaclesService : ITrailObstaclesService
 
     public async Task<Result> DeleteSolvedVoteByUserIdentifierAsync(string userIdentifier, string trailObstacleIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
         if (userIdResult.Message is not null)
             return Result.Fail(userIdResult.Message);
@@ -243,7 +243,7 @@ public class TrailObstaclesService : ITrailObstaclesService
 
     public async Task<Result> DeleteTrailObstacleAsync(string userIdentifier, string trailObstacleIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userService.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
         if (userIdResult.Message is not null)
             return Result.Fail(userIdResult.Message);

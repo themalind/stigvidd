@@ -20,7 +20,7 @@ public class TrailObstaclesServiceTests
 
     private TrailObstaclesService Build(
         Mock<ITrailObstacleRepository>? obstacleRepo = null,
-        Mock<IUserService>? userService = null,
+        Mock<IUserRepository>? userRepo = null,
         Mock<ITrailService>? trailService = null,
         Mock<IUserBlockService>? userBlockService = null,
         Mock<IMediaUploadService>? mediaUpload = null,
@@ -30,7 +30,7 @@ public class TrailObstaclesServiceTests
             (obstacleRepo ?? new Mock<ITrailObstacleRepository>()).Object,
             (userBlockService ?? Utilities.MockFactory.UserBlockServiceHiding()).Object,
             Utilities.Stubs.TrailObstaclesResponseFactory(),
-            (userService ?? Utilities.MockFactory.UserServiceFoundById(UserId)).Object,
+            (userRepo ?? Utilities.MockFactory.UserRepositoryFoundById(UserId)).Object,
             (trailService ?? Utilities.MockFactory.TrailServiceFound(TrailId)).Object,
             (mediaUpload ?? Utilities.MockFactory.MediaUploadService()).Object,
             (webDav ?? Utilities.MockFactory.WebDavService()).Object,
@@ -47,26 +47,6 @@ public class TrailObstaclesServiceTests
                 return obstacle;
             });
         return repo;
-    }
-
-    [Theory]
-    [InlineData(404, "User not found")]
-    [InlineData(500, "An error occurred while fetching the user.")]
-    public async Task AddSolvedVote_WhenTheUserLookupFails_PassesItsReasonOn(int statusCode, string reason)
-    {
-        // Arrange
-        var users = new Mock<IUserService>();
-        users.Setup(u => u.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Fail<int>(new Message(statusCode, reason)));
-
-        // Act
-        var result = await Build(userService: users)
-            .AddSolvedVoteAsync(Utilities.Identifiers.User, "obstacle-1", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(statusCode);
-        result.Message.ResultMessage.Should().Be(reason);
     }
 
     [Fact]
@@ -311,7 +291,7 @@ public class TrailObstaclesServiceTests
     public async Task AddTrailObstacle_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.AddTrailObstacle("invalid", Utilities.Identifiers.Trail1, "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
@@ -377,7 +357,7 @@ public class TrailObstaclesServiceTests
     public async Task AddSolvedVote_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.AddSolvedVoteAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
@@ -447,10 +427,6 @@ public class TrailObstaclesServiceTests
         // Arrange
         var vote = Utilities.Stubs.Vote();
 
-        var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(UserId));
-
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.GetTrailObstacleByIdentifierAsync(Utilities.Identifiers.Obstacle1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
@@ -460,7 +436,7 @@ public class TrailObstaclesServiceTests
             .Returns(Task.CompletedTask);
 
         // Act
-        var result = await Build(repo, userService).DeleteSolvedVoteByUserIdentifierAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
+        var result = await Build(repo).DeleteSolvedVoteByUserIdentifierAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -470,7 +446,7 @@ public class TrailObstaclesServiceTests
     public async Task DeleteSolvedVote_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.DeleteSolvedVoteByUserIdentifierAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
@@ -538,7 +514,7 @@ public class TrailObstaclesServiceTests
     public async Task UpdateTrailObstacle_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.UpdateTrailObstacleAsync("invalid", Utilities.Identifiers.Obstacle1, "desc", "Mud", TestContext.Current.CancellationToken);
@@ -607,7 +583,7 @@ public class TrailObstaclesServiceTests
     public async Task DeleteTrailObstacle_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.DeleteTrailObstacleAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);

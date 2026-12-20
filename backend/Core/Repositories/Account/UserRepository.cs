@@ -51,6 +51,7 @@ public class UserRepository : IUserRepository
     }
 
     public async Task<RepositoryResult<T>> GetUserByIdentifierAsync<T>(string identifier, Expression<Func<User, T>> selector, CancellationToken ctoken)
+        where T : class
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 

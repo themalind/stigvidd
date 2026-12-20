@@ -24,7 +24,7 @@ public class ContentReportService : IContentReportService
     private const int MaxPageSize = 100;
 
     private readonly IContentReportRepository _reportRepository;
-    private readonly IUserService _userService;
+    private readonly IUserRepository _userRepository;
     private readonly IWebDavService _webDavService;
     private readonly IPushQueue _pushQueue;
     private readonly ContentReportResponseFactory _responseFactory;
@@ -37,7 +37,7 @@ public class ContentReportService : IContentReportService
 
     public ContentReportService(
         IContentReportRepository reportRepository,
-        IUserService userService,
+        IUserRepository userRepository,
         IWebDavService webDavService,
         IPushQueue pushQueue,
         ContentReportResponseFactory responseFactory,
@@ -47,7 +47,7 @@ public class ContentReportService : IContentReportService
         IConfiguration configuration)
     {
         _reportRepository = reportRepository;
-        _userService = userService;
+        _userRepository = userRepository;
         _webDavService = webDavService;
         _pushQueue = pushQueue;
         _responseFactory = responseFactory;
@@ -88,7 +88,7 @@ public class ContentReportService : IContentReportService
 
         var reason = Enum.TryParse<ReportReason>(request.Reason, out var parsedReason) ? parsedReason : ReportReason.Other;
 
-        var reporterIdResult = await _userService.GetUserIdByIdentifierAsync(reporterIdentifier, ctoken);
+        var reporterIdResult = await _userRepository.ResolveUserIdAsync(reporterIdentifier, ctoken);
 
         if (reporterIdResult.Message is not null)
             return Result.Fail<ContentReportResponse?>(reporterIdResult.Message);

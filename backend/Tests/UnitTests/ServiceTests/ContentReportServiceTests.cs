@@ -72,15 +72,15 @@ public class ContentReportServiceTests
         Mock<IWebDavService>? webDav = null,
         StigviddMetrics? metrics = null,
         Mock<IPushQueue>? pushQueue = null,
-        Result<int>? reporter = null)
+        RepositoryResult<int>? reporter = null)
     {
-        var userService = new Mock<IUserService>();
-        userService.Setup(s => s.GetUserIdByIdentifierAsync(ReporterIdentifier, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(reporter ?? Result.Ok(ReporterUserId));
+        var userRepo = new Mock<IUserRepository>();
+        userRepo.Setup(r => r.GetUserIdByIdentifierAsync(ReporterIdentifier, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(reporter ?? RepositoryResult<int>.Success(ReporterUserId));
 
         return new ContentReportService(
             repo.Object,
-            userService.Object,
+            userRepo.Object,
             (webDav ?? Utilities.MockFactory.WebDavService()).Object,
             (pushQueue ?? new Mock<IPushQueue>()).Object,
             Utilities.Stubs.ContentReportResponseFactory(),
@@ -381,17 +381,15 @@ public class ContentReportServiceTests
     }
 
     [Fact]
-    public async Task Create_WhenTheReporterLookupFails_ReturnsInternalServerError()
+    public async Task Create_WhenTheReporterIsUnknown_ReturnsNotFound()
     {
-        // Arrange
-        var failed = Result.Fail<int>(new Message(500, "An error occurred while fetching the user."));
-
         // Act
-        var result = await Build(HappyRepository(), reporter: failed).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
+        var result = await Build(HappyRepository(), reporter: RepositoryResult<int>.NotFound()).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        result.Message.StatusCode.Should().Be(404);
+        result.Message.ResultMessage.Should().Be("User not found");
     }
 
     [Fact]
