@@ -58,7 +58,7 @@ it("asks a signed-in user with no walks to record one", async () => {
   expect(screen.getByText(SIGNED_IN_TITLE)).toBeOnTheScreen();
   expect(
     screen.getByText(
-      "Starta inspelningen när du går – Stigvidd ritar din väg på kartan, räknar sträckan och sparar turen åt dig.",
+      "Starta inspelningen när du går, så ritar Stigvidd din väg på kartan, räknar sträckan och sparar turen åt dig.",
     ),
   ).toBeOnTheScreen();
   expect(screen.getByText(SIGNED_IN_ACTION)).toBeOnTheScreen();
