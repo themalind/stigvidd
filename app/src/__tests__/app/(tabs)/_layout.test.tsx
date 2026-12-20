@@ -119,6 +119,19 @@ it("carries the five tabs a walker navigates by, in order", async () => {
   expect(tab("(profile-stack)").title).toBe("Profil");
 });
 
+it.each([
+  ["(home)", "Start", "tab-home"],
+  ["(map)", "Karta", "tab-map"],
+  ["trails", "Vandring", "tab-trails"],
+  ["events", "Evenemang", "tab-events"],
+  ["(profile-stack)", "Profil", "tab-profile"],
+])("names the %s tab for a screen reader and for the end-to-end tests", async (name, label, testID) => {
+  await show();
+
+  expect(tab(name).tabBarAccessibilityLabel).toBe(label);
+  expect(tab(name).tabBarButtonTestID).toBe(testID);
+});
+
 it("counts pending event invitations on the events tab, not the profile tab", async () => {
   await renderWithProviders(<TabsLayout />, {
     initialAtoms: [[pendingEventInvitationsCountAtom, 2] as SeededAtom],

@@ -53,6 +53,9 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - Tests live in `__tests__/` beside the code they test. The harness is in `src/test/`.
   Route tests are the exception: expo-router turns every file under `src/app/` into a route, so they live
   in `src/__tests__/app/`, mirroring the route's path. Lint refuses a test under `src/app/`.
+- End-to-end tests are Maestro flows in `app/.maestro/`: tests in `e2e/<area>/`, steps that several tests share in
+  `subflows/`. They run against staging with the EAS profile `e2e-test`. Pick an element by its `testID`, and read
+  the account from `MAESTRO_EMAIL` and `MAESTRO_PASSWORD`, never from a file in the repo.
 - Every React Query key comes from `queryKeys` (`constants/query-keys.ts`); lint refuses a hand-written one. Tests write
   the key out, so a changed value shows up red.
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.

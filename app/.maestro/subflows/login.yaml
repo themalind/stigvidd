@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+---
+- tapOn: "Logga in"
+- tapOn:
+    id: "login-email"
+- inputText:
+    text: ${EMAIL}
+    label: "Type the email"
+- tapOn:
+    id: "login-password"
+- inputText:
+    text: ${PASSWORD}
+    label: "Type the password"
+- hideKeyboard
+- tapOn:
+    id: "login-submit"
+- extendedWaitUntil:
+    visible:
+      id: "profile-avatar"
+    timeout: 20000

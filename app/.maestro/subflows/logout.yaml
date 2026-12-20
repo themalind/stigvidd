@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+---
+- scrollUntilVisible:
+    element: "Logga ut"
+- tapOn: "Logga ut"
+- extendedWaitUntil:
+    visible:
+      id: "login-submit"
+    timeout: 20000
