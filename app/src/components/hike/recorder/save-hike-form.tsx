@@ -25,7 +25,7 @@ import { Slider } from "@miblanchard/react-native-slider";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Camera, type CameraRef, GeoJSONSource, Layer } from "@maplibre/maplibre-react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useNavigationContainerRef } from "expo-router";
 import { useSetAtom } from "jotai";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
@@ -45,6 +45,15 @@ const saveHikeFields = z.object({
   hikeName: z.string().min(3, "hike.nameTooShort").max(40, "hike.nameTooLong"),
 });
 
+const MY_HIKES = "/(tabs)/(profile-stack)/user/my-hikes";
+
+type NavState = { index?: number; routes: readonly { name: string; state?: NavState }[] };
+
+const focusedRouteName = (state: NavState | undefined): string | undefined => {
+  const route = state?.routes[state.index ?? 0];
+  return route?.state ? focusedRouteName(route.state) : route?.name;
+};
+
 type SaveHikeFormData = z.infer<typeof saveHikeFields>;
 
 export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) {
@@ -53,6 +62,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
   const setErrorMsg = useSetAtom(showErrorAtom);
   const cameraRef = useRef<CameraRef>(null);
   const queryClient = useQueryClient();
+  const navigation = useNavigationContainerRef();
 
   const { mutate, isPending } = useMutation({
     mutationFn: (newHike: CreateHikeRequest) => withUnauthorizedRetry(() => createHike(newHike)),
@@ -60,8 +70,12 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
       void queryClient.invalidateQueries({ queryKey: ["hikes"] });
       onSaveSuccess();
       onDismiss();
-      // Returns to the list if the recorder was opened from it, else takes the recorder's place.
-      router.dismissTo("/(tabs)/(profile-stack)/user/my-hikes");
+      // keep-comment: dismissTo is dropped from another tab (docs/notes/router-push-into-unmounted-tab-has-no-back.md), and the dialog can be closed while it saves
+      if (focusedRouteName(navigation.getRootState()) === "user/create-hike") {
+        router.dismissTo(MY_HIKES);
+      } else {
+        router.replace(MY_HIKES);
+      }
     },
     onError: (error) => {
       setErrorMsg(t(isUnauthorized(error) ? "hike.errorSavingSignedOut" : "hike.errorSaving"));
