@@ -142,7 +142,7 @@ it("spells out what deleting the account does to the data", async () => {
   ).toBeOnTheScreen();
   expect(
     screen.getByText(
-      "Dina recensionsbetyg och hinderrapporter står kvar utan koppling till dig – texten och bilderna raderas.",
+      "Dina recensionsbetyg och hinderrapporter står kvar utan koppling till dig. Texten och bilderna raderas.",
     ),
   ).toBeOnTheScreen();
   expect(

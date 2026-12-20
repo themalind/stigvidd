@@ -134,7 +134,7 @@ it("keeps the form open and says so when the save fails", async () => {
 
   expect(store.get(snackbarAtom)).toMatchObject({
     type: "error",
-    message: "Turen kunde inte sparas just nu. Den ligger kvar i telefonen – försök igen.",
+    message: "Turen kunde inte sparas just nu. Den ligger kvar i telefonen. Försök igen.",
   });
   expect(mockDismissTo).not.toHaveBeenCalled();
   expect(onSaveSuccess).not.toHaveBeenCalled();
