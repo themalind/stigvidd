@@ -70,17 +70,7 @@ public class ReviewsController : StigViddController
     {
         var result = await _reviewService.AddReviewAsync(_currentUser.Identifier, request.TrailIdentifier, request.TrailReview, request.Rating, images, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value == null)
-        {
-            return BadRequest("Review could not be created.");
-        }
-
-        return Created($"/api/v1/review/{result.Value.Identifier}", result.Value);
+        return AnswerOr(result, review => Created($"/api/v1/review/{review?.Identifier}", review));
     }
 
     [Authorize]

@@ -10,7 +10,6 @@ public interface IFriendRepository
 {
     Task<RepositoryResult> SendRequestAsync(int requesterId, int receiverId, CancellationToken ctoken);
     Task<RepositoryResult> AcceptRequestAsync(int requesterId, int receiverId, CancellationToken ctoken);
-    Task<RepositoryResult> RejectRequestAsync(int requesterId, int receiverId, CancellationToken ctoken);
     Task<IReadOnlyList<T>> GetFriendsAsync<T>(int userId, int[] hiddenUserIds, Expression<Func<User, T>> selector, CancellationToken ctoken);
     Task<IReadOnlyList<T>> GetIncomingRequestsAsync<T>(int userId, int[] hiddenUserIds, Expression<Func<FriendRequest, T>> selector, CancellationToken ctoken);
     Task<IReadOnlyList<T>> GetOutgoingRequestsAsync<T>(int userId, int[] hiddenUserIds, Expression<Func<FriendRequest, T>> selector, CancellationToken ctoken);

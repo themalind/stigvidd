@@ -57,12 +57,7 @@ public class HikeShareRecipientController : StigViddController
     {
         var result = await _hikeShareRecipientService.AcceptHikeShareAsync(_currentUser.Identifier, hikeIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 
     [HttpPost]
@@ -71,12 +66,7 @@ public class HikeShareRecipientController : StigViddController
     {
         var result = await _hikeShareRecipientService.ReshareSharedHikeAsync(request.HikeIdentifier, _currentUser.Identifier, request.ReShareToNames, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 
     [AllowWhenBanned]
@@ -86,12 +76,7 @@ public class HikeShareRecipientController : StigViddController
     {
         var result = await _hikeShareRecipientService.RejectHikeShareAsync(_currentUser.Identifier, hikeIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 
     [AllowWhenBanned]
@@ -101,10 +86,6 @@ public class HikeShareRecipientController : StigViddController
     {
         var result = await _hikeShareRecipientService.RemoveSharedHikeAsync(hikeIdentifier, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-        return Ok();
+        return EmptyOkOr(result);
     }
 }

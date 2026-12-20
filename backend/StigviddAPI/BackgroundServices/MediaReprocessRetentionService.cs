@@ -2,18 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Interfaces.Services;
+using Core.Services;
 
 namespace StigviddAPI.BackgroundServices;
 
-public class MediaReprocessRetentionService : BackgroundService
+public class MediaReprocessRetentionService : PeriodicJob
 {
     private const int DefaultIntervalHours = 1;
     private const int DefaultSettledRetentionDays = 30;
 
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IMaintenanceGate _maintenance;
-    private readonly ILogger<MediaReprocessRetentionService> _logger;
-    private readonly TimeSpan _interval;
     private readonly int _settledRetentionDays;
 
     public MediaReprocessRetentionService(
@@ -21,54 +18,18 @@ public class MediaReprocessRetentionService : BackgroundService
         IMaintenanceGate maintenance,
         ILogger<MediaReprocessRetentionService> logger,
         IConfiguration configuration)
+        : base(scopeFactory, maintenance, logger, TimeSpan.FromHours(configuration.ReadPositive("MediaReprocess:CleanupIntervalHours", DefaultIntervalHours)))
     {
-        _scopeFactory = scopeFactory;
-        _maintenance = maintenance;
-        _logger = logger;
-
-        _interval = TimeSpan.FromHours(
-            ReadPositive(configuration, "MediaReprocess:CleanupIntervalHours", DefaultIntervalHours));
-
-        _settledRetentionDays = ReadPositive(
-            configuration, "MediaReprocess:SettledRetentionDays", DefaultSettledRetentionDays);
+        _settledRetentionDays = configuration.ReadPositive("MediaReprocess:SettledRetentionDays", DefaultSettledRetentionDays);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunAsync(IServiceProvider services, CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_interval);
+        var repository = services.GetRequiredService<IMediaReprocessRepository>();
 
-        do
-        {
-            await RunRetentionAsync(stoppingToken);
-        }
-        while (await timer.WaitForNextTickOrStopAsync(stoppingToken));
+        var purged = await repository.PurgeSettledJobsBeforeAsync(DateTime.UtcNow.AddDays(-_settledRetentionDays), stoppingToken);
+
+        if (purged > 0)
+            Logger.LogInformation("MediaReprocessRetentionService: Deleted {count} settled batch reprocess job(s) past the retention period.", purged);
     }
-
-    private async Task RunRetentionAsync(CancellationToken stoppingToken)
-    {
-        await _maintenance.WaitWhilePausedAsync(stoppingToken);
-
-        try
-        {
-            using var scope = _scopeFactory.CreateScope();
-            var repository = scope.ServiceProvider.GetRequiredService<IMediaReprocessRepository>();
-
-            var cutoff = DateTime.UtcNow.AddDays(-_settledRetentionDays);
-            var purged = await repository.PurgeSettledJobsBeforeAsync(cutoff, stoppingToken);
-
-            if (purged > 0)
-                _logger.LogInformation("MediaReprocessRetentionService: Deleted {count} settled batch reprocess job(s) past the retention period.", purged);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaReprocessRetentionService: Unexpected error during the retention run.");
-        }
-    }
-
-    private static int ReadPositive(IConfiguration configuration, string key, int fallback)
-    {
-        return int.TryParse(configuration[key], out var configured) && configured > 0 ? configured : fallback;
-    }}
+}

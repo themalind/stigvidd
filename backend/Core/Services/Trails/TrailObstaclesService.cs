@@ -51,7 +51,7 @@ public class TrailObstaclesService : ITrailObstaclesService
         return Result.Ok(_responseFactory.Create(obstacles, hiddenUserIds));
     }
 
-    public async Task<Result<TrailObstacleResponse?>> AddTrailObstacle(string userIdentifier, string trailIdentifier, string? description, string issueType, decimal? longitude, decimal? latitude, Guid? clientRequestId, IFormFileCollection? images, CancellationToken ctoken)
+    public async Task<Result<TrailObstacleResponse?>> AddTrailObstacleAsync(string userIdentifier, string trailIdentifier, string? description, string issueType, decimal? longitude, decimal? latitude, Guid? clientRequestId, IFormFileCollection? images, CancellationToken ctoken)
     {
         var imageCount = images?.Count ?? 0;
 

@@ -159,16 +159,6 @@ public class TrailsController : StigViddController
     {
         var result = await _trailService.AddTrailAsync(request, trailSymbolImage, images, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value == null)
-        {
-            return BadRequest("Trail could not be created.");
-        }
-
-        return Created($"/api/v1/trail/{result.Value.Identifier}", result.Value);
+        return AnswerOr(result, trail => Created($"/api/v1/trail/{trail?.Identifier}", trail));
     }
 }

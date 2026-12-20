@@ -3,6 +3,7 @@
 
 using Core.Logging;
 using Core.Interfaces.Services;
+using Core.Services;
 using Infrastructure.Enums;
 
 namespace StigviddAPI.BackgroundServices;
@@ -36,9 +37,7 @@ public class MailOutboxDispatcher : BackgroundService
         _maintenance = maintenance;
         _logger = logger;
 
-        _maxAttempts = int.TryParse(configuration["MailOutbox:MaxAttempts"], out var configured)
-            ? configured
-            : DefaultMaxAttempts;
+        _maxAttempts = configuration.ReadPositive("MailOutbox:MaxAttempts", DefaultMaxAttempts);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

@@ -73,6 +73,23 @@ public class ReviewServiceTests
         result.Value.Reviews.Should().HaveCount(2);
     }
 
+    [Theory]
+    [InlineData(-1, 0, 0, 10)]
+    [InlineData(int.MaxValue, int.MaxValue, Paging.MaxPage, 100)]
+    public async Task GetReviewsByTrailIdentifier_ClampsPageAndLimit(int page, int limit, int expectedPage, int expectedLimit)
+    {
+        // Arrange
+        var repo = new Mock<IReviewRepository>();
+        repo.Setup(r => r.GetReviewsByTrailIdentifierAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<Review, ReviewResponse>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StubPage(0));
+
+        // Act
+        await Build(repo).GetReviewsByTrailIdentifierAsync(Utilities.Identifiers.Trail7, page, limit, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        repo.Verify(r => r.GetReviewsByTrailIdentifierAsync(Utilities.Identifiers.Trail7, expectedPage, expectedLimit, It.IsAny<int[]>(), It.IsAny<Expression<Func<Review, ReviewResponse>>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task AddReview_WithValidRating_ReturnsSuccess()
     {

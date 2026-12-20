@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Interfaces.Services;
+using Core.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -37,9 +38,9 @@ public class DomainEventDispatchLoop
         _logger = logger;
 
         _pollInterval = TimeSpan.FromSeconds(
-            DomainEventConfig.ReadPositive(configuration, "DomainEvents:PollIntervalSeconds", DefaultPollIntervalSeconds));
-        _batchSize = DomainEventConfig.ReadPositive(configuration, "DomainEvents:BatchSize", DefaultBatchSize);
-        _maxAttempts = DomainEventConfig.ReadPositive(configuration, "DomainEvents:MaxAttempts", DefaultMaxAttempts);
+            configuration.ReadPositive("DomainEvents:PollIntervalSeconds", DefaultPollIntervalSeconds));
+        _batchSize = configuration.ReadPositive("DomainEvents:BatchSize", DefaultBatchSize);
+        _maxAttempts = configuration.ReadPositive("DomainEvents:MaxAttempts", DefaultMaxAttempts);
     }
 
     public async Task RecoverAsync(CancellationToken ctoken)

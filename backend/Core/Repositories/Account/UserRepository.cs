@@ -67,6 +67,7 @@ public class UserRepository : IUserRepository
     }
 
     public async Task<RepositoryResult<T>> GetUserByNickNameAsync<T>(string nickName, Expression<Func<User, T>> selector, CancellationToken ctoken)
+        where T : class
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
@@ -76,7 +77,7 @@ public class UserRepository : IUserRepository
             .Select(selector)
             .FirstOrDefaultAsync(ctoken);
 
-        return result is null || result is 0
+        return result is null
             ? RepositoryResult<T>.NotFound()
             : RepositoryResult<T>.Success(result);
     }

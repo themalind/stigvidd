@@ -47,11 +47,6 @@ public class HikeSharesController : StigViddController
     {
         var result = await _hikeShareService.ShareHikeAsync(_currentUser.Identifier, hikeShareRequest.HikeIdentifier, hikeShareRequest.SharedWithNames, hikeShareRequest.AllowResharing, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 }

@@ -206,7 +206,7 @@ public class TrailImportService : ITrailImportService
             return SessionNotFound<PagedResult<TrailImportProposalResponse>>(sessionId);
 
         var proposals = await _repository.GetProposalsAsync(
-            sessionId, parsedConfidence, parsedDecision, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            sessionId, parsedConfidence, parsedDecision, Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         var items = proposals.Items.Select(Response).ToList();
 
@@ -396,11 +396,6 @@ public class TrailImportService : ITrailImportService
         _logger.LogInformation("TrailImportService: Session {sessionId} deleted.", sessionId);
 
         return Result.Ok();
-    }
-
-    private static int ClampPageSize(int pageSize)
-    {
-        return pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
     }
 
     private static bool TryParseFilter<T>(string? value, out T? parsed) where T : struct, Enum

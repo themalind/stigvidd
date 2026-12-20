@@ -1,7 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Data.Common;
 using AwesomeAssertions;
 using Core.Repositories;
 using Microsoft.EntityFrameworkCore;

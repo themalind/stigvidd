@@ -343,23 +343,25 @@ public class ContentReportServiceTests
         repo.Verify(r => r.AddReportAsync(It.IsAny<ContentReport>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
-    public async Task Create_WhenTheContentIsLongerThanTheSnapshotLimit_ClipsTheSnapshot()
+    [Theory]
+    [InlineData(100, 100)]
+    [InlineData(-1, 2000)]
+    public async Task Create_WhenTheContentIsLongerThanTheSnapshotLimit_ClipsTheSnapshot(int limit, int expectedLength)
     {
         // Arrange
-        var repo = HappyRepository(VisibleReview(snapshot: new string('x', 500)));
+        var repo = HappyRepository(VisibleReview(snapshot: new string('x', 2500)));
         ContentReport? written = null;
         repo.Setup(r => r.AddReportAsync(It.IsAny<ContentReport>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .Callback((ContentReport report, bool _, CancellationToken _) => written = report)
             .ReturnsAsync((ContentReport report, bool _, CancellationToken _) => RepositoryResult<ContentReport>.Success(report));
 
         // Act
-        var result = await Build(repo, Config(snapshotMaxLength: 100)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, Config(snapshotMaxLength: limit)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
         written.Should().NotBeNull();
-        written.ContentSnapshot.Should().HaveLength(100);
+        written.ContentSnapshot.Should().HaveLength(expectedLength);
     }
 
     [Fact]
@@ -681,8 +683,10 @@ public class ContentReportServiceTests
             It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
-    public async Task GetQueue_ClampsThePageSizeAndTheLowestPageNumber()
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(int.MaxValue, Paging.MaxPage)]
+    public async Task GetQueue_ClampsThePageSizeAndThePageNumber(int page, int expectedPage)
     {
         // Arrange
         var repo = new Mock<IContentReportRepository>();
@@ -693,13 +697,31 @@ public class ContentReportServiceTests
                 new PagedResult<ContentReportSummary>([], 1, false, 0));
 
         // Act
-        await Build(repo).GetQueueAsync(null, null, null, 0, 5000, TestContext.Current.CancellationToken);
+        await Build(repo).GetQueueAsync(null, null, null, page, 5000, TestContext.Current.CancellationToken);
 
         // Assert
-        repo.Verify(r => r.GetPagedAsync(null, null, null, 1, 100, It.IsAny<CancellationToken>()), Times.Once);
+        repo.Verify(r => r.GetPagedAsync(null, null, null, expectedPage, 100, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     // --- The statistics tabs ---
+
+    [Fact]
+    public async Task GetStatistics_ForAHugePage_AsksForTheLastAllowedPage()
+    {
+        // Arrange
+        var repo = ReportersReturning();
+        repo.Setup(r => r.GetAuthorStatisticsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<AuthorStatistic>([], 1, false, 0));
+        var service = Build(repo);
+
+        // Act
+        await service.GetReporterStatisticsAsync(int.MaxValue, 20, TestContext.Current.CancellationToken);
+        await service.GetAuthorStatisticsAsync(int.MaxValue, 20, TestContext.Current.CancellationToken);
+
+        // Assert
+        repo.Verify(r => r.GetReporterStatisticsAsync(Paging.MaxPage, 20, It.IsAny<CancellationToken>()), Times.Once);
+        repo.Verify(r => r.GetAuthorStatisticsAsync(Paging.MaxPage, 20, It.IsAny<CancellationToken>()), Times.Once);
+    }
 
     private static ReporterStatistic Reporter(int dismissed, int userId = 1)
     {

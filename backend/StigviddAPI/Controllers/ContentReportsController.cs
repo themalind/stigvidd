@@ -39,12 +39,7 @@ public class ContentReportsController : StigViddController
     {
         var result = await _reportService.CreateAsync(_currentUser.Identifier, request, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Created(string.Empty, result.Value);
+        return AnswerOr(result, report => Created(string.Empty, report));
     }
 
     [Authorize]

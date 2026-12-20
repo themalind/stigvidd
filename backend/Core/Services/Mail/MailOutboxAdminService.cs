@@ -40,7 +40,7 @@ public class MailOutboxAdminService : IMailOutboxAdminService
                 nameof(status), Enum.GetNames<OutboxEmailStatus>());
 
         var result = await _repository.GetPagedAsync(
-            parsedStatus, templateKey, recipient, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            parsedStatus, templateKey, recipient, Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         var paged = result;
 
@@ -160,11 +160,6 @@ public class MailOutboxAdminService : IMailOutboxAdminService
     private static Result<T> BadFilter<T>(string name, string[] allowed)
     {
         return Result.Fail<T>(new Message(400, $"Unknown {name}. Use one of: {string.Join(", ", allowed)}."));
-    }
-
-    private static int ClampPageSize(int pageSize)
-    {
-        return pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
     }
 
     private static bool TryParseStatus(string? value, out OutboxEmailStatus? parsed)

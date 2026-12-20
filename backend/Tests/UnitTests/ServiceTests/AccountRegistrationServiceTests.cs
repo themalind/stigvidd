@@ -20,7 +20,7 @@ public class AccountRegistrationServiceTests
 
     public AccountRegistrationServiceTests()
     {
-        _users.Setup(u => u.CheckForUsername(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        _users.Setup(u => u.CheckForUsernameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok(new UserNameResponse { Exists = false }));
         _keycloak.Setup(k => k.CreateUserAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(SubjectId);

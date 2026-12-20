@@ -58,8 +58,7 @@ public class ContentReportService : IContentReportService
             ? max : DefaultMaxReportsPerUserPerDay;
         _dismissedReportsBeforeHideIsWithheld = int.TryParse(configuration["ContentReports:DismissedReportsBeforeHideIsWithheld"], out var threshold)
             ? threshold : DefaultDismissedReportsBeforeHideIsWithheld;
-        _snapshotMaxLength = int.TryParse(configuration["ContentReports:SnapshotMaxLength"], out var length)
-            ? length : DefaultSnapshotMaxLength;
+        _snapshotMaxLength = configuration.ReadPositive("ContentReports:SnapshotMaxLength", DefaultSnapshotMaxLength);
     }
 
     public async Task<Result<ContentReportResponse?>> CreateAsync(
@@ -162,7 +161,7 @@ public class ContentReportService : IContentReportService
             return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(hideOutcome), Enum.GetNames<ReportHideOutcome>());
 
         var result = await _reportRepository.GetPagedAsync(
-            parsedStatus, parsedContentType, parsedHideOutcome, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            parsedStatus, parsedContentType, parsedHideOutcome, Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         return Result.Ok(new PagedResult<ContentReportSummaryResponse>(
             _responseFactory.Create(result.Items),
@@ -193,7 +192,7 @@ public class ContentReportService : IContentReportService
         int page, int pageSize, CancellationToken ctoken)
     {
         var result = await _reportRepository.GetReporterStatisticsAsync(
-            Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         var items = result.Items
             .Select(reporter => _responseFactory.Create(
@@ -209,7 +208,7 @@ public class ContentReportService : IContentReportService
         int page, int pageSize, CancellationToken ctoken)
     {
         var result = await _reportRepository.GetAuthorStatisticsAsync(
-            Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         return Result.Ok(new PagedResult<AuthorStatisticResponse>(
             _responseFactory.Create(result.Items),
@@ -314,11 +313,6 @@ public class ContentReportService : IContentReportService
     private static Result<T> BadFilter<T>(string name, string[] allowed)
     {
         return Result.Fail<T>(new Message(400, $"Unknown {name}. Use one of: {string.Join(", ", allowed)}."));
-    }
-
-    private static int ClampPageSize(int pageSize)
-    {
-        return pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
     }
 
     private static bool TryParseFilter<T>(string? value, out T? parsed) where T : struct, Enum

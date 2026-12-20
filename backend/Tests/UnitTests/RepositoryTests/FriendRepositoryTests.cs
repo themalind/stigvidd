@@ -298,37 +298,6 @@ public class FriendRepositoryTests : TestBase
     }
 
     [Fact]
-    public async Task RejectRequestAsync_WhenNotFound_ReturnsNotFound()
-    {
-        // Arrange
-        var repo = new FriendRepository(CreateSeededFactory());
-
-        // Act
-        var result = await repo.RejectRequestAsync(RequesterUserId, UserWithNoIncomingRequestsUserId, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.IsSuccess.Should().BeFalse();
-        result.Status.Should().Be(RepositoryResultStatus.NotFound);
-    }
-
-    [Fact]
-    public async Task RejectRequestAsync_WhenFound_ReturnsSuccess()
-    {
-        // Arrange
-        var repo = new FriendRepository(CreateSeededFactory());
-
-        // Act
-        var result = await repo.RejectRequestAsync(UserIdWithFriend, RequesterUserId, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-
-        // Verify that the friendship is now rejected (not accepted)
-        var verify = await repo.FriendshipExistsAsync(UserIdWithFriend, RequesterUserId, TestContext.Current.CancellationToken);
-        verify.Should().BeFalse();
-    }
-
-    [Fact]
     public async Task SendRequestAsync_WhenFound_ReturnsSuccess()
     {
         // Arrange

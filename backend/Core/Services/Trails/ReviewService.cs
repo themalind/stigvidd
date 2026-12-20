@@ -13,6 +13,9 @@ namespace Core.Services.Trails;
 
 public class ReviewService : IReviewService
 {
+    private const int DefaultPageSize = 10;
+    private const int MaxPageSize = 100;
+
     private readonly IReviewRepository _reviewRepository;
     private readonly IWebDavService _webDavService;
     private readonly IMediaUploadService _mediaUploadService;
@@ -56,7 +59,11 @@ public class ReviewService : IReviewService
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(viewerIdentifier, ctoken);
 
         var reviews = await _reviewRepository.GetReviewsByTrailIdentifierAsync(
-            trailIdentifier, page, limit, hiddenUserIds,
+            trailIdentifier,
+            // keep-comment: pages are counted from 0 here, unlike Paging.ClampPage
+            Math.Clamp(page, 0, Paging.MaxPage),
+            Paging.ClampPageSize(limit, DefaultPageSize, MaxPageSize),
+            hiddenUserIds,
             r => ReviewResponse.Create(
                 r.Identifier,
                 r.TrailReview,

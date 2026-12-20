@@ -5,54 +5,25 @@ using Core.Interfaces.Services;
 
 namespace StigviddAPI.BackgroundServices;
 
-public class PushReceiptCheckService : BackgroundService
+public class PushReceiptCheckService : PeriodicJob
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
-
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IMaintenanceGate _maintenance;
-    private readonly ILogger<PushReceiptCheckService> _logger;
 
     public PushReceiptCheckService(
         IServiceScopeFactory scopeFactory,
         IMaintenanceGate maintenance,
         ILogger<PushReceiptCheckService> logger)
+        : base(scopeFactory, maintenance, logger, Interval)
     {
-        _scopeFactory = scopeFactory;
-        _maintenance = maintenance;
-        _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunAsync(IServiceProvider services, CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(Interval);
+        var push = services.GetRequiredService<IPushNotificationService>();
 
-        do
-        {
-            await RunCheckAsync(stoppingToken);
-        }
-        while (await timer.WaitForNextTickOrStopAsync(stoppingToken));
+        var result = await push.CheckReceiptsAsync(stoppingToken);
+
+        if (!result.Success)
+            Logger.LogWarning("PushReceiptCheckService: Reading push receipts failed. Retrying at the next interval.");
     }
-
-    private async Task RunCheckAsync(CancellationToken stoppingToken)
-    {
-        try
-        {
-            await _maintenance.WaitWhilePausedAsync(stoppingToken);
-
-            using var scope = _scopeFactory.CreateScope();
-            var push = scope.ServiceProvider.GetRequiredService<IPushNotificationService>();
-
-            var result = await push.CheckReceiptsAsync(stoppingToken);
-            if (!result.Success)
-                _logger.LogWarning("PushReceiptCheckService: Reading push receipts failed. Retrying at the next interval.");
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "PushReceiptCheckService: Unexpected error while reading push receipts.");
-        }
-    }}
+}

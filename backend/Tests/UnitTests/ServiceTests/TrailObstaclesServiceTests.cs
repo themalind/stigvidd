@@ -60,7 +60,7 @@ public class TrailObstaclesServiceTests
             .ReturnsAsync((TrailObstacle obstacle, CancellationToken _) => obstacle);
 
         // Act
-        var result = await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -82,7 +82,7 @@ public class TrailObstaclesServiceTests
             .ReturnsAsync((TrailObstacle obstacle, CancellationToken _) => obstacle);
 
         // Act
-        await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   \n ", "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   \n ", "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         captured.Should().NotBeNull();
@@ -97,7 +97,7 @@ public class TrailObstaclesServiceTests
         var mediaUpload = Utilities.MockFactory.MediaUploadService();
 
         // Act
-        var result = await Build(repo, mediaUpload: mediaUpload).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   ", "FallenTree", null, null, null, new FormFileCollection(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, mediaUpload: mediaUpload).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   ", "FallenTree", null, null, null, new FormFileCollection(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -117,7 +117,7 @@ public class TrailObstaclesServiceTests
         images.Add(Utilities.Stubs.FakeFile("img4.jpg"));
 
         // Act
-        var result = await Build(RepoSavingWhatItIsGiven(), mediaUpload: mediaUpload).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, images, TestContext.Current.CancellationToken);
+        var result = await Build(RepoSavingWhatItIsGiven(), mediaUpload: mediaUpload).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, images, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -137,7 +137,7 @@ public class TrailObstaclesServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var add = () => Build(repo, webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var add = () => Build(repo, webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         (await add.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
@@ -156,7 +156,7 @@ public class TrailObstaclesServiceTests
             .ReturnsAsync(Result.Fail<UploadedMedia>(new Message(500, "upload failed")));
 
         // Act
-        var result = await Build(repo, mediaUpload: mediaUpload, webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, mediaUpload: mediaUpload, webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -175,7 +175,7 @@ public class TrailObstaclesServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo, webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, Guid.NewGuid(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, Guid.NewGuid(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -189,7 +189,7 @@ public class TrailObstaclesServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(RepoSavingWhatItIsGiven(), webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(RepoSavingWhatItIsGiven(), webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -280,7 +280,7 @@ public class TrailObstaclesServiceTests
             .ReturnsAsync(Utilities.Stubs.Obstacle());
 
         // Act
-        var result = await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Big tree", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
+        var result = await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Big tree", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -294,7 +294,7 @@ public class TrailObstaclesServiceTests
         var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
-        var result = await service.AddTrailObstacle("invalid", Utilities.Identifiers.Trail1, "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
+        var result = await service.AddTrailObstacleAsync("invalid", Utilities.Identifiers.Trail1, "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -309,7 +309,7 @@ public class TrailObstaclesServiceTests
         var service = Build(trailService: Utilities.MockFactory.TrailServiceNotFound());
 
         // Act
-        var result = await service.AddTrailObstacle(Utilities.Identifiers.User, "invalid", "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
+        var result = await service.AddTrailObstacleAsync(Utilities.Identifiers.User, "invalid", "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -328,7 +328,7 @@ public class TrailObstaclesServiceTests
             .ReturnsAsync(Utilities.Stubs.Obstacle());
 
         // Act
-        await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Desc", "TotallyUnknown", null, null, null, null, TestContext.Current.CancellationToken);
+        await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Desc", "TotallyUnknown", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         captured.Should().NotBeNull();

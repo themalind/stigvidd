@@ -3,7 +3,6 @@
 
 using System.Globalization;
 using AwesomeAssertions;
-using Core.Spatial;
 using Core.Validators.Hikes;
 using FluentValidation.TestHelper;
 using WebDataContracts.RequestModels.Hike;

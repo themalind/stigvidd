@@ -51,8 +51,8 @@ public class ExpoPushServiceTests
         defaultConfig.Setup(c => c[It.IsAny<string>()]).Returns((string?)null);
 
         var defaultBlockRepo = new Mock<IUserBlockRepository>();
-        defaultBlockRepo.Setup(r => r.HasBlockedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
+        defaultBlockRepo.Setup(r => r.GetUsersWhoBlockedAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
 
         return new ExpoPushService(
             tokenRepoMock?.Object ?? new Mock<IUserPushTokenRepository>().Object,
@@ -122,11 +122,6 @@ public class ExpoPushServiceTests
     private static HttpClient ClientFor(HttpMessageHandler handler)
     {
         return new(handler) { BaseAddress = new Uri("https://exp.host/") };
-    }
-
-    private static IEnumerable<UserPushToken> SingleToken(string token = "ExponentPushToken[test]")
-    {
-        return [new UserPushToken { UserId = 1, ExpoToken = token, Platform = "ios" }];
     }
 
     // RegisterTokenAsync

@@ -81,10 +81,7 @@ public class AdminHikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.ApproveAsync(identifier, User.AdminName(), ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(new ApproveHikeSubmissionResponse { TrailIdentifier = result.Value ?? string.Empty });
+        return AnswerOr(result, trailIdentifier => Ok(new ApproveHikeSubmissionResponse { TrailIdentifier = trailIdentifier }));
     }
 
     [HttpPost("{identifier}/reject")]

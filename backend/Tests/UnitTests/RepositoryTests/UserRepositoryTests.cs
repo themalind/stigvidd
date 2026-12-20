@@ -510,17 +510,18 @@ public class UserRepositoryTests : TestBase
     }
 
     [Fact]
-    public async Task GetUserByNickName_WhenFound_ReturnsId()
+    public async Task GetUserByNickName_WhenFound_ReturnsTheUser()
     {
         // Arrange
         var repo = BuildRepo();
 
         // Act
-        var result = await repo.GetUserByNickNameAsync("NaturElskaren", u => u.Id, TestContext.Current.CancellationToken);
+        var result = await repo.GetUserByNickNameAsync("NaturElskaren", u => u, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BePositive();
+        result.Value.Should().NotBeNull();
+        result.Value.NickName.Should().Be("NaturElskaren");
     }
 
     [Fact]
@@ -530,7 +531,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        var result = await repo.GetUserByNickNameAsync("NoSuchNickname", u => u.Id, TestContext.Current.CancellationToken);
+        var result = await repo.GetUserByNickNameAsync("NoSuchNickname", u => u, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeFalse();

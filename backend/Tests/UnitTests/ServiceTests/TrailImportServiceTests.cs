@@ -516,6 +516,23 @@ public class TrailImportServiceTests
         _repository.Verify(r => r.GetSessionAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(int.MaxValue, Paging.MaxPage)]
+    public async Task GetProposalsAsync_ClampsPageAndPageSize(int page, int expectedPage)
+    {
+        // Arrange
+        SessionIs(ImportSessionStatus.AwaitingReview);
+        _repository.Setup(r => r.GetProposalsAsync(SessionId, null, null, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<ProposalSummary>([], 1, false, 0));
+
+        // Act
+        await CreateService().GetProposalsAsync(SessionId, null, null, page, 5000, TestContext.Current.CancellationToken);
+
+        // Assert
+        _repository.Verify(r => r.GetProposalsAsync(SessionId, null, null, expectedPage, 200, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task DeleteSessionAsync_WhileTheAnalysisIsRunning_ShouldRefuse()
     {

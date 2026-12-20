@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2025-2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Core.Services;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -22,8 +23,8 @@ public class TrailObstacleRepository : ITrailObstacleRepository
     public TrailObstacleRepository(IDbContextFactory<StigViddDbContext> contextFactory, IConfiguration configuration)
     {
         _contextFactory = contextFactory;
-        _retentionDays = int.TryParse(configuration["ObstacleRetention:Days"], out var days) ? days : DefaultRetentionDays;
-        _solvedVotesToHide = int.TryParse(configuration["ObstacleRetention:SolvedVotesToHide"], out var votes) ? votes : DefaultSolvedVotesToHide;
+        _retentionDays = configuration.ReadPositive("ObstacleRetention:Days", DefaultRetentionDays);
+        _solvedVotesToHide = configuration.ReadPositive("ObstacleRetention:SolvedVotesToHide", DefaultSolvedVotesToHide);
     }
 
     // keep-comment: unlike ExpiredObstacles, this also drops what moderation hid; retention must still see hidden rows

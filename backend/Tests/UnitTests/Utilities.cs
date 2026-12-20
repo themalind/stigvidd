@@ -8,9 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Moq;
 using NetTopologySuite.Geometries;
-using System.Linq.Expressions;
 using System.Text;
-using UserResponseModel = WebDataContracts.ResponseModels.User.UserResponse;
 
 namespace UnitTests;
 
@@ -716,11 +714,6 @@ public static class Utilities
             };
         }
 
-        public static UserResponseModel UserResponse()
-        {
-            return UserResponseModel.Create(Identifiers.User, "Nick", "nick@test.com", null, null);
-        }
-
         public static IFormFile FakeFile(string name = "test.jpg")
         {
             var bytes = Encoding.UTF8.GetBytes("fake image content");
@@ -777,14 +770,6 @@ public static class Utilities
 
     public static class MockFactory
     {
-        public static Mock<IUserService> UserServiceFoundByIdentifier()
-        {
-            var mock = new Mock<IUserService>();
-            mock.Setup(u => u.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Result.Ok<UserResponseModel?>(Stubs.UserResponse()));
-            return mock;
-        }
-
         public static Mock<ITrailService> TrailServiceFound(int id = 1)
         {
             var mock = new Mock<ITrailService>();
@@ -825,14 +810,6 @@ public static class Utilities
             var mock = new Mock<IUserRepository>();
             mock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(RepositoryResult<int>.NotFound());
-            return mock;
-        }
-
-        public static Mock<IUserRepository> UserRepositoryNotFoundByIdentifier()
-        {
-            var mock = new Mock<IUserRepository>();
-            mock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, User>>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(RepositoryResult<User>.NotFound());
             return mock;
         }
 

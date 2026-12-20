@@ -112,22 +112,6 @@ public class FriendRepository : IFriendRepository
         return RepositoryResult.Success();
     }
 
-    public async Task<RepositoryResult> RejectRequestAsync(int requesterId, int receiverId, CancellationToken ctoken)
-    {
-        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
-
-        var friendRequest = await context.FriendRequests
-            .FirstOrDefaultAsync(fr => fr.RequesterId == requesterId && fr.ReceiverId == receiverId && fr.Status == FriendRequestStatus.Pending, ctoken);
-
-        if (friendRequest == null)
-            return RepositoryResult.NotFound();
-
-        context.FriendRequests.Remove(friendRequest);
-        await context.SaveChangesAsync(ctoken);
-
-        return RepositoryResult.Success();
-    }
-
     public async Task<RepositoryResult> SendRequestAsync(int requesterId, int receiverId, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);

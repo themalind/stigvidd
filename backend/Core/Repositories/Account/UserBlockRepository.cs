@@ -65,13 +65,6 @@ public class UserBlockRepository : IUserBlockRepository
         return RepositoryResult.Success();
     }
 
-    public async Task<bool> HasBlockedAsync(int blockerUserId, int blockedUserId, CancellationToken ctoken)
-    {
-        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
-
-        return await HasBlockedAsync(context, blockerUserId, blockedUserId, ctoken);
-    }
-
     private static Task<bool> HasBlockedAsync(StigViddDbContext context, int blockerUserId, int blockedUserId, CancellationToken ctoken)
     {
         return context.UserBlocks

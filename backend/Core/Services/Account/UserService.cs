@@ -4,6 +4,7 @@
 using Core.Telemetry;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Logging;
+using System.Linq.Expressions;
 using WebDataContracts.ResponseModels.Friend;
 using WebDataContracts.ResponseModels.Review;
 using WebDataContracts.ResponseModels.Trail;
@@ -67,55 +68,46 @@ public class UserService : IUserService
         return Result.Ok(result.Value);
     }
 
-    public async Task<Result<UserResponse?>> GetUserByIdentifierAsync(string identifier, CancellationToken ctoken)
+    private Expression<Func<Trail, UserFavoritesTrailResponse>> ToFavorite()
     {
-        var result = await _userRepository.GetUserByIdentifierAsync(
-            identifier,
-            u => UserResponse.Create(u.Identifier, u.NickName, u.Email, null, null),
-            ctoken);
+        return t => UserFavoritesTrailResponse.Create(
+            t.Identifier,
+            t.Name ?? string.Empty,
+            t.TrailLength,
+            t.City,
+            t.Classification,
+            t.Accessibility,
+            (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
+            (decimal?)t.GeoPath.StartPoint.Coordinate.X,
+            t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
+            t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList());
+    }
 
-        if (!result.IsSuccess)
-            return Result.Fail<UserResponse?>(new Message(404, $"User with identifier {identifier} not found."));
-
-        return Result.Ok<UserResponse?>(result.Value);
+    private Expression<Func<Trail, UserWishlistTrailResponse>> ToWish()
+    {
+        return t => UserWishlistTrailResponse.Create(
+            t.Identifier,
+            t.Name ?? string.Empty,
+            t.TrailLength,
+            t.City,
+            t.Classification,
+            t.Accessibility,
+            (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
+            (decimal?)t.GeoPath.StartPoint.Coordinate.X,
+            t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
+            t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList());
     }
 
     public async Task<Result<IReadOnlyCollection<UserFavoritesTrailResponse?>>> GetFavoritesByUserIdentifierAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var favorites = await _userRepository.GetFavoritesByUserIdentifierAsync(
-            userIdentifier,
-            t => UserFavoritesTrailResponse.Create(
-                t.Identifier,
-                t.Name ?? string.Empty,
-                t.TrailLength,
-                t.City,
-                t.Classification,
-                t.Accessibility,
-                (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
+        var favorites = await _userRepository.GetFavoritesByUserIdentifierAsync(userIdentifier, ToFavorite(), ctoken);
 
         return Result.Ok<IReadOnlyCollection<UserFavoritesTrailResponse?>>(favorites);
     }
 
     public async Task<Result<IReadOnlyCollection<UserWishlistTrailResponse?>>> GetWishListByUserIdentifierAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var wishList = await _userRepository.GetWishListByUserIdentifierAsync(
-            userIdentifier,
-            t => UserWishlistTrailResponse.Create(
-                 t.Identifier,
-                 t.Name ?? string.Empty,
-                 t.TrailLength,
-                 t.City,
-                 t.Classification,
-                 t.Accessibility,
-                 (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                 (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                 t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                 t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
+        var wishList = await _userRepository.GetWishListByUserIdentifierAsync(userIdentifier, ToWish(), ctoken);
 
         return Result.Ok<IReadOnlyCollection<UserWishlistTrailResponse?>>(wishList);
     }
@@ -134,7 +126,7 @@ public class UserService : IUserService
         return Result.Ok(users);
     }
 
-    public async Task<Result<UserNameResponse>> CheckForUsername(string username, CancellationToken ctoken)
+    public async Task<Result<UserNameResponse>> CheckForUsernameAsync(string username, CancellationToken ctoken)
     {
         return Result.Ok(UserNameResponse.Create(username, await _userRepository.NickNameExistsAsync(username, ctoken)));
     }
@@ -185,21 +177,7 @@ public class UserService : IUserService
 
     private async Task<Result<UserFavoritesTrailResponse?>> AddToFavoritesCoreAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        var result = await _userRepository.AddTrailToUserFavoritesListAsync(
-            userIdentifier,
-            trailIdentifier,
-            t => UserFavoritesTrailResponse.Create(
-                t.Identifier,
-                t.Name ?? string.Empty,
-                t.TrailLength,
-                t.City,
-                t.Classification,
-                t.Accessibility,
-                (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
+        var result = await _userRepository.AddTrailToUserFavoritesListAsync(userIdentifier, trailIdentifier, ToFavorite(), ctoken);
 
         if (result.Status == RepositoryResultStatus.NotFound)
             return Result.Fail<UserFavoritesTrailResponse?>(new Message(404, $"Failed to add trail {trailIdentifier} to favorites for user {userIdentifier}."));
@@ -221,21 +199,7 @@ public class UserService : IUserService
 
     private async Task<Result<UserWishlistTrailResponse?>> AddToWishListCoreAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        var result = await _userRepository.AddTrailToUserWishListAsync(
-            userIdentifier,
-            trailIdentifier,
-            t => UserWishlistTrailResponse.Create(
-                 t.Identifier,
-                 t.Name ?? string.Empty,
-                 t.TrailLength,
-                 t.City,
-                 t.Classification,
-                 t.Accessibility,
-                 (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                 (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                 t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                 t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
+        var result = await _userRepository.AddTrailToUserWishListAsync(userIdentifier, trailIdentifier, ToWish(), ctoken);
 
         if (result.Status == RepositoryResultStatus.NotFound)
             return Result.Fail<UserWishlistTrailResponse?>(new Message(404, $"Failed to add trail {trailIdentifier} to wishlist for user {userIdentifier}."));

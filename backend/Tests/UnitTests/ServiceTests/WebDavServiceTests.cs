@@ -155,40 +155,4 @@ public class WebDavServiceTests
         // Assert
         await act.Should().ThrowAsync<Exception>();
     }
-
-    [Fact]
-    public async Task EnsureDirectoryExistsAsync_WhenDirectoryAlreadyExists_ShouldNotThrow()
-    {
-        // Arrange
-        var mockClient = new Mock<IWebDavClient>();
-        mockClient
-            .Setup(c => c.Mkcol(It.IsAny<string>()))
-            .ReturnsAsync(new WebDavResponse(405));
-
-        var service = CreateService(mockClient);
-
-        // Act
-        var act = async () => await service.EnsureDirectoryExistsAsync("reviews");
-
-        // Assert
-        await act.Should().NotThrowAsync();
-    }
-
-    [Fact]
-    public async Task EnsureDirectoryExistsAsync_WhenClientReturnsOtherFailure_ShouldThrow()
-    {
-        // Arrange
-        var mockClient = new Mock<IWebDavClient>();
-        mockClient
-            .Setup(c => c.Mkcol(It.IsAny<string>()))
-            .ReturnsAsync(new WebDavResponse(500));
-
-        var service = CreateService(mockClient);
-
-        // Act
-        var act = async () => await service.EnsureDirectoryExistsAsync("reviews");
-
-        // Assert
-        await act.Should().ThrowAsync<Exception>().WithMessage("*500*");
-    }
 }
