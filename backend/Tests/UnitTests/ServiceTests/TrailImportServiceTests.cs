@@ -304,15 +304,17 @@ public class TrailImportServiceTests
         stored.LengthKm.Should().Be(12.74m);
     }
 
-    [Fact]
-    public async Task DecideAsync_ForADecisionThatDoesNotExist_ShouldListTheOnesThatDo()
+    [Theory]
+    [InlineData("Godkänn")]
+    [InlineData("")]
+    public async Task DecideAsync_ForADecisionThatDoesNotExist_ShouldListTheOnesThatDo(string decision)
     {
         // Arrange
         var service = CreateService();
 
         // Act
         var result = await service.DecideAsync(
-            SessionId, [1], "Godkänn", null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
+            SessionId, [1], decision, null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
         result.Message.Should().NotBeNull();

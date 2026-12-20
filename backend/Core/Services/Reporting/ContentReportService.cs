@@ -151,14 +151,14 @@ public class ContentReportService : IContentReportService
         string? status, string? contentType, string? hideOutcome, int page, int pageSize, CancellationToken ctoken)
     {
         // keep-comment: an ignored unknown filter would show a full queue as empty, so it is a 400
-        if (!TryParseFilter<ReportStatus>(status, out var parsedStatus))
-            return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(status), Enum.GetNames<ReportStatus>());
+        if (!EnumParser.TryParseOptional<ReportStatus>(status, out var parsedStatus))
+            return Result.Fail<PagedResult<ContentReportSummaryResponse>>(EnumParser.Unknown<ReportStatus>(nameof(status)));
 
-        if (!TryParseFilter<ReportedContentType>(contentType, out var parsedContentType))
-            return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(contentType), Enum.GetNames<ReportedContentType>());
+        if (!EnumParser.TryParseOptional<ReportedContentType>(contentType, out var parsedContentType))
+            return Result.Fail<PagedResult<ContentReportSummaryResponse>>(EnumParser.Unknown<ReportedContentType>(nameof(contentType)));
 
-        if (!TryParseFilter<ReportHideOutcome>(hideOutcome, out var parsedHideOutcome))
-            return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(hideOutcome), Enum.GetNames<ReportHideOutcome>());
+        if (!EnumParser.TryParseOptional<ReportHideOutcome>(hideOutcome, out var parsedHideOutcome))
+            return Result.Fail<PagedResult<ContentReportSummaryResponse>>(EnumParser.Unknown<ReportHideOutcome>(nameof(hideOutcome)));
 
         var result = await _reportRepository.GetPagedAsync(
             parsedStatus, parsedContentType, parsedHideOutcome, Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
@@ -308,25 +308,6 @@ public class ContentReportService : IContentReportService
         }
 
         return Result.Ok(_responseFactory.Create(summary, strikes, record));
-    }
-
-    private static Result<T> BadFilter<T>(string name, string[] allowed)
-    {
-        return Result.Fail<T>(new Message(400, $"Unknown {name}. Use one of: {string.Join(", ", allowed)}."));
-    }
-
-    private static bool TryParseFilter<T>(string? value, out T? parsed) where T : struct, Enum
-    {
-        parsed = null;
-
-        if (string.IsNullOrWhiteSpace(value))
-            return true;
-
-        if (!Enum.TryParse<T>(value, ignoreCase: true, out var result) || !Enum.IsDefined(result))
-            return false;
-
-        parsed = result;
-        return true;
     }
 
     // keep-comment: zero means no cap

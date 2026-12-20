@@ -192,13 +192,11 @@ public class TrailImportService : ITrailImportService
     public async Task<Result<PagedResult<TrailImportProposalResponse>>> GetProposalsAsync(
         int sessionId, string? confidence, string? decision, int page, int pageSize, CancellationToken ctoken)
     {
-        if (!TryParseFilter<MatchConfidence>(confidence, out var parsedConfidence))
-            return Result.Fail<PagedResult<TrailImportProposalResponse>>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown confidence. Use one of: {string.Join(", ", Enum.GetNames<MatchConfidence>())}."));
+        if (!EnumParser.TryParseOptional<MatchConfidence>(confidence, out var parsedConfidence))
+            return Result.Fail<PagedResult<TrailImportProposalResponse>>(EnumParser.Unknown<MatchConfidence>(nameof(confidence)));
 
-        if (!TryParseFilter<ProposalDecision>(decision, out var parsedDecision))
-            return Result.Fail<PagedResult<TrailImportProposalResponse>>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown decision. Use one of: {string.Join(", ", Enum.GetNames<ProposalDecision>())}."));
+        if (!EnumParser.TryParseOptional<ProposalDecision>(decision, out var parsedDecision))
+            return Result.Fail<PagedResult<TrailImportProposalResponse>>(EnumParser.Unknown<ProposalDecision>(nameof(decision)));
 
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
@@ -287,17 +285,13 @@ public class TrailImportService : ITrailImportService
         if (proposalIds.Count == 0)
             return Result.Fail<int>(new Message((int)HttpStatusCode.BadRequest, "At least one proposal is required."));
 
-        if (!Enum.TryParse<ProposalDecision>(decision, ignoreCase: true, out var parsedDecision)
-            || !Enum.IsDefined(parsedDecision))
-            return Result.Fail<int>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown decision. Use one of: {string.Join(", ", Enum.GetNames<ProposalDecision>())}."));
+        if (!EnumParser.TryParseOptional<ProposalDecision>(decision, out var givenDecision) || givenDecision is not { } parsedDecision)
+            return Result.Fail<int>(EnumParser.Unknown<ProposalDecision>(nameof(decision)));
 
-        var parsedRole = TrailSourceLinkRole.Segment;
+        if (!EnumParser.TryParseOptional<TrailSourceLinkRole>(role, out var givenRole))
+            return Result.Fail<int>(EnumParser.Unknown<TrailSourceLinkRole>(nameof(role)));
 
-        if (!string.IsNullOrWhiteSpace(role)
-            && (!Enum.TryParse(role, ignoreCase: true, out parsedRole) || !Enum.IsDefined(parsedRole)))
-            return Result.Fail<int>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown role. Use one of: {string.Join(", ", Enum.GetNames<TrailSourceLinkRole>())}."));
+        var parsedRole = givenRole ?? TrailSourceLinkRole.Segment;
 
         // Exclude says the feature is never published, whatever the reviewer picked as role.
         if (parsedDecision == ProposalDecision.Exclude)
@@ -396,20 +390,6 @@ public class TrailImportService : ITrailImportService
         _logger.LogInformation("TrailImportService: Session {sessionId} deleted.", sessionId);
 
         return Result.Ok();
-    }
-
-    private static bool TryParseFilter<T>(string? value, out T? parsed) where T : struct, Enum
-    {
-        parsed = null;
-
-        if (string.IsNullOrWhiteSpace(value))
-            return true;
-
-        if (!Enum.TryParse<T>(value, ignoreCase: true, out var result) || !Enum.IsDefined(result))
-            return false;
-
-        parsed = result;
-        return true;
     }
 
     /// <summary>A dry run of the apply phase. Writes nothing.</summary>
