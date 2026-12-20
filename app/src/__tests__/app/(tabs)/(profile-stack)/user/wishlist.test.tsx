@@ -70,3 +70,10 @@ it("keeps the wishlist on screen when a later refetch fails", async () => {
   expect(screen.getByText("Kvarnstigen")).toBeOnTheScreen();
   expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
 });
+
+it("says how to fill the wishlist when it is empty", async () => {
+  mockWishlistQuery = { data: [], isLoading: false, isError: false };
+  await renderWithProviders(<WishlistScreen />);
+
+  expect(screen.getByText("Spara leder du vill gå")).toBeOnTheScreen();
+});

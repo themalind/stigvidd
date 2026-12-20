@@ -5,7 +5,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import NoMatches from "@/components/status/no-matches";
 import ExampleImageOverlay from "@/components/media/example-image-overlay";
+import EmptyStateCard, { EmptyStateCardProps } from "@/components/status/empty-state-card";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
 import { UserFavoritesTrail, UserWishlistTrail } from "@/data/types";
 import { SortOption, useTrailFilters } from "@/hooks/trail/useTrailFilters";
@@ -30,19 +32,13 @@ import { TrailFilterModal } from "../trail/trail-list/trail-filter-modal";
 
 interface UserTrailCollectionProps {
   title: string;
-  noTrailsSavedInfo: string;
+  emptyState: Omit<EmptyStateCardProps, "action">;
   trails: UserFavoritesTrail[] | UserWishlistTrail[];
   onDelete: (identifier: string) => void;
   icon?: React.ReactNode;
 }
 
-export default function UserTrailCollection({
-  title,
-  trails,
-  noTrailsSavedInfo,
-  onDelete,
-  icon,
-}: UserTrailCollectionProps) {
+export default function UserTrailCollection({ title, trails, emptyState, onDelete, icon }: UserTrailCollectionProps) {
   const theme = useTheme();
   const {
     ref: scrollViewRef,
@@ -205,14 +201,15 @@ export default function UserTrailCollection({
               );
             })
           ) : isEmpty ? (
-            <View style={[s.noTrailMsgContainer, s.emptyCollection]}>
-              <Text style={s.noTrailMsg}>{noTrailsSavedInfo}</Text>
-            </View>
+            <EmptyStateCard
+              {...emptyState}
+              action={{
+                labelKey: "emptyState.findTrails",
+                onPress: () => guardedNavigate(() => router.navigate("/(tabs)/trails")),
+              }}
+            />
           ) : (
-            <View style={s.noTrailMsgContainer}>
-              <Text style={s.noTrailMsg}>{t("trailList.noResults")}</Text>
-              <Text variant="bodySmall">{t("trailList.noResultsHint")}</Text>
-            </View>
+            <NoMatches title={t("trailList.noResults")} hint={t("trailList.noResultsHint")} />
           )}
         </View>
       </ScrollView>
@@ -303,18 +300,5 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-  },
-  noTrailMsgContainer: {
-    justifyContent: "center",
-    alignItems: "center",
-    paddingTop: 24,
-  },
-  emptyCollection: {
-    paddingTop: 72,
-  },
-  noTrailMsg: {
-    fontSize: 15,
-    textAlign: "center",
-    paddingHorizontal: 20,
   },
 });

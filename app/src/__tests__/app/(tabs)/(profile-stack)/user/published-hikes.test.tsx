@@ -116,7 +116,8 @@ it("falls back to an icon when the walk behind the submission is gone", async ()
 it("explains how to publish when there is nothing yet", async () => {
   await show([]);
 
-  expect(
-    screen.getByText("Du har inte publicerat några promenader än. Öppna en av dina promenader och tryck på Publicera."),
-  ).toBeOnTheScreen();
+  expect(screen.getByText("Dela en promenad med alla")).toBeOnTheScreen();
+
+  await user.press(screen.getByRole("button", { name: "Mina egna promenader" }));
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
 });

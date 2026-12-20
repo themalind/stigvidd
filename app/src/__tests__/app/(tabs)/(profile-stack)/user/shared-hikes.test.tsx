@@ -112,7 +112,7 @@ it("says the shelf is empty rather than showing an empty card", async () => {
   mockGetSharedHikes.mockResolvedValue([]);
   await show();
 
-  expect(screen.getByText("Inga delade promenader här än")).toBeOnTheScreen();
+  expect(screen.getByText("Promenader från dina vänner")).toBeOnTheScreen();
   expect(screen.queryByText("Mottagna promenader")).not.toBeOnTheScreen();
 });
 
@@ -132,7 +132,7 @@ it("tells an empty shelf apart from a search that matched nothing", async () => 
   await user.type(screen.getByPlaceholderText("Sök bland promenader..."), "finns inte");
 
   expect(screen.getByText("Inga promenader hittades")).toBeOnTheScreen();
-  expect(screen.queryByText("Inga delade promenader här än")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Promenader från dina vänner")).not.toBeOnTheScreen();
 });
 
 it("keeps the invitations out of the way until there are some", async () => {
@@ -256,4 +256,22 @@ it("keeps the shared walks on screen when a later refetch fails", async () => {
 
   expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
   expect(screen.queryByText("Något gick fel")).not.toBeOnTheScreen();
+});
+
+it("leads from an empty list to the friends", async () => {
+  mockGetSharedHikes.mockResolvedValue([]);
+  await show();
+
+  await user.press(screen.getByRole("button", { name: "Mina vänner" }));
+
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/friends");
+});
+
+it("leaves the how-to out while a request waits for an answer", async () => {
+  mockGetSharedHikes.mockResolvedValue([]);
+  mockIncoming = { data: incoming(1), isPending: false, isError: false };
+  await show();
+
+  expect(screen.getByText("Förfrågan 0")).toBeOnTheScreen();
+  expect(screen.queryByTestId("empty-state-card")).not.toBeOnTheScreen();
 });

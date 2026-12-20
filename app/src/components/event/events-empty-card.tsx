@@ -5,8 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import IconBadge from "@/components/display/icon-badge";
 import { BORDER_RADIUS, EVENT_COVER_ASPECT } from "@/constants/constants";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image, ImageSource } from "expo-image";
 import { ParseKeys } from "i18next";
 import { ComponentProps } from "react";
@@ -19,7 +19,7 @@ type Props =
 
 type Variant = {
   cover: ImageSource;
-  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  icon: ComponentProps<typeof IconBadge>["icon"];
   tagKey?: ParseKeys;
   titleKey: ParseKeys;
   bodyKey: ParseKeys;
@@ -54,9 +54,7 @@ export default function EventsEmptyCard(props: Props) {
     <View testID={`events-empty-${props.variant}`} style={[s.card, { backgroundColor: theme.colors.surface }]}>
       <Image source={variant.cover} style={s.cover} contentFit="cover" cachePolicy="memory-disk" />
       <View style={s.body}>
-        <View style={[s.badge, { backgroundColor: theme.colors.primaryContainer }]}>
-          <MaterialCommunityIcons name={variant.icon} size={28} color={theme.colors.onPrimaryContainer} />
-        </View>
+        <IconBadge icon={variant.icon} />
         <View style={s.text}>
           {variant.tagKey ? <Text style={[s.tag, { color: theme.colors.primary }]}>{t(variant.tagKey)}</Text> : null}
           <Text style={[s.title, { color: theme.colors.onSurface }]}>{t(variant.titleKey)}</Text>
@@ -95,13 +93,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: 12,
     padding: 12,
-  },
-  badge: {
-    width: 52,
-    paddingVertical: 10,
-    borderRadius: BORDER_RADIUS,
-    alignItems: "center",
-    alignSelf: "flex-start",
   },
   text: {
     flex: 1,

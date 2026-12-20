@@ -15,6 +15,7 @@ import { type ComponentRef, RefObject, useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Button, Surface, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
+import EmptyStateHint from "@/components/status/empty-state-hint";
 import ErrorView from "@/components/status/error-view";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import ReviewEditor from "./review-editor";
@@ -87,7 +88,7 @@ export default function TrailReviewsContainer({ trail, surfaceToScrollToRef, onR
             <Text style={[s.ratingNumber, { color: theme.colors.onSurfaceVariant }]}>{`(${totalReviewsCount})`}</Text>
           </View>
           <View style={s.iconSection}>
-            {!hasReviewed && (
+            {!hasReviewed && reviews.length > 0 && (
               <Pressable
                 testID="add-review-button"
                 accessibilityRole="button"
@@ -100,9 +101,16 @@ export default function TrailReviewsContainer({ trail, surfaceToScrollToRef, onR
           </View>
         </View>
         {reviews.length === 0 ? (
-          <Surface elevation={0} style={[s.surface, { backgroundColor: theme.colors.surface }]}>
+          hasReviewed ? (
             <Text style={{ color: theme.colors.onBackground }}>{t("review.noReviews")}</Text>
-          </Surface>
+          ) : (
+            <EmptyStateHint
+              icon="star"
+              title={t("emptyState.reviews.title")}
+              body={t("emptyState.reviews.body")}
+              action={{ label: t("emptyState.reviews.action"), onPress: editor.openCreate }}
+            />
+          )
         ) : (
           <>
             <ReviewSection reviews={reviews} onEditOwn={() => void editor.openOwn()} />

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import NoMatches from "@/components/status/no-matches";
 import { trailListSourceAtom } from "@/atoms/trail-list-atoms";
 import AreaList from "@/components/area/area-list";
 import { TRAILS_TAB_AREA_ROUTES } from "@/components/area/area-routes";
@@ -179,12 +180,7 @@ export default function TrailsScreen() {
               title={t("trailList.refreshing")}
             />
           }
-          ListEmptyComponent={
-            <View style={s.emptyContainer}>
-              <Text style={s.emptyText}>{t("trailList.noResults")}</Text>
-              <Text style={s.emptySubtext}>{t("trailList.noResultsHint")}</Text>
-            </View>
-          }
+          ListEmptyComponent={<NoMatches title={t("trailList.noResults")} hint={t("trailList.noResultsHint")} />}
         />
       )}
       {!showAreas && <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />}
@@ -223,18 +219,6 @@ const s = StyleSheet.create({
   },
   sourceToggle: {
     marginBottom: 10,
-  },
-  emptyContainer: {
-    alignItems: "center",
-    padding: 40,
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 5,
-  },
-  emptySubtext: {
-    fontSize: 14,
   },
   filterContainer: {
     padding: 5,

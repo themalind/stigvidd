@@ -36,7 +36,12 @@ export default function FavoritesScreen() {
   return (
     <UserTrailCollection
       title={t("collection.favorites.title")}
-      noTrailsSavedInfo={t("collection.favorites.empty")}
+      emptyState={{
+        icon: "cards-heart",
+        titleKey: "emptyState.favorites.title",
+        bodyKey: "emptyState.favorites.body",
+        stepKeys: ["emptyState.favorites.open", "emptyState.favorites.tap", "emptyState.savedHere"],
+      }}
       onDelete={handleDelete}
       trails={data ?? []}
       icon={<MaterialCommunityIcons name="cards-heart" size={24} color={theme.colors.tertiary} />}

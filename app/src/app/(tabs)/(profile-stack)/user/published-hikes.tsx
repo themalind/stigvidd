@@ -9,6 +9,7 @@ import { withdrawHikeSubmission } from "@/api/hike-submissions";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import ScreenHeader from "@/components/layout/screen-header";
+import EmptyStateCard from "@/components/status/empty-state-card";
 import ErrorView from "@/components/status/error-view";
 import LikeCount from "@/components/display/like-count";
 import RouteThumbnail from "@/components/hike/route-thumbnail";
@@ -168,7 +169,18 @@ export default function PublishedHikesScreen() {
             onWithdraw={setToWithdraw}
           />
         )}
-        ListEmptyComponent={<Text style={s.empty}>{t("publish.empty")}</Text>}
+        ListEmptyComponent={
+          <EmptyStateCard
+            icon="upload"
+            titleKey="emptyState.published.title"
+            bodyKey="emptyState.published.body"
+            stepKeys={["emptyState.published.open", "emptyState.published.publish", "emptyState.published.review"]}
+            action={{
+              labelKey: "profile.myHikes",
+              onPress: () => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/my-hikes")),
+            }}
+          />
+        }
       />
       <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <AlertDialog
@@ -238,10 +250,5 @@ const s = StyleSheet.create({
   },
   bold: {
     fontFamily: "Inter_600SemiBold",
-  },
-  empty: {
-    textAlign: "center",
-    marginTop: 40,
-    opacity: 0.7,
   },
 });

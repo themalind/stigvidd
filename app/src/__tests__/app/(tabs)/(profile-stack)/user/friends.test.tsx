@@ -165,7 +165,7 @@ it("says so when there are none", async () => {
   mockFriends = { data: [], isPending: false, isError: false };
   await show();
 
-  expect(screen.getByText(/Du har inga vänner än/)).toBeOnTheScreen();
+  expect(screen.getByText("Hitta dina vänner")).toBeOnTheScreen();
 });
 
 // keep-comment: two letters is the shortest nickname, so it must already show results
@@ -439,4 +439,29 @@ describe("the blocked section", () => {
     expect(screen.getByText("Kunde inte hämta blockerade användare")).toBeOnTheScreen();
     expect(screen.queryAllByTestId("blocked-row")).toHaveLength(0);
   });
+});
+
+it("leaves the how-to out while a request waits for an answer", async () => {
+  mockFriends = { data: [], isPending: false, isError: false };
+  mockIncoming = { data: [incomingRequest("Grima")], isPending: false, isError: false };
+  await show();
+
+  expect(screen.getByText("Grima")).toBeOnTheScreen();
+  expect(screen.queryByTestId("empty-state-card")).not.toBeOnTheScreen();
+});
+
+it("holds the how-to back until the requests are in", async () => {
+  mockFriends = { data: [], isPending: false, isError: false };
+  mockIncoming = { data: undefined, isPending: true, isError: false };
+  await show();
+
+  expect(screen.queryByTestId("empty-state-card")).not.toBeOnTheScreen();
+});
+
+it("shows the error rather than the how-to when the friends could not be fetched", async () => {
+  mockFriends = { data: [], isPending: false, isError: true };
+  await show();
+
+  expect(screen.getByText("Kunde inte hämta vänner")).toBeOnTheScreen();
+  expect(screen.queryByTestId("empty-state-card")).not.toBeOnTheScreen();
 });

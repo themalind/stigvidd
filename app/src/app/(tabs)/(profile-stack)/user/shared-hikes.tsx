@@ -7,7 +7,10 @@
 
 import { getIncomingSharedHike } from "@/api/shared-hikes";
 import { incomingSharedHikesAtom } from "@/atoms/friends-atoms";
+import EmptyStateCard from "@/components/status/empty-state-card";
 import ErrorScreen from "@/components/status/error-screen";
+import { guardedNavigate } from "@/utils/navigation";
+import { router } from "expo-router";
 import { HikeFilterModal } from "@/components/hike/hike-filter-modal";
 import ListHeaderActions, { SortField } from "@/components/layout/list-header-actions";
 import LoadingIndicator from "@/components/status/loading-indicator";
@@ -237,7 +240,19 @@ export default function SharedHikesScreen() {
             </View>
           )}
 
-          {totalCount === 0 && <EmptyState text={t("hike.noShared")} />}
+          {/* keep-comment: gives way to the requests, which are what to act on */}
+          {totalCount === 0 && (incomingError || incomingRequests.length === 0) && (
+            <EmptyStateCard
+              icon="account-group"
+              titleKey="emptyState.shared.title"
+              bodyKey="emptyState.shared.body"
+              stepKeys={["emptyState.shared.addFriend", "emptyState.shared.friendShares", "emptyState.shared.accept"]}
+              action={{
+                labelKey: "profile.friends",
+                onPress: () => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/friends")),
+              }}
+            />
+          )}
 
           {totalCount > 0 && (
             <View style={s.section}>

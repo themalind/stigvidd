@@ -60,7 +60,8 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
       void queryClient.invalidateQueries({ queryKey: ["hikes"] });
       onSaveSuccess();
       onDismiss();
-      router.replace("/(tabs)/(profile-stack)/user/my-hikes");
+      // Returns to the list if the recorder was opened from it, else takes the recorder's place.
+      router.dismissTo("/(tabs)/(profile-stack)/user/my-hikes");
     },
     onError: (error) => {
       setErrorMsg(t(isUnauthorized(error) ? "hike.errorSavingSignedOut" : "hike.errorSaving"));
