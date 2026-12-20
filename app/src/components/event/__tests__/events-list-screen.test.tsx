@@ -226,9 +226,12 @@ describe("EventsListScreen", () => {
     await show();
 
     await user.press(screen.getByRole("tab", { name: "Tidigare" }));
-    expect(await screen.findByText("Du har inga tidigare evenemang.")).toBeOnTheScreen();
+    expect(await screen.findByText("Inga tidigare evenemang än")).toBeOnTheScreen();
     expect(screen.queryByTestId("events-empty-mine")).not.toBeOnTheScreen();
     expect(screen.queryByTestId("events-search")).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Utforska evenemang" }));
+    expect(screen.getByRole("tab", { name: "Utforska" })).toBeSelected();
   });
 
   describe("empty lists", () => {

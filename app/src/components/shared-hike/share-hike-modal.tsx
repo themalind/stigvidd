@@ -10,7 +10,9 @@ import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
 import SlimButton from "@/components/display/slim-button";
 import FriendPicker from "@/components/shared-hike/friend-picker";
+import NoFriendsHint from "@/components/shared-hike/no-friends-hint";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { useFriends } from "@/hooks/friends/useFriends";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { asTranslationKey } from "@/i18n";
 import FieldErrorBadge from "@/components/form/field-error-badge";
@@ -94,6 +96,8 @@ export default function ShareHikeModal({
   const [step, setStep] = useState<"form" | "friends">("form");
   const [formData, setFormData] = useState<ShareHikeFormFields>({});
   const { modalStyle, maxHeight } = useModalKeyboardLift(0.85);
+  const { data: friends } = useFriends(visible);
+  const hasNoFriends = friends?.length === 0;
 
   const {
     control,
@@ -114,7 +118,9 @@ export default function ShareHikeModal({
   return (
     <Portal>
       <Modal visible={visible} onDismiss={handleDismiss} style={modalStyle} contentContainerStyle={s.container}>
-        <View style={[s.inner, { backgroundColor: theme.colors.surface, height: maxHeight }]}>
+        <View
+          style={[s.inner, { backgroundColor: theme.colors.surface, height: hasNoFriends ? undefined : maxHeight }]}
+        >
           <View style={s.header}>
             <Icon source="share" size={18} color={theme.colors.primary} />
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
@@ -123,7 +129,9 @@ export default function ShareHikeModal({
             <CloseButton onPress={handleDismiss} />
           </View>
           <Divider />
-          {step === "form" ? (
+          {hasNoFriends ? (
+            <NoFriendsHint onLeave={handleDismiss} />
+          ) : step === "form" ? (
             <>
               <ModalFormScrollView style={s.flex} contentContainerStyle={s.formContent}>
                 <View style={{ paddingBottom: 15, gap: 10 }}>

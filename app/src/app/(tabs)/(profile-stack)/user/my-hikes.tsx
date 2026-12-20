@@ -6,6 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import ErrorScreen from "@/components/status/error-screen";
+import NoMatches from "@/components/status/no-matches";
+import EmptyStateCard from "@/components/status/empty-state-card";
 import { HikeFilterModal } from "@/components/hike/hike-filter-modal";
 import RouteThumbnail from "@/components/hike/route-thumbnail";
 import ListHeaderActions, { SortField } from "@/components/layout/list-header-actions";
@@ -161,14 +163,18 @@ export default function MyHikesScreen() {
         ListHeaderComponent={hikes && totalCount > 0 ? <HikeStatsBanner hikes={hikes} /> : undefined}
         ListEmptyComponent={
           totalCount === 0 ? (
-            <Text style={s.emptyText}>{t("hike.noHikes")}</Text>
+            <EmptyStateCard
+              icon="hiking"
+              titleKey="home.getStartedNoHikesTitle"
+              bodyKey="home.getStartedNoHikesBody"
+              stepKeys={["emptyState.myHikes.start", "emptyState.myHikes.save", "emptyState.myHikes.saved"]}
+              action={{
+                labelKey: "home.getStartedNoHikesAction",
+                onPress: () => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/create-hike")),
+              }}
+            />
           ) : (
-            <View style={s.noResults}>
-              <Text style={s.emptyText}>{t("hike.noResults")}</Text>
-              <Text variant="bodySmall" style={s.sectionSubtitle}>
-                {t("trailList.noResultsHint")}
-              </Text>
-            </View>
+            <NoMatches title={t("hike.noResults")} hint={t("trailList.noResultsHint")} />
           )
         }
       />
@@ -217,18 +223,5 @@ const s = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 20,
     gap: 10,
-  },
-  emptyText: {
-    textAlign: "center",
-    paddingVertical: 20,
-    opacity: 0.55,
-  },
-  noResults: {
-    alignItems: "center",
-    gap: 4,
-  },
-  sectionSubtitle: {
-    opacity: 0.6,
-    paddingHorizontal: 2,
   },
 });

@@ -8,7 +8,9 @@
 import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
 import FriendPicker from "@/components/shared-hike/friend-picker";
+import NoFriendsHint from "@/components/shared-hike/no-friends-hint";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { useFriends } from "@/hooks/friends/useFriends";
 import { useTranslation } from "react-i18next";
 import { Dimensions, StyleSheet, View } from "react-native";
 import { Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
@@ -26,11 +28,13 @@ interface Props {
 export default function ReshareHikeModal({ visible, onDismiss, onShare, isPending, excludeNickNames }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const { data: friends } = useFriends(visible);
+  const hasNoFriends = friends?.length === 0;
 
   return (
     <Portal>
       <Modal visible={visible} onDismiss={onDismiss} contentContainerStyle={s.container}>
-        <View style={[s.inner, { backgroundColor: theme.colors.surface }]}>
+        <View style={[s.inner, { backgroundColor: theme.colors.surface }, !hasNoFriends && s.picker]}>
           <View style={s.header}>
             <Icon source="share" size={18} color={theme.colors.primary} />
             <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
@@ -39,7 +43,16 @@ export default function ReshareHikeModal({ visible, onDismiss, onShare, isPendin
             <CloseButton onPress={onDismiss} />
           </View>
           <Divider />
-          <FriendPicker enabled={visible} onShare={onShare} isPending={isPending} excludeNickNames={excludeNickNames} />
+          {hasNoFriends ? (
+            <NoFriendsHint onLeave={onDismiss} />
+          ) : (
+            <FriendPicker
+              enabled={visible}
+              onShare={onShare}
+              isPending={isPending}
+              excludeNickNames={excludeNickNames}
+            />
+          )}
         </View>
       </Modal>
     </Portal>
@@ -54,6 +67,8 @@ const s = StyleSheet.create({
   inner: {
     borderRadius: BORDER_RADIUS,
     overflow: "hidden",
+  },
+  picker: {
     height: HEIGHT * 0.75,
   },
   header: {

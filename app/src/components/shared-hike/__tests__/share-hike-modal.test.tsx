@@ -9,6 +9,7 @@ import { getFriends } from "@/api/friends";
 import ShareHikeModal from "@/components/shared-hike/share-hike-modal";
 import { MAX_SHARE_RECIPIENTS } from "@/constants/constants";
 import { FriendResponse } from "@/data/types";
+import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
@@ -17,6 +18,9 @@ const user = userEvent.setup();
 const mockGetFriends = jest.mocked(getFriends);
 
 jest.mock("@/api/friends");
+
+const mockNavigate = jest.fn();
+jest.mock("expo-router", () => ({ router: { navigate: (...args: unknown[]) => mockNavigate(...args) } }));
 
 // A plain atom carries the nickname, which is what the friend list filters the sharer out by.
 jest.mock("@/atoms/user-atoms", () => {
@@ -163,13 +167,25 @@ it("leaves out the sharer", async () => {
   expect(screen.queryByText("jag")).not.toBeOnTheScreen();
 });
 
-it("says so when there is no one to share with", async () => {
+it("leads to the friends instead of the form when there is no one to share with", async () => {
   mockGetFriends.mockResolvedValue([]);
   await show();
 
-  await goToFriends();
+  expect(await screen.findByText("Du har inga vänner att dela med än")).toBeOnTheScreen();
+  expect(screen.queryByText("Nästa")).not.toBeOnTheScreen();
 
-  await expect(screen.findByText("Du har inga vänner att dela med.")).resolves.toBeTruthy();
+  await user.press(screen.getByRole("button", { name: "Mina vänner" }));
+  expect(onDismiss).toHaveBeenCalled();
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/friends", { withAnchor: true });
+});
+
+it("keeps the form when the friends could not be fetched", async () => {
+  mockGetFriends.mockRejectedValue(new Error("offline"));
+  await show();
+  await settle();
+
+  expect(screen.getByText("Nästa")).toBeOnTheScreen();
+  expect(screen.queryByTestId("empty-state-hint")).not.toBeOnTheScreen();
 });
 
 // Reopening the modal starts at the form, not the friend list of the walk just closed.

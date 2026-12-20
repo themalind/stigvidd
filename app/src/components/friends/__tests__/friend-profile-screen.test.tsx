@@ -8,7 +8,7 @@
 import { resetNavigationGuard } from "@/utils/navigation";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { renderWithProviders } from "@/test/render";
-import { screen, userEvent, within } from "@testing-library/react-native";
+import { screen, userEvent, within, waitFor } from "@testing-library/react-native";
 import FriendProfileScreen from "../friend-profile-screen";
 
 const user = userEvent.setup();
@@ -71,12 +71,16 @@ jest.mock("@/hooks/friends/useFriendProfile", () => ({
   },
 }));
 
-let mockMyHikes: unknown[] = [];
+let mockMyHikes: unknown[] | undefined = [];
+let mockMyHikesFailed = false;
+const mockRefetchMyHikes = jest.fn();
 
 jest.mock("@/hooks/hike/useMyHikes", () => ({
   useMyHikes: (select?: (hikes: unknown[]) => unknown) => ({
-    data: select ? select(mockMyHikes) : mockMyHikes,
+    data: mockMyHikes && select ? select(mockMyHikes) : mockMyHikes,
     isLoading: false,
+    isError: mockMyHikesFailed,
+    refetch: mockRefetchMyHikes,
   }),
 }));
 
@@ -134,6 +138,7 @@ beforeEach(() => {
   mockProfile = { publishedTrails: [], reviews: [] };
   mockProfileFailed = false;
   mockMyHikes = [];
+  mockMyHikesFailed = false;
   mockOrganized = [];
 });
 
@@ -383,6 +388,30 @@ it("picks one of your hikes and opens it ready to share with the friend", async 
     pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
     params: { identifier: "h-new", shareWith: "anna" },
   });
+});
+
+it("leads to the recorder when you have no walk to share", async () => {
+  await show();
+  await user.press(screen.getByRole("button", { name: "Dela en tur med anna" }));
+
+  expect(screen.getByText("Spela in en promenad, så kan du dela den med anna sedan.")).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Spela in en promenad" }));
+
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/create-hike");
+  await waitFor(() => expect(screen.queryByTestId("empty-state-hint")).not.toBeOnTheScreen());
+});
+
+it("offers a retry rather than saying you have no walks when yours fail to load", async () => {
+  mockMyHikes = undefined;
+  mockMyHikesFailed = true;
+  await show();
+  await user.press(screen.getByRole("button", { name: "Dela en tur med anna" }));
+
+  expect(screen.getByText("Kunde inte hämta dina promenader.")).toBeOnTheScreen();
+  expect(screen.queryByTestId("empty-state-hint")).not.toBeOnTheScreen();
+  await user.press(screen.getByText("Försök igen"));
+
+  expect(mockRefetchMyHikes).toHaveBeenCalledTimes(1);
 });
 
 it("removes the friend only after confirming, then leaves the profile", async () => {

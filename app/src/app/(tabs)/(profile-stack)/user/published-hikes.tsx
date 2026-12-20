@@ -11,6 +11,7 @@ import AlertDialog from "@/components/dialog/alert-dialog";
 import ScreenHeader from "@/components/layout/screen-header";
 import TabScreen from "@/components/layout/tab-screen";
 import ErrorScreen from "@/components/status/error-screen";
+import EmptyStateCard from "@/components/status/empty-state-card";
 import LikeCount from "@/components/display/like-count";
 import RouteThumbnail from "@/components/hike/route-thumbnail";
 import LoadingIndicator from "@/components/status/loading-indicator";
@@ -166,7 +167,18 @@ export default function PublishedHikesScreen() {
             onWithdraw={setToWithdraw}
           />
         )}
-        ListEmptyComponent={<Text style={s.empty}>{t("publish.empty")}</Text>}
+        ListEmptyComponent={
+          <EmptyStateCard
+            icon="upload"
+            titleKey="emptyState.published.title"
+            bodyKey="emptyState.published.body"
+            stepKeys={["emptyState.published.open", "emptyState.published.publish", "emptyState.published.review"]}
+            action={{
+              labelKey: "profile.myHikes",
+              onPress: () => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/my-hikes")),
+            }}
+          />
+        }
       />
       <AlertDialog
         visible={toWithdraw !== null}
@@ -232,10 +244,5 @@ const s = StyleSheet.create({
   },
   bold: {
     fontFamily: "Inter_600SemiBold",
-  },
-  empty: {
-    textAlign: "center",
-    marginTop: 40,
-    opacity: 0.7,
   },
 });

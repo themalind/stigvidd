@@ -49,7 +49,7 @@ it("says how to add a favourite when there is none", async () => {
   mockFavoritesQuery = { data: [], isLoading: false, isError: false };
   await renderWithProviders(<FavoritesScreen />);
 
-  expect(screen.getByText(/^Inga Favoriter sparade än/)).toBeOnTheScreen();
+  expect(screen.getByText("Samla dina favoriter")).toBeOnTheScreen();
 });
 
 it("removes a trail from the favourites, not from another list", async () => {

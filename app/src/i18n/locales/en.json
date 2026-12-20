@@ -276,7 +276,6 @@
       "Rejected": "Rejected"
     },
     "fromStigvidd": "From Stigvidd:",
-    "empty": "You have not published any walks yet. Open one of your walks and tap Publish.",
     "loadError": "Could not load your published walks.",
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw the submission?",
@@ -504,7 +503,7 @@
     "updateError": "Could not update the walk",
     "genericError": "Something went wrong, please try again later.",
     "shareWithFriend": "Share with a friend",
-    "noFriendsToShare": "You have no friends to share with.",
+    "noFriendsToShare": "You have no more friends to share with.",
     "selectFriends": "Select friends",
     "shareWithCount_one": "Share with {{count}} friend",
     "shareWithCount_other": "Share with {{count}} friends",
@@ -531,9 +530,7 @@
     "descriptionHelp": "You can give a short description of the environment, for example.",
     "descriptionOptional": "Description (optional)",
     "myHikesTitle": "My saved walks",
-    "noHikes": "No saved walks",
     "sharedHikesTitle": "Shared walks",
-    "noShared": "No shared walks yet",
     "sharedByLabel": "Shared by: {{name}}",
     "sharedWithCount_one": "Shared with {{count}} person",
     "sharedWithCount_other": "Shared with {{count}} people",
@@ -659,7 +656,6 @@
     "friendsCount_one": "Friend ({{count}})",
     "friendsCount_other": "Friends ({{count}})",
     "friendsError": "Could not fetch friends",
-    "noFriends": "You have no friends yet — search above to add someone!",
     "showLess": "Show less",
     "showAll": "Show all ({{count}})",
     "removeTitle": "Remove friend",
@@ -709,7 +705,6 @@
     "sharedByFriend": "Shared by {{name}}",
     "friendsSince": "Friends since {{date}}",
     "shareHikeWith": "Share a hike with {{name}}",
-    "noHikesToShare": "You have no saved hikes to share yet.",
     "together": "Together",
     "togetherLabel": "shared with each other",
     "togetherTally_one": "{{count}} hike · {{km}}",
@@ -739,14 +734,73 @@
   "collection": {
     "tapInfo": "Tap a walk to see more information or delete it.",
     "favorites": {
-      "title": "My favorites",
-      "empty": "No favorites saved yet. Go to a trail and tap the heart to add one."
+      "title": "My favorites"
     },
     "wishlist": {
-      "title": "Wishlist",
-      "empty": "You have no saved walks on your wishlist yet. Go to a trail and tap the plus to add one."
+      "title": "Wishlist"
     },
     "searchPlaceholder": "Search for a trail or town..."
+  },
+  "emptyState": {
+    "howTo": "How it works",
+    "findTrails": "Find trails",
+    "savedHere": "The trail is saved here.",
+    "wishlist": {
+      "title": "Save trails you want to walk",
+      "body": "Collect trails that make you curious, so they are close at hand when it is time for your next outing.",
+      "open": "Open a trail that tempts you.",
+      "tap": "Tap the plus, <b>Wishlist</b>."
+    },
+    "favorites": {
+      "title": "Collect your favorites",
+      "body": "Trails you especially enjoy and would gladly walk again.",
+      "open": "Open a trail you like.",
+      "tap": "Tap the heart, <b>Favorite</b>."
+    },
+    "myHikes": {
+      "start": "Tap <b>Start walk</b> when you set off.",
+      "save": "Pause when you are done and tap <b>Save</b>.",
+      "saved": "The walk is saved here. Only you can see it."
+    },
+    "published": {
+      "title": "Share a walk with everyone",
+      "body": "Turn one of your own walks into a trail that others can find and walk.",
+      "open": "Open one of your saved walks.",
+      "publish": "Choose <b>Publish as a trail</b> and fill in the details.",
+      "review": "Stigvidd reviews it before others can see it. You can follow its progress here."
+    },
+    "shared": {
+      "title": "Walks from your friends",
+      "body": "When a friend shares a walk with you, it ends up here.",
+      "addFriend": "Add a friend in Stigvidd.",
+      "friendShares": "Your friend opens one of their own walks and taps <b>Share</b>.",
+      "accept": "Accept the walk here and it is saved to the list."
+    },
+    "friends": {
+      "title": "Find your friends",
+      "body": "With friends in Stigvidd, you can share walks with each other.",
+      "search": "Search for your friend's nickname above.",
+      "request": "Send a friend request.",
+      "share": "Once your friend has accepted, you can start sharing walks."
+    },
+    "pastEvents": {
+      "title": "No past events yet",
+      "body": "When an event you took part in is over, you will find it here.",
+      "action": "Explore events"
+    },
+    "reviews": {
+      "title": "Be the first to review",
+      "body": "Have you walked the trail? Tell others what it was like and help the next curious walker.",
+      "action": "Write a review"
+    },
+    "noFriends": {
+      "title": "You have no friends to share with yet",
+      "body": "Add a friend first, and you can share walks with each other."
+    },
+    "noHikes": {
+      "title": "You have no walks to share yet",
+      "body": "Record a walk, and you can share it with {{name}} afterwards."
+    }
   },
   "area": {
     "trailsShort": "trails",
@@ -1121,7 +1175,6 @@
     "deletePostBody": "The post is removed for every participant.",
     "moreActions": "More options",
     "arranges": "{{name}} arranges",
-    "noPastEvents": "You have no past events.",
     "invite": "Invite",
     "chooseInvitees": "Choose who to invite",
     "inviteCount": "Invite ({{count}})",
@@ -1182,16 +1235,16 @@
       "clear": "Clear {{field}}",
       "where": "Where",
       "route": "Trail or route (optional)",
-      "chooseRoute": "Choose a trail or hike",
+      "chooseRoute": "Choose a trail or walk",
       "changeRoute": "Change route",
       "removeRoute": "Remove the route",
       "sourceTrail": "Trail",
-      "sourceHike": "My hikes",
+      "sourceHike": "My walks",
       "searchTrail": "Search trails",
       "noTrails": "No trails match.",
       "trailsError": "Could not load the trails.",
-      "noHikes": "You have no saved hikes with a route.",
-      "hikesError": "Could not load your hikes.",
+      "noHikes": "You have no saved walks with a route.",
+      "hikesError": "Could not load your walks.",
       "loading": "Loading…",
       "hikeHint": "The route is copied into the event. Participants see only the line, never your photos or times.",
       "trimTitle": "Trim start and end",
@@ -1222,7 +1275,7 @@
         "tooLong": "An event can last at most 14 days.",
         "deadlineAfterStart": "The last day to reply cannot be after the start.",
         "deadlineInPast": "The last day to reply has already passed.",
-        "placeRequired": "Choose a trail, a hike or a meeting point.",
+        "placeRequired": "Choose a trail, a walk or a meeting point.",
         "placeNameTooLong": "The name can be at most 100 characters.",
         "participantsRange": "Enter a number from 2 to 500, or leave it empty."
       }

@@ -276,7 +276,6 @@
       "Rejected": "Avslagen"
     },
     "fromStigvidd": "Från Stigvidd:",
-    "empty": "Du har inte publicerat några promenader än. Öppna en av dina promenader och tryck på Publicera.",
     "loadError": "Kunde inte hämta dina publicerade promenader.",
     "withdraw": "Dra tillbaka",
     "withdrawTitle": "Dra tillbaka inskicket?",
@@ -504,7 +503,7 @@
     "updateError": "Kunde inte uppdatera promenaden",
     "genericError": "Något gick fel försök igen senare.",
     "shareWithFriend": "Dela med en vän",
-    "noFriendsToShare": "Du har inga vänner att dela med.",
+    "noFriendsToShare": "Du har inga fler vänner att dela med.",
     "selectFriends": "Välj vänner",
     "shareWithCount_one": "Dela med {{count}} vän",
     "shareWithCount_other": "Dela med {{count}} vänner",
@@ -531,9 +530,7 @@
     "descriptionHelp": "Här kan du ge en kort beskrivning av hur till exempel miljön ser ut.",
     "descriptionOptional": "Beskrivning (valfritt)",
     "myHikesTitle": "Mina sparade promenader",
-    "noHikes": "Inga sparade promenader",
     "sharedHikesTitle": "Delade promenader",
-    "noShared": "Inga delade promenader här än",
     "sharedByLabel": "Delad av: {{name}}",
     "sharedWithCount_one": "Delad med {{count}}",
     "sharedWithCount_other": "Delad med {{count}}",
@@ -659,7 +656,6 @@
     "friendsCount_one": "Vän ({{count}})",
     "friendsCount_other": "Vänner ({{count}})",
     "friendsError": "Kunde inte hämta vänner",
-    "noFriends": "Du har inga vänner än — sök ovan för att lägga till någon!",
     "showLess": "Visa färre",
     "showAll": "Visa alla ({{count}})",
     "removeTitle": "Ta bort vän",
@@ -709,7 +705,6 @@
     "sharedByFriend": "Delat av {{name}}",
     "friendsSince": "Vänner sedan {{date}}",
     "shareHikeWith": "Dela en tur med {{name}}",
-    "noHikesToShare": "Du har inga sparade turer att dela än.",
     "together": "Tillsammans",
     "togetherLabel": "delat med varandra",
     "togetherTally_one": "{{count}} tur · {{km}}",
@@ -739,14 +734,73 @@
   "collection": {
     "tapInfo": "Tryck på en promenad för att se detaljer ",
     "favorites": {
-      "title": "Mina favoriter",
-      "empty": "Inga Favoriter sparade än. Gå till en promenad och tryck på hjärtat för att lägga till."
+      "title": "Mina favoriter"
     },
     "wishlist": {
-      "title": "Vill gå",
-      "empty": "Du har inga sparade promenader som du vill gå än. Gå till en promenad och tryck på plusset för att lägga till."
+      "title": "Vill gå"
     },
     "searchPlaceholder": "Sök efter led eller ort..."
+  },
+  "emptyState": {
+    "howTo": "Så här gör du",
+    "findTrails": "Hitta leder",
+    "savedHere": "Leden sparas här.",
+    "wishlist": {
+      "title": "Spara leder du vill gå",
+      "body": "Samla leder du blir nyfiken på, så har du dem nära till hands när det är dags för nästa tur.",
+      "open": "Öppna en led som lockar.",
+      "tap": "Tryck på plusset, <b>Vill gå</b>."
+    },
+    "favorites": {
+      "title": "Samla dina favoriter",
+      "body": "Leder du tycker extra mycket om, och gärna går igen.",
+      "open": "Öppna en led du gillar.",
+      "tap": "Tryck på hjärtat, <b>Favorit</b>."
+    },
+    "myHikes": {
+      "start": "Tryck på <b>Starta vandring</b> när du börjar gå.",
+      "save": "Pausa när du är klar och tryck på <b>Spara</b>.",
+      "saved": "Promenaden sparas här. Bara du ser den."
+    },
+    "published": {
+      "title": "Dela en promenad med alla",
+      "body": "Gör en av dina egna promenader till en led som andra kan hitta och gå.",
+      "open": "Öppna en av dina sparade promenader.",
+      "publish": "Välj <b>Publicera som led</b> och fyll i uppgifterna.",
+      "review": "Stigvidd granskar den innan den syns för andra. Här följer du hur det går."
+    },
+    "shared": {
+      "title": "Promenader från dina vänner",
+      "body": "När en vän delar en promenad med dig hamnar den här.",
+      "addFriend": "Lägg till en vän i Stigvidd.",
+      "friendShares": "Din vän öppnar en egen promenad och trycker på <b>Dela</b>.",
+      "accept": "Acceptera promenaden här, så sparas den i listan."
+    },
+    "friends": {
+      "title": "Hitta dina vänner",
+      "body": "Med vänner i Stigvidd kan ni dela promenader med varandra.",
+      "search": "Sök på din väns smeknamn här ovanför.",
+      "request": "Skicka en vänförfrågan.",
+      "share": "När din vän har svarat ja kan ni börja dela promenader."
+    },
+    "pastEvents": {
+      "title": "Inga tidigare evenemang än",
+      "body": "När ett evenemang du varit med på är över hittar du det här.",
+      "action": "Utforska evenemang"
+    },
+    "reviews": {
+      "title": "Bli först med att recensera",
+      "body": "Har du gått leden? Berätta hur den var, så hjälper du nästa som är nyfiken.",
+      "action": "Skriv en recension"
+    },
+    "noFriends": {
+      "title": "Du har inga vänner att dela med än",
+      "body": "Lägg till en vän först, så kan ni dela promenader med varandra."
+    },
+    "noHikes": {
+      "title": "Du har inga promenader att dela än",
+      "body": "Spela in en promenad, så kan du dela den med {{name}} sedan."
+    }
   },
   "area": {
     "trailsShort": "leder",
@@ -1121,7 +1175,6 @@
     "deletePostBody": "Inlägget tas bort för alla deltagare.",
     "moreActions": "Fler val",
     "arranges": "{{name}} arrangerar",
-    "noPastEvents": "Du har inga tidigare evenemang.",
     "invite": "Bjud in",
     "chooseInvitees": "Välj vilka du vill bjuda in",
     "inviteCount": "Bjud in ({{count}})",
@@ -1182,16 +1235,16 @@
       "clear": "Rensa {{field}}",
       "where": "Var",
       "route": "Led eller rutt (valfritt)",
-      "chooseRoute": "Välj led eller hike",
+      "chooseRoute": "Välj led eller promenad",
       "changeRoute": "Byt rutt",
       "removeRoute": "Ta bort rutten",
       "sourceTrail": "Led",
-      "sourceHike": "Mina hikes",
+      "sourceHike": "Mina promenader",
       "searchTrail": "Sök led",
       "noTrails": "Inga leder matchar.",
       "trailsError": "Kunde inte hämta lederna.",
-      "noHikes": "Du har inga sparade hikes med en rutt.",
-      "hikesError": "Kunde inte hämta dina hikes.",
+      "noHikes": "Du har inga sparade promenader med en rutt.",
+      "hikesError": "Kunde inte hämta dina promenader.",
       "loading": "Hämtar…",
       "hikeHint": "Rutten kopieras till evenemanget. Deltagarna ser bara linjen, aldrig dina bilder eller tider.",
       "trimTitle": "Klipp start och slut",
@@ -1222,7 +1275,7 @@
         "tooLong": "Ett evenemang kan vara högst 14 dagar.",
         "deadlineAfterStart": "Sista svarsdag kan inte vara efter starten.",
         "deadlineInPast": "Sista svarsdag har redan passerat.",
-        "placeRequired": "Välj en led, en hike eller en samlingsplats.",
+        "placeRequired": "Välj en led, en promenad eller en samlingsplats.",
         "placeNameTooLong": "Namnet får vara högst 100 tecken.",
         "participantsRange": "Ange ett antal mellan 2 och 500, eller lämna tomt."
       }

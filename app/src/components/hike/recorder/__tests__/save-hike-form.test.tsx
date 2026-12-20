@@ -19,12 +19,12 @@ import { act, screen, userEvent } from "@testing-library/react-native";
 const user = userEvent.setup();
 
 const mockCreateHike = jest.mocked(createHike);
-const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
 
 jest.mock("@/api/hikes");
 
 jest.mock("expo-router", () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args) },
+  router: { dismissTo: (...args: unknown[]) => mockDismissTo(...args) },
 }));
 
 jest.mock("@/services/keycloak-auth", () => ({
@@ -122,7 +122,7 @@ it("goes to the saved walks once the save lands", async () => {
 
   expect(onSaveSuccess).toHaveBeenCalled();
   expect(onDismiss).toHaveBeenCalled();
-  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
+  expect(mockDismissTo).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
 });
 
 it("keeps the form open and says so when the save fails", async () => {
@@ -136,7 +136,7 @@ it("keeps the form open and says so when the save fails", async () => {
     type: "error",
     message: "Turen kunde inte sparas just nu. Den ligger kvar i telefonen – försök igen.",
   });
-  expect(mockReplace).not.toHaveBeenCalled();
+  expect(mockDismissTo).not.toHaveBeenCalled();
   expect(onSaveSuccess).not.toHaveBeenCalled();
 });
 

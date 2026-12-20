@@ -38,7 +38,12 @@ export default function WishlistScreen() {
   return (
     <UserTrailCollection
       title={t("collection.wishlist.title")}
-      noTrailsSavedInfo={t("collection.wishlist.empty")}
+      emptyState={{
+        icon: "star",
+        titleKey: "emptyState.wishlist.title",
+        bodyKey: "emptyState.wishlist.body",
+        stepKeys: ["emptyState.wishlist.open", "emptyState.wishlist.tap", "emptyState.savedHere"],
+      }}
       onDelete={handleDelete}
       trails={data ?? []}
       icon={<MaterialIcons name="star" size={24} color={theme.colors.tertiary} />}
