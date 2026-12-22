@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Follow a trail on the map
+onFlowStart:
+  - runScript: ../../scripts/staging-api.js
+  - runFlow: ../../subflows/start-app.yaml
+  # 200 metres north of the start of the trail.
+  - setLocation:
+      latitude: 57.802291
+      longitude: 13.136584
+  - openLink: stigvidd://trail/${output.trail.identifier}
+---
+- scrollUntilVisible:
+    element:
+      id: "map-preview-open"
+    centerElement: true
+- tapOn:
+    id: "map-preview-open"
+- extendedWaitUntil:
+    notVisible:
+      id: "map-loading-spinner"
+    timeout: 20000
+- assertVisible: ${output.trail.name}
+# The start of the trail.
+- setLocation:
+    latitude: 57.800491
+    longitude: 13.136584
+- tapOn:
+    id: "center-on-user"
+# The map glides to the phone's place.
+- waitForAnimationToEnd:
+    timeout: 5000
+# The map is a picture to Maestro, with its middle here. Only the marker at the start of the trail opens the dialog.
+- tapOn:
+    point: "50%,52%"
+- assertVisible: "Öppna i Kartor"
