@@ -43,6 +43,7 @@ export default function IncomingHikeRow({ hike, onOpen, onAccept, onReject, disa
       </View>
       <View style={s.actions}>
         <IconButton
+          testID="incoming-hike-accept"
           hitSlop={16}
           accessibilityLabel={t("hike.accept")}
           icon="check-circle-outline"
@@ -53,6 +54,7 @@ export default function IncomingHikeRow({ hike, onOpen, onAccept, onReject, disa
           style={s.actionButton}
         />
         <IconButton
+          testID="incoming-hike-reject"
           hitSlop={16}
           accessibilityLabel={t("hike.reject")}
           icon="close-circle-outline"

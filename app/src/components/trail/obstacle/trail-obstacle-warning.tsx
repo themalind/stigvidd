@@ -14,5 +14,13 @@ interface Props {
 
 export default function TrailObstacleWarning({ onPress }: Props) {
   const { t } = useTranslation();
-  return <NoticeBanner tone="error" icon="warning-amber" title={t("obstacle.warningTitle")} onPress={onPress} />;
+  return (
+    <NoticeBanner
+      testID="obstacle-warning"
+      tone="error"
+      icon="warning-amber"
+      title={t("obstacle.warningTitle")}
+      onPress={onPress}
+    />
+  );
 }

@@ -31,7 +31,12 @@ export default function EmptyStateHint({ icon, title, body, action }: Props) {
         </Text>
         <Text style={[s.body, { color: theme.colors.onSurfaceVariant }]}>{body}</Text>
       </View>
-      <Button mode={action.mode ?? "contained"} style={s.button} onPress={action.onPress}>
+      <Button
+        testID="empty-state-hint-action"
+        mode={action.mode ?? "contained"}
+        style={s.button}
+        onPress={action.onPress}
+      >
         {action.label}
       </Button>
     </View>

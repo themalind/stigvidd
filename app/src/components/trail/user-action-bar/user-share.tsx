@@ -30,6 +30,7 @@ export default function UserShare({ trail }: Props) {
   return (
     <View style={s.container}>
       <Pressable
+        testID="share-button"
         accessibilityRole="button"
         onPress={share}
         style={({ pressed }) => [s.touchable, pressed && { opacity: 0.7 }]}

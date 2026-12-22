@@ -111,6 +111,7 @@ export default function ListHeaderAction({
           <View style={s.actions}>
             {/* keep-comment: 24px icons are below the 44px minimum touch target */}
             <Pressable
+              testID="list-search-toggle"
               onPress={toggleSearch}
               hitSlop={16}
               accessibilityRole="button"
@@ -135,6 +136,7 @@ export default function ListHeaderAction({
       {searchOpen && (
         <Animated.View entering={FadeInUp.duration(150)} exiting={FadeOutUp.duration(120)}>
           <SearchField
+            testID="list-search"
             dense
             autoFocus
             placeholder={searchPlaceholder}
@@ -178,6 +180,7 @@ export default function ListHeaderAction({
               return (
                 <Pressable
                   key={field.key}
+                  testID={`list-sort-${field.key}`}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   onPress={() => handleSortPress(field)}
@@ -198,6 +201,7 @@ export default function ListHeaderAction({
             })}
             <Divider />
             <Pressable
+              testID="list-more-filters"
               accessibilityRole="button"
               onPress={() => {
                 setSortOpen(false);
@@ -217,7 +221,7 @@ export default function ListHeaderAction({
           <Text variant="bodySmall" style={s.countText}>
             {showingLabel}
           </Text>
-          <Pressable accessibilityRole="button" onPress={onClearFilters}>
+          <Pressable testID="list-clear-filters" accessibilityRole="button" onPress={onClearFilters}>
             <Text variant="bodySmall" style={{ color: theme.colors.tertiary }}>
               {t("trailList.clearFilters")}
             </Text>

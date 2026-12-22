@@ -84,6 +84,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
     <FilterSheet visible={visible} title={title ?? t("filter.title")} onClear={onClearFilters} onClose={onClose}>
       <FilterSection title={t("filter.city")}>
         <SelectInput
+          testID="filter-city"
           title={t("filter.city")}
           selectedValue={filters.city || ""}
           onValueChange={(value) => onUpdateFilter("city", value === "" ? undefined : value)}
@@ -134,6 +135,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
 
       <FilterSection title={t("filter.difficulty")}>
         <SelectInput
+          testID="filter-difficulty"
           title={t("filter.difficulty")}
           selectedValue={filters.classification !== undefined ? String(filters.classification) : ""}
           onValueChange={(value) => onUpdateFilter("classification", value === "" ? undefined : Number(value))}
@@ -169,6 +171,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
       {showSort && (
         <FilterSection title={t("filter.sortBy")}>
           <SelectInput
+            testID="filter-sort-by"
             title={t("filter.sortBy")}
             selectedValue={sortBy}
             onValueChange={(v) => onUpdateSort(v as SortOption)}

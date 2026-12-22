@@ -15,6 +15,7 @@ export type OverflowMenuItem = {
   title: string;
   onPress: () => void;
   visible?: boolean;
+  testID?: string;
 };
 
 type Props = {
@@ -61,6 +62,7 @@ export default function OverflowMenu({ items, testID, accessibilityLabel, size, 
       {shown.map((item) => (
         <Menu.Item
           key={item.title}
+          testID={item.testID}
           leadingIcon={item.icon}
           title={item.title}
           onPress={() => {

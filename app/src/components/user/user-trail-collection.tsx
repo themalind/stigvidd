@@ -175,6 +175,7 @@ export default function UserTrailCollection({ title, trails, emptyState, onDelet
                     </View>
                   </View>
                   <Pressable
+                    testID="collection-remove"
                     accessibilityRole="button"
                     accessibilityLabel={t("common.delete")}
                     onPress={() => onDelete(trail.identifier)}

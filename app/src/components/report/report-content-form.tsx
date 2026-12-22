@@ -148,6 +148,7 @@ export default function ReportContentForm({
                   name="reason"
                   render={({ field: { onChange, value } }) => (
                     <SelectInput
+                      testID="report-reason"
                       title={t("report.selectReason")}
                       selectedValue={value}
                       onValueChange={onChange}

@@ -45,6 +45,7 @@ export default function ObstacleFormFields() {
             name="issueType"
             render={({ field: { onChange, value } }) => (
               <SelectInput
+                testID="obstacle-category"
                 title={t("obstacle.selectCategory")}
                 selectedValue={value}
                 onValueChange={onChange}

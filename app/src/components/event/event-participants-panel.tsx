@@ -88,6 +88,7 @@ export default function EventParticipantsPanel({
               <Text style={[s.name, { color: theme.colors.onSurface }]}>{invitee.nickName}</Text>
               {canRevoke(invitee) ? (
                 <IconButton
+                  testID={`event-revoke-${invitee.nickName}`}
                   icon="close"
                   size={18}
                   accessibilityLabel={t("events.revokeInvitation", { nickName: invitee.nickName })}
@@ -146,18 +147,21 @@ function ParticipantRow({ participant, canChangeRole, canRemove, onSetRole, onRe
             title: t("events.makeCoHost"),
             onPress: () => onSetRole(participant, "CoHost"),
             visible: canChangeRole && participant.role === "Participant",
+            testID: "event-make-cohost",
           },
           {
             icon: "account-outline",
             title: t("events.makeParticipant"),
             onPress: () => onSetRole(participant, "Participant"),
             visible: canChangeRole && participant.role === "CoHost",
+            testID: "event-make-participant",
           },
           {
             icon: "account-remove-outline",
             title: t("events.removeParticipant"),
             onPress: () => onRemove(participant),
             visible: canRemove,
+            testID: "event-remove-participant",
           },
         ]}
       />

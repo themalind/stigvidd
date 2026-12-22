@@ -135,6 +135,7 @@ export default function TrailsScreen() {
         {!showAreas && (
           <>
             <SearchField
+              testID="trails-search"
               placeholder={t("trailList.search")}
               value={searchQuery}
               onChangeText={setSearchQuery}

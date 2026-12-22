@@ -166,6 +166,7 @@ export default function AddReviewForm({ trailIdentifier, review, onSuccess }: Re
       <Divider />
       <View>
         <Button
+          testID="review-submit"
           mode="contained"
           style={s.button}
           onPress={() => handleSubmit(onSubmit)()}

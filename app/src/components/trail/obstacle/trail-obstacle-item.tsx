@@ -88,6 +88,7 @@ export default function TrailObstacleItem({
           {isOwner ? (
             <View style={s.ownerActions}>
               <Pressable
+                testID="edit-obstacle-button"
                 hitSlop={12}
                 onPress={() => openUnlessBanned("edit")}
                 disabled={deleteMutation.isPending}
@@ -97,6 +98,7 @@ export default function TrailObstacleItem({
                 <MaterialIcons size={20} name="edit" color={theme.colors.onSurfaceVariant} />
               </Pressable>
               <Pressable
+                testID="delete-obstacle-button"
                 hitSlop={12}
                 onPress={() => setDialog("delete")}
                 disabled={deleteMutation.isPending}

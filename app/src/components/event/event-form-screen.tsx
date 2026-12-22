@@ -481,6 +481,7 @@ function RouteRow({
       <View testID="event-form-route" style={[s.routeCard, { backgroundColor: theme.colors.primaryContainer }]}>
         <Icon source={icon} size={20} color={theme.colors.onPrimaryContainer} />
         <Pressable
+          testID="event-form-change-route"
           style={s.flex}
           onPress={onChoose}
           accessibilityRole="button"

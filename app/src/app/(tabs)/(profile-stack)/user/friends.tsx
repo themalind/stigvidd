@@ -102,6 +102,7 @@ export default function FriendsScreen() {
         contentContainerStyle={s.content}
       >
         <Searchbar
+          testID="friends-search"
           placeholder={t("friends.search")}
           searchAccessibilityLabel={t("common.search")}
           clearAccessibilityLabel={t("common.clear")}
@@ -140,6 +141,7 @@ export default function FriendsScreen() {
                       <MaterialCommunityIcons name="clock-outline" size={22} color={theme.colors.outline} />
                     ) : (
                       <IconButton
+                        testID="send-friend-request"
                         hitSlop={20}
                         accessibilityLabel={t("friends.sendRequest")}
                         icon="account-plus"
@@ -225,6 +227,7 @@ export default function FriendsScreen() {
               identifier={req.receiverIdentifier}
               trailing={
                 <Button
+                  testID="cancel-friend-request"
                   mode="text"
                   compact
                   accessibilityLabel={t("friends.cancelRequest")}

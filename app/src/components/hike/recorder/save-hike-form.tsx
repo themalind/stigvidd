@@ -246,6 +246,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
 
       <View style={s.actions}>
         <Pressable
+          testID="save-hike-back"
           accessibilityRole="button"
           style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
           disabled={isPending}
@@ -255,6 +256,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
           <Text style={s.buttonText}>{t("hike.goBack")}</Text>
         </Pressable>
         <Pressable
+          testID="save-hike-submit"
           accessibilityRole="button"
           style={[
             s.actionButton,

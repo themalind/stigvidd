@@ -18,16 +18,17 @@ interface MenuItemProps {
   route: Href;
   icon?: React.ReactNode;
   badge?: number;
+  testID?: string;
 }
 
 const handlePress = (route: Href) => {
   guardedNavigate(() => router.navigate(route));
 };
 
-export default function ProfileMenuItem({ text, route, icon, badge }: MenuItemProps) {
+export default function ProfileMenuItem({ text, route, icon, badge, testID }: MenuItemProps) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={() => handlePress(route)}>
+    <Pressable testID={testID} accessibilityRole="button" onPress={() => handlePress(route)}>
       <View style={[s.containerView, { backgroundColor: theme.colors.surface }]}>
         <View testID="menu-item-label-group" style={s.userInfo}>
           {icon}

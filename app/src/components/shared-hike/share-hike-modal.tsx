@@ -146,6 +146,7 @@ export default function ShareHikeModal({
                     defaultValue={false}
                     render={({ field: { value, onChange } }) => (
                       <Pressable
+                        testID="share-hike-allow-resharing"
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: !!value }}
                         style={s.checkboxRow}
@@ -189,6 +190,7 @@ export default function ShareHikeModal({
               </ModalFormScrollView>
               <View style={s.buttonContainer}>
                 <SlimButton
+                  testID="share-hike-next"
                   mode="contained"
                   icon="arrow-right"
                   style={s.button}
@@ -201,7 +203,13 @@ export default function ShareHikeModal({
             </>
           ) : (
             <>
-              <Pressable accessibilityRole="button" hitSlop={12} style={s.backButton} onPress={() => setStep("form")}>
+              <Pressable
+                testID="share-hike-back"
+                accessibilityRole="button"
+                hitSlop={12}
+                style={s.backButton}
+                onPress={() => setStep("form")}
+              >
                 <Icon size={18} source="arrow-left" color={theme.colors.onSurface} />
                 <Text style={{ color: theme.colors.onSurface }}>{t("hike.back")}</Text>
               </Pressable>

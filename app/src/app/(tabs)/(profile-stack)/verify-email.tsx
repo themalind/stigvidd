@@ -199,7 +199,7 @@ export default function VerifyEmailScreen() {
 
                 {verifyError && <Text style={[s.errorText, { color: theme.colors.error }]}>{verifyError}</Text>}
 
-                <Link replace href="./login">
+                <Link testID="verify-email-to-login" replace href="./login">
                   <Text style={[s.linkText, { color: theme.colors.tertiary }]}>{t("auth.backToLogin")}</Text>
                 </Link>
               </View>

@@ -37,10 +37,10 @@ export default function RecordingInfoDialog({ visible, onDismiss, onStart }: Pro
 
   const actions: DialogAction[] = onStart
     ? [
-        { label: t("createHike.start"), onPress: () => onStart(dontShowAgain) },
-        { label: t("common.cancel"), onPress: onDismiss, variant: "text" },
+        { label: t("createHike.start"), onPress: () => onStart(dontShowAgain), testID: "recording-info-start" },
+        { label: t("common.cancel"), onPress: onDismiss, variant: "text", testID: "recording-info-cancel" },
       ]
-    : [{ label: t("common.ok"), onPress: onDismiss }];
+    : [{ label: t("common.ok"), onPress: onDismiss, testID: "recording-info-ok" }];
 
   return (
     <DialogFrame
@@ -57,6 +57,7 @@ export default function RecordingInfoDialog({ visible, onDismiss, onStart }: Pro
       ))}
       {onStart && (
         <Pressable
+          testID="recording-info-dont-show"
           accessibilityRole="checkbox"
           accessibilityState={{ checked: dontShowAgain }}
           style={s.checkboxRow}

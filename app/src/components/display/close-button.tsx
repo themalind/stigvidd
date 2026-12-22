@@ -18,7 +18,7 @@ interface Props {
 }
 
 // The cross that closes a modal or a panel.
-export default function CloseButton({ onPress, testID, size = 24, color, style }: Props) {
+export default function CloseButton({ onPress, testID = "close-button", size = 24, color, style }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
 

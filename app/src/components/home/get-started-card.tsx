@@ -98,6 +98,7 @@ export default function GetStartedCard({ signedIn }: Props) {
         <Text style={s.title}>{signedIn ? t("home.getStartedNoHikesTitle") : t("home.getStartedSignedOutTitle")}</Text>
         <Text style={s.body}>{signedIn ? t("home.getStartedNoHikesBody") : t("home.getStartedSignedOutBody")}</Text>
         <Button
+          testID="get-started-action"
           mode="contained"
           icon={signedIn ? "record-circle-outline" : "login"}
           style={s.action}
