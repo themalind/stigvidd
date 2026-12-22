@@ -16,7 +16,8 @@ onFlowComplete:
 ---
 - tapOn:
     id: "event-manage-menu"
-- tapOn: "Ställ in evenemanget"
+- tapOn:
+    id: "event-cancel"
 - tapOn:
     id: "event-cancel-dialog-confirm"
 # The banner follows the status from the server.

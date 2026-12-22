@@ -4,7 +4,8 @@
 # Sends the login form from the home screen with EMAIL and PASSWORD.
 appId: com.stigvidd.app
 ---
-- tapOn: "Logga in"
+- tapOn:
+    id: "get-started-action"
 - tapOn:
     id: "login-email"
 - inputText:

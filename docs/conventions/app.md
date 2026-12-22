@@ -59,7 +59,8 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   `stigvidd://` link; only the flow that tests a way there taps it. Never restart the app without clearing it: the
   second start runs the latest OTA, not the build under test. Tap by `testID` and check the result by its
   visible text, or by `testID` when no text shows it. Tap by text only for a list row, by the name the test gave it or
-  got from the API, and for a library's button that takes no `testID`. The account comes from `MAESTRO_EMAIL` and
+  got from the API, and for a library's button that takes no `testID`. A button that starts out disabled is tapped with
+  `enabled: true`, so Maestro waits for it. The account comes from `MAESTRO_EMAIL` and
   `MAESTRO_PASSWORD`, never from a file in the repo. A second one (`MAESTRO_FRIEND_EMAIL`, `MAESTRO_FRIEND_PASSWORD`)
   plays the friend through the API (`friend-step.js`). Move the phone with small `setLocation` steps, since the
   recorder drops the points `travel` makes. Only a test device may set `MAESTRO_CLEAN_APP=true`, since

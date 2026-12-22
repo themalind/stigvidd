@@ -11,6 +11,7 @@ appId: com.stigvidd.app
     selected: true
 - tapOn:
     id: "tab-profile"
-- tapOn: ${LIST}
+- tapOn:
+    id: ${LIST}
 # The name comes from the server, so it only shows once the trail is saved.
 - assertVisible: ${output.trail.name}

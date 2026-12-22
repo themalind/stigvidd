@@ -4,8 +4,10 @@
 appId: com.stigvidd.app
 ---
 - scrollUntilVisible:
-    element: "Logga ut"
-- tapOn: "Logga ut"
+    element:
+      id: "profile-logout"
+- tapOn:
+    id: "profile-logout"
 - extendedWaitUntil:
     visible:
       id: "login-submit"

@@ -14,7 +14,8 @@ onFlowStart:
 onFlowComplete:
   - runFlow: ../../subflows/clean-accounts.yaml
 ---
-- tapOn: "Acceptera"
+- tapOn:
+    id: "incoming-hike-accept"
 - extendedWaitUntil:
     visible: "Mottagna promenader"
     timeout: 10000

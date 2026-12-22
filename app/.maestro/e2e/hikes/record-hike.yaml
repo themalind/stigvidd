@@ -13,11 +13,10 @@ onFlowStart:
 onFlowComplete:
   - runFlow: ../../subflows/clean-accounts.yaml
 ---
-- tapOn: "Starta vandring"
 - tapOn:
-    text: "Starta vandring"
-    childOf:
-      id: "recording-info"
+    id: "recorder-start"
+- tapOn:
+    id: "recording-info-start"
 - assertVisible: "Pausa"
 # The clock shows that the start point has had time to arrive.
 - extendedWaitUntil:
@@ -36,16 +35,16 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "0.02 km"
     timeout: 10000
-- tapOn: "Pausa"
-- tapOn: "Spara"
+- tapOn:
+    id: "recorder-pause"
+- tapOn:
+    id: "recorder-save"
 - tapOn:
     id: "save-hike-name"
 - inputText: ${output.hike}
 - hideKeyboard
 - tapOn:
-    text: "Spara"
-    childOf:
-      id: "save-hike"
+    id: "save-hike-submit"
 - extendedWaitUntil:
     visible: "Mina sparade promenader"
     timeout: 20000

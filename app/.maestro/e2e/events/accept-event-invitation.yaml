@@ -14,9 +14,11 @@ onFlowStart:
 onFlowComplete:
   - runFlow: ../../subflows/clean-accounts.yaml
 ---
-- tapOn: "Mina.*"
+- tapOn:
+    id: "events-tabs-mine"
 - assertVisible: ${output.event}
-- tapOn: "Tacka ja"
+- tapOn:
+    id: "invitation-accept"
 - extendedWaitUntil:
     notVisible: "Tacka ja"
     timeout: 10000

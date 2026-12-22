@@ -18,7 +18,8 @@ onFlowComplete:
       env:
         KIND: ${KIND}
 ---
-- tapOn: "Rapportera"
+- tapOn:
+    id: "obstacle-button"
 - tapOn:
     id: "obstacle-description"
 - inputText: ${OBSTACLE}
@@ -30,7 +31,8 @@ onFlowComplete:
     notVisible:
       id: "obstacle-submit"
     timeout: 20000
-- tapOn: "Hinder rapporterade längs promenaden!"
+- tapOn:
+    id: "obstacle-warning"
 - scrollUntilVisible:
     element: ${OBSTACLE}
     timeout: 10000

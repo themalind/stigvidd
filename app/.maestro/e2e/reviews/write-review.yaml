@@ -18,7 +18,8 @@ onFlowComplete:
       env:
         KIND: ${KIND}
 ---
-- tapOn: "Betygsätt"
+- tapOn:
+    id: "rating-button"
 - tapOn:
     id: "review-rating"
 - tapOn:
@@ -26,13 +27,16 @@ onFlowComplete:
 - inputText: ${REVIEW}
 - hideKeyboard
 - scrollUntilVisible:
-    element: "Spara"
-- tapOn: "Spara"
+    element:
+      id: "review-submit"
+- tapOn:
+    id: "review-submit"
 - extendedWaitUntil:
     visible: "Betygsatt"
     timeout: 20000
 # The form is filled from the server when it opens again, so this shows that the review was saved.
-- tapOn: "Betygsatt"
+- tapOn:
+    id: "rating-button"
 - assertVisible:
     id: "review-text"
     text: ${REVIEW}

@@ -17,7 +17,8 @@ onFlowComplete:
 - assertVisible: "Testplatsen"
 - tapOn:
     id: "event-manage-menu"
-- tapOn: "Redigera"
+- tapOn:
+    id: "event-edit"
 - scrollUntilVisible:
     element:
       id: "event-form-meeting-name"

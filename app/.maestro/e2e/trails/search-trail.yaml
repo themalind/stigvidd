@@ -11,7 +11,8 @@ onFlowStart:
 ---
 - tapOn:
     id: "tab-trails"
-- tapOn: "Sök efter led eller ort.*"
+- tapOn:
+    id: "trails-search"
 - inputText: ${TRAIL}
 - hideKeyboard
 - tapOn:

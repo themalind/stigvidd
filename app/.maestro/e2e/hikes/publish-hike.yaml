@@ -63,6 +63,7 @@ onFlowComplete:
     id: "publish-consent"
 - tapOn:
     id: "publish-submit"
+    enabled: true
 - extendedWaitUntil:
     visible:
       id: "publish-hike-pending"

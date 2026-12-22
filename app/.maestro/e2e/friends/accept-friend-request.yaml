@@ -14,7 +14,8 @@ onFlowStart:
 onFlowComplete:
   - runFlow: ../../subflows/clean-accounts.yaml
 ---
-- tapOn: "Acceptera vänförfrågan"
+- tapOn:
+    id: "friend-request-accept"
 - extendedWaitUntil:
     visible: "Vän (1)"
     timeout: 10000

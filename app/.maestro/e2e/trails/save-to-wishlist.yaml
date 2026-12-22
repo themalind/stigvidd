@@ -20,4 +20,4 @@ onFlowComplete:
     file: ../../subflows/save-trail.yaml
     env:
       BUTTON: "wishlist-button"
-      LIST: "Vill gå"
+      LIST: "profile-wishlist"

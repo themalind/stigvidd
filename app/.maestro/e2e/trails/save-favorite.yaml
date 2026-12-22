@@ -20,4 +20,4 @@ onFlowComplete:
     file: ../../subflows/save-trail.yaml
     env:
       BUTTON: "favorite-button"
-      LIST: "Favoriter"
+      LIST: "profile-favorites"

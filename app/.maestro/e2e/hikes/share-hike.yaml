@@ -24,9 +24,12 @@ onFlowComplete:
       id: "hike-share"
 - tapOn:
     id: "hike-share"
-- tapOn: "Nästa"
+- tapOn:
+    id: "share-hike-next"
 - tapOn: ${output.friend}
-- tapOn: "Dela med 1 vän"
+- tapOn:
+    id: "user-picker-submit"
+    enabled: true
 - extendedWaitUntil:
     visible:
       id: "share-recipients-row"

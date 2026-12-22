@@ -10,10 +10,12 @@ onFlowStart:
 onFlowComplete:
   - runFlow: ../../subflows/clean-accounts.yaml
 ---
-- tapOn: "Sök användare"
+- tapOn:
+    id: "friends-search"
 - inputText: ${output.friend}
 - hideKeyboard
-- tapOn: "Skicka vänförfrågan"
+- tapOn:
+    id: "send-friend-request"
 - extendedWaitUntil:
     visible: "Skickade (1)"
     timeout: 10000
