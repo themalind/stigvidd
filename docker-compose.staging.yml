@@ -16,6 +16,8 @@ services:
       Cors__AllowedOrigins__0: https://${WEB_DOMAIN}
       # Production's mail server; MAIL_DOMAIN here is a staging alias that resolves nowhere.
       Smtp__Host: ${STAGING_SMTP_HOST:-mail.stigvidd.se}
+      # Room for the Maestro flows, which create an event in each run.
+      Events__CreatedPerDay: "50"
 
   proxy:
     # The slim Caddyfile: no auth/observatory/mail sites. Pinned here so it cannot be
