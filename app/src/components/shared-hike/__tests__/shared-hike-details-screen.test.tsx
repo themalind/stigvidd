@@ -83,6 +83,10 @@ async function reshareWith(...nickNames: string[]) {
   await user.press(screen.getByText(nickNames.length === 1 ? "Dela med 1 vän" : `Dela med ${nickNames.length} vänner`));
 }
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 async function confirmDelete() {
   await user.press(screen.getByRole("button", { name: "Ta bort promenaden" }));
   await user.press(screen.getByText("Ta bort"));
@@ -174,9 +178,9 @@ it("sends one removal however often the question is asked and confirmed", async 
   const removal = deferred<{ success: boolean }>();
   mockRemove.mockReturnValue(removal.promise);
   await show();
+  // keep-comment: real time can fade the dialog out before the second press
+  jest.useFakeTimers();
   await confirmDelete();
-  await waitFor(() => expect(mockRemove).toHaveBeenCalled());
-  await settle();
 
   await user.press(screen.getByTestId("alert-dialog-confirm"));
   await waitFor(() => expect(screen.queryByTestId("alert-dialog-confirm")).not.toBeOnTheScreen());

@@ -5,9 +5,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import ErrorScreen from "@/components/status/error-screen";
 import NoMatches from "@/components/status/no-matches";
 import EmptyStateCard from "@/components/status/empty-state-card";
-import ErrorScreen from "@/components/status/error-screen";
 import { HikeFilterModal } from "@/components/hike/hike-filter-modal";
 import RouteThumbnail from "@/components/hike/route-thumbnail";
 import ListHeaderActions, { SortField } from "@/components/layout/list-header-actions";
