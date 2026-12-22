@@ -64,7 +64,7 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   `MAESTRO_PASSWORD`, never from a file in the repo. A second one (`MAESTRO_FRIEND_EMAIL`, `MAESTRO_FRIEND_PASSWORD`)
   plays the friend through the API (`friend-step.js`). Move the phone with small `setLocation` steps, since the
   recorder drops the points `travel` makes. Only a test device may set `MAESTRO_CLEAN_APP=true`, since
-  `start-app.yaml` then clears the app.
+  `start-app.yaml` then clears the app. The tag `smoke` marks the few flows that make up the quick check.
 - Every React Query key comes from `queryKeys` (`constants/query-keys.ts`); lint refuses a hand-written one. Tests write
   the key out, so a changed value shows up red.
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.

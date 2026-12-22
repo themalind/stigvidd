@@ -3,6 +3,8 @@
 
 appId: com.stigvidd.app
 name: Find a trail by searching
+tags:
+  - smoke
 env:
   # Last in the list, so it only shows once the search has filtered it.
   TRAIL: "Älmåsspåret"

@@ -3,6 +3,8 @@
 
 appId: com.stigvidd.app
 name: Create an event
+tags:
+  - smoke
 onFlowStart:
   - runFlow: ../../subflows/clean-accounts.yaml
   - runFlow: ../../subflows/start-signed-in.yaml

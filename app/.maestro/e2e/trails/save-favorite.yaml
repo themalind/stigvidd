@@ -3,6 +3,8 @@
 
 appId: com.stigvidd.app
 name: Save a trail as a favourite
+tags:
+  - smoke
 env:
   KIND: "favorites"
 onFlowStart:
