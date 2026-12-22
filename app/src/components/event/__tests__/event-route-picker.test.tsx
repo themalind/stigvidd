@@ -80,7 +80,7 @@ async function show() {
 
 async function showHikes() {
   await show();
-  await user.press(screen.getByRole("tab", { name: "Mina hikes" }));
+  await user.press(screen.getByRole("tab", { name: "Mina promenader" }));
 }
 
 beforeEach(() => {
@@ -139,14 +139,14 @@ describe("own hikes", () => {
     mockGetHikes.mockResolvedValue([hike({ coordinates: undefined })]);
     await showHikes();
 
-    expect(await screen.findByText("Du har inga sparade hikes med en rutt.")).toBeOnTheScreen();
+    expect(await screen.findByText("Du har inga sparade promenader med en rutt.")).toBeOnTheScreen();
   });
 
   it("says the hikes could not be fetched", async () => {
     mockGetHikes.mockRejectedValue(new Error("offline"));
     await showHikes();
 
-    expect(await screen.findByText("Kunde inte hämta dina hikes.")).toBeOnTheScreen();
+    expect(await screen.findByText("Kunde inte hämta dina promenader.")).toBeOnTheScreen();
   });
 
   it("trims a hike before it is used, and uses the whole route by default", async () => {

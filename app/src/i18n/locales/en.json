@@ -69,7 +69,7 @@
     "enterYourPassword": "Enter your password",
     "confirmDeleteAccount": "Are you sure you want to delete your account?",
     "deleteAccountWarning": "Your account and your walks are deleted permanently. Walks you have shared stay with the people you shared them with.",
-    "deleteAccountKeptData": "Your review ratings and obstacle reports remain, with no link to you – the text and images are deleted.",
+    "deleteAccountKeptData": "Your review ratings and obstacle reports remain, with no link to you. The text and images are deleted.",
     "deleteAccountPublished": "Trails you have published remain in Stigvidd, but without your name. Submissions that have not been published are deleted.",
     "deleteAccountEvents": "Events you organize are handed over to a co-host or cancelled, and remain for the participants without your name. Your posts on event boards are deleted.",
     "unknownError": "An unexpected error occurred",
@@ -276,7 +276,6 @@
       "Rejected": "Rejected"
     },
     "fromStigvidd": "From Stigvidd:",
-    "empty": "You have not published any walks yet. Open one of your walks and tap Publish.",
     "loadError": "Could not load your published walks.",
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw the submission?",
@@ -405,7 +404,7 @@
     "accessibilityInfo": {
       "adapted": {
         "title": "Accessibility adapted",
-        "description": "Adapted places are accessible to everyone, so that more people can enjoy outdoor activities regardless of physical ability. The surface is even and firm, the gradient is limited and the width is sufficient for a wheelchair, walker or pram.\n\nAvailable facilities vary – there may be benches, adapted rest areas and barbecue spots, a ramp or beach chair at water, an accessible toilet or parking for people with disabilities. The app shows which places are accessibility adapted and what is available at each one."
+        "description": "Adapted places are accessible to everyone, so that more people can enjoy outdoor activities regardless of physical ability. The surface is even and firm, the gradient is limited and the width is sufficient for a wheelchair, walker or pram.\n\nAvailable facilities vary. There may be benches, adapted rest areas and barbecue spots, a ramp or beach chair at water, an accessible toilet or parking for people with disabilities. The app shows which places are accessibility adapted and what is available at each one."
       },
       "notAdapted": {
         "title": "Not accessibility adapted",
@@ -427,7 +426,7 @@
     "addImagesHint": "Show the obstacle, up to {{max}} photos",
     "addImageError": "Could not load the photos",
     "descriptionOrImageRequired": "Write a description or add a photo",
-    "descriptionPrivacyInfo": "Do not include names, addresses or anything else that identifies a person – neither yourself nor anyone else.",
+    "descriptionPrivacyInfo": "Do not include names, addresses or anything else that identifies a person, neither yourself nor anyone else.",
     "selectCategory": "Select a category",
     "description": "Description",
     "removedDescription": "Description removed",
@@ -486,7 +485,7 @@
     "maxChars200": "Max 200 characters",
     "maxChars500": "Max 500 characters",
     "goBack": "Go back",
-    "errorSaving": "The hike could not be saved right now. It is kept on your phone – try again.",
+    "errorSaving": "The hike could not be saved right now. It is kept on your phone. Try again.",
     "errorSavingSignedOut": "You need to log in again to save. The hike is kept on your phone.",
     "saveTitle": "Save Walk",
     "trimRoute": "Trim route",
@@ -498,7 +497,7 @@
     "deleteTitle": "Delete walk",
     "deleteConfirm": "Do you want to delete the walk?",
     "deleteSharedNote": "If you have shared the walk with anyone, they keep their copy.",
-    "deleteSubmissionNote": "Your submission for publication is not affected – it is reviewed as usual, and a published trail remains. To stop a submission, withdraw it under My published walks.",
+    "deleteSubmissionNote": "Your submission for publication is not affected. It is reviewed as usual, and a published trail remains. To stop a submission, withdraw it under My published walks.",
     "removeSharedConfirm": "Do you want to remove the walk from your list?",
     "removeSharedNote": "You will not get it back unless someone shares it with you again.",
     "deleted": "Your walk has been deleted!",
@@ -506,7 +505,7 @@
     "updateError": "Could not update the walk",
     "genericError": "Something went wrong, please try again later.",
     "shareWithFriend": "Share with a friend",
-    "noFriendsToShare": "You have no friends to share with.",
+    "noFriendsToShare": "You have no more friends to share with.",
     "selectFriends": "Select friends",
     "shareWithCount_one": "Share with {{count}} friend",
     "shareWithCount_other": "Share with {{count}} friends",
@@ -533,9 +532,7 @@
     "descriptionHelp": "You can give a short description of the environment, for example.",
     "descriptionOptional": "Description (optional)",
     "myHikesTitle": "My saved walks",
-    "noHikes": "No saved walks",
     "sharedHikesTitle": "Shared walks",
-    "noShared": "No shared walks yet",
     "sharedByLabel": "Shared by: {{name}}",
     "sharedWithCount_one": "Shared with {{count}} person",
     "sharedWithCount_other": "Shared with {{count}} people",
@@ -578,7 +575,7 @@
     "imageDeleteError": "The photo could not be deleted, try again.",
     "imageLimit": "A walk can have at most {{max}} photos.",
     "shareWarningHeading": "Before you share",
-    "shareWarningBody": "The person you share with sees the whole route – including where it starts and ends. Consider whether the walk starts at your home.\n\nThe recipient keeps the walk even if you delete it or close your account.",
+    "shareWarningBody": "The person you share with sees the whole route, including where it starts and ends. Consider whether the walk starts at your home.\n\nThe recipient keeps the walk even if you delete it or close your account.",
     "allowResharingLabel": "Allow the recipient to share the walk with their friends",
     "allowResharingHelp": "If you allow resharing, the walk can reach people you don't know. Whoever receives it that way cannot pass it on in turn.",
     "reshareNotAllowed": "The owner has not allowed this walk to be shared further.",
@@ -661,7 +658,6 @@
     "friendsCount_one": "Friend ({{count}})",
     "friendsCount_other": "Friends ({{count}})",
     "friendsError": "Could not fetch friends",
-    "noFriends": "You have no friends yet — search above to add someone!",
     "showLess": "Show less",
     "showAll": "Show all ({{count}})",
     "removeTitle": "Remove friend",
@@ -711,7 +707,6 @@
     "sharedByFriend": "Shared by {{name}}",
     "friendsSince": "Friends since {{date}}",
     "shareHikeWith": "Share a hike with {{name}}",
-    "noHikesToShare": "You have no saved hikes to share yet.",
     "together": "Together",
     "togetherLabel": "shared with each other",
     "togetherTally_one": "{{count}} hike · {{km}}",
@@ -741,14 +736,73 @@
   "collection": {
     "tapInfo": "Tap a walk to see more information or delete it.",
     "favorites": {
-      "title": "My favorites",
-      "empty": "No favorites saved yet. Go to a trail and tap the heart to add one."
+      "title": "My favorites"
     },
     "wishlist": {
-      "title": "Wishlist",
-      "empty": "You have no saved walks on your wishlist yet. Go to a trail and tap the plus to add one."
+      "title": "Wishlist"
     },
     "searchPlaceholder": "Search for a trail or town..."
+  },
+  "emptyState": {
+    "howTo": "How it works",
+    "findTrails": "Find trails",
+    "savedHere": "The trail is saved here.",
+    "wishlist": {
+      "title": "Save trails you want to walk",
+      "body": "Collect trails that make you curious, so they are close at hand when it is time for your next outing.",
+      "open": "Open a trail that tempts you.",
+      "tap": "Tap the plus, <b>Wishlist</b>."
+    },
+    "favorites": {
+      "title": "Collect your favorites",
+      "body": "Trails you especially enjoy and would gladly walk again.",
+      "open": "Open a trail you like.",
+      "tap": "Tap the heart, <b>Favorite</b>."
+    },
+    "myHikes": {
+      "start": "Tap <b>Start walk</b> when you set off.",
+      "save": "Pause when you are done and tap <b>Save</b>.",
+      "saved": "The walk is saved here. Only you can see it."
+    },
+    "published": {
+      "title": "Share a walk with everyone",
+      "body": "Turn one of your own walks into a trail that others can find and walk.",
+      "open": "Open one of your saved walks.",
+      "publish": "Choose <b>Publish as a trail</b> and fill in the details.",
+      "review": "Stigvidd reviews it before others can see it. You can follow its progress here."
+    },
+    "shared": {
+      "title": "Walks from your friends",
+      "body": "When a friend shares a walk with you, it ends up here.",
+      "addFriend": "Add a friend in Stigvidd.",
+      "friendShares": "Your friend opens one of their own walks and taps <b>Share</b>.",
+      "accept": "Accept the walk here and it is saved to the list."
+    },
+    "friends": {
+      "title": "Find your friends",
+      "body": "With friends in Stigvidd, you can share walks with each other.",
+      "search": "Search for your friend's nickname above.",
+      "request": "Send a friend request.",
+      "share": "Once your friend has accepted, you can start sharing walks."
+    },
+    "pastEvents": {
+      "title": "No past events yet",
+      "body": "When an event you took part in is over, you will find it here.",
+      "action": "Explore events"
+    },
+    "reviews": {
+      "title": "Be the first to review",
+      "body": "Have you walked the trail? Tell others what it was like and help the next curious walker.",
+      "action": "Write a review"
+    },
+    "noFriends": {
+      "title": "You have no friends to share with yet",
+      "body": "Add a friend first, and you can share walks with each other."
+    },
+    "noHikes": {
+      "title": "You have no walks to share yet",
+      "body": "Record a walk, and you can share it with {{name}} afterwards."
+    }
   },
   "area": {
     "trailsShort": "trails",
@@ -808,7 +862,7 @@
     "getStartedSignedOutBody": "Log in to record your walks with GPS, see the route on the map and save the ones you want to walk again.",
     "getStartedSignedOutAction": "Log in",
     "getStartedNoHikesTitle": "Ready for your first walk?",
-    "getStartedNoHikesBody": "Start recording as you set off – Stigvidd traces your path on the map, counts the distance and saves the walk for you.",
+    "getStartedNoHikesBody": "Start recording as you set off, and Stigvidd traces your path on the map, counts the distance and saves the walk for you.",
     "getStartedNoHikesAction": "Record a walk",
     "readyForWalk": "Ready for a walk?",
     "greetingMorning": "Good morning",
@@ -929,31 +983,31 @@
     "readMoreSummary": "External sources and further reading",
     "links": [
       {
-        "label": "Right of Public Access — Swedish EPA",
+        "label": "Right of Public Access (Swedish EPA)",
         "url": "https://www.naturvardsverket.se/allemansratten"
       },
       {
-        "label": "Nature Reserves — Swedish EPA",
+        "label": "Nature Reserves (Swedish EPA)",
         "url": "https://www.naturvardsverket.se/amnesomraden/skyddad-natur/olika-former-av-naturskydd/naturreservat/"
       },
       {
-        "label": "Etiquette & right of access — City of Borås",
+        "label": "Etiquette & right of access (City of Borås)",
         "url": "https://www.boras.se/upplevaochgora/friluftslivochnatur/vettochallemansratt.4.1601545718c38a990ab44564.html"
       },
       {
-        "label": "Accessible outdoor recreation — City of Borås",
+        "label": "Accessible outdoor recreation (City of Borås)",
         "url": "https://www.boras.se/upplevaochgora/friluftslivochnatur/tillgangligtfriluftslivochtillganglignatur.4.6ef5a1031900c68011c55207.html"
       },
       {
-        "label": "Outdoor recreation & nature — City of Borås",
+        "label": "Outdoor recreation & nature (City of Borås)",
         "url": "https://www.boras.se/upplevaochgora/friluftslivochnatur/platserforfriluftslivochnatur.4.1601545718c38a990ab4455a.html"
       },
       {
-        "label": "Hiking trails — Borås.com",
+        "label": "Hiking trails (Borås.com)",
         "url": "https://www.boras.com/lista/vandringsleder/"
       },
       {
-        "label": "SMHI — weather forecast",
+        "label": "Weather forecast (SMHI)",
         "url": "https://www.smhi.se/"
       },
       {
@@ -982,7 +1036,7 @@
     "barOpenLabel": "Open the recording",
     "disclosureTitle": "Stigvidd needs your location",
     "disclosureIntro": "To draw your route, Stigvidd records where you are.",
-    "disclosureBackground": "Recording continues even when the app is closed or not in use, such as when the screen is off — otherwise the route breaks the moment you put your phone in your pocket.",
+    "disclosureBackground": "Recording continues even when the app is closed or not in use, such as when the screen is off. Otherwise the route breaks the moment you put your phone in your pocket.",
     "disclosurePrivate": "The route is saved to your account only. It is not shared with anyone unless you choose to share it.",
     "disclosureScope": "Your location is only recorded while you are actively recording a walk. You can change the permission at any time in your phone's settings.",
     "disclosureContinue": "Continue",
@@ -1123,7 +1177,6 @@
     "deletePostBody": "The post is removed for every participant.",
     "moreActions": "More options",
     "arranges": "{{name}} arranges",
-    "noPastEvents": "You have no past events.",
     "invite": "Invite",
     "chooseInvitees": "Choose who to invite",
     "inviteCount": "Invite ({{count}})",
@@ -1160,7 +1213,7 @@
     "meetingPoint": "Meeting point",
     "directionsToMeetingPoint": "Open directions to the meeting point in your maps app?",
     "share": "Share",
-    "shareMessage": "{{title}} – join us! {{url}}",
+    "shareMessage": "{{title}}. Join us! {{url}}",
     "form": {
       "newTitle": "New event",
       "editTitle": "Edit event",
@@ -1184,16 +1237,16 @@
       "clear": "Clear {{field}}",
       "where": "Where",
       "route": "Trail or route (optional)",
-      "chooseRoute": "Choose a trail or hike",
+      "chooseRoute": "Choose a trail or walk",
       "changeRoute": "Change route",
       "removeRoute": "Remove the route",
       "sourceTrail": "Trail",
-      "sourceHike": "My hikes",
+      "sourceHike": "My walks",
       "searchTrail": "Search trails",
       "noTrails": "No trails match.",
       "trailsError": "Could not load the trails.",
-      "noHikes": "You have no saved hikes with a route.",
-      "hikesError": "Could not load your hikes.",
+      "noHikes": "You have no saved walks with a route.",
+      "hikesError": "Could not load your walks.",
       "loading": "Loading…",
       "hikeHint": "The route is copied into the event. Participants see only the line, never your photos or times.",
       "trimTitle": "Trim start and end",
@@ -1224,7 +1277,7 @@
         "tooLong": "An event can last at most 14 days.",
         "deadlineAfterStart": "The last day to reply cannot be after the start.",
         "deadlineInPast": "The last day to reply has already passed.",
-        "placeRequired": "Choose a trail, a hike or a meeting point.",
+        "placeRequired": "Choose a trail, a walk or a meeting point.",
         "placeNameTooLong": "The name can be at most 100 characters.",
         "participantsRange": "Enter a number from 2 to 500, or leave it empty."
       }
@@ -1307,7 +1360,7 @@
     "explanation": "Usage statistics help us see which parts of the app people use and where it goes wrong, so we can make it better. They never include your position and are never sold or shared for marketing. We keep them for 7 days on our own servers within the EU.",
     "errorsNote": "Error reports are collected either way, because they are what keeps the app working. They never include your position either.",
     "askTitle": "Help us improve Stigvidd?",
-    "askBody": "May we collect usage statistics — which features are used and whether they work? They never include your position, we keep them for 7 days on our own servers in the EU, and you can change your mind at any time under Settings.",
+    "askBody": "May we collect usage statistics, meaning which features are used and whether they work? They never include your position, we keep them for 7 days on our own servers in the EU, and you can change your mind at any time under Settings.",
     "accept": "Yes, that's fine",
     "decline": "No thanks"
   }

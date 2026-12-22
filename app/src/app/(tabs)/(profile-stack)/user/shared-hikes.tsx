@@ -7,7 +7,10 @@
 
 import { getIncomingSharedHike } from "@/api/shared-hikes";
 import { incomingSharedHikesAtom } from "@/atoms/friends-atoms";
+import EmptyStateCard from "@/components/status/empty-state-card";
 import ErrorScreen from "@/components/status/error-screen";
+import { guardedNavigate } from "@/utils/navigation";
+import { router } from "expo-router";
 import { HikeFilterModal } from "@/components/hike/hike-filter-modal";
 import ListHeaderActions, { SortField } from "@/components/layout/list-header-actions";
 import ListSection from "@/components/layout/list-section";
@@ -29,7 +32,7 @@ import { useAtom } from "jotai";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
-import { Divider, Icon, Text, useTheme } from "react-native-paper";
+import { Divider, Icon, useTheme } from "react-native-paper";
 import { countSet } from "@/utils/count-set";
 
 const ACCESSORS: HikeAccessors<SharedHike> = {
@@ -170,11 +173,21 @@ export default function SharedHikesScreen() {
           />
         )}
 
-        {totalCount === 0 ? (
-          <Text variant="bodyMedium" style={s.emptyText}>
-            {t("hike.noShared")}
-          </Text>
-        ) : (
+        {/* keep-comment: gives way to the requests, which are what to act on */}
+        {totalCount === 0 && (incomingError || incomingRequests.length === 0) && (
+          <EmptyStateCard
+            icon="account-group"
+            titleKey="emptyState.shared.title"
+            bodyKey="emptyState.shared.body"
+            stepKeys={["emptyState.shared.addFriend", "emptyState.shared.friendShares", "emptyState.shared.accept"]}
+            action={{
+              labelKey: "profile.friends",
+              onPress: () => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/friends")),
+            }}
+          />
+        )}
+
+        {totalCount > 0 && (
           <ListSection
             icon="routes"
             title={t("hike.receivedHikes")}
@@ -227,11 +240,5 @@ const s = StyleSheet.create({
     paddingBottom: 32,
     paddingHorizontal: SCREEN_PADDING,
     gap: 10,
-  },
-  emptyText: {
-    textAlign: "center",
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-    opacity: 0.55,
   },
 });

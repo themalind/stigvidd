@@ -7,11 +7,15 @@
 
 import DialogFrame from "@/components/dialog/dialog-frame";
 import HikeListRow from "@/components/hike/hike-list-row";
+import EmptyStateHint from "@/components/status/empty-state-hint";
+import InlineError from "@/components/status/inline-error";
 import { Hike } from "@/data/types";
 import { useMyHikes } from "@/hooks/hike/useMyHikes";
+import { guardedNavigate } from "@/utils/navigation";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text } from "react-native-paper";
+import { ActivityIndicator } from "react-native-paper";
 
 const newestFirst = (hikes: Hike[]) => [...hikes].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
@@ -24,7 +28,12 @@ interface Props {
 
 export default function PickHikeDialog({ visible, nickName, onDismiss, onPick }: Props) {
   const { t } = useTranslation();
-  const { data: hikes, isLoading } = useMyHikes(newestFirst);
+  const { data: hikes, isLoading, isError, refetch } = useMyHikes(newestFirst);
+
+  const record = () => {
+    onDismiss();
+    guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/create-hike"));
+  };
 
   return (
     <DialogFrame
@@ -38,10 +47,15 @@ export default function PickHikeDialog({ visible, nickName, onDismiss, onPick }:
     >
       {isLoading ? (
         <ActivityIndicator style={s.status} />
+      ) : isError && !hikes ? (
+        <InlineError message={t("events.form.hikesError")} onRetry={() => void refetch()} />
       ) : !hikes?.length ? (
-        <Text variant="bodyMedium" style={s.status}>
-          {t("friends.noHikesToShare")}
-        </Text>
+        <EmptyStateHint
+          icon="hiking"
+          title={t("emptyState.noHikes.title")}
+          body={t("emptyState.noHikes.body", { name: nickName })}
+          action={{ label: t("home.getStartedNoHikesAction"), onPress: record }}
+        />
       ) : (
         <View style={s.list}>
           {hikes.map((hike) => (
@@ -67,8 +81,6 @@ export default function PickHikeDialog({ visible, nickName, onDismiss, onPick }:
 const s = StyleSheet.create({
   status: {
     paddingVertical: 24,
-    textAlign: "center",
-    opacity: 0.7,
   },
   list: {
     marginHorizontal: -16,

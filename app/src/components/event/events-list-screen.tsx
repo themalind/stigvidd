@@ -5,9 +5,11 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import NoMatches from "@/components/status/no-matches";
 import { incomingEventInvitationsAtom } from "@/atoms/event-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import NotAuthenticatedDialog from "@/components/auth/not-authenticated-msg-dialog";
+import EmptyStateHint from "@/components/status/empty-state-hint";
 import InlineError from "@/components/status/inline-error";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import ScreenTitleBar from "@/components/layout/screen-title-bar";
@@ -119,16 +121,30 @@ export default function EventsListScreen() {
     }
     if (search.isActive) {
       return (
-        <View testID="events-no-matches" style={s.noMatches}>
-          <Text style={[s.noMatchesTitle, { color: theme.colors.onBackground }]}>{t("events.search.noMatches")}</Text>
-          <Text style={[s.empty, { color: theme.colors.onSurfaceVariant }]}>{t("events.search.noMatchesHint")}</Text>
-        </View>
+        <NoMatches
+          testID="events-no-matches"
+          title={t("events.search.noMatches")}
+          hint={t("events.search.noMatchesHint")}
+        />
       );
     }
     if (tab === "explore") return <EventsEmptyCard variant="explore" onCreate={create} />;
     if (tab === "mine")
       return <EventsEmptyCard variant="mine" onCreate={create} onExplore={() => chooseTab("explore")} />;
-    return <Text style={[s.empty, { color: theme.colors.onSurfaceVariant }]}>{t("events.noPastEvents")}</Text>;
+    return (
+      <SectionPanel style={s.noPast}>
+        <EmptyStateHint
+          icon="calendar-blank"
+          title={t("emptyState.pastEvents.title")}
+          body={t("emptyState.pastEvents.body")}
+          action={{
+            label: t("emptyState.pastEvents.action"),
+            onPress: () => chooseTab("explore"),
+            mode: "outlined",
+          }}
+        />
+      </SectionPanel>
+    );
   };
 
   const header = (
@@ -246,17 +262,8 @@ const s = StyleSheet.create({
     marginTop: 6,
     marginHorizontal: SCREEN_PADDING,
   },
-  empty: {
-    fontSize: 14,
-    textAlign: "center",
-    paddingVertical: 24,
-  },
-  noMatches: {
-    alignItems: "center",
-    paddingTop: 24,
-  },
-  noMatchesTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+  // keep-comment: the list already pads its content
+  noPast: {
+    marginHorizontal: 0,
   },
 });
