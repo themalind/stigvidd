@@ -33,6 +33,7 @@ async function show({ savedTrails = [] as { identifier: string }[], addPending =
       savedIcon="check"
       unsavedIcon="add"
       signInMessage="Logga in för att spara"
+      testID="save-button"
     />,
   );
   return { ...rendered, press: () => user.press(screen.getByText("Spara")) };
@@ -53,6 +54,15 @@ it("shows the unsaved icon when only another trail is on the list", async () => 
   await show({ savedTrails: [{ identifier: "trail-2" }] });
 
   expect(screen.getByTestId("icon-add")).toBeOnTheScreen();
+});
+
+it.each([
+  ["saved", SAVED, true],
+  ["not saved", [], false],
+])("tells a screen reader that the trail is %s", async (_name, savedTrails, selected) => {
+  await show({ savedTrails });
+
+  expect(screen.getByTestId("save-button").props.accessibilityState).toMatchObject({ selected });
 });
 
 it("adds a trail that is not on the list", async () => {

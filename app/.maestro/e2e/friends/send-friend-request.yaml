@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Send a friend request
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/friends
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: "Sök användare"
+- inputText: ${output.friend}
+- hideKeyboard
+- tapOn: "Skicka vänförfrågan"
+- extendedWaitUntil:
+    visible: "Skickade (1)"
+    timeout: 10000
+# Fails unless the request has reached the second account.
+- runScript:
+    file: ../../scripts/friend-step.js
+    env:
+      STEP: "accept-friend-request"

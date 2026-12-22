@@ -23,6 +23,7 @@ export default function AddToUserFavorite({ trailIdentifier }: { trailIdentifier
       savedIcon="favorite"
       unsavedIcon="favorite-border"
       signInMessage={t("userActions.notAuthFavorite")}
+      testID="favorite-button"
     />
   );
 }

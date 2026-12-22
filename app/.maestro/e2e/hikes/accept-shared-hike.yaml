@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Accept a shared hike
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "share-hike"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/shared-hikes
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: "Acceptera"
+- extendedWaitUntil:
+    visible: "Mottagna promenader"
+    timeout: 10000
+- assertVisible: ${output.hike}

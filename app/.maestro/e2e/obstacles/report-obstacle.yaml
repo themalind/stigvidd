@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Report an obstacle
+env:
+  KIND: "obstacles"
+  # Maestro types ASCII one key at a time, but inserts a text with å, ä or ö all at once.
+  OBSTACLE: "Automatiskt test, tas bort på en gång"
+onFlowStart:
+  - runFlow:
+      file: ../../subflows/start-on-trail.yaml
+      env:
+        KIND: ${KIND}
+onFlowComplete:
+  - runScript:
+      file: ../../scripts/clean-trail.js
+      env:
+        KIND: ${KIND}
+---
+- tapOn: "Rapportera"
+- tapOn:
+    id: "obstacle-description"
+- inputText: ${OBSTACLE}
+- hideKeyboard
+- tapOn:
+    id: "obstacle-submit"
+# The form only closes once the obstacle is saved.
+- extendedWaitUntil:
+    notVisible:
+      id: "obstacle-submit"
+    timeout: 20000
+- tapOn: "Hinder rapporterade längs promenaden!"
+- scrollUntilVisible:
+    element: ${OBSTACLE}
+    timeout: 10000

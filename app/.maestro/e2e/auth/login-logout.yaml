@@ -4,19 +4,7 @@
 appId: com.stigvidd.app
 name: Log in and out
 ---
-- launchApp
-- runFlow:
-    when:
-      visible:
-        id: "consent-dialog"
-    commands:
-      - tapOn:
-          id: "consent-decline"
-- runFlow:
-    file: ../../subflows/login.yaml
-    env:
-      EMAIL: ${MAESTRO_EMAIL}
-      PASSWORD: ${MAESTRO_PASSWORD}
+- runFlow: ../../subflows/start-signed-in.yaml
 - runFlow: ../../subflows/logout.yaml
 - assertNotVisible:
     id: "profile-avatar"

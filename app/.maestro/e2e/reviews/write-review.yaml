@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Write a review
+env:
+  KIND: "review"
+  # Maestro types ASCII one key at a time, but inserts a text with å, ä or ö all at once.
+  REVIEW: "Automatiskt test, tas bort på en gång"
+onFlowStart:
+  - runFlow:
+      file: ../../subflows/start-on-trail.yaml
+      env:
+        KIND: ${KIND}
+onFlowComplete:
+  - runScript:
+      file: ../../scripts/clean-trail.js
+      env:
+        KIND: ${KIND}
+---
+- tapOn: "Betygsätt"
+- tapOn:
+    id: "review-rating"
+- tapOn:
+    id: "review-text"
+- inputText: ${REVIEW}
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Spara"
+- tapOn: "Spara"
+- extendedWaitUntil:
+    visible: "Betygsatt"
+    timeout: 20000
+# The form is filled from the server when it opens again, so this shows that the review was saved.
+- tapOn: "Betygsatt"
+- assertVisible:
+    id: "review-text"
+    text: ${REVIEW}
+# The tap lands in the middle of the row, on the third star.
+- assertVisible:
+    id: "review-rating"
+    text: "Betyg.*3 av 5 stjärnor.*"

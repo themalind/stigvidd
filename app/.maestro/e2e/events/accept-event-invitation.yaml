@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Accept an event invitation
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "invite-to-event"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://events
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: "Mina.*"
+- assertVisible: ${output.event}
+- tapOn: "Tacka ja"
+- extendedWaitUntil:
+    notVisible: "Tacka ja"
+    timeout: 10000
+- assertVisible: ${output.event}
+- runScript:
+    file: ../../scripts/friend-step.js
+    env:
+      STEP: "check-event-participant"

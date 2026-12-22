@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Find a trail by searching
+env:
+  # Last in the list, so it only shows once the search has filtered it.
+  TRAIL: "Älmåsspåret"
+onFlowStart:
+  - runFlow: ../../subflows/start-app.yaml
+---
+- tapOn:
+    id: "tab-trails"
+- tapOn: "Sök efter led eller ort.*"
+- inputText: ${TRAIL}
+- hideKeyboard
+- tapOn:
+    text: ${TRAIL}
+    childOf:
+      id: "trail-list"
+- extendedWaitUntil:
+    visible: "Information"
+    timeout: 20000
+- assertVisible: ${TRAIL}

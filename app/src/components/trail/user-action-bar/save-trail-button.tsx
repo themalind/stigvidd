@@ -29,6 +29,7 @@ interface Props {
   savedIcon: IconName;
   unsavedIcon: IconName;
   signInMessage: string;
+  testID: string;
 }
 
 export default function SaveTrailButton({
@@ -40,6 +41,7 @@ export default function SaveTrailButton({
   savedIcon,
   unsavedIcon,
   signInMessage,
+  testID,
 }: Props) {
   const theme = useTheme();
   const { isAuthenticated } = useAuth();
@@ -58,6 +60,7 @@ export default function SaveTrailButton({
   return (
     <View style={s.container}>
       <Pressable
+        testID={testID}
         accessibilityRole="button"
         accessibilityState={{ selected: isSaved }}
         style={s.pressable}

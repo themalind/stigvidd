@@ -24,8 +24,7 @@ constants/    constants (colours, BORDER_RADIUS, ...)
 i18n/         translations
 assets/       images and fonts
 @types/       ambient type declarations
-test/         the test harness (render, flush, measure, scroll, maplibre)
-test/         the test harness (render, flush, deferred, fetch, location, platform, maplibre, fixtures/)
+test/         the test harness (render, flush, measure, scroll, deferred, fetch, location, platform, maplibre, fixtures/)
 ```
 
 ## Who may import whom
@@ -54,8 +53,15 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   Route tests are the exception: expo-router turns every file under `src/app/` into a route, so they live
   in `src/__tests__/app/`, mirroring the route's path. Lint refuses a test under `src/app/`.
 - End-to-end tests are Maestro flows in `app/.maestro/`: tests in `e2e/<area>/`, steps that several tests share in
-  `subflows/`. They run against staging with the EAS profile `e2e-test`. Pick an element by its `testID`, and read
-  the account from `MAESTRO_EMAIL` and `MAESTRO_PASSWORD`, never from a file in the repo.
+  `subflows/`. They run against staging with the EAS profile `e2e-test`. One flow tests one thing a user wants to do,
+  and starts through `subflows/start-*.yaml`, so it passes in any order. A flow that saves something removes it
+  through the staging API (`scripts/clean-*.js`) in `onFlowStart` and `onFlowComplete`, and opens its page with a
+  `stigvidd://` link; only the flow that tests a way there taps it. Never restart the app without clearing it: the
+  second start runs the latest OTA, not the build under test. Pick an element by its visible text, or by `testID` for
+  an icon, a field, a state check or a text that occurs twice. The account comes from `MAESTRO_EMAIL` and `MAESTRO_PASSWORD`, never from a file in the repo. A second one
+  (`MAESTRO_FRIEND_EMAIL`, `MAESTRO_FRIEND_PASSWORD`) plays the friend through the API (`friend-step.js`). Move the
+  phone with small `setLocation` steps, since the recorder drops the points `travel` makes. Only a test
+  device may set `MAESTRO_CLEAN_APP=true`, since `start-app.yaml` then clears the app.
 - Every React Query key comes from `queryKeys` (`constants/query-keys.ts`); lint refuses a hand-written one. Tests write
   the key out, so a changed value shows up red.
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.

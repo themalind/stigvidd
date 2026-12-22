@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 # SPDX-License-Identifier: MPL-2.0
 
+# Sends the login form from the home screen with EMAIL and PASSWORD.
 appId: com.stigvidd.app
 ---
 - tapOn: "Logga in"
@@ -17,7 +18,3 @@ appId: com.stigvidd.app
 - hideKeyboard
 - tapOn:
     id: "login-submit"
-- extendedWaitUntil:
-    visible:
-      id: "profile-avatar"
-    timeout: 20000

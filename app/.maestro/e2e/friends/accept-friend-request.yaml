@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Accept a friend request
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "ask-to-be-friends"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/friends
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: "Acceptera vänförfrågan"
+- extendedWaitUntil:
+    visible: "Vän (1)"
+    timeout: 10000
+- assertVisible: ${output.friend}

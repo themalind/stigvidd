@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Record and save a hike
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - setLocation:
+      latitude: 57.7210
+      longitude: 12.9400
+  - openLink: stigvidd://user/create-hike
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: "Starta vandring"
+- tapOn:
+    text: "Starta vandring"
+    childOf:
+      id: "recording-info"
+- assertVisible: "Pausa"
+# The clock shows that the start point has had time to arrive.
+- extendedWaitUntil:
+    visible: "00:00:0[4-9]"
+    timeout: 10000
+# Eight metres at a time, since the app drops points that move faster than 7 m/s.
+- setLocation:
+    latitude: 57.721072
+    longitude: 12.9400
+- extendedWaitUntil:
+    visible: "0.01 km"
+    timeout: 10000
+- setLocation:
+    latitude: 57.721144
+    longitude: 12.9400
+- extendedWaitUntil:
+    visible: "0.02 km"
+    timeout: 10000
+- tapOn: "Pausa"
+- tapOn: "Spara"
+- tapOn:
+    id: "save-hike-name"
+- inputText: ${output.hike}
+- hideKeyboard
+- tapOn:
+    text: "Spara"
+    childOf:
+      id: "save-hike"
+- extendedWaitUntil:
+    visible: "Mina sparade promenader"
+    timeout: 20000
+- assertVisible: ${output.hike}
