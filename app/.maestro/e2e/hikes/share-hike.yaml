@@ -8,6 +8,10 @@ onFlowStart:
   - runScript:
       file: ../../scripts/friend-step.js
       env:
+        STEP: "become-friends"
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
         STEP: "create-hike"
   - runFlow: ../../subflows/start-signed-in.yaml
   - openLink: stigvidd://user/my-hikes

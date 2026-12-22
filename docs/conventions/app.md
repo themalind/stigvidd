@@ -57,11 +57,13 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   and starts through `subflows/start-*.yaml`, so it passes in any order. A flow that saves something removes it
   through the staging API (`scripts/clean-*.js`) in `onFlowStart` and `onFlowComplete`, and opens its page with a
   `stigvidd://` link; only the flow that tests a way there taps it. Never restart the app without clearing it: the
-  second start runs the latest OTA, not the build under test. Pick an element by its visible text, or by `testID` for
-  an icon, a field, a state check or a text that occurs twice. The account comes from `MAESTRO_EMAIL` and `MAESTRO_PASSWORD`, never from a file in the repo. A second one
-  (`MAESTRO_FRIEND_EMAIL`, `MAESTRO_FRIEND_PASSWORD`) plays the friend through the API (`friend-step.js`). Move the
-  phone with small `setLocation` steps, since the recorder drops the points `travel` makes. Only a test
-  device may set `MAESTRO_CLEAN_APP=true`, since `start-app.yaml` then clears the app.
+  second start runs the latest OTA, not the build under test. Tap by `testID` and check the result by its
+  visible text, or by `testID` when no text shows it. Tap by text only for a list row, by the name the test gave it or
+  got from the API, and for a library's button that takes no `testID`. The account comes from `MAESTRO_EMAIL` and
+  `MAESTRO_PASSWORD`, never from a file in the repo. A second one (`MAESTRO_FRIEND_EMAIL`, `MAESTRO_FRIEND_PASSWORD`)
+  plays the friend through the API (`friend-step.js`). Move the phone with small `setLocation` steps, since the
+  recorder drops the points `travel` makes. Only a test device may set `MAESTRO_CLEAN_APP=true`, since
+  `start-app.yaml` then clears the app.
 - Every React Query key comes from `queryKeys` (`constants/query-keys.ts`); lint refuses a hand-written one. Tests write
   the key out, so a changed value shows up red.
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.

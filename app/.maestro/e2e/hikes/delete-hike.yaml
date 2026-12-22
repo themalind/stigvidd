@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Delete a hike
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "create-hike"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/my-hikes
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: ${output.hike}
+- scrollUntilVisible:
+    element:
+      id: "hike-delete"
+- tapOn:
+    id: "hike-delete"
+- tapOn:
+    id: "alert-dialog-confirm"
+# Only shown once the server has deleted the hike.
+- extendedWaitUntil:
+    visible: "Din promenad har tagits bort!"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ${output.hike}
+    timeout: 10000

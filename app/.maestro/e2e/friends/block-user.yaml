@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Block a friend and lift the block
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "become-friends"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/friends
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: ${output.friend}
+- scrollUntilVisible:
+    element:
+      id: "block-friend"
+- tapOn:
+    id: "block-friend"
+- tapOn:
+    id: "alert-dialog-confirm"
+# The count comes from the server, so it only shows once the block is saved.
+- extendedWaitUntil:
+    visible: "Blockerad (1)"
+    timeout: 20000
+- assertNotVisible:
+    id: "friend-row"
+- tapOn:
+    id: "toggle-blocked"
+- assertVisible: ${output.friend}
+- tapOn:
+    id: "unblock-user"
+- extendedWaitUntil:
+    visible: "Blockeringen är hävd"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible:
+      id: "toggle-blocked"
+    timeout: 10000

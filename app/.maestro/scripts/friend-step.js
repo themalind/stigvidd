@@ -3,7 +3,8 @@
 
 /* global json, output, MAESTRO_EMAIL, MAESTRO_PASSWORD, MAESTRO_FRIEND_EMAIL, MAESTRO_FRIEND_PASSWORD, STEP */
 
-// Does one STEP through the API as the second account, except create-hike, which acts as the first.
+// Does one STEP through the API as the second account, except create-hike and create-own-event, which act as the first,
+// and become-friends, which needs both. create-own-event sets output.ownEventIdentifier.
 // Fails when there is nothing to accept. Needs clean-accounts.yaml to have run.
 const account = output.staging.signIn(MAESTRO_EMAIL, MAESTRO_PASSWORD);
 const friend = output.staging.signIn(MAESTRO_FRIEND_EMAIL, MAESTRO_FRIEND_PASSWORD);
@@ -35,10 +36,10 @@ const findEvent = () =>
   friend.read("/events/mine").items.find((event) => event.title === output.event && event.status === "Published");
 
 // Private, so nobody else on staging sees it.
-function createEvent() {
-  const created = friend.create("/events", {
-    title: output.event,
-    description: "Används av ett automatiskt test, får ligga kvar",
+function createEvent(user, title) {
+  const created = user.create("/events", {
+    title,
+    description: "Används av ett automatiskt test",
     visibility: "Private",
     startsAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(),
     meetingPointLatitude: 57.721,
@@ -51,9 +52,10 @@ function createEvent() {
 const steps = {
   "ask-to-be-friends": () => friend.create("/friends/requests", { receiverNickName: nickName }),
   "accept-friend-request": acceptFriendRequest,
-  "create-hike": () => {
-    becomeFriends();
-    createHike(account);
+  "become-friends": becomeFriends,
+  "create-hike": () => createHike(account),
+  "create-own-event": () => {
+    output.ownEventIdentifier = createEvent(account, output.ownEvent).identifier;
   },
   "share-hike": () => {
     becomeFriends();
@@ -65,7 +67,7 @@ const steps = {
     friend.update("/hikesharerecipient/accept/" + shared.hikeIdentifier);
   },
   "invite-to-event": () => {
-    const event = findEvent() ?? createEvent();
+    const event = findEvent() ?? createEvent(friend, output.event);
     friend.create("/events/" + event.identifier + "/invite", { nickNames: [nickName] });
   },
   "check-event-participant": () => {

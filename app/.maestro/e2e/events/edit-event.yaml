@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Edit an event
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "create-own-event"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://event/${output.ownEventIdentifier}
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- assertVisible: "Testplatsen"
+- tapOn:
+    id: "event-manage-menu"
+- tapOn: "Redigera"
+- scrollUntilVisible:
+    element:
+      id: "event-form-meeting-name"
+    centerElement: true
+- tapOn:
+    id: "event-form-meeting-name"
+- eraseText
+- inputText: "Den nya platsen"
+- hideKeyboard
+- tapOn:
+    id: "event-form-submit"
+# Only shown once the server has saved the change.
+- extendedWaitUntil:
+    visible: "Ändringarna är sparade"
+    timeout: 20000
+# The menu is only on the event's page, while the place is in the form too.
+- assertVisible:
+    id: "event-manage-menu"
+- assertVisible: "Den nya platsen"
+- assertNotVisible: "Testplatsen"

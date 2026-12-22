@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Submit a hike for publishing and withdraw it
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "create-hike"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/my-hikes
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: ${output.hike}
+- scrollUntilVisible:
+    element:
+      id: "publish-hike-accordion"
+- tapOn:
+    id: "publish-hike-accordion"
+- scrollUntilVisible:
+    element:
+      id: "hike-publish"
+- tapOn:
+    id: "hike-publish"
+# The name is already filled in with the hike's own.
+- scrollUntilVisible:
+    element:
+      id: "publish-city"
+    centerElement: true
+- tapOn:
+    id: "publish-city"
+- inputText: "Borås"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "publish-description"
+    centerElement: true
+- tapOn:
+    id: "publish-description"
+- inputText: "Automatiskt test, dras tillbaka på en gång"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "publish-difficulty-1"
+    centerElement: true
+- tapOn:
+    id: "publish-difficulty-1"
+- scrollUntilVisible:
+    element:
+      id: "publish-gettingThere"
+    centerElement: true
+- tapOn:
+    id: "publish-gettingThere"
+- inputText: "Går inte att hitta till"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "publish-consent"
+- tapOn:
+    id: "publish-consent"
+- tapOn:
+    id: "publish-submit"
+- extendedWaitUntil:
+    visible:
+      id: "publish-hike-pending"
+    timeout: 20000
+- openLink: stigvidd://user/published-hikes
+- assertVisible: ${output.hike}
+- assertVisible: "Väntar på granskning"
+- tapOn:
+    id: "submission-withdraw-.*"
+- tapOn:
+    id: "alert-dialog-confirm"
+# Only shown once the server has removed the submission.
+- extendedWaitUntil:
+    visible: "Inskicket är borttaget."
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ${output.hike}
+    timeout: 10000
