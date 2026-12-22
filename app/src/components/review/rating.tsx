@@ -61,5 +61,12 @@ export const Rating = ({
     return <Text style={[{ color: starColor }, textStyle]}>{`★ ${value.toFixed(1)}`}</Text>;
   }
 
-  return <StarRatingDisplay starSize={starSize} color={starColor} rating={value} />;
+  return (
+    <StarRatingDisplay
+      starSize={starSize}
+      color={starColor}
+      rating={value}
+      accessibilityLabel={t("review.starsValue", { rating: Number(value.toFixed(1)) })}
+    />
+  );
 };

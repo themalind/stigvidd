@@ -316,7 +316,7 @@ it("lists the friend's published trails and reviews, each opening the trail", as
   });
 
   resetNavigationGuard();
-  await user.press(screen.getByRole("button", { name: "Rya åsar" }));
+  await user.press(screen.getByRole("button", { name: /Rya åsar.*4 av 5 stjärnor.*Fin utsikt/ }));
   expect(mockNavigate).toHaveBeenLastCalledWith({
     pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
     params: { identifier: "trail-rya" },

@@ -23,9 +23,9 @@ import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Button, Divider, Text, useTheme } from "react-native-paper";
-import StarRating from "react-native-star-rating-widget";
 import { z } from "zod";
 import AddReviewImages from "./add-review-images";
+import StarInput from "./star-input";
 
 interface ReviewFormProps {
   trailIdentifier: string;
@@ -105,14 +105,7 @@ export default function AddReviewForm({ trailIdentifier, review, onSuccess }: Re
         <Controller
           control={control}
           render={({ field: { onChange, value } }) => (
-            <StarRating
-              rating={value}
-              // Library bug: step="full" doesn't clamp, so a drag past the last star yields 6+. keep-comment: workaround
-              onChange={(rating) => onChange(Math.min(5, rating))}
-              color={theme.colors.onSurface}
-              starSize={25}
-              step="full"
-            />
+            <StarInput testID="review-rating" rating={value} onChange={onChange} />
           )}
           name="rating"
         />
