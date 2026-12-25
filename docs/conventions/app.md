@@ -24,7 +24,7 @@ constants/    constants (colours, BORDER_RADIUS, ...)
 i18n/         translations
 assets/       images and fonts
 @types/       ambient type declarations
-test/         the test harness (render, flush, measure, scroll, deferred, fetch, location, platform, maplibre, fixtures/)
+test/         the test harness (render, flush, measure, scroll, deferred, fetch, location, platform, maplibre, navigation, refetch, fixtures/)
 ```
 
 ## Who may import whom

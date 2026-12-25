@@ -6,11 +6,10 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { getTrailProgress } from "@/api/achievements";
-import { useAuth } from "@/components/auth/auth-provider";
 import { queryKeys } from "@/constants/query-keys";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { refetchUntilChanged } from "./refetch-until-changed";
-import { achievementSettingsQueryOptions } from "./useAchievementSettings";
+import { useAchievementsEnabled } from "./useAchievementsEnabled";
 
 export function trailProgressQueryOptions(trailIdentifier: string) {
   return queryOptions({
@@ -21,10 +20,7 @@ export function trailProgressQueryOptions(trailIdentifier: string) {
 
 // keep-comment: "Gå leden" exists only for a signed-in user with achievements on; progressQuery stays idle otherwise
 export function useTrailProgress(trailIdentifier: string) {
-  const { isAuthenticated } = useAuth();
-  const settingsQuery = useQuery({ ...achievementSettingsQueryOptions, enabled: isAuthenticated });
-  const enabled = isAuthenticated && settingsQuery.data?.enabled === true;
-
+  const enabled = useAchievementsEnabled();
   const progressQuery = useQuery({
     ...trailProgressQueryOptions(trailIdentifier),
     enabled: enabled && trailIdentifier.length > 0,

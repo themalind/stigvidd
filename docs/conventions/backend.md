@@ -123,6 +123,8 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
   attribute answers 401 when there is no account, and `RequireUserTests` fails if it is missing. Where signing in is
   optional, use `await _currentUser.FindIdentifierAsync(ctoken)`, which may be null. `ReviewsController` is the model.
 - Every rule the app enforces in a form is also in the request's validator: anyone can call the API without the app.
+- A client can send `null` for any field, `required` ones too. A rule whose `Must` reads the value starts with
+  `.Cascade(CascadeMode.Stop)` and a `NotEmpty()` or `NotNull()`, otherwise it throws and answers 500 (`MissingFieldsTests`).
 - Search typed text with `x.Name.ToLower().Contains(text)` (`text` lower-cased first) plus an ordered `Take`. Never
   `EF.Functions.ILike`: `%` and `_` in the text match everything, and it throws on SQLite, so no test can cover it.
 - Services return `Result`, and repositories return `RepositoryResult`. Neither throws for an expected failure.
@@ -150,10 +152,10 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
   `TestContext.Current.CancellationToken`. An assertion is never behind `?.`: `a?.B.Should()` skips
   the check when `a` is null. Write `a.Should().NotBeNull();` and then `a.B`, or `(a?.B).Should()`
   (`AssertionStyleTests`).
-- Comments are short and say what the code does.
-
 - A unit test checks a failed `Result` with `ShouldFailWith(result, 404)` (`Tests/UnitTests/ResultAssertions.cs`). It
   returns the message, so a text or code check goes on the end: `ShouldFailWith(result, 409).Code.Should().Be(…)`.
+- Comments are short and say what the code does.
+
 ## Adding a feature: the checklist
 
 1. Choose the domain. If it is new, see [Domains](#domains).

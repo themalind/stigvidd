@@ -19,6 +19,7 @@ import { APP_ENVIRONMENT } from "@/utils/app-environment";
 import { GlobalSnackbar } from "@/components/status/global-snackbar";
 import { ConsentDialog } from "@/components/settings/consent-dialog";
 import { useAppState } from "@/hooks/useAppState";
+import { useRouteNavigation } from "@/hooks/useRouteNavigation";
 import { useOpenActiveRecording } from "@/hooks/hike/useOpenActiveRecording";
 import { useUserTheme } from "@/hooks/theme/useUserTheme";
 import { loadStoredLanguage } from "@/i18n";
@@ -40,7 +41,7 @@ import { openPushRoute } from "@/services/open-push-route";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import { ThemeProvider } from "expo-router/react-navigation";
-import { Stack, useNavigationContainerRef, usePathname } from "expo-router";
+import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSetAtom } from "jotai";
 import { queryClientAtom } from "jotai-tanstack-query";
@@ -61,17 +62,11 @@ function NotificationHandler() {
   const lastResponse = Notifications.useLastNotificationResponse();
   const handledNotificationId = useRef<string | null>(null);
   const signedInUserId = useRef<string | undefined>(undefined);
-  const pathname = usePathname();
-  const currentPath = useRef(pathname);
-  const navigation = useNavigationContainerRef();
+  const navigation = useRouteNavigation();
 
   useEffect(() => {
     signedInUserId.current = user?.id;
   }, [user]);
-
-  useEffect(() => {
-    currentPath.current = pathname;
-  }, [pathname]);
 
   useEffect(() => {
     const subscription = Notifications.addNotificationReceivedListener((notification) => {
@@ -102,10 +97,7 @@ function NotificationHandler() {
           const handler = NOTIFICATION_HANDLERS[type];
           track("push.opened", { type, routed: true });
           invalidateForPush(queryClient, handler, data);
-          await openPushRoute(handler, data, {
-            currentPath: () => currentPath.current,
-            rootState: () => navigation.getRootState(),
-          });
+          await openPushRoute(handler, data, navigation);
         } else {
           track("push.opened", { type: "unknown", routed: false });
           logger.warn("Unknown notification type", { type: String(type) });

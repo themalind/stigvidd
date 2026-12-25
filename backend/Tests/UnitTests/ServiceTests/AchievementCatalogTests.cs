@@ -25,17 +25,6 @@ public partial class AchievementCatalogTests
     }
 
     [Fact]
-    public void EveryBadge_HasAConditionAndAnIconKey()
-    {
-        AchievementCatalog.All.Should().NotBeEmpty();
-        AchievementCatalog.All.Should().AllSatisfy(definition =>
-        {
-            definition.Condition.Should().NotBeNull();
-            definition.IconKey.Should().NotBeNullOrWhiteSpace();
-        });
-    }
-
-    [Fact]
     public void EveryKey_IsDottedLowercaseAndFitsItsColumn()
     {
         AchievementCatalog.All.Should().AllSatisfy(definition =>

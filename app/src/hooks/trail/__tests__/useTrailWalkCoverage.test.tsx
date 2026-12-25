@@ -9,9 +9,8 @@ import { trailProgress } from "@/test/fixtures/achievement";
 import { getAchievementSettings, getTrailProgress } from "@/api/achievements";
 import { getCoordinatesByTrailIdentifier } from "@/api/trails";
 import { LatLng } from "@/data/types";
-import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
 import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
-import { settle } from "@/test/flush";
+import { drainTimers, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { screen, waitFor } from "@testing-library/react-native";
 import { Text } from "react-native";
@@ -19,14 +18,13 @@ import { Text } from "react-native";
 const mockGetCoordinates = jest.mocked(getCoordinatesByTrailIdentifier);
 const mockGetProgress = jest.mocked(getTrailProgress);
 const mockGetSettings = jest.mocked(getAchievementSettings);
-let mockSignedIn = true;
 
 jest.mock("@/api/trails");
 
 jest.mock("@/api/achievements");
 
 jest.mock("@/components/auth/auth-provider", () => ({
-  useAuth: () => ({ isAuthenticated: mockSignedIn }),
+  useAuth: () => ({ isAuthenticated: true }),
 }));
 
 // keep-comment: a straight trail northwards, a point every 0.0001° (about 11 m), so no step reads as a GPS jump
@@ -47,83 +45,64 @@ function progress(coveredParts: LatLng[][] = []) {
 
 function Probe({ walk }: { walk: LatLng[][] }) {
   const coverage = useTrailWalkCoverage("rya", walk);
-  const { enabled, progressQuery } = useTrailProgress("rya");
-  return (
-    <>
-      <Text testID="coverage">{coverage ? `${coverage.percent}|${coverage.offTrail === null}` : "none"}</Text>
-      <Text testID="progress">{`${enabled}|${progressQuery.fetchStatus}`}</Text>
-    </>
-  );
+  return <Text testID="coverage">{coverage ? `${coverage.percent}|${coverage.offTrail === null}` : "none"}</Text>;
 }
 
-function shown(testID: string) {
-  return screen.getByTestId(testID).props.children as string;
+function shown() {
+  return screen.getByTestId("coverage").props.children as string;
 }
 
 function percent() {
-  return Number(shown("coverage").split("|")[0]);
+  return Number(shown().split("|")[0]);
 }
 
 beforeEach(() => {
-  mockSignedIn = true;
   mockGetCoordinates.mockResolvedValue({ coordinates: JSON.stringify(TRAIL) });
   mockGetSettings.mockResolvedValue({ enabled: true, showSecret: false });
   mockGetProgress.mockResolvedValue(progress());
 });
 
-describe("useTrailProgress", () => {
-  it("asks for no progress with achievements off", async () => {
+describe("useTrailWalkCoverage", () => {
+  it("is nothing with achievements off, and asks for no progress", async () => {
     mockGetSettings.mockResolvedValue({ enabled: false, showSecret: false });
 
-    await renderWithProviders(<Probe walk={[]} />);
-    await settle();
+    await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
+    await drainTimers();
 
-    expect(shown("progress")).toBe("false|idle");
+    expect(shown()).toBe("none");
     expect(mockGetProgress).not.toHaveBeenCalled();
   });
 
-  it("asks nothing for a signed-out user", async () => {
-    mockSignedIn = false;
-
-    await renderWithProviders(<Probe walk={[]} />);
-    await settle();
-
-    expect(mockGetSettings).not.toHaveBeenCalled();
-    expect(mockGetProgress).not.toHaveBeenCalled();
-  });
-});
-
-describe("useTrailWalkCoverage", () => {
   it("is nothing until the progress has loaded", async () => {
     mockGetProgress.mockReturnValue(new Promise(() => {}));
 
     await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
     await settle();
 
-    expect(shown("coverage")).toBe("none");
+    expect(shown()).toBe("none");
   });
 
   it("measures the walk against the trail", async () => {
     await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
-    await waitFor(() => expect(shown("coverage")).not.toBe("none"));
+    await waitFor(() => expect(shown()).not.toBe("none"));
 
     expect(percent()).toBeGreaterThan(45);
     expect(percent()).toBeLessThan(55);
-    expect(shown("coverage").endsWith("|true")).toBe(true);
+    expect(shown().endsWith("|true")).toBe(true);
   });
 
   it("adds the walk to what this lap has already covered", async () => {
     mockGetProgress.mockResolvedValue(progress([SECOND_HALF]));
 
     await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
-    await waitFor(() => expect(shown("coverage")).not.toBe("none"));
+    await waitFor(() => expect(shown()).not.toBe("none"));
 
     expect(percent()).toBeGreaterThan(99);
   });
 
   it("follows the walk as it grows", async () => {
     const { rerender } = await renderWithProviders(<Probe walk={[]} />);
-    await waitFor(() => expect(shown("coverage")).not.toBe("none"));
+    await waitFor(() => expect(shown()).not.toBe("none"));
     expect(percent()).toBe(0);
 
     await rerender(<Probe walk={[FIRST_HALF]} />);

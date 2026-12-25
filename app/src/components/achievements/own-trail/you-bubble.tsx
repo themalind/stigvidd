@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { BORDER_RADIUS } from "@/constants/constants";
 import { Point } from "@/utils/achievements/winding-path";
 import { G, Rect } from "react-native-svg";
 import { OwnTrailColors } from "./own-trail-colors";
@@ -32,7 +33,7 @@ export default function YouBubble({ point, width, colors, text }: Props) {
         transform={[{ translateX: left }, { translateY: point.y - HEIGHT / 2 }]}
         width={WIDTH}
         height={HEIGHT}
-        rx={5}
+        rx={BORDER_RADIUS}
         fill={colors.text}
       />
       <TrailText point={{ x: left + WIDTH / 2, y: point.y }} fontSize={12} color={colors.background}>

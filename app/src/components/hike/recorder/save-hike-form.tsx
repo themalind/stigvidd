@@ -18,6 +18,7 @@ import { ActiveHike, CreateHikeRequest } from "@/data/types";
 import { refetchAchievementsAfterSave } from "@/hooks/achievements/useAchievements";
 import { refetchTrailProgressAfterSave } from "@/hooks/achievements/useTrailProgress";
 import { asTranslationKey } from "@/i18n";
+import { formatWalkedKm } from "@/utils/format/format-distance";
 import FormattedTime from "@/utils/format/format-time-from-ms";
 import { lineStringFromPositions } from "@/utils/geo/geojson";
 import getBoundsFromTrail from "@/utils/geo/get-bounds-from-trail";
@@ -180,7 +181,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
             {t("hike.distance")}
           </Text>
           <Text variant="headlineSmall" style={s.statValue}>
-            {trimmed.distance > 100 ? `${(trimmed.distance / 1000).toFixed(2)} km` : `${trimmed.distance} m`}
+            {trimmed.distance > 100 ? formatWalkedKm(trimmed.distance) : `${trimmed.distance} m`}
           </Text>
         </View>
         <Divider style={[s.statDivider, { backgroundColor: theme.colors.outline }]} />

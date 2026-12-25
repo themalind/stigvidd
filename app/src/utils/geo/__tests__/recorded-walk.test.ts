@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { ActiveHike, LocationData, Segment } from "@/data/types";
-import { recordedWalk } from "@/utils/geo/recorded-walk";
+import { hasRecordedPoints, recordedWalk } from "@/utils/geo/recorded-walk";
 
 function fix(timeStamp: number): LocationData {
   return { data: { latitude: 57 + timeStamp / 1000, longitude: 12 }, timeStamp };
@@ -40,4 +40,13 @@ it("adds the open segment as its own line", () => {
 
 it("is nothing before anything is stored", () => {
   expect(recordedWalk(hike(), null)).toEqual([]);
+});
+
+it.each([
+  ["nothing recorded", hike(), null, false],
+  ["an open segment without a point", hike(), segment(), false],
+  ["an open segment with a point", hike(), segment(1), true],
+  ["a finished segment while paused", hike(segment(1, 2)), null, true],
+])("tells whether there is anything to save: %s", (_, recorded, open, expected) => {
+  expect(hasRecordedPoints(recorded, open)).toBe(expected);
 });

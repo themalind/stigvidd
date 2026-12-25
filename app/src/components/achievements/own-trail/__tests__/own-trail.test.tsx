@@ -5,19 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { achievement } from "@/test/fixtures/achievement";
+import { achievement, LONG_JOURNEY, milestone, MILESTONE_KM } from "@/test/fixtures/achievement";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
 import { screen } from "@testing-library/react-native";
 import OwnTrail from "../own-trail";
 import { ownTrailColors } from "../own-trail-colors";
 
-const LEVELS = [1, 5, 10, 25, 50, 75, 100, 150, 250, 500, 750, 1000, 1500, 2000];
-
-const MILESTONES = [
-  ...LEVELS.map((km) => achievement({ key: `distance.total.${km}`, iconKey: "distance-total", targetKm: km })),
-  achievement({ key: "distance.journey", iconKey: "distance-journey", targetKm: 2863 }),
-];
+const MILESTONES = [...MILESTONE_KM.map(milestone), LONG_JOURNEY];
 const UNLOCKED_AT = "2026-11-20T10:00:00Z";
 const FLAGS = [
   achievement({ key: "hikes.count.25", iconKey: "hikes-count", unlockedAt: UNLOCKED_AT, kmTotalAtUnlock: 121 }),

@@ -137,6 +137,19 @@ public class HikeTrackTimesParserTests
         times.Should().BeNull();
     }
 
+    [Fact]
+    public void Parse_WhenATimeIsTooLateForTheWalkersClock_ReturnsNull()
+    {
+        // Arrange: 9999-12-31 23:59 UTC is past the last DateTime at UTC+14
+        RecordedCoordinate[] points = [Point(253_402_300_740_000), Point(253_402_300_743_000)];
+
+        // Act
+        var times = HikeTrackTimesParser.Parse(points, 840);
+
+        // Assert
+        times.Should().BeNull();
+    }
+
     [Theory]
     [InlineData(0.5)]
     [InlineData(-1)]

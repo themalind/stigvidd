@@ -5,7 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { formatDistanceKm } from "@/utils/format/format-distance";
+import { formatDistanceKm, formatWalkedKm } from "@/utils/format/format-distance";
+
+describe("formatWalkedKm", () => {
+  it("shows metres as km with two decimals", () => {
+    expect(formatWalkedKm(0)).toBe("0.00 km");
+    expect(formatWalkedKm(1239)).toBe("1.24 km");
+  });
+});
 
 describe("formatDistanceKm", () => {
   it("shows metres below one kilometre", () => {

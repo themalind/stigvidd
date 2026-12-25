@@ -6,12 +6,11 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { getAchievements } from "@/api/achievements";
-import { useAuth } from "@/components/auth/auth-provider";
 import { queryKeys } from "@/constants/query-keys";
 import { Achievement } from "@/data/types";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { refetchUntilChanged } from "./refetch-until-changed";
-import { achievementSettingsQueryOptions } from "./useAchievementSettings";
+import { useAchievementsEnabled } from "./useAchievementsEnabled";
 
 export const achievementsQueryOptions = queryOptions({
   queryKey: queryKeys.achievements.badges,
@@ -20,9 +19,7 @@ export const achievementsQueryOptions = queryOptions({
 
 // keep-comment: achievementsQuery stays idle unless a signed-in user has achievements on
 export function useAchievements() {
-  const { isAuthenticated } = useAuth();
-  const settingsQuery = useQuery({ ...achievementSettingsQueryOptions, enabled: isAuthenticated });
-  const enabled = isAuthenticated && settingsQuery.data?.enabled === true;
+  const enabled = useAchievementsEnabled();
   const achievementsQuery = useQuery({ ...achievementsQueryOptions, enabled });
 
   return { enabled, achievementsQuery };

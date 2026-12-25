@@ -21,6 +21,7 @@ import { queryKeys } from "@/constants/query-keys";
 import { Review, TrailStack } from "@/data/types";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { guardedNavigate } from "@/utils/navigation";
+import { TRAIL_STACK_ROUTES } from "@/utils/trail/trail-routes";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import TabScreen, { type TabScreenHandle } from "@/components/layout/tab-screen";
@@ -35,7 +36,6 @@ import MapSkeleton from "../skeletons/map-skeleton";
 import TrailObstacleWarning from "./obstacle/trail-obstacle-warning";
 import TrailObstacleModal from "./obstacle/trail-obstacles-modal";
 import TrailMiscInfo from "./trail-misc-section/trail-misc-accordion";
-import { TRAIL_STACK_ROUTES } from "@/utils/trail/trail-routes";
 import TrailWalkCard from "./walk/trail-walk-card";
 
 // keep-comment: rendered in five tab stacks; each passes its own, so follow, guide and back stay in that tab

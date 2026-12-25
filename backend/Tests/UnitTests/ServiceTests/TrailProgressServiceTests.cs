@@ -22,6 +22,7 @@ public class TrailProgressServiceTests
     private const string HikeIdentifier = "hike-1";
     private const string TrailIdentifier = "trail-1";
 
+    private static readonly DateTime Now = new(2026, 6, 20, 9, 0, 0, DateTimeKind.Utc);
     private static readonly LineString Trail = TrailWalks.ToarpDalsjonRunt();
     private static readonly TrailProgressLimits Limits = new();
     private static readonly string TrailFingerprint = GeometryFingerprint.Compute(Trail);
@@ -50,7 +51,7 @@ public class TrailProgressServiceTests
             _settings.Object,
             _users.Object,
             new TrailProgressResponseFactory(),
-            new FixedClock(),
+            new FixedClock(Now),
             Options.Create(Limits),
             Options.Create(new HikeMetricsLimits()));
     }
@@ -107,7 +108,7 @@ public class TrailProgressServiceTests
         update.Completed.HikeId.Should().Be(HikeId);
         update.Completed.TrailLengthKm.Should().Be(4.3m);
         update.Completed.Classification.Should().Be(2);
-        update.Completed.CompletedAt.Should().Be(FixedClock.Now.UtcDateTime);
+        update.Completed.CompletedAt.Should().Be(Now);
     }
 
     [Fact]
@@ -351,17 +352,6 @@ public class TrailProgressServiceTests
         var result = await Build().GetAsync("user-1", "nope", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public static readonly DateTimeOffset Now = new(2026, 6, 20, 9, 0, 0, TimeSpan.Zero);
-
-        public override DateTimeOffset GetUtcNow()
-        {
-            return Now;
-        }
+        ShouldFailWith(result, 404);
     }
 }

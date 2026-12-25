@@ -43,13 +43,6 @@ public class AchievementSettingsServiceTests
         return new UpdateAchievementSettingsRequest { Enabled = enabled };
     }
 
-    private static void ShouldFailWith(Result result, int statusCode)
-    {
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(statusCode);
-    }
-
     [Fact]
     public async Task EveryAction_WhenTheUserIsUnknown_IsNotFound_WithoutTouchingTheSettings()
     {

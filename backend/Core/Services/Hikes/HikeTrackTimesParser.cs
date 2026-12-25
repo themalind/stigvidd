@@ -11,8 +11,8 @@ public static class HikeTrackTimesParser
 {
     private const int MaxUtcOffsetMinutes = 14 * 60;
 
-    // keep-comment: DateTimeOffset.FromUnixTimeMilliseconds throws above this (9999-12-31)
-    private const double MaxEpochMilliseconds = 253_402_300_799_999;
+    // keep-comment: a day short of the last DateTime, so the walker's own clock (up to UTC+14) still fits
+    private static readonly double MaxEpochMilliseconds = (DateTime.MaxValue.AddDays(-1) - DateTime.UnixEpoch).TotalMilliseconds;
 
     public static HikeTrackTimes? Parse(IReadOnlyList<RecordedCoordinate> points, int? utcOffsetMinutes)
     {

@@ -7,8 +7,9 @@
 
 import { useHikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_PATH, RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
-import { MaterialIcons } from "@expo/vector-icons";
+import { formatWalkedKm } from "@/utils/format/format-distance";
 import { isWalkedTrailFollow } from "@/utils/trail/trail-routes";
+import { MaterialIcons } from "@expo/vector-icons";
 import { router, usePathname, useSegments } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -48,7 +49,7 @@ export default function RecordingBar({ signedIn }: Props) {
       <MaterialIcons name={recording ? "fiber-manual-record" : "pause"} size={14} color={color} />
       <Text style={[s.status, { color }]}>{t(recording ? "createHike.barRecording" : "createHike.barPaused")}</Text>
       <View style={s.distance}>
-        <Text style={{ color }}>{`${(inProgress.distance / 1000).toFixed(2)} km`}</Text>
+        <Text style={{ color }}>{formatWalkedKm(inProgress.distance)}</Text>
       </View>
       <Text style={[s.status, { color }]}>{t("createHike.barOpen")}</Text>
     </Pressable>

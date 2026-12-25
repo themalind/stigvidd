@@ -5,14 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { settle } from "@/test/flush";
+import { focusedTab, navigateOutsideAct, renderStartingApp, renderedNavigation } from "@/test/navigation";
 import { page } from "@/test/page";
 import { PROFILE_SCREENS } from "@/test/profile-screens";
 import { NOTIFICATION_HANDLERS, type PushType } from "@/services/notifications";
 import { openPushRoute } from "@/services/open-push-route";
 import { Stack, Tabs, router } from "expo-router";
-import { act, renderRouter, type RenderRouterResult } from "expo-router/testing-library";
-import { useEffect, useState } from "react";
+import { act, type RenderRouterResult } from "expo-router/testing-library";
 import EventsStackLayout, * as eventsLayout from "@/app/(tabs)/events/_layout";
 import ProfileStackLayout, * as profileLayout from "@/app/(tabs)/(profile-stack)/_layout";
 
@@ -34,27 +33,9 @@ const EVENT_SCREENS = [
   "guide",
 ];
 
-// Like the app's root layout, it draws nothing until startup is done, and a tap is opened after that. keep-comment: reproduces the cold-start order
-function GatedRoot({ startup, onReady }: { startup: Promise<void>; onReady?: () => void }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    void startup.then(() => setReady(true));
-  }, [startup]);
-  useEffect(() => {
-    if (ready) void Promise.resolve().then(() => onReady?.());
-  }, [ready, onReady]);
-  if (!ready) return null;
-  return <Stack screenOptions={{ headerShown: false }} />;
-}
-
-async function renderApp(onReady?: () => void) {
-  let finishStartup = () => {};
-  const startup = new Promise<void>((resolve) => {
-    finishStartup = resolve;
-  });
-  const app = await renderRouter(
+function renderApp(onReady?: () => void) {
+  return renderStartingApp(
     {
-      _layout: () => <GatedRoot startup={startup} onReady={onReady} />,
       "(tabs)/_layout": () => (
         <Tabs>
           <Tabs.Screen name="(home)" />
@@ -69,57 +50,22 @@ async function renderApp(onReady?: () => void) {
       "(tabs)/events/_layout": { ...eventsLayout, default: EventsStackLayout },
       ...Object.fromEntries(EVENT_SCREENS.map((name) => [`(tabs)/events/${name}`, page(name)])),
     },
-    { initialUrl: "/" },
+    onReady,
   );
-  renderedApp = app;
-  // renderRouter turns on fake timers, under which the frame between two navigates never comes. keep-comment: hidden test-kit behaviour
-  jest.useRealTimers();
-  await act(async () => {
-    finishStartup();
-  });
-  await settle();
-  return app;
 }
-
-let renderedApp: RenderRouterResult | undefined;
 
 function pushTo(type: PushType, eventIdentifier: string) {
-  const app = renderedApp;
-  if (!app) throw new Error("expected the app to be rendered");
-  return openPushRoute(
-    NOTIFICATION_HANDLERS[type],
-    { type, eventIdentifier },
-    { currentPath: () => app.getPathname(), rootState: () => app.getRouterState() },
-  );
+  return openPushRoute(NOTIFICATION_HANDLERS[type], { type, eventIdentifier }, renderedNavigation());
 }
 
-// React schedules as in the app here: act would hold back the render a tab mounts in until after the frame wait. keep-comment: inside act the frame wait proves nothing
-async function tap(type: PushType, eventIdentifier: string) {
-  const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-  actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
-  await pushTo(type, eventIdentifier);
-  actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
-  await settle();
+function tap(type: PushType, eventIdentifier: string) {
+  return navigateOutsideAct(() => pushTo(type, eventIdentifier));
 }
-
-type NavigationLevel = {
-  index?: number;
-  routes: { name: string; state?: NavigationLevel; params?: { identifier?: string } }[];
-};
 
 function focusedTabStack(app: RenderRouterResult): string[] {
-  let level = app.getRouterState();
-  while (level) {
-    const focused: NavigationLevel["routes"][number] | undefined = level.routes[level.index ?? level.routes.length - 1];
-    if (!focused) break;
-    if (focused.name === "events" || focused.name === "(profile-stack)") {
-      return (focused.state?.routes ?? []).map((route) =>
-        route.params?.identifier ? `${route.name}=${route.params.identifier}` : route.name,
-      );
-    }
-    level = focused.state;
-  }
-  throw new Error("expected a focused tab stack");
+  return focusedTab(app, ["events", "(profile-stack)"]).routes.map((route) =>
+    route.params?.identifier ? `${route.name}=${route.params.identifier}` : route.name,
+  );
 }
 
 const EVENT_DETAIL_STACK = ["index", "event/[identifier]=ev1"];

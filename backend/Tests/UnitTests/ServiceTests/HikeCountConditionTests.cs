@@ -2,18 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using static UnitTests.TestData.HikeFacts;
 
 namespace UnitTests.ServiceTests;
 
 public class HikeCountConditionTests
 {
-    private static readonly DateTime Saved = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
-
-    private static AchievementHikeFact Hike(decimal km)
-    {
-        return new AchievementHikeFact(1, km, null, null, DateOnly.FromDateTime(Saved), Saved);
-    }
-
     [Fact]
     public void Progress_JustUnderTheTarget_IsNotReached()
     {

@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { adjacentPairs } from "@/utils/adjacent-pairs";
+import { svgLinePath } from "./svg-line-path";
 
 // keep-comment: two waves of unrelated frequency read as wandering; one alone looks like a wave
 const PRIMARY_WAVES = 2.1;
@@ -44,7 +45,5 @@ export function buildDecorativeRoute(width: number, height: number, padding = 16
     length += Math.hypot(x2 - x1, y2 - y1);
   }
 
-  const d = points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
-
-  return { d, length, start: pointAt(0), end: pointAt(1) };
+  return { d: svgLinePath(points), length, start: pointAt(0), end: pointAt(1) };
 }

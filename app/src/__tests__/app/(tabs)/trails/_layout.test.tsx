@@ -6,32 +6,22 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { settle } from "@/test/flush";
+import { GatedRoot } from "@/test/navigation";
 import { page } from "@/test/page";
 import { userEvent } from "@testing-library/react-native";
 import { Stack, Tabs, router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
-import { useEffect, useState } from "react";
 import TrailsStackLayout, * as layout from "@/app/(tabs)/trails/_layout";
 import * as nativeIntent from "@/app/+native-intent";
 
 const user = userEvent.setup();
-
-// Like the app's root layout, it draws nothing until its startup work is done. keep-comment: a link acted on in the first effect is lost behind this gate
-function GatedRoot() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    void Promise.resolve().then(() => setReady(true));
-  }, []);
-  if (!ready) return null;
-  return <Stack screenOptions={{ headerShown: false }} />;
-}
 
 let urlListener: ((url: string) => void) | undefined;
 
 async function renderApp(initialUrl: string) {
   const app = await renderRouter(
     {
-      _layout: GatedRoot,
+      _layout: () => <GatedRoot />,
       "+native-intent": {
         ...nativeIntent,
         legacy_subscribe: (listener: (url: string) => void) => {

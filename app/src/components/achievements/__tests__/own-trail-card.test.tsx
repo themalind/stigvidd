@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { Achievement } from "@/data/types";
+import { milestone } from "@/test/fixtures/achievement";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent } from "@testing-library/react-native";
 import OwnTrailCard from "../own-trail-card";
@@ -30,19 +30,6 @@ jest.mock("expo-router", () => ({
   },
   router: { push: (...args: unknown[]) => mockPush(...args) },
 }));
-
-function milestone(km: number): Achievement {
-  return {
-    key: `distance.total.${km}`,
-    iconKey: "distance-total",
-    secret: false,
-    unlockedAt: null,
-    kmTotalAtUnlock: null,
-    backdated: false,
-    progress: null,
-    targetKm: km,
-  };
-}
 
 const BADGES = [50, 100, 150, 250].map(milestone);
 

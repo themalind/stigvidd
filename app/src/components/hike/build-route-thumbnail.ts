@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { lngLat } from "@/utils/geo/geojson";
+import { svgLinePath } from "@/utils/geo/svg-line-path";
 
 // keep-comment: past this the points are closer than a thumbnail pixel
 const MAX_POINTS = 120;
@@ -74,10 +75,8 @@ export function buildRouteThumbnail(
   };
 
   const projected = points.map(project);
-  const d = projected.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`).join(" ");
-
   const [start] = projected;
   const end = projected.at(-1);
   if (!start || !end) return null;
-  return { d, start, end };
+  return { d: svgLinePath(projected), start, end };
 }

@@ -5,14 +5,12 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { achievement } from "@/test/fixtures/achievement";
+import { achievement, LONG_JOURNEY, milestone, MILESTONE_KM } from "@/test/fixtures/achievement";
 import { flagsOf, milestonesOf, ownTrailLayout, TrailFlag } from "@/utils/achievements/own-trail-layout";
 
-const LEVELS = [1, 5, 10, 25, 50, 75, 100, 150, 250, 500, 750, 1000, 1500, 2000];
-
 const CATALOG = [
-  achievement({ key: "distance.journey", iconKey: "distance-journey", targetKm: 2863 }),
-  ...LEVELS.map((km) => achievement({ key: `distance.total.${km}`, iconKey: "distance-total", targetKm: km })),
+  LONG_JOURNEY,
+  ...MILESTONE_KM.map(milestone),
   achievement({ key: "hikes.count.1", iconKey: "hikes-count" }),
 ];
 const MILESTONES = milestonesOf(CATALOG);
@@ -28,7 +26,7 @@ function shown(totalKm: number) {
 
 describe("milestonesOf", () => {
   it("is the badges with a target km, in km order, with the journey marked", () => {
-    expect(MILESTONES.map((m) => m.km)).toEqual([...LEVELS, 2863]);
+    expect(MILESTONES.map((m) => m.km)).toEqual([...MILESTONE_KM, 2863]);
     expect(MILESTONES.filter((m) => m.journey).map((m) => m.key)).toEqual(["distance.journey"]);
   });
 });

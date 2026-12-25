@@ -16,7 +16,7 @@ public static class AchievementEvaluator
         DateTime now,
         bool backdated)
     {
-        var kmTotal = hikes.Sum(h => h.CountedKm);
+        var kmTotal = TotalKmCondition.CountedKm(hikes);
 
         return catalog
             .Where(definition => !unlockedKeys.Contains(definition.Key) && definition.Condition.Progress(hikes).Reached)

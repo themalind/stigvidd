@@ -4,6 +4,7 @@
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Moq;
+using static UnitTests.TestData.HikeFacts;
 
 namespace UnitTests.ServiceTests;
 
@@ -30,12 +31,7 @@ public class AchievementServiceTests
 
     private AchievementService Build()
     {
-        return new AchievementService(_settings.Object, _achievements.Object, new FixedClock());
-    }
-
-    private static AchievementHikeFact Hike(decimal km)
-    {
-        return new AchievementHikeFact(1, km, null, null, DateOnly.FromDateTime(Now), Now);
+        return new AchievementService(_settings.Object, _achievements.Object, new FixedClock(Now));
     }
 
     private static UserAchievement Unlocked(string key)
@@ -80,13 +76,5 @@ public class AchievementServiceTests
         await Build().EvaluateAsync(UserId, backdated: false, TestContext.Current.CancellationToken);
 
         _achievements.VerifyNoOtherCalls();
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow()
-        {
-            return new DateTimeOffset(Now);
-        }
     }
 }

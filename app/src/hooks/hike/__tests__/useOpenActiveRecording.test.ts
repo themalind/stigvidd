@@ -30,6 +30,7 @@ jest.mock("@/services/location-task");
 const mockOpenRouteBeneath = jest.fn();
 
 jest.mock("@/services/open-route-beneath", () => ({
+  ...jest.requireActual("@/services/open-route-beneath"),
   openRouteBeneath: (...args: unknown[]) => {
     mockOpenRouteBeneath(...args);
     return Promise.resolve();

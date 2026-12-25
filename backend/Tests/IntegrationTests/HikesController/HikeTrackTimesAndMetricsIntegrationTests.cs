@@ -2,69 +2,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Infrastructure.Data;
 using Infrastructure.Data.Entities;
+using IntegrationTests.AchievementsController;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using StigviddAPI;
 using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using WebDataContracts.RequestModels.Hike;
+using static IntegrationTests.AchievementsController.AchievementsTestHost;
 
 namespace IntegrationTests.HikesController;
 
 public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWebApplicationFactory<Program>>
 {
-    private const string BaseUrl = "/api/v1/hikes/";
-    private const string NaturElskaren = "firebase-uid-12345";
-    private const int NaturElskarenId = 1;
-    private const string VandrarVennen = "firebase-uid-12346";
-    private const int VandrarVennenId = 2;
-
-    // keep-comment: 2026-12-05 10:00:00 UTC
-    private const long Start = 1_796_464_800_000;
-
-    private readonly StigViddWebApplicationFactory<Program> _factory;
+    private readonly AchievementsTestHost _host;
 
     public HikeTrackTimesAndMetricsIntegrationTests(StigViddWebApplicationFactory<Program> factory)
     {
-        _factory = factory;
-        _factory.SeedDatabase();
-    }
-
-    private StigViddDbContext Db()
-    {
-        return _factory.Services.GetRequiredService<IDbContextFactory<StigViddDbContext>>().CreateDbContext();
-    }
-
-    private HttpClient Client(string subject = NaturElskaren)
-    {
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", subject);
-        return client;
+        factory.SeedDatabase();
+        _host = new AchievementsTestHost(factory);
     }
 
     private async Task<Hike> SaveAsync(string coordinates, int? utcOffsetMinutes = 60, string subject = NaturElskaren)
     {
-        var name = $"Tur {Guid.NewGuid():N}"[..20];
         var request = new CreateHikeRequest
         {
-            Name = name,
+            Name = $"Tur {Guid.NewGuid():N}"[..20],
             HikeLength = 1000,
             Duration = 60000,
             Coordinates = coordinates,
             UtcOffsetMinutes = utcOffsetMinutes,
         };
+        var identifier = await _host.SaveHikeAsync(request, subject);
 
-        var response = await Client(subject).PostAsJsonAsync(BaseUrl, request, TestContext.Current.CancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-
-        using var db = Db();
+        using var db = _host.Db();
         return await db.Hikes
             .Include(h => h.TrackTimes)
             .Include(h => h.Metrics)
-            .SingleAsync(h => h.Name == name, TestContext.Current.CancellationToken);
+            .SingleAsync(h => h.Identifier == identifier, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -252,6 +226,7 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
     [InlineData("[{\"longitude\":12.81,\"latitude\":57.62,\"time\":1796464800000.5,\"segment\":0},{\"longitude\":12.83,\"latitude\":57.64,\"time\":1796464803000,\"segment\":0}]")]
     [InlineData("[{\"longitude\":12.81,\"latitude\":57.62,\"time\":1796464800000,\"segment\":1},{\"longitude\":12.83,\"latitude\":57.64,\"time\":1796464803000,\"segment\":0}]")]
     [InlineData("[{\"longitude\":12.81,\"latitude\":57.62,\"time\":1796464800000,\"segment\":0},{\"longitude\":12.83,\"latitude\":57.64}]")]
+    [InlineData("[{\"longitude\":12.81,\"latitude\":57.62,\"time\":253402300740000,\"segment\":0},{\"longitude\":12.83,\"latitude\":57.64,\"time\":253402300743000,\"segment\":0}]")]
     public async Task CreateHike_WithTimesItCannotTrust_IsSavedWithoutTimes(string coordinates)
     {
         // Act
@@ -270,11 +245,11 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
             $"[{{\"longitude\":12.81,\"latitude\":57.62,\"time\":{Start},\"segment\":0}},{{\"longitude\":12.83,\"latitude\":57.64,\"time\":{Start + 3_000},\"segment\":0}}]");
 
         // Act
-        var response = await Client().DeleteAsync($"{BaseUrl}{hike.Identifier}", TestContext.Current.CancellationToken);
+        var response = await _host.Client().DeleteAsync($"{HikesUrl}{hike.Identifier}", TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var db = Db();
+        using var db = _host.Db();
         (await db.HikeTrackTimes.AnyAsync(t => t.HikeId == hike.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
         (await db.HikeMetrics.AnyAsync(m => m.HikeId == hike.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
     }
@@ -285,18 +260,18 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
         // Arrange
         var hike = await SaveAsync(
             $"[{{\"longitude\":12.81,\"latitude\":57.62,\"time\":{Start},\"segment\":0}},{{\"longitude\":12.83,\"latitude\":57.64,\"time\":{Start + 3_000},\"segment\":0}}]");
-        using (var db = Db())
+        using (var db = _host.Db())
         {
             db.HikeShares.Add(new HikeShare { HikeId = hike.Id, SharedWithId = VandrarVennenId, SharedById = hike.UserId });
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         // Act
-        var response = await Client().DeleteAsync($"{BaseUrl}{hike.Identifier}", TestContext.Current.CancellationToken);
+        var response = await _host.Client().DeleteAsync($"{HikesUrl}{hike.Identifier}", TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var after = Db();
+        using var after = _host.Db();
         (await after.Hikes.AnyAsync(h => h.Id == hike.Id, TestContext.Current.CancellationToken)).Should().BeTrue();
         (await after.HikeTrackTimes.AnyAsync(t => t.HikeId == hike.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
         (await after.HikeMetrics.AnyAsync(m => m.HikeId == hike.Id, TestContext.Current.CancellationToken)).Should().BeFalse();
@@ -311,7 +286,7 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
             $"[{{\"longitude\":12.81,\"latitude\":57.62,\"time\":{Start},\"segment\":0}},{{\"longitude\":12.83,\"latitude\":57.64,\"time\":{Start + 3_000},\"segment\":0}}]");
         hike.UserId.Should().Be(NaturElskarenId);
         int trailId;
-        using (var db = Db())
+        using (var db = _host.Db())
         {
             trailId = await db.Trails.Select(t => t.Id).FirstAsync(ctoken);
             db.HikeShares.Add(new HikeShare { HikeId = hike.Id, SharedWithId = VandrarVennenId, SharedById = NaturElskarenId });
@@ -321,11 +296,11 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
         }
 
         // Act
-        var response = await Client().DeleteAsync($"{BaseUrl}{hike.Identifier}", ctoken);
+        var response = await _host.Client().DeleteAsync($"{HikesUrl}{hike.Identifier}", ctoken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var after = Db();
+        using var after = _host.Db();
         (await after.TrailProgressHikes.AnyAsync(p => p.HikeId == hike.Id, ctoken)).Should().BeFalse();
         var completed = await after.CompletedTrails.SingleAsync(c => c.UserId == NaturElskarenId && c.TrailId == trailId, ctoken);
         completed.HikeId.Should().BeNull();

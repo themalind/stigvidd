@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { svgLinePath } from "@/utils/geo/svg-line-path";
+
 export interface Point {
   x: number;
   y: number;
@@ -70,5 +72,5 @@ export function pointAt(path: WindingPath, at: number): Point {
 }
 
 export function pathData(path: WindingPath): string {
-  return path.xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(path.ys[i] ?? 0).toFixed(1)}`).join(" ");
+  return svgLinePath(path.xs.map((x, i) => [x, path.ys[i] ?? 0]));
 }

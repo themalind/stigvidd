@@ -11,7 +11,7 @@ public class CreateMunicipalityRequestValidator : AbstractValidator<CreateMunici
 {
     public CreateMunicipalityRequestValidator()
     {
-        RuleFor(r => r.Name)
+        RuleFor(r => r.Name).Cascade(CascadeMode.Stop)
             .NotEmpty()
             .MaximumLength(100)
             .Must(Slug.Fits)

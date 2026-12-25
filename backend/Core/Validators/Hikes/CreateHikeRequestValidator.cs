@@ -8,10 +8,6 @@ namespace Core.Validators.Hikes;
 
 public class CreateHikeRequestValidator : AbstractValidator<CreateHikeRequest>
 {
-    // Pre-parse guard on the raw coordinate JSON string. Sized to comfortably hold
-    // the ~20,000-point ceiling enforced after parsing in HikeService, while
-    // rejecting grossly oversized payloads before they are deserialized.
-
     // keep-comment: identifiers are GUID strings; this only bounds what is carried into the event
     private const int MaxTrailIdentifierLength = 100;
 

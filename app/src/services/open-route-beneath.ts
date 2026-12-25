@@ -25,11 +25,12 @@ function navigateAnchored(route: string) {
   router.navigate(route as never, { withAnchor: true });
 }
 
-function pathOf(route: string): string {
+// keep-comment: the path expo-router shows for a route: its groups dropped, its params decoded
+export function pathOf(route: string): string {
   return decodeURIComponent(route.replace(/\/\([^/]+\)/g, ""));
 }
 
-function nextFrame(): Promise<void> {
+export function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 

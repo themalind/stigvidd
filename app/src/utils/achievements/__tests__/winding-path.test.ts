@@ -37,6 +37,6 @@ it("keeps a share outside 0 to 1 on the path's ends", () => {
 it("draws as one line through every point", () => {
   const data = pathData(ACROSS);
 
-  expect(data.startsWith("M10.0 30.0")).toBe(true);
+  expect(data.startsWith("M10.00 30.00")).toBe(true);
   expect(data.match(/L/g)).toHaveLength(ACROSS.xs.length - 1);
 });

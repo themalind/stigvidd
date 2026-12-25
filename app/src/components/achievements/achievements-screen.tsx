@@ -23,7 +23,7 @@ import { StyleSheet, View } from "react-native";
 import { useState } from "react";
 import { useTheme } from "react-native-paper";
 
-// keep-comment: the achievements page; the badge grid (issue 13) goes below the trail
+// keep-comment: the achievements page: the km walked, the user's own trail and turning achievements off
 export default function AchievementsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();

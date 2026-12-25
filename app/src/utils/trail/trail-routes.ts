@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { TrailStack, WalkedTrail } from "@/data/types";
+import { pathOf } from "@/services/open-route-beneath";
 
 // Each stack that shows a trail has its own copy of these routes, so a tap stays in that tab's history. keep-comment: the app's per-tab route pattern
 export const TRAIL_STACK_ROUTES = {
@@ -64,6 +65,5 @@ export function walkedTrailRoutes(trail: WalkedTrail): { follow: string; trail: 
 
 // keep-comment: the screen shown is the walked trail's follow screen; the path alone cannot tell home's from map's
 export function isWalkedTrailFollow(trail: WalkedTrail, pathname: string, segments: readonly string[]): boolean {
-  const followPath = walkedTrailRoutes(trail).follow.replace(/\/\([^/]+\)/g, "");
-  return stackOfSegments(segments) === trail.stack && decodeURIComponent(followPath) === pathname;
+  return stackOfSegments(segments) === trail.stack && pathOf(walkedTrailRoutes(trail).follow) === pathname;
 }

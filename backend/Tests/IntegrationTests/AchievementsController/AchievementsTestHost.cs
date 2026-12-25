@@ -26,10 +26,12 @@ public sealed class AchievementsTestHost
     public const int NaturElskarenId = 1;
     public const int VandrarVennenId = 2;
 
-    private const string HikesUrl = "/api/v1/hikes/";
+    public const string AchievementsUrl = "/api/v1/achievements";
+    public const string SettingsUrl = "/api/v1/achievements/settings";
+    public const string HikesUrl = "/api/v1/hikes/";
 
     // keep-comment: 2026-12-05 10:00:00 UTC
-    private const long Start = 1_796_464_800_000;
+    public const long Start = 1_796_464_800_000;
 
     // keep-comment: shared by every test class, so no two walks overlap and the duplicate check never drops one
     private static int _walks;
@@ -77,11 +79,7 @@ public sealed class AchievementsTestHost
             UtcOffsetMinutes = 60,
         };
 
-        var response = await Client(subject).PostAsJsonAsync(HikesUrl, request, TestContext.Current.CancellationToken);
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-
-        using var db = Db();
-        return await db.Hikes.Where(h => h.Name == request.Name).Select(h => h.Identifier).SingleAsync(TestContext.Current.CancellationToken);
+        return await SaveHikeAsync(request, subject);
     }
 
     // keep-comment: a walk through the given points at 5 km/h on the chosen trail; each call a day earlier, like WalkAsync
@@ -102,6 +100,11 @@ public sealed class AchievementsTestHost
             TrailIdentifier = trailIdentifier,
         };
 
+        return await SaveHikeAsync(request, subject);
+    }
+
+    public async Task<string> SaveHikeAsync(CreateHikeRequest request, string subject)
+    {
         var response = await Client(subject).PostAsJsonAsync(HikesUrl, request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -118,7 +121,7 @@ public sealed class AchievementsTestHost
     public async Task TurnOnAsync(string subject = NaturElskaren, bool? showSecret = null)
     {
         var response = await Client(subject).PutAsJsonAsync(
-            "/api/v1/achievements/settings",
+            SettingsUrl,
             new UpdateAchievementSettingsRequest { Enabled = true, ShowSecret = showSecret },
             TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);

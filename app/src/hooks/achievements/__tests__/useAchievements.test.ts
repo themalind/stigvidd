@@ -7,9 +7,10 @@
 
 import { getAchievements } from "@/api/achievements";
 import { Achievement, Achievements } from "@/data/types";
-import { REFETCH_ATTEMPTS, REFETCH_DELAY_MS } from "@/hooks/achievements/refetch-until-changed";
+import { REFETCH_ATTEMPTS } from "@/hooks/achievements/refetch-until-changed";
 import { achievementsQueryOptions, refetchAchievementsAfterSave } from "@/hooks/achievements/useAchievements";
 import { achievement } from "@/test/fixtures/achievement";
+import { refetchToEnd } from "@/test/refetch";
 import { QueryClient } from "@tanstack/react-query";
 
 const mockGetAchievements = jest.mocked(getAchievements);
@@ -22,10 +23,8 @@ function badges(totalKm: number, ...achievements: Achievement[]): Achievements {
 
 let queryClient: QueryClient;
 
-async function refetchToEnd() {
-  const done = refetchAchievementsAfterSave(queryClient);
-  await jest.advanceTimersByTimeAsync(REFETCH_ATTEMPTS * REFETCH_DELAY_MS);
-  await done;
+function refetchBadges() {
+  return refetchToEnd(() => refetchAchievementsAfterSave(queryClient));
 }
 
 beforeEach(() => {
@@ -34,7 +33,7 @@ beforeEach(() => {
 });
 
 it("asks nothing when no badges are shown", async () => {
-  await refetchToEnd();
+  await refetchBadges();
 
   expect(mockGetAchievements).not.toHaveBeenCalled();
 });
@@ -43,7 +42,7 @@ it("fetches again until the saved hike is counted", async () => {
   queryClient.setQueryData(achievementsQueryOptions.queryKey, badges(120));
   mockGetAchievements.mockResolvedValueOnce(badges(120)).mockResolvedValue(badges(126.5));
 
-  await refetchToEnd();
+  await refetchBadges();
 
   expect(mockGetAchievements).toHaveBeenCalledTimes(2);
   expect(queryClient.getQueryData(achievementsQueryOptions.queryKey)?.totalKm).toBe(126.5);
@@ -55,7 +54,7 @@ it("fetches again until a badge the new km reach is unlocked", async () => {
   queryClient.setQueryData(achievementsQueryOptions.queryKey, badges(48));
   mockGetAchievements.mockResolvedValueOnce(badges(51, reached)).mockResolvedValue(badges(51, unlocked));
 
-  await refetchToEnd();
+  await refetchBadges();
 
   expect(mockGetAchievements).toHaveBeenCalledTimes(2);
   expect(queryClient.getQueryData(achievementsQueryOptions.queryKey)?.achievements).toEqual([unlocked]);
@@ -65,7 +64,7 @@ it("gives up after a few seconds when the total does not change", async () => {
   queryClient.setQueryData(achievementsQueryOptions.queryKey, badges(120));
   mockGetAchievements.mockResolvedValue(badges(120));
 
-  await refetchToEnd();
+  await refetchBadges();
 
   expect(mockGetAchievements).toHaveBeenCalledTimes(REFETCH_ATTEMPTS);
 });

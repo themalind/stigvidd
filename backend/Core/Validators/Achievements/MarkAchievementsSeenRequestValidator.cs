@@ -14,7 +14,7 @@ public class MarkAchievementsSeenRequestValidator : AbstractValidator<MarkAchiev
 
     public MarkAchievementsSeenRequestValidator()
     {
-        RuleFor(x => x.Keys).NotEmpty().Must(keys => keys.Count <= MaxKeys);
+        RuleFor(x => x.Keys).Cascade(CascadeMode.Stop).NotEmpty().Must(keys => keys.Count <= MaxKeys);
         RuleForEach(x => x.Keys).NotEmpty().MaximumLength(UserAchievement.MaxKeyLength);
     }
 }

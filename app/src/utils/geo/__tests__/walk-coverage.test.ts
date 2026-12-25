@@ -7,8 +7,8 @@
 
 import { LatLng } from "@/data/types";
 import { defined } from "@/test/defined";
-import { TrailPieces } from "../trail-pieces";
-import { measureTrailCoverage, WalkCoverage } from "../walk-coverage";
+import { TrailCoverageResult, TrailPieces } from "../trail-pieces";
+import { WalkCoverage } from "../walk-coverage";
 import fixture from "./fixtures/trail-coverage-shared.json";
 
 type Walk = keyof typeof fixture.walks;
@@ -26,6 +26,12 @@ function walk(name: Walk): LatLng[] {
   return latLngs(fixture.walks[name]);
 }
 
+// keep-comment: the server's stored stretches and a whole walk at once
+function measureTrailCoverage(pieces: TrailPieces, stored: LatLng[][], walked: LatLng[][]): TrailCoverageResult {
+  const { covered } = new WalkCoverage(pieces).measure(walked);
+  return pieces.result(new Set([...pieces.storedCovered(stored), ...covered]));
+}
+
 // keep-comment: each walk is measured on top of what the walks before it covered, as the server stores one hike at a time
 function percentOf(line: "trail" | "outAndBackTrail", ...walks: Walk[]): number {
   const pieces = new TrailPieces(latLngs(fixture[line]));
@@ -34,7 +40,7 @@ function percentOf(line: "trail" | "outAndBackTrail", ...walks: Walk[]): number 
   return result.percent;
 }
 
-describe("measureTrailCoverage", () => {
+describe("a walk's coverage of a trail", () => {
   // keep-comment: the backend's numbers for the same file (TrailCoverageSharedFixtureTests); both must count a walk alike
   it.each<[string, "trail" | "outAndBackTrail", Walk[], number]>([
     ["a whole lap", "trail", ["wholeLap"], 100],

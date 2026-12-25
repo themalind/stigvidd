@@ -2,55 +2,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
-using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using StigviddAPI;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using WebDataContracts.RequestModels.Achievement;
 using WebDataContracts.ResponseModels.Achievement;
+using static IntegrationTests.AchievementsController.AchievementsTestHost;
 
 namespace IntegrationTests.AchievementsController;
 
 public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebApplicationFactory<Program>>
 {
-    private const string SettingsUrl = "/api/v1/achievements/settings";
-    private const string AchievementsUrl = "/api/v1/achievements";
-    private const string NaturElskaren = "firebase-uid-12345";
-    private const string VandrarVennen = "firebase-uid-12346";
-    private const int NaturElskarenId = 1;
-    private const int VandrarVennenId = 2;
-
     // keep-comment: seed hikes 1 and 2 are NaturElskaren's and share one path; hike 3 is VandrarVennen's, shared with her
     private const int FirstOwnHikeId = 1;
     private const int SamePathHikeId = 2;
     private const int SharedWithHerHikeId = 3;
 
     private readonly StigViddWebApplicationFactory<Program> _factory;
+    private readonly AchievementsTestHost _host;
 
     public AchievementSettingsIntegrationTests(StigViddWebApplicationFactory<Program> factory)
     {
         _factory = factory;
         _factory.SeedDatabase();
-    }
-
-    private StigViddDbContext Db()
-    {
-        return _factory.Services.GetRequiredService<IDbContextFactory<StigViddDbContext>>().CreateDbContext();
-    }
-
-    private HttpClient Client(string subject = NaturElskaren)
-    {
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", subject);
-        return client;
+        _host = new AchievementsTestHost(factory);
     }
 
     private async Task<AchievementSettingsResponse> PutAsync(bool enabled, string subject = NaturElskaren)
     {
-        var response = await Client(subject).PutAsJsonAsync(
+        var response = await _host.Client(subject).PutAsJsonAsync(
             SettingsUrl, new UpdateAchievementSettingsRequest { Enabled = enabled }, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -63,7 +44,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
     public async Task GetSettings_WhenNeverTurnedOn_IsOff()
     {
         // Act
-        var settings = await Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, TestContext.Current.CancellationToken);
+        var settings = await _host.Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, TestContext.Current.CancellationToken);
 
         // Assert
         settings.Should().NotBeNull();
@@ -82,7 +63,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
 
     private async Task GivePathAsync(params int[] hikeIds)
     {
-        using var db = Db();
+        using var db = _host.Db();
         foreach (var hike in await db.Hikes.Where(h => hikeIds.Contains(h.Id)).ToListAsync(TestContext.Current.CancellationToken))
         {
             hike.GeoPath = Utilities.GeoPath((12.94, 57.70), (12.94, 57.709));
@@ -102,7 +83,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
 
         // Assert
         settings.Enabled.Should().BeTrue();
-        using var db = Db();
+        using var db = _host.Db();
         var metrics = await db.HikeMetrics.ToDictionaryAsync(m => m.HikeId, TestContext.Current.CancellationToken);
         metrics.Should().ContainKey(FirstOwnHikeId);
         metrics[FirstOwnHikeId].CountedKm.Should().BeGreaterThan(0m);
@@ -118,7 +99,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         await PutAsync(true);
 
         // Assert
-        using var db = Db();
+        using var db = _host.Db();
         var counted = await db.HikeMetrics.Where(m => m.HikeId == FirstOwnHikeId || m.HikeId == SamePathHikeId)
             .Select(m => m.CountedKm)
             .ToListAsync(TestContext.Current.CancellationToken);
@@ -132,7 +113,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         await PutAsync(true);
 
         // Assert
-        using var db = Db();
+        using var db = _host.Db();
         (await db.HikeMetrics.AnyAsync(m => m.HikeId == SharedWithHerHikeId, TestContext.Current.CancellationToken)).Should().BeFalse();
     }
 
@@ -142,7 +123,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         // Arrange
         await PutAsync(true);
         int rowsAfterFirstTurnOn;
-        using (var db = Db())
+        using (var db = _host.Db())
         {
             rowsAfterFirstTurnOn = await db.HikeMetrics.CountAsync(TestContext.Current.CancellationToken);
         }
@@ -154,7 +135,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         // Assert
         off.Enabled.Should().BeFalse();
         on.Enabled.Should().BeTrue();
-        using var after = Db();
+        using var after = _host.Db();
         (await after.HikeMetrics.CountAsync(TestContext.Current.CancellationToken)).Should().Be(rowsAfterFirstTurnOn);
     }
 
@@ -168,7 +149,7 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         await PutAsync(false);
 
         // Assert
-        using var db = Db();
+        using var db = _host.Db();
         var settings = await db.UserAchievementSettings.SingleAsync(s => s.UserId == NaturElskarenId, TestContext.Current.CancellationToken);
         settings.Enabled.Should().BeFalse();
     }
@@ -181,18 +162,18 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         await PutAsync(true, VandrarVennen);
 
         // Act
-        var response = await Client().DeleteAsync(AchievementsUrl, TestContext.Current.CancellationToken);
+        var response = await _host.Client().DeleteAsync(AchievementsUrl, TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var db = Db();
+        using var db = _host.Db();
         var ctoken = TestContext.Current.CancellationToken;
         (await db.UserAchievementSettings.AnyAsync(s => s.UserId == NaturElskarenId, ctoken)).Should().BeFalse();
         (await db.UserAchievementSettings.AnyAsync(s => s.UserId == VandrarVennenId, ctoken)).Should().BeTrue();
         (await db.HikeMetrics.AnyAsync(m => m.HikeId == FirstOwnHikeId, ctoken)).Should().BeTrue();
         (await db.Hikes.AnyAsync(h => h.Id == FirstOwnHikeId, ctoken)).Should().BeTrue();
 
-        var settings = await Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, ctoken);
+        var settings = await _host.Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, ctoken);
         settings.Should().NotBeNull();
         settings.Enabled.Should().BeFalse();
     }
@@ -205,13 +186,13 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         await PutAsync(true, VandrarVennen);
 
         // Act
-        using (var db = Db())
+        using (var db = _host.Db())
         {
             await new AchievementAccountDeletionStep().RunAsync(db, VandrarVennenId, TestContext.Current.CancellationToken);
         }
 
         // Assert
-        using var after = Db();
+        using var after = _host.Db();
         var ctoken = TestContext.Current.CancellationToken;
         (await after.UserAchievementSettings.AnyAsync(s => s.UserId == VandrarVennenId, ctoken)).Should().BeFalse();
         (await after.UserAchievementSettings.AnyAsync(s => s.UserId == NaturElskarenId, ctoken)).Should().BeTrue();
@@ -224,11 +205,11 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         await PutAsync(true, VandrarVennen);
 
         // Act
-        var response = await Client(VandrarVennen).DeleteAsync("/api/v1/users/delete", TestContext.Current.CancellationToken);
+        var response = await _host.Client(VandrarVennen).DeleteAsync("/api/v1/users/delete", TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var db = Db();
+        using var db = _host.Db();
         (await db.UserAchievementSettings.AnyAsync(s => s.UserId == VandrarVennenId, TestContext.Current.CancellationToken)).Should().BeFalse();
     }
 }

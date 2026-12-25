@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { BORDER_RADIUS } from "@/constants/constants";
+import { formatWalkedKm } from "@/utils/format/format-distance";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { ProgressBar, Text, useTheme } from "react-native-paper";
@@ -23,7 +24,6 @@ interface Props {
 export default function TrailWalkHeader({ recording, percent, walkedMetres, leftMetres, time }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const km = (metres: number) => `${(metres / 1000).toFixed(2)} km`;
 
   return (
     <View testID="trail-walk-header" style={[s.card, { backgroundColor: theme.colors.surface }]}>
@@ -43,9 +43,9 @@ export default function TrailWalkHeader({ recording, percent, walkedMetres, left
         style={[s.bar, { backgroundColor: theme.colors.surfaceVariant }]}
       />
       <View style={s.row}>
-        <Stat label={t("walkTrail.walkedLabel")} value={km(walkedMetres)} />
+        <Stat label={t("walkTrail.walkedLabel")} value={formatWalkedKm(walkedMetres)} />
         <Stat label={t("walkTrail.timeLabel")} value={time} />
-        {leftMetres !== null && <Stat label={t("walkTrail.leftLabel")} value={km(leftMetres)} />}
+        {leftMetres !== null && <Stat label={t("walkTrail.leftLabel")} value={formatWalkedKm(leftMetres)} />}
       </View>
     </View>
   );

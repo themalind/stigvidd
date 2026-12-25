@@ -152,6 +152,8 @@ stigvidd/
 - Push notifications
 - Email verification on registration, followed by a welcome mail
 - User profiles with hike history
+- Achievements, off until the user turns them on and visible only to them: badges for distance, number of
+  hikes and time of day, their own winding trail of kilometres, and walking a trail until all of it is covered
 - Admin dashboard: trail statistics, trails, facilities and media, the trail-import review,
   the review of published hikes (edit the route and text, approve or reject), the moderation
   queue and user bans, editable mail templates, and whole-environment export/import with

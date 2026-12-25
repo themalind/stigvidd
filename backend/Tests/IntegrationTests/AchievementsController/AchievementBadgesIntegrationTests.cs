@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using StigviddAPI;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using WebDataContracts.RequestModels.Achievement;
 using WebDataContracts.ResponseModels.Achievement;
 using static IntegrationTests.AchievementsController.AchievementsTestHost;
@@ -14,10 +15,8 @@ namespace IntegrationTests.AchievementsController;
 
 public class AchievementBadgesIntegrationTests : IClassFixture<StigViddWebApplicationFactory<Program>>
 {
-    private const string AchievementsUrl = "/api/v1/achievements";
     private const string UnseenUrl = "/api/v1/achievements/unseen";
     private const string SeenUrl = "/api/v1/achievements/seen";
-    private const string SettingsUrl = "/api/v1/achievements/settings";
 
     private readonly StigViddWebApplicationFactory<Program> _factory;
     private readonly AchievementsTestHost _host;
@@ -223,11 +222,16 @@ public class AchievementBadgesIntegrationTests : IClassFixture<StigViddWebApplic
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    [Fact]
-    public async Task MarkSeen_WithoutKeys_IsABadRequest()
+    [Theory]
+    [InlineData("{\"keys\":[]}")]
+    [InlineData("{\"keys\":null}")]
+    [InlineData("{\"keys\":[null]}")]
+    [InlineData("{}")]
+    public async Task MarkSeen_WithoutKeys_IsABadRequest(string body)
     {
         // Act
-        var response = await _host.Client().PostAsJsonAsync(SeenUrl, new MarkAchievementsSeenRequest { Keys = [] }, TestContext.Current.CancellationToken);
+        var response = await _host.Client().PostAsync(
+            SeenUrl, new StringContent(body, Encoding.UTF8, "application/json"), TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);

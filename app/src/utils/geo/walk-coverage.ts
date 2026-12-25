@@ -7,15 +7,7 @@
 
 import { LatLng } from "@/data/types";
 import { Metric } from "./local-metric-projection";
-import {
-  closestOnSegment,
-  distance,
-  Nearest,
-  Piece,
-  TOLERANCE_METRES,
-  TrailCoverageResult,
-  TrailPieces,
-} from "./trail-pieces";
+import { closestOnSegment, distance, Nearest, Piece, TOLERANCE_METRES, TrailPieces } from "./trail-pieces";
 
 // keep-comment: HikeMetrics:JumpMetres; a longer step is a GPS jump and splits the walk
 const JUMP_METRES = 100;
@@ -125,17 +117,6 @@ export class WalkCoverage {
     this.fed = [];
     this.nearest = new Map();
   }
-}
-
-// keep-comment: the server's stored stretches and a whole walk at once
-export function measureTrailCoverage(
-  trail: TrailPieces,
-  stored: readonly LatLng[][],
-  walk: readonly LatLng[][],
-): TrailCoverageResult {
-  const coverage = new WalkCoverage(trail);
-  coverage.update(walk);
-  return trail.result(new Set([...trail.storedCovered(stored), ...coverage.covered()]));
 }
 
 // keep-comment: the run's last points spanning at least the given length; empty when the run is shorter

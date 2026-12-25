@@ -14,7 +14,7 @@ public class RegisterPushTokenRequestValidator : AbstractValidator<RegisterPushT
             .NotEmpty()
                 .WithMessage("Expo token is required.")
             .MaximumLength(255).WithMessage("Expo token must not exceed 255 characters.");
-        RuleFor(x => x.Platform)
+        RuleFor(x => x.Platform).Cascade(CascadeMode.Stop)
             .NotEmpty()
                 .WithMessage("Platform is required.")
             .Must(p => p.Equals("ios", StringComparison.OrdinalIgnoreCase) || p.Equals("android", StringComparison.OrdinalIgnoreCase))

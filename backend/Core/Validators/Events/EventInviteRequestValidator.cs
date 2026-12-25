@@ -10,7 +10,7 @@ public class EventInviteRequestValidator : AbstractValidator<EventInviteRequest>
 {
     public EventInviteRequestValidator()
     {
-        RuleFor(x => x.NickNames)
+        RuleFor(x => x.NickNames).Cascade(CascadeMode.Stop)
             .NotEmpty()
             .Must(names => names.Count <= EventRequestLimits.InvitesPerRequest)
             .WithMessage($"At most {EventRequestLimits.InvitesPerRequest} people can be invited at once.");

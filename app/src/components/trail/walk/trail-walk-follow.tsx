@@ -10,10 +10,11 @@ import RouteFollowView, { FollowObstacles } from "@/components/map/route-follow-
 import { SCREEN_PADDING } from "@/constants/constants";
 import { LatLng, WalkedTrail } from "@/data/types";
 import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
+import { useTickingNow } from "@/hooks/useTickingNow";
 import { useLocationTracking } from "@/services/use-location-tracking";
 import FormattedTime from "@/utils/format/format-time-from-ms";
-import { recordedWalk } from "@/utils/geo/recorded-walk";
-import { useEffect, useMemo, useState } from "react";
+import { hasRecordedPoints, recordedWalk } from "@/utils/geo/recorded-walk";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import OffTrailBanner from "./off-trail-banner";
@@ -39,13 +40,7 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
   const { startTracking, stopTracking, resetTracking, isTracking, hike, currentSegment, getActiveTime } =
     useLocationTracking();
 
-  // The clock only ticks while recording; the time shown is worked out from it on each render. keep-comment: now is an input, so the compiler cannot freeze the reading
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!isTracking) return;
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, [isTracking]);
+  const now = useTickingNow(isTracking);
 
   // keep-comment: the foreground fixes are a different stream from the stored ones, so the measure waits for the stored (about 2 s)
   const walk = useMemo(() => recordedWalk(hike, currentSegment), [hike, currentSegment]);
@@ -58,7 +53,7 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
     [offTrail],
   );
 
-  const hasData = hike.segments.length > 0 || (currentSegment?.coordinates.length ?? 0) > 0;
+  const hasData = hasRecordedPoints(hike, currentSegment);
   const started = isTracking || hasData;
   // keep-comment: before the stored recording is read, another one can look like this walk; its controls are never shown here
   const foreign = (hike.segments.length > 0 || currentSegment !== null) && hike.trail?.identifier !== trail.identifier;

@@ -14,10 +14,12 @@ import { ROUTE_LINE_COLOR, routeCasingPaint } from "@/components/map/marker-styl
 import { BORDER_RADIUS, START_COORDINATE_BORAS } from "@/constants/constants";
 import { LocationData, WalkedTrail } from "@/data/types";
 import { useOpenWalkedTrail } from "@/hooks/hike/useOpenWalkedTrail";
-import { logger } from "@/services/logger";
+import { useTickingNow } from "@/hooks/useTickingNow";
 import { useLocationTracking } from "@/services/use-location-tracking";
 import { lineStringFromPositions } from "@/utils/geo/geojson";
+import { hasRecordedPoints } from "@/utils/geo/recorded-walk";
 import { cancellation } from "@/utils/cancellation";
+import { formatWalkedKm } from "@/utils/format/format-distance";
 import FormattedTime from "@/utils/format/format-time-from-ms";
 import {
   Camera,
@@ -49,9 +51,7 @@ export default function HikeRecorder() {
     getActiveTime,
   } = useLocationTracking();
 
-  // The clock only ticks while recording; the time shown is worked out from it on each render. keep-comment: now is an input, so the compiler cannot freeze the reading
-  const [now, setNow] = useState(Date.now);
-  const displayTime = getActiveTime(now);
+  const now = useTickingNow(isTracking);
 
   const [initialCenter, setInitialCenter] = useState<[number, number] | undefined>(undefined);
   const [isLocating, setIsLocating] = useState(false);
@@ -114,19 +114,6 @@ export default function HikeRecorder() {
   }, [moveCamera]);
 
   useEffect(() => {
-    if (!isTracking) return;
-    const interval = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, [isTracking]);
-
-  const formattedTime = FormattedTime(displayTime);
-
-  const formattedDistance = useMemo(() => {
-    const km = hike.totalDistance / 1000;
-    return `${km.toFixed(2)} km`;
-  }, [hike.totalDistance]);
-
-  useEffect(() => {
     const { isCancelled, cancel } = cancellation();
     void (async () => {
       // keep-comment: last-known first, so the map does not wait on a cold GPS fix
@@ -148,22 +135,17 @@ export default function HikeRecorder() {
     return cancel;
   }, [moveCamera]);
 
-  const hasData = hike.segments.length > 0 || (currentSegment?.coordinates.length ?? 0) > 0;
+  const hasData = hasRecordedPoints(hike, currentSegment);
 
   // keep-comment: a trail walk is controlled from its follow screen; here it blocks a plain recording while it has a walk to keep
   const walkedTrail = isTracking || hasData ? hike.trail : undefined;
   // keep-comment: the recorder stays mounted in its tab and hears a walk start elsewhere; the lock is only for this screen in view
   const focused = useIsFocused();
   const openWalkedTrail = useOpenWalkedTrail();
-  const openTrail = (trail: WalkedTrail) => {
-    openWalkedTrail(trail).catch((error: unknown) =>
-      logger.error("Opening the walked trail failed", { errorMessage: String(error) }),
-    );
-  };
   // keep-comment: either way the recorder is left, so nothing stays on it without controls
   const leaveLocked = (trail: WalkedTrail) => {
     if (router.canGoBack()) router.back();
-    else openTrail(trail);
+    else void openWalkedTrail(trail);
   };
 
   useEffect(() => {
@@ -220,7 +202,7 @@ export default function HikeRecorder() {
             {t("hike.time")}
           </Text>
           <Text variant="headlineMedium" style={s.statValue}>
-            {formattedTime}
+            {FormattedTime(getActiveTime(now))}
           </Text>
         </View>
         <View style={[s.statDivider, { backgroundColor: theme.colors.outline }]} />
@@ -229,7 +211,7 @@ export default function HikeRecorder() {
             {t("hike.distance")}
           </Text>
           <Text variant="headlineMedium" style={s.statValue}>
-            {formattedDistance}
+            {formatWalkedKm(hike.totalDistance)}
           </Text>
         </View>
       </View>
@@ -238,7 +220,7 @@ export default function HikeRecorder() {
         <RecordingLockDialog
           lock={focused ? { kind: "walkingTrail", trailName: walkedTrail.name, action: "record" } : null}
           onDismiss={() => leaveLocked(walkedTrail)}
-          onOpen={() => openTrail(walkedTrail)}
+          onOpen={() => void openWalkedTrail(walkedTrail)}
         />
       ) : (
         <RecordingControls

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using static UnitTests.TestData.HikeFacts;
 
 namespace UnitTests.ServiceTests;
 
@@ -16,11 +17,6 @@ public class AchievementEvaluatorTests
         new("distance.total.5", "distance-total", new TotalKmCondition(5m)),
         new("distance.total.10", "distance-total", new TotalKmCondition(10m)),
     ];
-
-    private static AchievementHikeFact Hike(decimal km)
-    {
-        return new AchievementHikeFact(1, km, null, null, DateOnly.FromDateTime(Now), Now);
-    }
 
     [Fact]
     public void NewlyUnlocked_GivesEveryBadgeReachedThatIsNotUnlockedYet()

@@ -5,14 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { settle } from "@/test/flush";
+import { focusedTab, navigateOutsideAct, renderStartingApp, renderedNavigation } from "@/test/navigation";
 import { page } from "@/test/page";
 import { TrailStack } from "@/data/types";
 import { openRouteBeneath } from "@/services/open-route-beneath";
 import { walkedTrailRoutes } from "@/utils/trail/trail-routes";
 import { Stack, Tabs, router } from "expo-router";
-import { act, renderRouter, type RenderRouterResult } from "expo-router/testing-library";
-import { useEffect, useState } from "react";
+import { act, type RenderRouterResult } from "expo-router/testing-library";
 import * as homeLayout from "@/app/(tabs)/(home)/_layout";
 import * as mapLayout from "@/app/(tabs)/(map)/_layout";
 import * as trailsLayout from "@/app/(tabs)/trails/_layout";
@@ -32,31 +31,13 @@ const STACKS: Record<TrailStack, { group: string; layout: object; root: string }
   events: { group: "events", layout: eventsLayout, root: "index" },
 };
 
-// Like the app's root layout, it draws nothing until startup is done. keep-comment: reproduces the cold-start order
-function GatedRoot({ startup, onReady }: { startup: Promise<void>; onReady?: () => void }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    void startup.then(() => setReady(true));
-  }, [startup]);
-  useEffect(() => {
-    if (ready) void Promise.resolve().then(() => onReady?.());
-  }, [ready, onReady]);
-  if (!ready) return null;
-  return <Stack screenOptions={{ headerShown: false }} />;
-}
+const GROUPS = Object.values(STACKS).map(({ group }) => group);
 
-let renderedApp: RenderRouterResult | undefined;
-
-async function renderApp(onReady?: () => void) {
-  let finishStartup = () => {};
-  const startup = new Promise<void>((resolve) => {
-    finishStartup = resolve;
-  });
+function renderApp(onReady?: () => void) {
   const routes: Record<string, unknown> = {
-    _layout: () => <GatedRoot startup={startup} onReady={onReady} />,
     "(tabs)/_layout": () => (
       <Tabs>
-        {Object.values(STACKS).map(({ group }) => (
+        {GROUPS.map((group) => (
           <Tabs.Screen key={group} name={group} />
         ))}
       </Tabs>
@@ -68,56 +49,21 @@ async function renderApp(onReady?: () => void) {
       routes[`(tabs)/${group}/${name}`] = page(`${group} ${name}`);
     }
   }
-  const app = await renderRouter(routes as Parameters<typeof renderRouter>[0], { initialUrl: "/" });
-  renderedApp = app;
-  // renderRouter turns on fake timers, under which the frame between two navigates never comes. keep-comment: hidden test-kit behaviour
-  jest.useRealTimers();
-  await act(async () => {
-    finishStartup();
-  });
-  await settle();
-  return app;
+  return renderStartingApp(routes, onReady);
 }
 
 function openWalk(stack: TrailStack) {
-  const app = renderedApp;
-  if (!app) throw new Error("expected the app to be rendered");
   const { follow, trail } = walkedTrailRoutes({ identifier: "rya", name: "Rya åsar", stack });
-  return openRouteBeneath(
-    follow,
-    trail,
-    { currentPath: () => app.getPathname(), rootState: () => app.getRouterState() },
-    "Walked trail route",
-  );
+  return openRouteBeneath(follow, trail, renderedNavigation(), "Walked trail route");
 }
 
-// keep-comment: act would hold back the render a tab mounts in until after the frame wait, so this runs outside it as in the app
-async function tapBar(stack: TrailStack) {
-  const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-  actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
-  await openWalk(stack);
-  actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
-  await settle();
+function tapBar(stack: TrailStack) {
+  return navigateOutsideAct(() => openWalk(stack));
 }
 
-type NavigationLevel = {
-  index?: number;
-  routes: { name: string; state?: NavigationLevel; params?: { identifier?: string } }[];
-};
-
-const GROUPS = new Set(Object.values(STACKS).map(({ group }) => group));
-
-function focusedTab(app: RenderRouterResult): { tab: string; stack: string[] } {
-  let level = app.getRouterState();
-  while (level) {
-    const focused: NavigationLevel["routes"][number] | undefined = level.routes[level.index ?? level.routes.length - 1];
-    if (!focused) break;
-    if (GROUPS.has(focused.name)) {
-      return { tab: focused.name, stack: (focused.state?.routes ?? []).map((route) => route.name) };
-    }
-    level = focused.state;
-  }
-  throw new Error("expected a focused tab stack");
+function openStack(app: RenderRouterResult): { tab: string; stack: string[] } {
+  const { tab, routes } = focusedTab(app, GROUPS);
+  return { tab, stack: routes.map((route) => route.name) };
 }
 
 const ALL_STACKS = Object.keys(STACKS) as TrailStack[];
@@ -132,11 +78,11 @@ describe.each(ALL_STACKS)("a walk started in %s", (stack) => {
 
     await tapBar(stack);
 
-    expect(focusedTab(app)).toEqual(expected);
+    expect(openStack(app)).toEqual(expected);
     await act(() => router.back());
-    expect(focusedTab(app).stack.at(-1)).toBe("trail/[identifier]");
+    expect(openStack(app).stack.at(-1)).toBe("trail/[identifier]");
     await act(() => router.back());
-    expect(focusedTab(app)).toEqual({ tab: group, stack: [root] });
+    expect(openStack(app)).toEqual({ tab: group, stack: [root] });
   });
 
   it.each(["trail/[identifier]", "follow/[identifier]"])(
@@ -148,7 +94,7 @@ describe.each(ALL_STACKS)("a walk started in %s", (stack) => {
 
       await tapBar(stack);
 
-      expect(focusedTab(app)).toEqual(expected);
+      expect(openStack(app)).toEqual(expected);
     },
   );
 
@@ -161,6 +107,6 @@ describe.each(ALL_STACKS)("a walk started in %s", (stack) => {
       await opened;
     });
 
-    expect(focusedTab(app)).toEqual(expected);
+    expect(openStack(app)).toEqual(expected);
   });
 });

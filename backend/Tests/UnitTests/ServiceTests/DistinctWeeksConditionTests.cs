@@ -2,16 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using static UnitTests.TestData.HikeFacts;
 
 namespace UnitTests.ServiceTests;
 
 public class DistinctWeeksConditionTests
 {
-    private static AchievementHikeFact StartedUtc(DateTime started, int offsetMinutes = 0)
-    {
-        return new AchievementHikeFact(1, 3m, started, offsetMinutes, DateOnly.FromDateTime(started), started);
-    }
-
     private static DateTime Utc(int year, int month, int day, int hour = 12, int minute = 0)
     {
         return new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc);
@@ -65,7 +61,7 @@ public class DistinctWeeksConditionTests
     public void AHikeWithoutTimes_NeverCounts()
     {
         var saved = Utc(2026, 11, 2);
-        new DistinctWeeksCondition(4).Progress([new AchievementHikeFact(1, 3m, null, null, DateOnly.FromDateTime(saved), saved)])
+        new DistinctWeeksCondition(4).Progress([new AchievementHikeFact(3m, null, null, saved)])
             .Current.Should().Be(0);
     }
 }

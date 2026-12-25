@@ -6,30 +6,24 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { WalkedTrail } from "@/data/types";
+import { useRouteNavigation } from "@/hooks/useRouteNavigation";
+import { logger } from "@/services/logger";
 import { openRouteBeneath } from "@/services/open-route-beneath";
 import { walkedTrailRoutes } from "@/utils/trail/trail-routes";
-import { useNavigationContainerRef, usePathname } from "expo-router";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback } from "react";
 
-// keep-comment: opens a walked trail's follow screen in the tab it was started in, with the trail page beneath it
+// keep-comment: opens a walked trail's follow screen in the tab it was started in, with the trail page beneath it; logs its own failure
 export function useOpenWalkedTrail() {
-  const pathname = usePathname();
-  const currentPath = useRef(pathname);
-  const navigation = useNavigationContainerRef();
-
-  useEffect(() => {
-    currentPath.current = pathname;
-  }, [pathname]);
+  const navigation = useRouteNavigation();
 
   return useCallback(
-    (trail: WalkedTrail) => {
+    async (trail: WalkedTrail) => {
       const routes = walkedTrailRoutes(trail);
-      return openRouteBeneath(
-        routes.follow,
-        routes.trail,
-        { currentPath: () => currentPath.current, rootState: () => navigation.getRootState() },
-        "Walked trail route",
-      );
+      try {
+        await openRouteBeneath(routes.follow, routes.trail, navigation, "Walked trail route");
+      } catch (error) {
+        logger.error("Opening the walked trail failed", { errorMessage: String(error) });
+      }
     },
     [navigation],
   );

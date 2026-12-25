@@ -8,7 +8,7 @@
 import { LatLng, WalkedTrail } from "@/data/types";
 import { useOpenWalkedTrail } from "@/hooks/hike/useOpenWalkedTrail";
 import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
-import { logger } from "@/services/logger";
+import { formatWalkedKm } from "@/utils/format/format-distance";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet } from "react-native";
@@ -29,25 +29,19 @@ export default function TrailWalkBar({ trail, recording, distance, walk }: Props
   const coverage = useTrailWalkCoverage(trail.identifier, walk);
   const color = theme.colors.onPrimaryContainer;
 
-  const open = () => {
-    openWalkedTrail(trail).catch((error: unknown) =>
-      logger.error("Opening the walked trail failed", { errorMessage: String(error) }),
-    );
-  };
-
   return (
     <Pressable
       testID="trail-walk-bar"
       accessibilityRole="button"
       accessibilityLabel={t("walkTrail.barOpenLabel", { name: trail.name })}
-      onPress={open}
+      onPress={() => void openWalkedTrail(trail)}
       style={[s.bar, { backgroundColor: theme.colors.primaryContainer }]}
     >
       <MaterialIcons name={recording ? "directions-walk" : "pause"} size={18} color={color} />
       <Text style={[s.name, { color }]} numberOfLines={1}>
         {recording ? trail.name : t("walkTrail.barPaused", { name: trail.name })}
       </Text>
-      <Text style={{ color }}>{`${(distance / 1000).toFixed(2)} km`}</Text>
+      <Text style={{ color }}>{formatWalkedKm(distance)}</Text>
       {coverage && (
         <Text style={[s.percent, { color }]}>{t("walkTrail.percent", { percent: Math.floor(coverage.percent) })}</Text>
       )}

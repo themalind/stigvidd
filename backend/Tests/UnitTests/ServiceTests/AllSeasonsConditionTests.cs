@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using UnitTests.TestData;
 
 namespace UnitTests.ServiceTests;
 
@@ -9,8 +10,7 @@ public class AllSeasonsConditionTests
 {
     private static AchievementHikeFact StartedUtc(int year, int month, int day, int hour = 12, int minute = 0, int offsetMinutes = 0)
     {
-        var started = new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc);
-        return new AchievementHikeFact(1, 3m, started, offsetMinutes, DateOnly.FromDateTime(started), started);
+        return HikeFacts.StartedUtc(new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Utc), offsetMinutes);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class AllSeasonsConditionTests
     public void AHikeWithoutTimes_NeverCounts()
     {
         var saved = new DateTime(2026, 7, 1, 12, 0, 0, DateTimeKind.Utc);
-        new AllSeasonsCondition().Progress([new AchievementHikeFact(1, 3m, null, null, DateOnly.FromDateTime(saved), saved)])
+        new AllSeasonsCondition().Progress([new AchievementHikeFact(3m, null, null, saved)])
             .Current.Should().Be(0);
     }
 }

@@ -31,13 +31,6 @@ public class AchievementAdminServiceTests
         return new AchievementAdminService(_users.Object, _settings.Object, _achievements.Object, _service.Object, new AdminUserAchievementsResponseFactory());
     }
 
-    private static void ShouldFailWith(Result result, int statusCode)
-    {
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(statusCode);
-    }
-
     [Fact]
     public async Task Get_ShowsTheSettingAndTheBadges()
     {
@@ -55,7 +48,8 @@ public class AchievementAdminServiceTests
     {
         var result = await Build().RecalculateAsync("user", TestContext.Current.CancellationToken);
 
-        result.Success.Should().BeTrue();
+        result.Value.Should().NotBeNull();
+        result.Value.Achievements.Select(a => a.Key).Should().Equal("distance.total.1");
         _service.Verify(s => s.EvaluateAsync(UserId, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 

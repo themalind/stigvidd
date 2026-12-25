@@ -6,9 +6,10 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { trailProgress } from "@/test/fixtures/achievement";
+import { refetchToEnd } from "@/test/refetch";
 import { getTrailProgress } from "@/api/achievements";
 import { TrailProgress } from "@/data/types";
-import { REFETCH_ATTEMPTS, REFETCH_DELAY_MS } from "@/hooks/achievements/refetch-until-changed";
+import { REFETCH_ATTEMPTS } from "@/hooks/achievements/refetch-until-changed";
 import { refetchTrailProgressAfterSave, trailProgressQueryOptions } from "@/hooks/achievements/useTrailProgress";
 import { logger } from "@/services/logger";
 import { QueryClient } from "@tanstack/react-query";
@@ -27,10 +28,8 @@ function seed(data: TrailProgress) {
   queryClient.setQueryData(trailProgressQueryOptions("rya").queryKey, data);
 }
 
-async function refetchToEnd() {
-  const done = refetchTrailProgressAfterSave(queryClient, "rya");
-  await jest.advanceTimersByTimeAsync(REFETCH_ATTEMPTS * REFETCH_DELAY_MS);
-  await done;
+function refetchProgress() {
+  return refetchToEnd(() => refetchTrailProgressAfterSave(queryClient, "rya"));
 }
 
 beforeEach(() => {
@@ -49,7 +48,7 @@ it("fetches until the server has added the saved walk", async () => {
     .mockResolvedValueOnce(progress(40))
     .mockResolvedValue(progress(72));
 
-  await refetchToEnd();
+  await refetchProgress();
 
   expect(mockGetProgress).toHaveBeenCalledTimes(3);
   expect(queryClient.getQueryData(trailProgressQueryOptions("rya").queryKey)).toEqual(progress(72));
@@ -59,7 +58,7 @@ it("sees a finished lap, which starts the next one at zero", async () => {
   seed(progress(85));
   mockGetProgress.mockResolvedValue(progress(0, 1));
 
-  await refetchToEnd();
+  await refetchProgress();
 
   expect(mockGetProgress).toHaveBeenCalledTimes(1);
 });
@@ -68,7 +67,7 @@ it("gives up after a few seconds when the walk added nothing new", async () => {
   seed(progress(40));
   mockGetProgress.mockResolvedValue(progress(40));
 
-  await refetchToEnd();
+  await refetchProgress();
 
   expect(mockGetProgress).toHaveBeenCalledTimes(REFETCH_ATTEMPTS);
 });
@@ -76,7 +75,7 @@ it("gives up after a few seconds when the walk added nothing new", async () => {
 it("fetches once when nothing was shown before", async () => {
   mockGetProgress.mockResolvedValue(progress(10));
 
-  await refetchToEnd();
+  await refetchProgress();
 
   expect(mockGetProgress).toHaveBeenCalledTimes(1);
 });
@@ -86,7 +85,7 @@ it("logs a failed fetch instead of throwing", async () => {
   mockGetProgress.mockRejectedValue(new Error("offline"));
   const warn = jest.spyOn(logger, "warn").mockImplementation(() => undefined);
 
-  await refetchToEnd();
+  await refetchProgress();
 
   expect(warn).toHaveBeenCalledWith("Refetching trail progress after a save failed", {
     errorMessage: "Error: offline",

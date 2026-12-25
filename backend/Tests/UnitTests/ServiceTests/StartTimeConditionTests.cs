@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using UnitTests.TestData;
 
 namespace UnitTests.ServiceTests;
 
@@ -12,8 +13,7 @@ public class StartTimeConditionTests
 
     private static AchievementHikeFact StartedUtc(int hour, int minute, int? offsetMinutes = 0)
     {
-        var started = new DateTime(2026, 12, 10, hour, minute, 0, DateTimeKind.Utc);
-        return new AchievementHikeFact(1, 3m, started, offsetMinutes, DateOnly.FromDateTime(started), started.AddHours(2));
+        return HikeFacts.StartedUtc(new DateTime(2026, 12, 10, hour, minute, 0, DateTimeKind.Utc), offsetMinutes);
     }
 
     [Theory]
@@ -74,7 +74,7 @@ public class StartTimeConditionTests
     public void AHikeWithoutTimes_NeverCounts()
     {
         var saved = new DateTime(2026, 12, 10, 5, 0, 0, DateTimeKind.Utc);
-        var withoutTimes = new AchievementHikeFact(1, 3m, null, null, DateOnly.FromDateTime(saved), saved);
+        var withoutTimes = new AchievementHikeFact(3m, null, null, saved);
 
         Morning.Progress([withoutTimes]).Current.Should().Be(0);
     }
@@ -89,7 +89,7 @@ public class StartTimeConditionTests
     public void AHikeThatCountsNoKm_GivesNothingForItsHourWeekSeasonOrDay()
     {
         var started = new DateTime(2026, 12, 24, 5, 0, 0, DateTimeKind.Utc);
-        var duplicate = new AchievementHikeFact(1, 0m, started, 0, DateOnly.FromDateTime(started), started);
+        var duplicate = new AchievementHikeFact(0m, started, 0, started);
         IAchievementCondition[] conditions =
             [Morning, new DistinctWeeksCondition(1), new AllSeasonsCondition(), new StartDayCondition(SwedishHolidays.IsChristmas)];
 

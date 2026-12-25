@@ -11,8 +11,7 @@ public class SinceConditionTests
 
     private static AchievementHikeFact Hike(decimal km, DateTime? startedAt = null, DateTime? savedAt = null)
     {
-        var saved = savedAt ?? Since.AddDays(5);
-        return new AchievementHikeFact(1, km, startedAt, 60, DateOnly.FromDateTime(saved), saved);
+        return new AchievementHikeFact(km, startedAt, 60, savedAt ?? Since.AddDays(5));
     }
 
     [Fact]

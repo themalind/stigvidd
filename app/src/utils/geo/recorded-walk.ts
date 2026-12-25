@@ -13,3 +13,8 @@ export function recordedWalk(hike: ActiveHike, currentSegment: Segment | null): 
   if (!currentSegment) return finished;
   return [...finished, currentSegment.coordinates.map((point) => point.data)];
 }
+
+// keep-comment: whether the recording holds anything to save; an open segment still waiting for its first point does not
+export function hasRecordedPoints(hike: ActiveHike, currentSegment: Segment | null): boolean {
+  return hike.segments.length > 0 || (currentSegment?.coordinates.length ?? 0) > 0;
+}

@@ -92,7 +92,7 @@ public sealed class TrailCoverage
             var nearest = index.NearestPoints(middle)[0];
             var metres = nearest.Distance(piece.Middle);
 
-            if (metres <= toleranceMetres &&(!ends.Contains(nearest) || (endsMidPiece && metres <= piece.Metres / 2)))
+            if (metres <= toleranceMetres && (!ends.Contains(nearest) || (endsMidPiece && metres <= piece.Metres / 2)))
             {
                 near.Add(piece);
             }

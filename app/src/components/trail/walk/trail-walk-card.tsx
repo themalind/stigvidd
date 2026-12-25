@@ -13,7 +13,6 @@ import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
 import { useHikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { useOpenWalkedTrail } from "@/hooks/hike/useOpenWalkedTrail";
-import { logger } from "@/services/logger";
 import { guardedNavigate } from "@/utils/navigation";
 import { TRAIL_STACK_ROUTES } from "@/utils/trail/trail-routes";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -62,15 +61,9 @@ export default function TrailWalkCard({ trail, stack }: Props) {
         ? t("walkTrail.completed", { count: progress.timesCompleted })
         : t("walkTrail.intro");
 
-  const openTrail = (walked: NonNullable<typeof walkingThis>) => {
-    openWalkedTrail(walked).catch((error: unknown) =>
-      logger.error("Opening the walked trail failed", { errorMessage: String(error) }),
-    );
-  };
-
   const press = () => {
     if (walkingThis) {
-      openTrail(walkingThis);
+      void openWalkedTrail(walkingThis);
       return;
     }
     if (inProgress) {
@@ -91,7 +84,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
 
   const openLocked = () => {
     setLock(null);
-    if (inProgress?.trail) openTrail(inProgress.trail);
+    if (inProgress?.trail) void openWalkedTrail(inProgress.trail);
     else guardedNavigate(() => router.navigate(RECORDER_ROUTE, { withAnchor: true }));
   };
 

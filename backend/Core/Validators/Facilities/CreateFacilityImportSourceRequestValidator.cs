@@ -15,7 +15,7 @@ public class CreateFacilityImportSourceRequestValidator : AbstractValidator<Crea
             .NotEmpty().WithMessage("Choose a municipality.")
             .MaximumLength(100);
 
-        RuleFor(r => r.Name)
+        RuleFor(r => r.Name).Cascade(CascadeMode.Stop)
             .NotEmpty()
             .MaximumLength(100)
             .Must(Slug.Fits)

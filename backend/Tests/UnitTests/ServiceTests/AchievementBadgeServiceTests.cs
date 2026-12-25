@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Moq;
 using WebDataContracts.RequestModels.Achievement;
+using static UnitTests.TestData.HikeFacts;
 
 namespace UnitTests.ServiceTests;
 
@@ -35,19 +36,12 @@ public class AchievementBadgeServiceTests
 
     private AchievementBadgeService Build()
     {
-        return new AchievementBadgeService(_users.Object, _settings.Object, _achievements.Object, new AchievementsResponseFactory(), new FixedClock());
+        return new AchievementBadgeService(_users.Object, _settings.Object, _achievements.Object, new AchievementsResponseFactory(), new FixedClock(Now));
     }
 
     private static UserAchievement Unlocked(string key, DateTime? seenAt = null)
     {
         return new UserAchievement { UserId = UserId, Key = key, UnlockedAt = Now.AddDays(-1), SeenAt = seenAt };
-    }
-
-    private static void ShouldFailWith(Result result, int statusCode)
-    {
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(statusCode);
     }
 
     [Fact]
@@ -86,10 +80,13 @@ public class AchievementBadgeServiceTests
 
         // Act
         var all = await Build().GetAsync("me", TestContext.Current.CancellationToken);
+        var unseen = await Build().GetUnseenAsync("me", TestContext.Current.CancellationToken);
 
         // Assert
         all.Value.Should().NotBeNull();
         all.Value.Achievements.Should().BeEmpty();
+        unseen.Value.Should().NotBeNull();
+        unseen.Value.Achievements.Should().BeEmpty();
     }
 
     [Fact]
@@ -138,7 +135,7 @@ public class AchievementBadgeServiceTests
     {
         // Arrange
         _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([Hike(1, 100.5m), Hike(2, 26.9m)]);
+            .ReturnsAsync([Hike(100.5m), Hike(26.9m)]);
         var ctoken = TestContext.Current.CancellationToken;
 
         // Act
@@ -150,18 +147,5 @@ public class AchievementBadgeServiceTests
         all.Value.TotalKm.Should().Be(127.4m);
         unseen.Value.Should().NotBeNull();
         unseen.Value.TotalKm.Should().Be(127.4m);
-    }
-
-    private static AchievementHikeFact Hike(int id, decimal km)
-    {
-        return new AchievementHikeFact(id, km, null, null, DateOnly.FromDateTime(Now), Now);
-    }
-
-    private sealed class FixedClock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow()
-        {
-            return new DateTimeOffset(Now);
-        }
     }
 }

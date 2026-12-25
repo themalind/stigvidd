@@ -7,7 +7,7 @@
 
 import { track } from "@/services/analytics";
 import { drainTimers } from "@/test/flush";
-import { Achievement } from "@/data/types";
+import { milestone } from "@/test/fixtures/achievement";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import AchievementsScreen from "../achievements-screen";
@@ -41,19 +41,6 @@ jest.mock("@/components/layout/back-button", () => () => null);
 
 const mockTrack = jest.mocked(track);
 jest.mock("@/services/analytics");
-
-function milestone(km: number): Achievement {
-  return {
-    key: `distance.total.${km}`,
-    iconKey: "distance-total",
-    secret: false,
-    unlockedAt: null,
-    kmTotalAtUnlock: null,
-    backdated: false,
-    progress: null,
-    targetKm: km,
-  };
-}
 
 async function show() {
   mockGetAchievements.mockResolvedValue({ achievements: [100, 150].map(milestone), totalKm: 127.4 });

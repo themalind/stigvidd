@@ -13,8 +13,7 @@ public class SaveCityAreaBoundaryRequestValidator : AbstractValidator<SaveCityAr
 
     public SaveCityAreaBoundaryRequestValidator()
     {
-        RuleFor(r => r.Coordinates)
-            .NotNull()
+        RuleFor(r => r.Coordinates).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage("Draw the boundary first.")
             .Must(polygons => polygons.Count <= MaxPolygons).WithMessage($"A boundary has at most {MaxPolygons} parts.")
             .Must(polygons => polygons.Sum(p => p.Sum(ring => ring.Count)) <= MaxPositions)
