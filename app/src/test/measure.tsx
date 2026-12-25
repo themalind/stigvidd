@@ -16,12 +16,11 @@ export const MEASURED_RECT = { x: 300, y: 50, width: 24, height: 24 };
 // Call in beforeEach; Jest restores it before the next test. keep-comment: package.json's restoreMocks
 // keep-comment: under Jest measureInWindow never calls back (no layout), so gated UI never appears
 // keep-comment: (docs/notes/app-component-testing-what-layout-can-be-asserted.md); the rect is made up
-export async function stubMeasureInWindow() {
+export async function stubMeasureInWindow({ x, y, width, height } = MEASURED_RECT) {
   const ref = createRef<ComponentRef<typeof View>>();
   const probe = await render(<View ref={ref} collapsable={false} />);
   const prototype = Object.getPrototypeOf(ref.current) as { measureInWindow: MeasureInWindow };
   await probe.unmount();
 
-  const { x, y, width, height } = MEASURED_RECT;
   jest.spyOn(prototype, "measureInWindow").mockImplementation((callback) => callback(x, y, width, height));
 }

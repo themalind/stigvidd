@@ -7,6 +7,7 @@
 
 import { getCoordinatesByTrailIdentifier } from "@/api/trails";
 import { TRAIL_COORDINATES_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { useQuery } from "@tanstack/react-query";
 
 type Options = {
@@ -19,7 +20,7 @@ export function useTrailCoordinates(
   { enabled = true, staleTime = TRAIL_COORDINATES_STALE_TIME }: Options = {},
 ) {
   return useQuery({
-    queryKey: ["cords", identifier],
+    queryKey: queryKeys.trails.coordinates(identifier),
     queryFn: () => {
       if (!identifier) throw new Error("expected a trail identifier");
       return getCoordinatesByTrailIdentifier(identifier);

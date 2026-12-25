@@ -3,7 +3,6 @@
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using System.Security.Claims;
 
 namespace StigviddAPI.Authorization;
 
@@ -15,12 +14,12 @@ public class BannedUserWriteFilter : IAsyncActionFilter
 {
     private static readonly string[] ReadMethods = ["GET", "HEAD", "OPTIONS", "TRACE"];
 
-    private readonly IUserRepository _userRepository;
+    private readonly IUserLookupService _userLookup;
     private readonly ILogger<BannedUserWriteFilter> _logger;
 
-    public BannedUserWriteFilter(IUserRepository userRepository, ILogger<BannedUserWriteFilter> logger)
+    public BannedUserWriteFilter(IUserLookupService userLookup, ILogger<BannedUserWriteFilter> logger)
     {
-        _userRepository = userRepository;
+        _userLookup = userLookup;
         _logger = logger;
     }
 
@@ -43,22 +42,12 @@ public class BannedUserWriteFilter : IAsyncActionFilter
         if (context.ActionDescriptor.EndpointMetadata.OfType<AllowWhenBannedAttribute>().Any())
             return false;
 
-        var subjectId = context.HttpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var subjectId = RequestLoggingMiddleware.SubjectId(context.HttpContext.User);
 
         if (string.IsNullOrEmpty(subjectId))
             return false;
 
-        var result = await _userRepository.GetUserBySubjectAsync(
-            subjectId, u => u.Bans.Any(b => b.LiftedAt == null), context.HttpContext.RequestAborted);
-
-        // A failed lookup lets the write through; a database blip must not stop every user writing.
-        if (result.Status == RepositoryResultStatus.Error)
-        {
-            _logger.LogWarning("BannedUserWriteFilter: could not read the ban state for subject {subjectId}.", subjectId);
-            return false;
-        }
-
-        if (!result.IsSuccess || !result.Value)
+        if (!await IsBannedAsync(subjectId, context.HttpContext.RequestAborted))
             return false;
 
         _logger.LogInformation(
@@ -68,5 +57,21 @@ public class BannedUserWriteFilter : IAsyncActionFilter
             subjectId);
 
         return true;
+    }
+
+    // A failed lookup lets the write through; a database blip must not stop every user writing.
+    private async Task<bool> IsBannedAsync(string subjectId, CancellationToken ctoken)
+    {
+        try
+        {
+            var result = await _userLookup.IsBannedAsync(subjectId, ctoken);
+
+            return result.Value;
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "BannedUserWriteFilter: could not read the ban state for subject {SubjectId}.", subjectId);
+            return false;
+        }
     }
 }

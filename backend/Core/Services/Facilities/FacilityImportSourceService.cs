@@ -25,10 +25,7 @@ public class FacilityImportSourceService : IFacilityImportSourceService
 
     public async Task<Result<IReadOnlyCollection<FacilityImportSourceResponse>>> GetAllAsync(CancellationToken ctoken)
     {
-        var result = await _sourceRepository.GetAllAsync(ctoken);
-
-        if (!result.IsSuccess || result.Value is not { } sources)
-            return Result.Fail<IReadOnlyCollection<FacilityImportSourceResponse>>(new Message(500, "Could not read the data sources."));
+        var sources = await _sourceRepository.GetAllAsync(ctoken);
 
         return Result.Ok<IReadOnlyCollection<FacilityImportSourceResponse>>(sources.Select(_responseFactory.Create).ToList());
     }
@@ -37,11 +34,10 @@ public class FacilityImportSourceService : IFacilityImportSourceService
     {
         var municipality = await _municipalityRepository.GetByIdentifierAsync(request.MunicipalityIdentifier, ctoken);
 
-        if (municipality.Status == RepositoryResultStatus.NotFound)
+        if (!municipality.IsSuccess)
             return Result.Fail<FacilityImportSourceResponse>(new Message(400, "Choose a municipality from the list."));
 
-        if (!municipality.IsSuccess || municipality.Value is not { } found)
-            return Result.Fail<FacilityImportSourceResponse>(new Message(500, "Could not read the municipality."));
+        var found = municipality.Value;
 
         var name = request.Name.Trim();
         var slug = Slug.From(name);
@@ -55,11 +51,10 @@ public class FacilityImportSourceService : IFacilityImportSourceService
 
         var result = await _sourceRepository.CreateAsync(source, ctoken);
 
-        if (result.Status == RepositoryResultStatus.Conflict)
+        if (!result.IsSuccess)
             return Result.Fail<FacilityImportSourceResponse>(new Message(409, $"{found.Name} already has a data source called {name}, or one whose name differs only in case or punctuation."));
 
-        if (!result.IsSuccess || result.Value is not { } created)
-            return Result.Fail<FacilityImportSourceResponse>(new Message(500, "Could not add the data source."));
+        var created = result.Value;
 
         created.Municipality = found;
 

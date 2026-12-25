@@ -69,7 +69,7 @@
     "enterYourPassword": "Skriv in ditt lösenord",
     "confirmDeleteAccount": "Är du säker på att du vill radera ditt konto?",
     "deleteAccountWarning": "Ditt konto och dina promenader raderas för alltid. Promenader du delat med någon finns kvar hos mottagarna.",
-    "deleteAccountKeptData": "Dina recensionsbetyg och hinderrapporter står kvar utan koppling till dig – texten och bilderna raderas.",
+    "deleteAccountKeptData": "Dina recensionsbetyg och hinderrapporter står kvar utan koppling till dig. Texten och bilderna raderas.",
     "deleteAccountPublished": "Leder du publicerat finns kvar i Stigvidd, men utan ditt namn. Inskick som inte publicerats raderas.",
     "deleteAccountEvents": "Evenemang du arrangerar lämnas över till en medarrangör eller ställs in, och finns kvar för deltagarna utan ditt namn. Dina inlägg på anslagstavlorna raderas.",
     "unknownError": "Ett oväntat fel inträffade",
@@ -299,7 +299,6 @@
       "Rejected": "Avslagen"
     },
     "fromStigvidd": "Från Stigvidd:",
-    "empty": "Du har inte publicerat några promenader än. Öppna en av dina promenader och tryck på Publicera.",
     "loadError": "Kunde inte hämta dina publicerade promenader.",
     "withdraw": "Dra tillbaka",
     "withdrawTitle": "Dra tillbaka inskicket?",
@@ -426,7 +425,7 @@
     "accessibilityInfo": {
       "adapted": {
         "title": "Tillgänglighetsanpassad",
-        "description": "Platser som är anpassade är tillgängliga för alla, så att fler kan få ta del av friluftslivet – oavsett fysiska förutsättningar. Underlaget är jämnt och fast, lutningen är begränsad och bredden tilltagen, så att det går att ta sig fram med exempelvis rullstol, rollator eller barnvagn.\n\nVad som finns på plats varierar – det kan handla om vilobänkar, anpassade rast- och grillplatser, ramp eller badstol vid vatten, tillgänglig toalett eller parkering för rörelsehindrade. I appen ser du vilka platser som är tillgänglighetsanpassade och vad som erbjuds på varje ställe, så att du enkelt kan hitta ett besöksmål som passar dina förutsättningar."
+        "description": "Platser som är anpassade är tillgängliga för alla, så att fler kan få ta del av friluftslivet, oavsett fysiska förutsättningar. Underlaget är jämnt och fast, lutningen är begränsad och bredden tilltagen, så att det går att ta sig fram med exempelvis rullstol, rollator eller barnvagn.\n\nVad som finns på plats varierar. Det kan handla om vilobänkar, anpassade rast- och grillplatser, ramp eller badstol vid vatten, tillgänglig toalett eller parkering för rörelsehindrade. I appen ser du vilka platser som är tillgänglighetsanpassade och vad som erbjuds på varje ställe, så att du enkelt kan hitta ett besöksmål som passar dina förutsättningar."
       },
       "notAdapted": {
         "title": "Ej tillgänglighetsanpassad",
@@ -448,7 +447,7 @@
     "addImagesHint": "Visa hindret, upp till {{max}} bilder",
     "addImageError": "Kunde inte hämta bilderna",
     "descriptionOrImageRequired": "Skriv en beskrivning eller lägg till en bild",
-    "descriptionPrivacyInfo": "Skriv inte namn, adress eller annat som pekar ut en enskild person – varken dig själv eller någon annan.",
+    "descriptionPrivacyInfo": "Skriv inte namn, adress eller annat som pekar ut en enskild person, varken dig själv eller någon annan.",
     "selectCategory": "Välj en kategori",
     "description": "Beskrivning",
     "removedDescription": "Beskrivningen är borttagen",
@@ -507,7 +506,7 @@
     "maxChars200": "Max 200 tecken",
     "maxChars500": "Max 500 tecken",
     "goBack": "Gå tillbaka",
-    "errorSaving": "Turen kunde inte sparas just nu. Den ligger kvar i telefonen – försök igen.",
+    "errorSaving": "Turen kunde inte sparas just nu. Den ligger kvar i telefonen. Försök igen.",
     "errorSavingSignedOut": "Du behöver logga in igen för att spara. Turen ligger kvar i telefonen.",
     "saveTitle": "Spara Promenad",
     "trimRoute": "Trimma rutt",
@@ -519,7 +518,7 @@
     "deleteTitle": "Ta bort promenad",
     "deleteConfirm": "Vill du ta bort promenaden?",
     "deleteSharedNote": "Har du delat promenaden med någon finns den kvar hos dem.",
-    "deleteSubmissionNote": "Ditt inskick för publicering påverkas inte – det granskas som vanligt, och en publicerad led finns kvar. Vill du stoppa ett inskick, dra tillbaka det under Mina publicerade promenader.",
+    "deleteSubmissionNote": "Ditt inskick för publicering påverkas inte. Det granskas som vanligt, och en publicerad led finns kvar. Vill du stoppa ett inskick, dra tillbaka det under Mina publicerade promenader.",
     "removeSharedConfirm": "Vill du ta bort promenaden ur din lista?",
     "removeSharedNote": "Du får inte tillbaka den om du inte blir tilldelad den på nytt.",
     "deleted": "Din promenad har tagits bort!",
@@ -527,7 +526,7 @@
     "updateError": "Kunde inte uppdatera promenaden",
     "genericError": "Något gick fel försök igen senare.",
     "shareWithFriend": "Dela med en vän",
-    "noFriendsToShare": "Du har inga vänner att dela med.",
+    "noFriendsToShare": "Du har inga fler vänner att dela med.",
     "selectFriends": "Välj vänner",
     "shareWithCount_one": "Dela med {{count}} vän",
     "shareWithCount_other": "Dela med {{count}} vänner",
@@ -554,9 +553,7 @@
     "descriptionHelp": "Här kan du ge en kort beskrivning av hur till exempel miljön ser ut.",
     "descriptionOptional": "Beskrivning (valfritt)",
     "myHikesTitle": "Mina sparade promenader",
-    "noHikes": "Inga sparade promenader",
     "sharedHikesTitle": "Delade promenader",
-    "noShared": "Inga delade promenader här än",
     "sharedByLabel": "Delad av: {{name}}",
     "sharedWithCount_one": "Delad med {{count}}",
     "sharedWithCount_other": "Delad med {{count}}",
@@ -599,7 +596,7 @@
     "imageDeleteError": "Bilden kunde inte tas bort, försök igen.",
     "imageLimit": "En promenad kan ha högst {{max}} bilder.",
     "shareWarningHeading": "Innan du delar",
-    "shareWarningBody": "Promenaden visas för den du delar med, med hela rutten – även start- och slutpunkt. Tänk efter om promenaden börjar hemma hos dig.\n\nMottagaren behåller promenaden även om du tar bort den eller avslutar ditt konto.",
+    "shareWarningBody": "Promenaden visas för den du delar med, med hela rutten, även start- och slutpunkt. Tänk efter om promenaden börjar hemma hos dig.\n\nMottagaren behåller promenaden även om du tar bort den eller avslutar ditt konto.",
     "allowResharingLabel": "Tillåt att mottagaren delar vidare till sina vänner",
     "allowResharingHelp": "Om du tillåter vidaredelning kan promenaden nå personer du inte känner. Den som får den den vägen kan inte dela vidare i sin tur.",
     "reshareNotAllowed": "Ägaren har inte tillåtit att den här promenaden delas vidare.",
@@ -682,7 +679,6 @@
     "friendsCount_one": "Vän ({{count}})",
     "friendsCount_other": "Vänner ({{count}})",
     "friendsError": "Kunde inte hämta vänner",
-    "noFriends": "Du har inga vänner än — sök ovan för att lägga till någon!",
     "showLess": "Visa färre",
     "showAll": "Visa alla ({{count}})",
     "removeTitle": "Ta bort vän",
@@ -732,7 +728,6 @@
     "sharedByFriend": "Delat av {{name}}",
     "friendsSince": "Vänner sedan {{date}}",
     "shareHikeWith": "Dela en tur med {{name}}",
-    "noHikesToShare": "Du har inga sparade turer att dela än.",
     "together": "Tillsammans",
     "togetherLabel": "delat med varandra",
     "togetherTally_one": "{{count}} tur · {{km}}",
@@ -762,14 +757,73 @@
   "collection": {
     "tapInfo": "Tryck på en promenad för att se detaljer ",
     "favorites": {
-      "title": "Mina favoriter",
-      "empty": "Inga Favoriter sparade än. Gå till en promenad och tryck på hjärtat för att lägga till."
+      "title": "Mina favoriter"
     },
     "wishlist": {
-      "title": "Vill gå",
-      "empty": "Du har inga sparade promenader som du vill gå än. Gå till en promenad och tryck på plusset för att lägga till."
+      "title": "Vill gå"
     },
     "searchPlaceholder": "Sök efter led eller ort..."
+  },
+  "emptyState": {
+    "howTo": "Så här gör du",
+    "findTrails": "Hitta leder",
+    "savedHere": "Leden sparas här.",
+    "wishlist": {
+      "title": "Spara leder du vill gå",
+      "body": "Samla leder du blir nyfiken på, så har du dem nära till hands när det är dags för nästa tur.",
+      "open": "Öppna en led som lockar.",
+      "tap": "Tryck på plusset, <b>Vill gå</b>."
+    },
+    "favorites": {
+      "title": "Samla dina favoriter",
+      "body": "Leder du tycker extra mycket om, och gärna går igen.",
+      "open": "Öppna en led du gillar.",
+      "tap": "Tryck på hjärtat, <b>Favorit</b>."
+    },
+    "myHikes": {
+      "start": "Tryck på <b>Starta vandring</b> när du börjar gå.",
+      "save": "Pausa när du är klar och tryck på <b>Spara</b>.",
+      "saved": "Promenaden sparas här. Bara du ser den."
+    },
+    "published": {
+      "title": "Dela en promenad med alla",
+      "body": "Gör en av dina egna promenader till en led som andra kan hitta och gå.",
+      "open": "Öppna en av dina sparade promenader.",
+      "publish": "Välj <b>Publicera som led</b> och fyll i uppgifterna.",
+      "review": "Stigvidd granskar den innan den syns för andra. Här följer du hur det går."
+    },
+    "shared": {
+      "title": "Promenader från dina vänner",
+      "body": "När en vän delar en promenad med dig hamnar den här.",
+      "addFriend": "Lägg till en vän i Stigvidd.",
+      "friendShares": "Din vän öppnar en egen promenad och trycker på <b>Dela</b>.",
+      "accept": "Acceptera promenaden här, så sparas den i listan."
+    },
+    "friends": {
+      "title": "Hitta dina vänner",
+      "body": "Med vänner i Stigvidd kan ni dela promenader med varandra.",
+      "search": "Sök på din väns smeknamn här ovanför.",
+      "request": "Skicka en vänförfrågan.",
+      "share": "När din vän har svarat ja kan ni börja dela promenader."
+    },
+    "pastEvents": {
+      "title": "Inga tidigare evenemang än",
+      "body": "När ett evenemang du varit med på är över hittar du det här.",
+      "action": "Utforska evenemang"
+    },
+    "reviews": {
+      "title": "Bli först med att recensera",
+      "body": "Har du gått leden? Berätta hur den var, så hjälper du nästa som är nyfiken.",
+      "action": "Skriv en recension"
+    },
+    "noFriends": {
+      "title": "Du har inga vänner att dela med än",
+      "body": "Lägg till en vän först, så kan ni dela promenader med varandra."
+    },
+    "noHikes": {
+      "title": "Du har inga promenader att dela än",
+      "body": "Spela in en promenad, så kan du dela den med {{name}} sedan."
+    }
   },
   "area": {
     "trailsShort": "leder",
@@ -829,7 +883,7 @@
     "getStartedSignedOutBody": "Logga in för att spela in dina turer med GPS, se rutten på kartan och spara dem du vill gå om.",
     "getStartedSignedOutAction": "Logga in",
     "getStartedNoHikesTitle": "Redo för din första promenad?",
-    "getStartedNoHikesBody": "Starta inspelningen när du går – Stigvidd ritar din väg på kartan, räknar sträckan och sparar turen åt dig.",
+    "getStartedNoHikesBody": "Starta inspelningen när du går, så ritar Stigvidd din väg på kartan, räknar sträckan och sparar turen åt dig.",
     "getStartedNoHikesAction": "Spela in en promenad",
     "readyForWalk": "Dags för en promenad?",
     "greetingMorning": "God morgon",
@@ -950,31 +1004,31 @@
     "readMoreSummary": "Externa källor och vidare läsning",
     "links": [
       {
-        "label": "Allemansrätten — Naturvårdsverket",
+        "label": "Allemansrätten (Naturvårdsverket)",
         "url": "https://www.naturvardsverket.se/allemansratten"
       },
       {
-        "label": "Naturreservat — Naturvårdsverket",
+        "label": "Naturreservat (Naturvårdsverket)",
         "url": "https://www.naturvardsverket.se/amnesomraden/skyddad-natur/olika-former-av-naturskydd/naturreservat/"
       },
       {
-        "label": "Vett och etikett — Borås Stad",
+        "label": "Vett och etikett (Borås Stad)",
         "url": "https://www.boras.se/upplevaochgora/friluftslivochnatur/vettochallemansratt.4.1601545718c38a990ab44564.html"
       },
       {
-        "label": "Tillgängligt friluftsliv — Borås Stad",
+        "label": "Tillgängligt friluftsliv (Borås Stad)",
         "url": "https://www.boras.se/upplevaochgora/friluftslivochnatur/tillgangligtfriluftslivochtillganglignatur.4.6ef5a1031900c68011c55207.html"
       },
       {
-        "label": "Friluftsliv & natur — Borås Stad",
+        "label": "Friluftsliv & natur (Borås Stad)",
         "url": "https://www.boras.se/upplevaochgora/friluftslivochnatur/platserforfriluftslivochnatur.4.1601545718c38a990ab4455a.html"
       },
       {
-        "label": "Vandringsleder — Borås.com",
+        "label": "Vandringsleder (Borås.com)",
         "url": "https://www.boras.com/lista/vandringsleder/"
       },
       {
-        "label": "SMHI — väderprognos",
+        "label": "Väderprognos (SMHI)",
         "url": "https://www.smhi.se/"
       },
       {
@@ -1003,7 +1057,7 @@
     "barOpenLabel": "Öppna inspelningen",
     "disclosureTitle": "Stigvidd behöver din plats",
     "disclosureIntro": "För att kunna rita din promenadrutt spelar Stigvidd in var du befinner dig.",
-    "disclosureBackground": "Inspelningen fortsätter även när appen är stängd eller inte används, till exempel när skärmen är släckt – annars bryts rutten så fort du stoppar telefonen i fickan.",
+    "disclosureBackground": "Inspelningen fortsätter även när appen är stängd eller inte används, till exempel när skärmen är släckt. Annars bryts rutten så fort du stoppar telefonen i fickan.",
     "disclosurePrivate": "Rutten sparas bara på ditt konto. Den delas inte med någon annan om du inte själv väljer att dela den.",
     "disclosureScope": "Din plats spelas bara in medan du aktivt spelar in en promenad. Du kan ändra behörigheten när som helst i telefonens inställningar.",
     "disclosureContinue": "Fortsätt",
@@ -1173,7 +1227,6 @@
     "deletePostBody": "Inlägget tas bort för alla deltagare.",
     "moreActions": "Fler val",
     "arranges": "{{name}} arrangerar",
-    "noPastEvents": "Du har inga tidigare evenemang.",
     "invite": "Bjud in",
     "chooseInvitees": "Välj vilka du vill bjuda in",
     "inviteCount": "Bjud in ({{count}})",
@@ -1210,7 +1263,7 @@
     "meetingPoint": "Samlingsplats",
     "directionsToMeetingPoint": "Vill du öppna vägbeskrivningen till samlingsplatsen i din kartapp?",
     "share": "Dela",
-    "shareMessage": "{{title}} – häng med! {{url}}",
+    "shareMessage": "{{title}}. Häng med! {{url}}",
     "form": {
       "newTitle": "Nytt evenemang",
       "editTitle": "Redigera evenemang",
@@ -1234,16 +1287,16 @@
       "clear": "Rensa {{field}}",
       "where": "Var",
       "route": "Led eller rutt (valfritt)",
-      "chooseRoute": "Välj led eller hike",
+      "chooseRoute": "Välj led eller promenad",
       "changeRoute": "Byt rutt",
       "removeRoute": "Ta bort rutten",
       "sourceTrail": "Led",
-      "sourceHike": "Mina hikes",
+      "sourceHike": "Mina promenader",
       "searchTrail": "Sök led",
       "noTrails": "Inga leder matchar.",
       "trailsError": "Kunde inte hämta lederna.",
-      "noHikes": "Du har inga sparade hikes med en rutt.",
-      "hikesError": "Kunde inte hämta dina hikes.",
+      "noHikes": "Du har inga sparade promenader med en rutt.",
+      "hikesError": "Kunde inte hämta dina promenader.",
       "loading": "Hämtar…",
       "hikeHint": "Rutten kopieras till evenemanget. Deltagarna ser bara linjen, aldrig dina bilder eller tider.",
       "trimTitle": "Klipp start och slut",
@@ -1274,7 +1327,7 @@
         "tooLong": "Ett evenemang kan vara högst 14 dagar.",
         "deadlineAfterStart": "Sista svarsdag kan inte vara efter starten.",
         "deadlineInPast": "Sista svarsdag har redan passerat.",
-        "placeRequired": "Välj en led, en hike eller en samlingsplats.",
+        "placeRequired": "Välj en led, en promenad eller en samlingsplats.",
         "placeNameTooLong": "Namnet får vara högst 100 tecken.",
         "participantsRange": "Ange ett antal mellan 2 och 500, eller lämna tomt."
       }
@@ -1357,7 +1410,7 @@
     "explanation": "Användningsstatistik hjälper oss se vilka delar av appen som används och var det går fel, så att vi kan göra den bättre. Den innehåller aldrig din position och säljs eller delas aldrig för marknadsföring. Vi sparar den i 7 dagar på våra egna servrar inom EU.",
     "errorsNote": "Felrapporter samlas in oavsett, eftersom de är det som håller appen igång. De innehåller heller aldrig din position.",
     "askTitle": "Vill du hjälpa oss förbättra Stigvidd?",
-    "askBody": "Får vi samla in användningsstatistik – vilka funktioner som används och om de fungerar? Den innehåller aldrig din position, vi sparar den i 7 dagar på våra egna servrar inom EU, och du kan ändra dig när som helst under Inställningar.",
+    "askBody": "Får vi samla in användningsstatistik, alltså vilka funktioner som används och om de fungerar? Den innehåller aldrig din position, vi sparar den i 7 dagar på våra egna servrar inom EU, och du kan ändra dig när som helst under Inställningar.",
     "accept": "Ja, det går bra",
     "decline": "Nej tack"
   }

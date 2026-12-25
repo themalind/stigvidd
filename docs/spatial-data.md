@@ -19,7 +19,8 @@ built on them.
 | Geometry column config (typmod + SRID)   | `backend/Infrastructure/Data/StigViddDbContext.cs`                                      |
 | Geometry → wire JSON                     | `backend/Core/Spatial/GeoPathSerializer.cs`                                              |
 | Trail read/write + spatial ranking       | `backend/Core/Services/Trails/TrailService.cs`, `backend/Core/Repositories/Trails/TrailRepository.cs` |
-| Hike write + validation                  | `backend/Core/Services/Hikes/HikeService.cs`                                                          |
+| Wire JSON → geometry, with the checks    | `backend/Core/Spatial/CoordinatePathParser.cs`                                           |
+| Hike write                               | `backend/Core/Services/Hikes/HikeService.cs`                                                          |
 | PostGIS enablement + backfill migrations | `backend/Infrastructure/Migrations/*PostGIS*.cs`                                        |
 | NetTopologySuite provider config         | `backend/Core/ServiceCollectionExtensions.cs` (runtime), `backend/Infrastructure/Data/StigViddDbContextFactory.cs` (`dotnet ef`) |
 | Wire JSON → GeoJSON positions (client)   | `app/src/utils/geo/coordinate-parser.ts`                                                |
@@ -134,17 +135,18 @@ Note it runs in the **top-level projection** (e.g. `HikeService.GetHikesAsync`),
 EF Core evaluates **client-side** after materializing the geometry — it is not
 translated to SQL.
 
-**Write (JSON → geometry):** services deserialize the request's coordinate blob
-(`Newtonsoft.Json`) into `WebDataContracts.Coordinate[]`, then build
-`new LineString(points.Select(c => new Coordinate(c.Longitude, c.Latitude)))`.
+**Write (JSON → geometry):** `CoordinatePathParser.TryParse` turns the request's coordinate blob
+into a `LineString`, or null when it is not a valid path. `HikeService`, `HikeSubmissionService`
+and `TrailService` all use it and answer **400** on null, before any file is uploaded.
 
 ### Write-time validation (why it's strict)
 
 Neither the geometry column nor NetTopologySuite enforces geographic ranges, so the
-services guard every incoming path (`HikeService`, `TrailService`):
+parser guards every incoming path:
 
-- A malformed JSON blob → **400**, not an unhandled 500 (it's expected client input).
-- Length must be **≥ 2** (a line needs two points) and **≤ `MaxCoordinates`**.
+- A malformed JSON blob is refused, not an unhandled 500 (it's expected client input).
+- Length must be **≥ 2** (a line needs two points) and **≤ `MaxCoordinates`**,
+  which must stay above what the longest recording can send (12 h, a fix a second).
 - Every point must be **finite** and within **WGS84 bounds** (lat ±90, lng ±180).
   An out-of-range point that persisted would corrupt the rendered route and any
   distance/bounds computed from it.
@@ -172,8 +174,9 @@ Because the path is real geometry, PostGIS operators run in SQL:
   `map.md`). Only `IsVerified && GeoPath != null` trails are returned.
 - **Popular / nearby ranking** (`GetPopularTrailOverviewsAsync`) — scores each trail
   by average review rating **boosted by proximity** when the user's location is known:
-  `5.0 / (1.0 + StartPoint.Distance(userLocation) / 10.0)`. The user location is built
-  as `Geometry.DefaultFactory.WithSRID(4326).CreatePoint(new Coordinate(lng, lat))`.
+  `ProximityBoostPoints / (1 + metresAway / ProximityHalfBoostMetres)`, so 5 points at the
+  trailhead and half of that 5 km away. The distance comes from `LocalMetricProjection`,
+  as described under [SRID](#srid-and-the-sqlitespatialite-gotcha).
   Ordering/scoring is a **repository** concern; the response shape comes from the
   caller's `selector` so the repository never builds a response model.
 - **Single trail coordinates** (`GetCoordinatesByTrailIdentifierAsync`) — selects just

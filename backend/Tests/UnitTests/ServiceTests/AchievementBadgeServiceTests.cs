@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Linq.Expressions;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Moq;
@@ -20,15 +19,13 @@ public class AchievementBadgeServiceTests
 
     public AchievementBadgeServiceTests()
     {
-        _users.Setup(r => r.GetUserByIdentifierAsync("me", It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
+        _users.Setup(r => r.GetUserIdByIdentifierAsync("me", It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.Success(UserId));
         SettingsAre(RepositoryResult<UserAchievementSettings>.Success(new UserAchievementSettings { UserId = UserId, Enabled = true }));
         _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<AchievementHikeFact>>.Success([]));
+            .ReturnsAsync([]);
         _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<UserAchievement>>.Success([]));
-        _achievements.Setup(r => r.MarkSeenAsync(UserId, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync([]);
     }
 
     private void SettingsAre(RepositoryResult<UserAchievementSettings> settings)
@@ -100,8 +97,7 @@ public class AchievementBadgeServiceTests
     {
         // Arrange
         _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<UserAchievement>>.Success(
-                [Unlocked("distance.total.1"), Unlocked("distance.total.5", seenAt: Now), Unlocked("retired.badge")]));
+            .ReturnsAsync([Unlocked("distance.total.1"), Unlocked("distance.total.5", seenAt: Now), Unlocked("retired.badge")]);
 
         // Act
         var result = await Build().GetUnseenAsync("me", TestContext.Current.CancellationToken);
@@ -126,7 +122,7 @@ public class AchievementBadgeServiceTests
     public async Task EveryAction_WhenTheUserIsUnknown_IsNotFound()
     {
         // Arrange
-        _users.Setup(r => r.GetUserByIdentifierAsync("me", It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
+        _users.Setup(r => r.GetUserIdByIdentifierAsync("me", It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.NotFound());
         var service = Build();
         var ctoken = TestContext.Current.CancellationToken;
@@ -138,34 +134,11 @@ public class AchievementBadgeServiceTests
     }
 
     [Fact]
-    public async Task Get_WhenTheSettingsCannotBeRead_Is500()
-    {
-        // Arrange
-        SettingsAre(RepositoryResult<UserAchievementSettings>.Error());
-
-        // Act + Assert
-        ShouldFailWith(await Build().GetAsync("me", TestContext.Current.CancellationToken), 500);
-        ShouldFailWith(await Build().GetUnseenAsync("me", TestContext.Current.CancellationToken), 500);
-    }
-
-    [Fact]
-    public async Task Get_WhenTheHikesCannotBeRead_Is500()
-    {
-        // Arrange
-        _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<AchievementHikeFact>>.Error());
-
-        // Act + Assert
-        ShouldFailWith(await Build().GetAsync("me", TestContext.Current.CancellationToken), 500);
-        ShouldFailWith(await Build().GetUnseenAsync("me", TestContext.Current.CancellationToken), 500);
-    }
-
-    [Fact]
     public async Task GetAndUnseen_CarryTheCountedKmOfEveryHike()
     {
         // Arrange
         _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<AchievementHikeFact>>.Success([Hike(1, 100.5m), Hike(2, 26.9m)]));
+            .ReturnsAsync([Hike(1, 100.5m), Hike(2, 26.9m)]);
         var ctoken = TestContext.Current.CancellationToken;
 
         // Act
@@ -182,17 +155,6 @@ public class AchievementBadgeServiceTests
     private static AchievementHikeFact Hike(int id, decimal km)
     {
         return new AchievementHikeFact(id, km, null, null, DateOnly.FromDateTime(Now), Now);
-    }
-
-    [Fact]
-    public async Task MarkSeen_WhenTheSaveFails_Is500()
-    {
-        // Arrange
-        _achievements.Setup(r => r.MarkSeenAsync(UserId, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act + Assert
-        ShouldFailWith(await Build().MarkSeenAsync("me", new MarkAchievementsSeenRequest { Keys = ["x.y"] }, TestContext.Current.CancellationToken), 500);
     }
 
     private sealed class FixedClock : TimeProvider

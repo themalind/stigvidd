@@ -23,25 +23,30 @@ public partial class MailTemplateRenderer : IMailTemplateRenderer
         var lookup = new Dictionary<string, string?>(model, StringComparer.OrdinalIgnoreCase);
 
         var subject = Substitute(template.Subject, lookup, encodeHtml: false);
-        if (subject.IsFailure)
-            return Result.Fail<RenderedMail>(subject.Message!);
+        if (subject.Message is not null || subject.Value is null)
+            return Result.Fail<RenderedMail>(subject.Message ?? RenderFailed());
 
         // Values are HTML-encoded into the HTML body ONLY. A nickname containing < or & would
         // otherwise break the markup, and a value carrying a tag would be injection.
         var bodyHtml = Substitute(template.BodyHtml, lookup, encodeHtml: true);
-        if (bodyHtml.IsFailure)
-            return Result.Fail<RenderedMail>(bodyHtml.Message!);
+        if (bodyHtml.Message is not null || bodyHtml.Value is null)
+            return Result.Fail<RenderedMail>(bodyHtml.Message ?? RenderFailed());
 
         var bodyText = Substitute(template.BodyText, lookup, encodeHtml: false);
-        if (bodyText.IsFailure)
-            return Result.Fail<RenderedMail>(bodyText.Message!);
+        if (bodyText.Message is not null || bodyText.Value is null)
+            return Result.Fail<RenderedMail>(bodyText.Message ?? RenderFailed());
 
         // A newline in a subject is an SMTP header-injection vector: everything after it can
         // be read as a new header. Collapse rather than reject, since the value is usually a
         // legitimate name that happens to contain one.
-        var safeSubject = subject.Value!.Replace("\r", " ").Replace("\n", " ").Trim();
+        var safeSubject = subject.Value.Replace("\r", " ").Replace("\n", " ").Trim();
 
-        return Result.Ok(new RenderedMail(safeSubject, bodyHtml.Value!, bodyText.Value!));
+        return Result.Ok(new RenderedMail(safeSubject, bodyHtml.Value, bodyText.Value));
+    }
+
+    private static Message RenderFailed()
+    {
+        return new Message(500, "The mail could not be rendered.");
     }
 
     public IReadOnlyCollection<string> ExtractPlaceholders(string template)

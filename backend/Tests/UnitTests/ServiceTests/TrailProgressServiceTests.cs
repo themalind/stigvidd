@@ -64,7 +64,7 @@ public class TrailProgressServiceTests
     private void Lap(TrailLap lap)
     {
         _progress.Setup(r => r.GetLapAsync(UserId, TrailId, HikeId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailLap>.Success(lap));
+            .ReturnsAsync(lap);
     }
 
     private Task<Result> RecordAsync(string? trailIdentifier = TrailIdentifier)
@@ -83,7 +83,7 @@ public class TrailProgressServiceTests
         _users.Setup(r => r.GetUserIdByIdentifierAsync("user-1", It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.Success(UserId));
         _progress.Setup(r => r.GetLapAsync(UserId, TrailId, null, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailLap>.Success(lap));
+            .ReturnsAsync(lap);
         return Build().GetAsync("user-1", TrailIdentifier, TestContext.Current.CancellationToken);
     }
 
@@ -269,20 +269,6 @@ public class TrailProgressServiceTests
         Hike(TrailWalks.Walk(Trail, 0, 0.5));
         _progress.Setup(r => r.SaveLapAsync(It.IsAny<TrailLapUpdate>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult.Conflict());
-
-        // Act
-        var result = await RecordAsync();
-
-        // Assert
-        result.Success.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task UnreadableSettings_FailSoTheEventRetries()
-    {
-        // Arrange
-        _settings.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserAchievementSettings>.Error());
 
         // Act
         var result = await RecordAsync();

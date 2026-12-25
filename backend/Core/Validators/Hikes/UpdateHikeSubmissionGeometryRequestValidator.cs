@@ -10,6 +10,6 @@ public class UpdateHikeSubmissionGeometryRequestValidator : AbstractValidator<Up
 {
     public UpdateHikeSubmissionGeometryRequestValidator()
     {
-        RuleFor(x => x.Coordinates).NotEmpty().MaximumLength(2_000_000);
+        RuleFor(x => x.Coordinates).NotEmpty().MaximumLength(CoordinatePathParser.MaxJsonLength);
     }
 }

@@ -166,15 +166,14 @@ public class TrailProgressIntegrationTests : IClassFixture<StigViddWebApplicatio
         await _host.ProcessEventsAsync();
         using var scope = _factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<ITrailProgressRepository>();
-        var lap = await repository.GetLapAsync(NaturElskarenId, TrailId, null,TestContext.Current.CancellationToken);
-        lap.Value.Should().NotBeNull();
+        var lap = await repository.GetLapAsync(NaturElskarenId, TrailId, null, TestContext.Current.CancellationToken);
         using var db = _host.Db();
         var hikeIds = await db.Hikes.Where(h => h.Identifier == first || h.Identifier == second).Select(h => h.Id).ToListAsync(TestContext.Current.CancellationToken);
         await db.TrailProgressHikes.ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
         TrailLapUpdate Update(int hikeId)
         {
-            return new TrailLapUpdate(NaturElskarenId, TrailId, hikeId, lap.Value.Covered, 40m, "fingerprint", DateTime.UtcNow, lap.Value.Version, null);
+            return new TrailLapUpdate(NaturElskarenId, TrailId, hikeId, lap.Covered, 40m, "fingerprint", DateTime.UtcNow, lap.Version, null);
         }
 
         // Act

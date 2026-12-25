@@ -11,11 +11,6 @@ namespace UnitTests.RepositoryTests;
 
 public class UniqueViolationTests
 {
-    private sealed class FakeDbException(string? sqlState) : DbException("fake")
-    {
-        public override string? SqlState { get; } = sqlState;
-    }
-
     [Theory]
     [InlineData("23505", true)]
     [InlineData("23503", false)]

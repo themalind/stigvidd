@@ -31,81 +31,58 @@ public class AchievementBadgeService : IAchievementBadgeService
 
     public async Task<Result<AchievementsResponse>> GetAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
-        {
-            return Result.Fail<AchievementsResponse>(UserFailure(user.Status));
-        }
-
-        var settings = await _settingsRepository.GetAsync(user.Value, ctoken);
-        if (settings.Status == RepositoryResultStatus.Error)
-        {
-            return Result.Fail<AchievementsResponse>(ReadFailure());
-        }
-
-        if (!settings.IsSuccess || !settings.Value.Enabled)
-        {
-            return Result.Ok(_factory.Create([], showSecret: false, totalKm: 0m));
-        }
-
-        var hikes = await _achievementRepository.GetHikeFactsAsync(user.Value, ctoken);
-        var unlocked = await _achievementRepository.GetUnlockedAsync(user.Value, ctoken);
-        if (!hikes.IsSuccess || hikes.Value is not { } facts || !unlocked.IsSuccess || unlocked.Value is not { } already)
-        {
-            return Result.Fail<AchievementsResponse>(ReadFailure());
-        }
-
-        var unlockedByKey = already.ToDictionary(a => a.Key, StringComparer.Ordinal);
-        var statuses = AchievementCatalog.All.Select(definition => new AchievementStatus(
-            definition,
-            unlockedByKey.GetValueOrDefault(definition.Key),
-            unlockedByKey.ContainsKey(definition.Key) ? null : definition.Condition.Progress(facts)));
-
-        return Result.Ok(_factory.Create(statuses, settings.Value.ShowSecret, TotalKmCondition.CountedKm(facts)));
+        return await CreateAsync(userIdentifier, AllBadges, ctoken);
     }
 
     public async Task<Result<AchievementsResponse>> GetUnseenAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
+        return await CreateAsync(userIdentifier, (_, unlocked) => Unseen(unlocked), ctoken);
+    }
+
+    public async Task<Result> MarkSeenAsync(string userIdentifier, MarkAchievementsSeenRequest request, CancellationToken ctoken)
+    {
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
         {
-            return Result.Fail<AchievementsResponse>(UserFailure(user.Status));
+            return Result.Fail(user.Message);
+        }
+
+        await _achievementRepository.MarkSeenAsync(user.Value, request.Keys, _timeProvider.GetUtcNow().UtcDateTime, ctoken);
+
+        return Result.Ok();
+    }
+
+    private async Task<Result<AchievementsResponse>> CreateAsync(
+        string userIdentifier,
+        Func<IReadOnlyList<AchievementHikeFact>, IReadOnlyList<UserAchievement>, IEnumerable<AchievementStatus>> statuses,
+        CancellationToken ctoken)
+    {
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
+        {
+            return Result.Fail<AchievementsResponse>(user.Message);
         }
 
         var settings = await _settingsRepository.GetAsync(user.Value, ctoken);
-        if (settings.Status == RepositoryResultStatus.Error)
-        {
-            return Result.Fail<AchievementsResponse>(ReadFailure());
-        }
-
         if (!settings.IsSuccess || !settings.Value.Enabled)
         {
             return Result.Ok(_factory.Create([], showSecret: false, totalKm: 0m));
         }
 
-        var hikes = await _achievementRepository.GetHikeFactsAsync(user.Value, ctoken);
+        var facts = await _achievementRepository.GetHikeFactsAsync(user.Value, ctoken);
         var unlocked = await _achievementRepository.GetUnlockedAsync(user.Value, ctoken);
-        if (!hikes.IsSuccess || hikes.Value is not { } facts || !unlocked.IsSuccess || unlocked.Value is not { } already)
-        {
-            return Result.Fail<AchievementsResponse>(ReadFailure());
-        }
 
-        return Result.Ok(_factory.Create(Unseen(already), settings.Value.ShowSecret, TotalKmCondition.CountedKm(facts)));
+        return Result.Ok(_factory.Create(statuses(facts, unlocked), settings.Value.ShowSecret, TotalKmCondition.CountedKm(facts)));
     }
 
-    public async Task<Result> MarkSeenAsync(string userIdentifier, MarkAchievementsSeenRequest request, CancellationToken ctoken)
+    private static IEnumerable<AchievementStatus> AllBadges(IReadOnlyList<AchievementHikeFact> facts, IReadOnlyList<UserAchievement> unlocked)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
-        {
-            return Result.Fail(UserFailure(user.Status));
-        }
+        var unlockedByKey = unlocked.ToDictionary(a => a.Key, StringComparer.Ordinal);
 
-        var marked = await _achievementRepository.MarkSeenAsync(user.Value, request.Keys, _timeProvider.GetUtcNow().UtcDateTime, ctoken);
-
-        return marked.IsSuccess
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while marking the achievements as seen."));
+        return AchievementCatalog.All.Select(definition => new AchievementStatus(
+            definition,
+            unlockedByKey.GetValueOrDefault(definition.Key),
+            unlockedByKey.ContainsKey(definition.Key) ? null : definition.Condition.Progress(facts)));
     }
 
     // keep-comment: in unlock order; a stored key the catalog no longer has is left out
@@ -116,17 +93,5 @@ public class AchievementBadgeService : IAchievementBadgeService
         return unlocked
             .Where(a => a.SeenAt is null && catalog.ContainsKey(a.Key))
             .Select(a => new AchievementStatus(catalog[a.Key], a, null));
-    }
-
-    private static Message ReadFailure()
-    {
-        return new Message(500, "An error occurred while reading the achievements.");
-    }
-
-    private static Message UserFailure(RepositoryResultStatus status)
-    {
-        return status == RepositoryResultStatus.Error
-            ? new Message(500, "An error occurred while fetching the user.")
-            : new Message(404, "User not found");
     }
 }

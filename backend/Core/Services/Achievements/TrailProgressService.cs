@@ -48,27 +48,17 @@ public class TrailProgressService : ITrailProgressService
             return Result.Ok();
         }
 
-        var enabled = await IsEnabledAsync(saved.UserId, ctoken);
-        if (enabled is null)
-        {
-            return Result.Fail(new Message(500, "An error occurred while reading the achievement settings."));
-        }
-
-        if (enabled is false)
+        if (!await IsEnabledAsync(saved.UserId, ctoken))
         {
             return Result.Ok();
         }
 
         var hike = await _progressRepository.GetHikeAsync(saved.HikeIdentifier, ctoken);
         var trail = await _progressRepository.GetTrailAsync(trailIdentifier, ctoken);
-        if (hike.Status == RepositoryResultStatus.Error || trail.Status == RepositoryResultStatus.Error)
-        {
-            return Result.Fail(new Message(500, "An error occurred while reading the hike or the trail."));
-        }
 
         // keep-comment: a deleted hike or trail, a hike that counts nothing (a duplicate) or a trail without a line adds nothing
-        if (!hike.IsSuccess || hike.Value is not { Path: { } path, CountedKm: > 0 } walkedHike || walkedHike.UserId != saved.UserId
-            || !trail.IsSuccess || trail.Value is not { Path: { NumPoints: >= 2 } trailPath } walkedTrail)
+        if (hike.Value is not { Path: { } path, CountedKm: > 0 } walkedHike || walkedHike.UserId != saved.UserId
+            || trail.Value is not { Path: { NumPoints: >= 2 } trailPath } walkedTrail)
         {
             return Result.Ok();
         }
@@ -85,39 +75,24 @@ public class TrailProgressService : ITrailProgressService
 
     public async Task<Result<TrailProgressResponse>> GetAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-        if (!user.IsSuccess)
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
         {
-            return Result.Fail<TrailProgressResponse>(user.Status == RepositoryResultStatus.Error
-                ? new Message(500, "An error occurred while fetching the user.")
-                : new Message(404, "User not found"));
+            return Result.Fail<TrailProgressResponse>(user.Message);
         }
 
         var trail = await _progressRepository.GetTrailAsync(trailIdentifier, ctoken);
-        if (!trail.IsSuccess || trail.Value is not { } walkedTrail)
+        if (!trail.IsSuccess)
         {
-            return Result.Fail<TrailProgressResponse>(trail.Status == RepositoryResultStatus.Error
-                ? new Message(500, "An error occurred while reading the trail.")
-                : new Message(404, "Trail not found."));
+            return Result.Fail<TrailProgressResponse>(new Message(404, "Trail not found."));
         }
 
-        var enabled = await IsEnabledAsync(user.Value, ctoken);
-        if (enabled is null)
-        {
-            return Result.Fail<TrailProgressResponse>(new Message(500, "An error occurred while reading the achievement settings."));
-        }
-
-        if (enabled is false || walkedTrail.Path is not { NumPoints: >= 2 } trailPath)
+        if (!await IsEnabledAsync(user.Value, ctoken) || trail.Value.Path is not { NumPoints: >= 2 } trailPath)
         {
             return Result.Ok(_factory.Empty());
         }
 
-        var lap = await _progressRepository.GetLapAsync(user.Value, walkedTrail.Id, null, ctoken);
-        if (!lap.IsSuccess || lap.Value is not { } current)
-        {
-            return Result.Fail<TrailProgressResponse>(new Message(500, "An error occurred while reading the progress."));
-        }
-
+        var current = await _progressRepository.GetLapAsync(user.Value, trail.Value.Id, null, ctoken);
         var coverage = new TrailCoverage(trailPath, _limits);
         var fingerprint = GeometryFingerprint.Compute(trailPath);
         var covered = CoveredOf(current, coverage, fingerprint);
@@ -131,23 +106,16 @@ public class TrailProgressService : ITrailProgressService
 
         for (var attempt = 0; attempt < MaxSaveAttempts; attempt++)
         {
-            var lap = await _progressRepository.GetLapAsync(userId, trail.Id, hikeId, ctoken);
-            if (!lap.IsSuccess || lap.Value is not { } current)
-            {
-                return Result.Fail(new Message(500, "An error occurred while reading the progress."));
-            }
-
+            var current = await _progressRepository.GetLapAsync(userId, trail.Id, hikeId, ctoken);
             if (current.HikeAlreadyCounted)
             {
                 return Result.Ok();
             }
 
             var saved = await _progressRepository.SaveLapAsync(NextLap(userId, hikeId, trail, coverage, walked, fingerprint, current), ctoken);
-            if (saved.Status != RepositoryResultStatus.Conflict)
+            if (saved.IsSuccess)
             {
-                return saved.IsSuccess
-                    ? Result.Ok()
-                    : Result.Fail(new Message(500, "An error occurred while saving the progress."));
+                return Result.Ok();
             }
         }
 
@@ -196,14 +164,9 @@ public class TrailProgressService : ITrailProgressService
         return lap.Covered is { } covered && lap.TrailFingerprint == trailFingerprint ? covered : coverage.OntoThisLine(lap.Covered);
     }
 
-    // keep-comment: null when the settings cannot be read
-    private async Task<bool?> IsEnabledAsync(int userId, CancellationToken ctoken)
+    private async Task<bool> IsEnabledAsync(int userId, CancellationToken ctoken)
     {
         var settings = await _settingsRepository.GetAsync(userId, ctoken);
-        if (settings.Status == RepositoryResultStatus.Error)
-        {
-            return null;
-        }
 
         return settings.IsSuccess && settings.Value.Enabled;
     }

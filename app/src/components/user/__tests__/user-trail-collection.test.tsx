@@ -39,7 +39,12 @@ function show(props: Partial<React.ComponentProps<typeof UserTrailCollection>> =
   return renderWithProviders(
     <UserTrailCollection
       title="Mina favoriter"
-      noTrailsSavedInfo="Inga favoriter sparade än."
+      emptyState={{
+        icon: "cards-heart",
+        titleKey: "emptyState.favorites.title",
+        bodyKey: "emptyState.favorites.body",
+        stepKeys: ["emptyState.favorites.open"],
+      }}
       trails={TRAILS}
       onDelete={onDelete}
       {...props}
@@ -100,7 +105,7 @@ it("removes a trail without opening it", async () => {
 // Two empty states: nothing saved yet, and a filter that hid everything.
 it("tells an empty collection apart from a filter that matched nothing", async () => {
   const { unmount } = await show({ trails: [] });
-  expect(screen.getByText("Inga favoriter sparade än.")).toBeOnTheScreen();
+  expect(screen.getByText("Samla dina favoriter")).toBeOnTheScreen();
   expect(screen.queryByText("Inga leder hittades")).not.toBeOnTheScreen();
   await unmount();
 
@@ -109,7 +114,15 @@ it("tells an empty collection apart from a filter that matched nothing", async (
 
   expect(screen.getByText("Inga leder hittades")).toBeOnTheScreen();
   expect(screen.getByText("Prova att ändra dina filter")).toBeOnTheScreen();
-  expect(screen.queryByText("Inga favoriter sparade än.")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Samla dina favoriter")).not.toBeOnTheScreen();
+});
+
+it("leads from an empty collection to the trails", async () => {
+  await show({ trails: [] });
+
+  await user.press(screen.getByRole("button", { name: "Hitta leder" }));
+
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/trails");
 });
 
 it("hides the search and filter controls while nothing is saved", async () => {

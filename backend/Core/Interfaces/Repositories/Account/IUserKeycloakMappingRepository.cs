@@ -7,9 +7,9 @@ namespace Core.Interfaces.Repositories.Account;
 
 public interface IUserKeycloakMappingRepository
 {
-    Task<RepositoryResult<IReadOnlyList<UserKeycloakMapping>>> ListMappingsAsync(CancellationToken ctoken);
+    Task<IReadOnlyList<UserKeycloakMapping>> ListMappingsAsync(CancellationToken ctoken);
 
-    Task<RepositoryResult<IReadOnlyList<MappableUser>>> ListUsersAsync(CancellationToken ctoken);
+    Task<IReadOnlyList<MappableUser>> ListUsersAsync(CancellationToken ctoken);
 
     Task<RepositoryResult> SaveAsync(UserKeycloakMapping mapping, CancellationToken ctoken);
 

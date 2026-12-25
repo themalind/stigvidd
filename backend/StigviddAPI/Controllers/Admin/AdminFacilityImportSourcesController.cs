@@ -25,12 +25,7 @@ public class AdminFacilityImportSourcesController : StigViddController
     {
         var result = await _sourceService.GetAllAsync(ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]
@@ -39,11 +34,6 @@ public class AdminFacilityImportSourcesController : StigViddController
     {
         var result = await _sourceService.CreateAsync(request, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 }

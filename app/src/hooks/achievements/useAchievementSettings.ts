@@ -7,16 +7,15 @@
 
 import { deleteAllAchievements, getAchievementSettings, setAchievementsEnabled } from "@/api/achievements";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { AchievementSettings } from "@/data/types";
 import { track } from "@/services/analytics";
 import { type Query, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
 
-export const achievementSettingsQueryKey = ["achievements", "settings"] as const;
-
 export const achievementSettingsQueryOptions = queryOptions({
-  queryKey: achievementSettingsQueryKey,
+  queryKey: queryKeys.achievements.settings,
   queryFn: getAchievementSettings,
 });
 
@@ -28,10 +27,10 @@ export function useAchievementSettings() {
   const settingsQuery = useQuery(achievementSettingsQueryOptions);
 
   const store = (settings: AchievementSettings) => {
-    queryClient.setQueryData(achievementSettingsQueryKey, settings);
+    queryClient.setQueryData(queryKeys.achievements.settings, settings);
     const dependents = {
-      queryKey: ["achievements"],
-      predicate: (query: Query) => query.queryKey[1] !== achievementSettingsQueryKey[1],
+      queryKey: queryKeys.achievements.all,
+      predicate: (query: Query) => query.queryKey[1] !== queryKeys.achievements.settings[1],
     };
     // keep-comment: removed when off, since a disabled query still returns what is cached
     if (settings.enabled) void queryClient.invalidateQueries(dependents);

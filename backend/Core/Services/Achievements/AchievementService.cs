@@ -19,34 +19,21 @@ public class AchievementService : IAchievementService
         _timeProvider = timeProvider;
     }
 
-    public async Task<Result> EvaluateAsync(int userId, bool backdated, CancellationToken ctoken)
+    public async Task EvaluateAsync(int userId, bool backdated, CancellationToken ctoken)
     {
         var settings = await _settingsRepository.GetAsync(userId, ctoken);
-        if (settings.Status == RepositoryResultStatus.Error)
-        {
-            return Result.Fail(new Message(500, "An error occurred while reading the achievement settings."));
-        }
-
         if (!settings.IsSuccess || !settings.Value.Enabled)
         {
-            return Result.Ok();
+            return;
         }
 
-        var hikes = await _achievementRepository.GetHikeFactsAsync(userId, ctoken);
+        var facts = await _achievementRepository.GetHikeFactsAsync(userId, ctoken);
         var unlocked = await _achievementRepository.GetUnlockedAsync(userId, ctoken);
-        if (!hikes.IsSuccess || hikes.Value is not { } facts || !unlocked.IsSuccess || unlocked.Value is not { } already)
-        {
-            return Result.Fail(new Message(500, "An error occurred while reading the achievements."));
-        }
 
-        var unlockedKeys = already.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
+        var unlockedKeys = unlocked.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
         var newlyUnlocked = AchievementEvaluator.NewlyUnlocked(
             AchievementCatalog.All, facts, unlockedKeys, userId, _timeProvider.GetUtcNow().UtcDateTime, backdated);
 
-        var saved = await _achievementRepository.AddUnlockedAsync(userId, newlyUnlocked, ctoken);
-
-        return saved.IsSuccess
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while saving the achievements."));
+        await _achievementRepository.AddUnlockedAsync(userId, newlyUnlocked, ctoken);
     }
 }

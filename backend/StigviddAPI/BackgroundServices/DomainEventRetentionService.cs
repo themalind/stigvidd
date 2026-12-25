@@ -52,10 +52,8 @@ public class DomainEventRetentionService : BackgroundService
 
             var purged = await repository.PurgeSettledBeforeAsync(DateTime.UtcNow.AddDays(-_retentionDays), stoppingToken);
 
-            if (!purged.IsSuccess)
-                _logger.LogWarning("DomainEventRetentionService: Purging settled events failed. Retrying at the next interval.");
-            else if (purged.Value > 0)
-                _logger.LogInformation("DomainEventRetentionService: Deleted {count} settled events past the retention period.", purged.Value);
+            if (purged > 0)
+                _logger.LogInformation("DomainEventRetentionService: Deleted {count} settled events past the retention period.", purged);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

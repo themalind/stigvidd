@@ -8,6 +8,7 @@
 import { apiFetch } from "@/api/core/api-config";
 import { START_COORDINATE_BORAS } from "@/constants/constants";
 import { WEATHER_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 // https://opendata.smhi.se/metfcst/snow1gv1/get_point_forecast keep-comment: API reference
@@ -45,7 +46,7 @@ async function fetchWeather(lat: number, lon: number): Promise<WeatherData | nul
 
 export function useWeather(lat?: number, lon?: number) {
   return useQuery<WeatherData | null>({
-    queryKey: ["weather", lat, lon],
+    queryKey: queryKeys.location.weather(lat, lon),
     queryFn: () => (lat != null && lon != null ? fetchWeather(lat, lon) : null),
     enabled: lat != null && lon != null,
     staleTime: WEATHER_STALE_TIME,

@@ -17,7 +17,6 @@ import CreateHikeScreen from "@/app/(tabs)/(profile-stack)/user/create-hike";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { USER_LOCATION_KEY } from "@/hooks/location/useUserLocation";
 import { queryByType } from "@/test/composites";
 import { settle } from "@/test/flush";
 import { renderWithProviders, SeededAtom } from "@/test/render";
@@ -271,7 +270,7 @@ it("refreshes the shared location query when the permission arrives", async () =
   await user.press(screen.getByText("Fortsätt"));
   await screen.findByTestId("hike-recorder");
 
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: USER_LOCATION_KEY });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userLocation"] });
 });
 
 it("shows the denied screen when the prompt is refused", async () => {
@@ -383,7 +382,7 @@ it("picks up a permission granted in the settings app", async () => {
   await foreground();
 
   expect(screen.getByTestId("hike-recorder")).toBeOnTheScreen();
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: USER_LOCATION_KEY });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userLocation"] });
 });
 
 // The user may have switched "ask every time" to "never" while away, which kills the retry button.

@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { track } from "@/services/analytics";
-import { achievementSettingsQueryKey, useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
+import { useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
 import { renderHookWithProviders } from "@/test/render";
 import { act, waitFor } from "@testing-library/react-native";
 
@@ -88,7 +88,7 @@ it("drops the cached badges and trail progress when turned off, and keeps the se
 
   expect(queryClient.getQueryState(BADGES)).toBeUndefined();
   expect(queryClient.getQueryState(PROGRESS)).toBeUndefined();
-  expect(queryClient.getQueryData(achievementSettingsQueryKey)).toEqual({ enabled: false, showSecret: false });
+  expect(queryClient.getQueryData(["achievements", "settings"])).toEqual({ enabled: false, showSecret: false });
 });
 
 it("marks the badges and trail progress stale when turned on, but not the settings", async () => {
@@ -101,5 +101,5 @@ it("marks the badges and trail progress stale when turned on, but not the settin
   await waitFor(() => expect(queryClient.getQueryState(BADGES)?.isInvalidated).toBe(true));
 
   expect(queryClient.getQueryState(PROGRESS)?.isInvalidated).toBe(true);
-  expect(queryClient.getQueryState(achievementSettingsQueryKey)?.isInvalidated).toBe(false);
+  expect(queryClient.getQueryState(["achievements", "settings"])?.isInvalidated).toBe(false);
 });

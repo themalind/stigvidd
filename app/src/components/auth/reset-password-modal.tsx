@@ -7,6 +7,7 @@
 
 import { userPasswordReset } from "@/api/auth";
 import { asTranslationKey } from "@/i18n";
+import FieldErrorBadge from "@/components/form/field-error-badge";
 import { showSuccessAtom } from "@/atoms/snackbar-atoms";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
@@ -102,14 +103,7 @@ export default function ResetPasswordModal({ visible, onDismiss }: Props) {
             />
             {errors.email && (
               <View testID="reset-password-email-error" style={s.errorContainer}>
-                <Text
-                  style={[
-                    s.errorBadge,
-                    { color: theme.colors.onErrorContainer, backgroundColor: theme.colors.errorContainer },
-                  ]}
-                >
-                  {errors.email.message ? t(asTranslationKey(errors.email.message)) : ""}
-                </Text>
+                <FieldErrorBadge text={errors.email.message && t(asTranslationKey(errors.email.message))} />
               </View>
             )}
           </View>
@@ -144,14 +138,6 @@ const s = StyleSheet.create({
   errorContainer: {
     // keep-comment: pinned to the field width so a long error message wraps instead of widening the modal
     width: width * 0.65,
-  },
-  errorBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: "600",
   },
   errorText: {
     fontSize: 15,

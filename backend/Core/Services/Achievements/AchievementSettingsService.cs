@@ -32,88 +32,58 @@ public class AchievementSettingsService : IAchievementSettingsService
 
     public async Task<Result<AchievementSettingsResponse>> GetAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
         {
-            return Result.Fail<AchievementSettingsResponse>(UserFailure(user.Status));
+            return Result.Fail<AchievementSettingsResponse>(user.Message);
         }
 
-        return await CurrentAsync(user.Value, ctoken);
+        return Result.Ok(await CurrentAsync(user.Value, ctoken));
     }
 
     public async Task<Result<AchievementSettingsResponse>> UpdateAsync(string userIdentifier, UpdateAchievementSettingsRequest request, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
         {
-            return Result.Fail<AchievementSettingsResponse>(UserFailure(user.Status));
+            return Result.Fail<AchievementSettingsResponse>(user.Message);
         }
 
         var current = await _settingsRepository.GetAsync(user.Value, ctoken);
-        if (current.Status == RepositoryResultStatus.Error)
-        {
-            return Result.Fail<AchievementSettingsResponse>(new Message(500, "An error occurred while reading the achievement settings."));
-        }
-
         var turningOn = request.Enabled && !(current.IsSuccess && current.Value.Enabled);
-        var backfill = turningOn ? await BackfillAsync(user.Value, ctoken) : [];
-        if (backfill is null)
-        {
-            return Result.Fail<AchievementSettingsResponse>(new Message(500, "An error occurred while reading the hikes."));
-        }
+        IReadOnlyCollection<HikeMetrics> backfill = turningOn ? await BackfillAsync(user.Value, ctoken) : [];
 
-        var saved = await _settingsRepository.UpdateAsync(user.Value, request.Enabled, request.ShowSecret, backfill, ctoken);
-        if (!saved.IsSuccess)
-        {
-            return Result.Fail<AchievementSettingsResponse>(new Message(500, "An error occurred while saving the achievement settings."));
-        }
+        await _settingsRepository.UpdateAsync(user.Value, request.Enabled, request.ShowSecret, backfill, ctoken);
 
-        return await CurrentAsync(user.Value, ctoken);
+        return Result.Ok(await CurrentAsync(user.Value, ctoken));
     }
 
     public async Task<Result> DeleteAllAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
         {
-            return Result.Fail(UserFailure(user.Status));
+            return Result.Fail(user.Message);
         }
 
-        var deleted = await _settingsRepository.DeleteAllAsync(user.Value, ctoken);
+        await _settingsRepository.DeleteAllAsync(user.Value, ctoken);
 
-        return deleted.IsSuccess
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while deleting the achievements data."));
+        return Result.Ok();
     }
 
-    // keep-comment: hikes saved before HikeMetrics existed get their row on turning on, so old hikes count from the start; null when unreadable
-    private async Task<IReadOnlyCollection<HikeMetrics>?> BackfillAsync(int userId, CancellationToken ctoken)
+    // keep-comment: hikes saved before HikeMetrics existed get their row on turning on, so old hikes count from the start
+    private async Task<IReadOnlyCollection<HikeMetrics>> BackfillAsync(int userId, CancellationToken ctoken)
     {
         var uncounted = await _hikeRepository.GetUncountedHikesAsync(userId, ctoken);
         var saved = await _hikeRepository.GetSavedMetricsAsync(userId, ctoken);
-        if (!uncounted.IsSuccess || uncounted.Value is not { } hikes || !saved.IsSuccess || saved.Value is not { } metrics)
-        {
-            return null;
-        }
 
-        return [.. HikeMetricsBackfill.Calculate(hikes, metrics, _metricsLimits)];
+        return [.. HikeMetricsBackfill.Calculate(uncounted, saved, _metricsLimits)];
     }
 
-    private async Task<Result<AchievementSettingsResponse>> CurrentAsync(int userId, CancellationToken ctoken)
+    private async Task<AchievementSettingsResponse> CurrentAsync(int userId, CancellationToken ctoken)
     {
         var settings = await _settingsRepository.GetAsync(userId, ctoken);
-        if (settings.Status == RepositoryResultStatus.Error)
-        {
-            return Result.Fail<AchievementSettingsResponse>(new Message(500, "An error occurred while reading the achievement settings."));
-        }
 
-        return Result.Ok(_factory.Create(settings.Value));
-    }
-
-    private static Message UserFailure(RepositoryResultStatus status)
-    {
-        return status == RepositoryResultStatus.Error
-            ? new Message(500, "An error occurred while fetching the user.")
-            : new Message(404, "User not found");
+        return _factory.Create(settings.Value);
     }
 }

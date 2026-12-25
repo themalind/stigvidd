@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Moq;
 using System.Linq.Expressions;
+using UnitTests.Telemetry;
 using WebDataContracts.RequestModels.Review;
 using WebDataContracts.ResponseModels.Review;
 
@@ -33,7 +34,7 @@ public class ReviewServiceTests
 
         // Every AddReview passes the one-review-per-trail guard; tests that care set their own
         reviewRepo.Setup(r => r.HasUserReviewedTrailAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
+            .ReturnsAsync(false);
 
         return new ReviewService(
             reviewRepo.Object,
@@ -61,7 +62,7 @@ public class ReviewServiceTests
         // Arrange
         var repo = new Mock<IReviewRepository>();
         repo.Setup(r => r.GetReviewsByTrailIdentifierAsync(Utilities.Identifiers.Trail7, 0, 10, It.IsAny<int[]>(), It.IsAny<Expression<Func<Review, ReviewResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<ReviewResponse>>.Success(StubPage(2)));
+            .ReturnsAsync(StubPage(2));
 
         // Act
         var result = await Build(repo).GetReviewsByTrailIdentifierAsync(Utilities.Identifiers.Trail7, 0, 10, null, TestContext.Current.CancellationToken);
@@ -70,23 +71,6 @@ public class ReviewServiceTests
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Reviews.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task GetReviewsByTrailIdentifier_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<IReviewRepository>();
-        repo.Setup(r => r.GetReviewsByTrailIdentifierAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<Review, ReviewResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<ReviewResponse>>.Error());
-
-        // Act
-        var result = await Build(repo).GetReviewsByTrailIdentifierAsync(Utilities.Identifiers.Trail7, 0, 10, null, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -268,12 +252,15 @@ public class ReviewServiceTests
     }
 
     [Fact]
-    public async Task AddReview_WhenRepositoryFails_CleansUpUploadedImages()
+    public async Task AddReview_WhenTheSaveThrows_CleansUpUploadedImagesAndPassesTheErrorOn()
     {
         // Arrange
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        var broken = new InvalidOperationException("the database is gone");
         var repo = new Mock<IReviewRepository>();
         repo.Setup(r => r.AddReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Review>.Error());
+            .ThrowsAsync(broken);
 
         var webDav = Utilities.MockFactory.WebDavService();
         var mediaUpload = new Mock<IMediaUploadService>();
@@ -282,13 +269,50 @@ public class ReviewServiceTests
             .ReturnsAsync(Result.Ok(new UploadedMedia("reviews/img2.jpg", 800, 600, 2345)));
 
         // Act
-        var result = await Build(repo, webDav, mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var add = () => Build(repo, webDav, mediaUpload: mediaUpload, metrics: metrics).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        (await add.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
         webDav.Verify(w => w.DeleteFileAsync("reviews/img1.jpg"), Times.Once);
         webDav.Verify(w => w.DeleteFileAsync("reviews/img2.jpg"), Times.Once);
+        var measurement = recorded.For(MetricNames.ReviewCreated).Should().ContainSingle().Subject;
+        measurement.Tags.Should().Contain("operation", "add");
+        measurement.Tags.Should().Contain("outcome", "error");
+    }
+
+    [Theory]
+    [InlineData(true, "cancelled")]
+    [InlineData(false, "error")]
+    public async Task AddReview_WhenTheSaveIsCancelled_CleansUpAndCountsItAsCancelledOnlyIfTheCallerHungUp(bool callerHungUp, string expectedOutcome)
+    {
+        // Arrange
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var repo = new Mock<IReviewRepository>();
+        repo.Setup(r => r.AddReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
+            .Callback(() =>
+            {
+                if (callerHungUp)
+                    caller.Cancel();
+            })
+            .ThrowsAsync(new OperationCanceledException());
+
+        var webDav = Utilities.MockFactory.WebDavService();
+        var mediaUpload = new Mock<IMediaUploadService>();
+        mediaUpload.SetupSequence(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
+            .ReturnsAsync(Result.Ok(new UploadedMedia("reviews/img1.jpg", 800, 600, 1234)))
+            .ReturnsAsync(Result.Ok(new UploadedMedia("reviews/img2.jpg", 800, 600, 2345)));
+
+        // Act
+        var add = () => Build(repo, webDav, mediaUpload: mediaUpload, metrics: metrics).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), caller.Token);
+
+        // Assert
+        await add.Should().ThrowAsync<OperationCanceledException>();
+        webDav.Verify(w => w.DeleteFileAsync("reviews/img1.jpg"), Times.Once);
+        webDav.Verify(w => w.DeleteFileAsync("reviews/img2.jpg"), Times.Once);
+        recorded.For(MetricNames.ReviewCreated).Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", expectedOutcome);
     }
 
     [Fact]
@@ -353,32 +377,34 @@ public class ReviewServiceTests
     }
 
     [Fact]
-    public async Task AddReview_WhenUploadThrowsException_ReturnsInternalServerError()
+    public async Task AddReview_WhenTheSecondUploadThrows_CleansUpTheFirstAndPassesTheErrorOn()
     {
         // Arrange
+        var webDav = Utilities.MockFactory.WebDavService();
         var mediaUpload = new Mock<IMediaUploadService>();
-        mediaUpload.Setup(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
-            .ThrowsAsync(new Exception("network error"));
+        mediaUpload.SetupSequence(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
+            .ReturnsAsync(Result.Ok(new UploadedMedia("reviews/img1.jpg", 800, 600, 1234)))
+            .ThrowsAsync(new HttpRequestException("network error"));
 
         // Act
-        var result = await Build(mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var add = () => Build(webDav: webDav, mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        await add.Should().ThrowAsync<HttpRequestException>();
+        webDav.Verify(w => w.DeleteFileAsync("reviews/img1.jpg"), Times.Once);
     }
 
     [Fact]
-    public async Task AddReview_WithImages_ResponseImageUrlsHaveBaseUrlPrepended()
+    public async Task AddReview_WithImages_KeepsTheFilesAndReturnsFullUrls()
     {
         // Arrange
         var repo = new Mock<IReviewRepository>();
         repo.Setup(r => r.AddReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Review>.Success(Utilities.Stubs.Review(withImages: true)));
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, webDav: webDav).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -387,6 +413,7 @@ public class ReviewServiceTests
         result.Value.ReviewImages.Should().NotBeEmpty();
         result.Value.ReviewImages.Should().AllSatisfy(img =>
             img.ImageUrl.Should().StartWith("http://stigvidd.se/testing/"));
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -431,7 +458,7 @@ public class ReviewServiceTests
         repo.Setup(r => r.GetReviewByIdentifierAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Review>.Success(Utilities.Stubs.Review(withImages: false)));
         repo.Setup(r => r.DeleteReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).DeleteReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -448,7 +475,7 @@ public class ReviewServiceTests
         repo.Setup(r => r.GetReviewByIdentifierAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Review>.Success(Utilities.Stubs.Review(withImages: true)));
         repo.Setup(r => r.DeleteReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).DeleteReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -490,7 +517,7 @@ public class ReviewServiceTests
         repo.Setup(r => r.GetReviewByIdentifierAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Review>.Success(review));
         repo.Setup(r => r.DeleteReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo, webDav).DeleteReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -512,7 +539,7 @@ public class ReviewServiceTests
         repo.Setup(r => r.GetReviewByIdentifierAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Review>.Success(Utilities.Stubs.Review(withImages: true)));
         repo.Setup(r => r.DeleteReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo, webDav).DeleteReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -530,7 +557,7 @@ public class ReviewServiceTests
         var mediaUpload = new Mock<IMediaUploadService>();
         var service = Build(repo, webDav, mediaUpload: mediaUpload);
         repo.Setup(r => r.HasUserReviewedTrailAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(true));
+            .ReturnsAsync(true);
 
         // Act
         var result = await service.AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
@@ -599,23 +626,6 @@ public class ReviewServiceTests
     }
 
     [Fact]
-    public async Task GetOwnReview_WhenTheLookupFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<IReviewRepository>();
-        repo.Setup(r => r.GetReviewByTrailAndUserAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Review>.Error());
-
-        // Act
-        var result = await Build(repo).GetOwnReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task UpdateReview_ByTheAuthor_SavesTheTrimmedTextAndRating()
     {
         // Arrange
@@ -678,23 +688,6 @@ public class ReviewServiceTests
         result.Message.StatusCode.Should().Be(404);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
         repo.Verify(r => r.UpdateReviewAsync(It.IsAny<ReviewUpdate>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task UpdateReview_WhenLookupFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<IReviewRepository>();
-        repo.Setup(r => r.GetReviewByIdentifierAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Review>.Error());
-
-        // Act
-        var result = await Build(repo).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, null, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -822,20 +815,21 @@ public class ReviewServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo, webDav).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(1), TestContext.Current.CancellationToken);
+        var update = () => Build(repo, webDav).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(1), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
+        await update.Should().ThrowAsync<InvalidOperationException>();
         webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
-    public async Task UpdateReview_WhenTheSaveFails_RollsBackTheNewUploads()
+    public async Task UpdateReview_WhenTheSaveThrows_RollsBackTheNewUploadsAndPassesTheErrorOn()
     {
         // Arrange
+        var broken = new InvalidOperationException("the database is gone");
         var repo = ReviewRepositoryWithStoredReview(Utilities.Stubs.Review());
         repo.Setup(r => r.UpdateReviewAsync(It.IsAny<ReviewUpdate>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UpdatedReview>.Error());
+            .ThrowsAsync(broken);
         var webDav = Utilities.MockFactory.WebDavService();
         var mediaUpload = new Mock<IMediaUploadService>();
         mediaUpload.SetupSequence(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()))
@@ -843,12 +837,10 @@ public class ReviewServiceTests
             .ReturnsAsync(Result.Ok(new UploadedMedia("reviews/new2.jpg", 800, 600, 2345)));
 
         // Act
-        var result = await Build(repo, webDav, mediaUpload: mediaUpload).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var update = () => Build(repo, webDav, mediaUpload: mediaUpload).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        (await update.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
         webDav.Verify(w => w.DeleteFileAsync("reviews/new1.jpg"), Times.Once);
         webDav.Verify(w => w.DeleteFileAsync("reviews/new2.jpg"), Times.Once);
     }
@@ -918,7 +910,7 @@ public class ReviewServiceTests
         var repo = new Mock<IReviewRepository>();
         var service = Build(repo);
         repo.Setup(r => r.HasUserReviewedTrailAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(true));
+            .ReturnsAsync(true);
 
         // Act
         var result = await service.HasUserReviewedTrailAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, TestContext.Current.CancellationToken);

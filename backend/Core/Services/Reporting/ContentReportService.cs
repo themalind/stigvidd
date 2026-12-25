@@ -65,9 +65,10 @@ public class ContentReportService : IContentReportService
     public async Task<Result<ContentReportResponse?>> CreateAsync(
         string reporterIdentifier, CreateContentReportRequest request, CancellationToken ctoken)
     {
-        var result = await CreateCoreAsync(reporterIdentifier, request, ctoken);
-        _metrics.RecordContentReport(ContentTypeTag(request.ContentType), MetricOutcome.From(result));
-        return result;
+        return await MetricOutcome.RecordAsync(
+            () => CreateCoreAsync(reporterIdentifier, request, ctoken),
+            outcome => _metrics.RecordContentReport(ContentTypeTag(request.ContentType), outcome),
+            ctoken);
     }
 
     private string ContentTypeTag(string? contentType)
@@ -89,8 +90,8 @@ public class ContentReportService : IContentReportService
 
         var reporterIdResult = await _userService.GetUserIdByIdentifierAsync(reporterIdentifier, ctoken);
 
-        if (!reporterIdResult.Success)
-            return Result.Fail<ContentReportResponse?>(new Message(404, "Reporter not found."));
+        if (reporterIdResult.Message is not null)
+            return Result.Fail<ContentReportResponse?>(reporterIdResult.Message);
 
         var reporterUserId = reporterIdResult.Value;
 
@@ -100,9 +101,6 @@ public class ContentReportService : IContentReportService
             return Result.Fail<ContentReportResponse?>(capResult.Message);
 
         var contentResult = await _reportRepository.GetReportableContentAsync(contentType, request.ContentIdentifier, reporterUserId, ctoken);
-
-        if (contentResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<ContentReportResponse?>(new Message(500, "An error occurred while fetching the reported content."));
 
         if (!contentResult.IsSuccess)
             return Result.Fail<ContentReportResponse?>(new Message(404, $"{request.ContentType} with identifier {request.ContentIdentifier} not found."));
@@ -115,18 +113,10 @@ public class ContentReportService : IContentReportService
         var alreadyReported = await _reportRepository.HasReporterAlreadyReportedAsync(
             reporterUserId, contentType, content.ContentId, ctoken);
 
-        if (!alreadyReported.IsSuccess)
-            return Result.Fail<ContentReportResponse?>(new Message(500, "An error occurred while checking for an existing report."));
-
-        if (alreadyReported.Value)
+        if (alreadyReported)
             return Result.Fail<ContentReportResponse?>(new Message(409, "You have already reported this content."));
 
-        var hideOutcomeResult = await DecideHideOutcomeAsync(reporterUserId, content.ModerationState, ctoken);
-
-        if (hideOutcomeResult.IsFailure && hideOutcomeResult.Message != null)
-            return Result.Fail<ContentReportResponse?>(hideOutcomeResult.Message);
-
-        var hideOutcome = hideOutcomeResult.Value;
+        var hideOutcome = await DecideHideOutcomeAsync(reporterUserId, content.ModerationState, ctoken);
 
         var report = new ContentReport
         {
@@ -152,11 +142,8 @@ public class ContentReportService : IContentReportService
         if (addResult.Status == RepositoryResultStatus.Conflict)
             return Result.Fail<ContentReportResponse?>(new Message(409, "You have already reported this content."));
 
-        if (addResult.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<ContentReportResponse?>(new Message(404, $"{request.ContentType} with identifier {request.ContentIdentifier} not found."));
-
         if (!addResult.IsSuccess)
-            return Result.Fail<ContentReportResponse?>(new Message(500, "An error occurred while saving the report."));
+            return Result.Fail<ContentReportResponse?>(new Message(404, $"{request.ContentType} with identifier {request.ContentIdentifier} not found."));
 
         return Result.Ok<ContentReportResponse?>(_responseFactory.Create(addResult.Value));
     }
@@ -177,22 +164,16 @@ public class ContentReportService : IContentReportService
         var result = await _reportRepository.GetPagedAsync(
             parsedStatus, parsedContentType, parsedHideOutcome, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<PagedResult<ContentReportSummaryResponse>>(new Message(500, "The reports could not be listed."));
-
         return Result.Ok(new PagedResult<ContentReportSummaryResponse>(
-            _responseFactory.Create(result.Value.Items),
-            result.Value.Page,
-            result.Value.HasMore,
-            result.Value.TotalCount));
+            _responseFactory.Create(result.Items),
+            result.Page,
+            result.HasMore,
+            result.TotalCount));
     }
 
     public async Task<Result<ContentReportDetailResponse>> GetDetailAsync(string identifier, CancellationToken ctoken)
     {
         var summaryResult = await _reportRepository.GetSummaryByIdentifierAsync(identifier, ctoken);
-
-        if (summaryResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<ContentReportDetailResponse>(new Message(500, "The report could not be read."));
 
         if (!summaryResult.IsSuccess)
             return Result.Fail<ContentReportDetailResponse>(new Message(404, $"No report with identifier {identifier}."));
@@ -204,10 +185,7 @@ public class ContentReportService : IContentReportService
     {
         var result = await _reportRepository.GetCountsByStatusAsync(ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<ContentReportCountsResponse>(new Message(500, "The report counts could not be read."));
-
-        return Result.Ok(_responseFactory.Create(result.Value));
+        return Result.Ok(_responseFactory.Create(result));
     }
 
     // keep-comment: the same threshold as the hide decision, so a marked reporter's next report hides nothing
@@ -217,17 +195,14 @@ public class ContentReportService : IContentReportService
         var result = await _reportRepository.GetReporterStatisticsAsync(
             Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<PagedResult<ReporterStatisticResponse>>(new Message(500, "The reporters could not be listed."));
-
-        var items = result.Value.Items
+        var items = result.Items
             .Select(reporter => _responseFactory.Create(
                 reporter,
                 reporter.Dismissed >= _dismissedReportsBeforeHideIsWithheld))
             .ToList();
 
         return Result.Ok(new PagedResult<ReporterStatisticResponse>(
-            items, result.Value.Page, result.Value.HasMore, result.Value.TotalCount));
+            items, result.Page, result.HasMore, result.TotalCount));
     }
 
     public async Task<Result<PagedResult<AuthorStatisticResponse>>> GetAuthorStatisticsAsync(
@@ -236,14 +211,11 @@ public class ContentReportService : IContentReportService
         var result = await _reportRepository.GetAuthorStatisticsAsync(
             Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<PagedResult<AuthorStatisticResponse>>(new Message(500, "The authors could not be listed."));
-
         return Result.Ok(new PagedResult<AuthorStatisticResponse>(
-            _responseFactory.Create(result.Value.Items),
-            result.Value.Page,
-            result.Value.HasMore,
-            result.Value.TotalCount));
+            _responseFactory.Create(result.Items),
+            result.Page,
+            result.HasMore,
+            result.TotalCount));
     }
 
     // keep-comment: the same decision again is a no-op; a contradicting one is a 409, since upholding hard-deletes
@@ -254,9 +226,6 @@ public class ContentReportService : IContentReportService
             return Result.Fail<ContentReportDetailResponse>(new Message(400, "Decision must be Dismiss or Uphold."));
 
         var reportResult = await _reportRepository.GetByIdentifierAsync(identifier, ctoken);
-
-        if (reportResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<ContentReportDetailResponse>(new Message(500, "The report could not be read."));
 
         if (!reportResult.IsSuccess)
             return Result.Fail<ContentReportDetailResponse>(new Message(404, $"No report with identifier {identifier}."));
@@ -276,17 +245,14 @@ public class ContentReportService : IContentReportService
         var outcome = await _reportRepository.ApplyDecisionAsync(
             report.ContentType, report.ContentId, decision, decidedBy, request.DecisionNote, ctoken);
 
-        if (!outcome.IsSuccess)
-            return Result.Fail<ContentReportDetailResponse>(new Message(500, "The decision could not be applied."));
-
         // keep-comment: files go after the commit, so a failed save never loses images of content that stays
         await MediaFiles.DeleteAsync(
             _webDavService,
             _logger,
-            outcome.Value.DeletedImageUrls,
+            outcome.DeletedImageUrls,
             $"ReportIdentifier: {identifier}, ContentType: {report.ContentType}, ContentId: {report.ContentId}");
 
-        foreach (var push in outcome.Value.Pushes)
+        foreach (var push in outcome.Pushes)
             _pushQueue.Enqueue(push);
 
         return await GetDetailAsync(identifier, ctoken);
@@ -326,30 +292,20 @@ public class ContentReportService : IContentReportService
         var raw = await _reportRepository.GetByIdentifierAsync(identifier, ctoken);
 
         if (!raw.IsSuccess)
-            return Result.Fail<ContentReportDetailResponse>(new Message(500, "The report could not be read."));
+            return Result.Fail<ContentReportDetailResponse>(new Message(404, $"No report with identifier {identifier}."));
 
         var strikes = 0;
 
         if (raw.Value.ContentAuthorUserId is { } authorUserId)
         {
-            var strikeResult = await _reportRepository.CountUpheldContentByAuthorAsync(authorUserId, ctoken);
-
-            if (!strikeResult.IsSuccess)
-                return Result.Fail<ContentReportDetailResponse>(new Message(500, "The author's record could not be read."));
-
-            strikes = strikeResult.Value;
+            strikes = await _reportRepository.CountUpheldContentByAuthorAsync(authorUserId, ctoken);
         }
 
         var record = new ReporterRecord(0, 0, 0, 0);
 
         if (raw.Value.ReporterUserId is { } reporterUserId)
         {
-            var recordResult = await _reportRepository.GetReporterRecordAsync(reporterUserId, ctoken);
-
-            if (!recordResult.IsSuccess)
-                return Result.Fail<ContentReportDetailResponse>(new Message(500, "The reporter's record could not be read."));
-
-            record = recordResult.Value;
+            record = await _reportRepository.GetReporterRecordAsync(reporterUserId, ctoken);
         }
 
         return Result.Ok(_responseFactory.Create(summary, strikes, record));
@@ -385,35 +341,29 @@ public class ContentReportService : IContentReportService
         if (_maxReportsPerUserPerDay <= 0)
             return Result.Ok();
 
-        var countResult = await _reportRepository.CountReportsByReporterSinceAsync(
+        var count = await _reportRepository.CountReportsByReporterSinceAsync(
             reporterUserId, DateTime.UtcNow - DayWindow, ctoken);
 
-        if (!countResult.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while counting your recent reports."));
-
-        return countResult.Value >= _maxReportsPerUserPerDay
+        return count >= _maxReportsPerUserPerDay
             ? Result.Fail(new Message(429, "You have reported too much content today. Try again later."))
             : Result.Ok();
     }
 
     // keep-comment: an often-dismissed reporter's reports still queue but stop hiding; zero disables this
-    private async Task<Result<ReportHideOutcome>> DecideHideOutcomeAsync(
+    private async Task<ReportHideOutcome> DecideHideOutcomeAsync(
         int reporterUserId, ModerationState currentState, CancellationToken ctoken)
     {
         if (currentState == ModerationState.HiddenPendingReview)
-            return Result.Ok(ReportHideOutcome.AlreadyHidden);
+            return ReportHideOutcome.AlreadyHidden;
 
         if (_dismissedReportsBeforeHideIsWithheld <= 0)
-            return Result.Ok(ReportHideOutcome.Hidden);
+            return ReportHideOutcome.Hidden;
 
-        var dismissedResult = await _reportRepository.CountDismissedReportsByReporterAsync(reporterUserId, ctoken);
+        var dismissed = await _reportRepository.CountDismissedReportsByReporterAsync(reporterUserId, ctoken);
 
-        if (!dismissedResult.IsSuccess)
-            return Result.Fail<ReportHideOutcome>(new Message(500, "An error occurred while reading your report history."));
-
-        return dismissedResult.Value >= _dismissedReportsBeforeHideIsWithheld
-            ? Result.Ok(ReportHideOutcome.WithheldReporterDismissed)
-            : Result.Ok(ReportHideOutcome.Hidden);
+        return dismissed >= _dismissedReportsBeforeHideIsWithheld
+            ? ReportHideOutcome.WithheldReporterDismissed
+            : ReportHideOutcome.Hidden;
     }
 
     private string? Clip(string? snapshot)

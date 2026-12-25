@@ -19,11 +19,10 @@ import { Fontisto, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-ic
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
-import React, { useState } from "react";
+import TabScreen, { type TabScreenHandle } from "@/components/layout/tab-screen";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { logger } from "../../../services/logger";
 
@@ -31,13 +30,7 @@ export default function ProfilePageScreen() {
   const { t } = useTranslation();
   const [{ data: user, isLoading, isError, error, refetch }] = useAtom(stigviddUserAtom);
   const setError = useSetAtom(showErrorAtom);
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-    hide,
-  } = useBackToTop<React.ComponentRef<typeof ScrollView>>();
+  const screenRef = useRef<TabScreenHandle>(null);
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
   const { data: incomingFriendRequests } = useAtomValue(incomingRequestsAtom);
@@ -47,10 +40,9 @@ export default function ProfilePageScreen() {
   const { logout } = useAuth();
 
   useFocusEffect(
-    React.useCallback(() => {
-      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
-      hide();
-    }, [scrollViewRef, hide]),
+    useCallback(() => {
+      screenRef.current?.scrollToTop(false);
+    }, []),
   );
 
   if (isLoading) {
@@ -74,14 +66,8 @@ export default function ProfilePageScreen() {
   }
 
   return (
-    <View style={s.screen}>
-      <ScrollView
-        testID="profile-scroll"
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={[s.container, { backgroundColor: theme.colors.background }]}
-      >
+    <>
+      <TabScreen ref={screenRef} testID="profile-scroll" contentContainerStyle={s.container}>
         <Text style={s.topTitle}>{t("profile.title")}</Text>
         <View style={s.userInfoContainer}>
           <Image
@@ -152,17 +138,13 @@ export default function ProfilePageScreen() {
             </Pressable>
           </View>
         </View>
-        <DeleteAccountModal visible={visible} onDismiss={() => setVisible(false)} />
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
-    </View>
+      </TabScreen>
+      <DeleteAccountModal visible={visible} onDismiss={() => setVisible(false)} />
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   container: {
     flexGrow: 1,
     padding: 10,

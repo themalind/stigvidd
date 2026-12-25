@@ -10,7 +10,7 @@ public interface ITrailProgressRepository
     Task<RepositoryResult<ProgressTrail>> GetTrailAsync(string trailIdentifier, CancellationToken ctoken);
 
     // keep-comment: with a hikeId, also whether that hike is already in the progress
-    Task<RepositoryResult<TrailLap>> GetLapAsync(int userId, int trailId, int? hikeId, CancellationToken ctoken);
+    Task<TrailLap> GetLapAsync(int userId, int trailId, int? hikeId, CancellationToken ctoken);
 
     // keep-comment: progress, the hike's marker and any completed lap in one save; Conflict when another writer got there first; saves nothing while achievements are off
     Task<RepositoryResult> SaveLapAsync(TrailLapUpdate update, CancellationToken ctoken);

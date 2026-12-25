@@ -5,22 +5,20 @@ using Core.Services;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 using WebDataContracts.Enums;
 using WebDataContracts.RequestModels.Media;
 
 namespace Core.Repositories.Media;
 
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
 public class MediaRepository : IMediaRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<MediaRepository> _logger;
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
 
-    public MediaRepository(IDbContextFactory<StigViddDbContext> context, ILogger<MediaRepository> logger)
+    public MediaRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
-        _context = context;
-        _logger = logger;
+        _contextFactory = contextFactory;
     }
 
     // keep-comment: an expression rather than inline LINQ so it can be tested over a hand-built array, since Tests/UnitTests is EF InMemory and proves nothing about the query itself - same split as docs/notes/executedelete-cannot-be-unit-tested-here.md
@@ -88,80 +86,64 @@ public class MediaRepository : IMediaRepository
         };
     }
 
-    public async Task<RepositoryResult<MediaLibraryPage>> GetMediaPagedAsync(
+    public async Task<MediaLibraryPage> GetMediaPagedAsync(
         MediaLibraryQuery query, CancellationToken ctoken)
     {
-        try
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var page = Math.Clamp(query.Page, 1, MediaLibraryQuery.MaxPage);
+        var pageSize = query.PageSize is < 1 or > MediaLibraryQuery.MaxPageSize
+            ? MediaLibraryQuery.DefaultPageSize
+            : query.PageSize;
+
+        var matched = new List<MediaItemProjection>();
+        var reprocessableCount = 0;
+
+        foreach (var source in Sources(context, query))
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+            var rows = await source.Query.ToListAsync(ctoken);
+            matched.AddRange(rows);
 
-            var page = Math.Clamp(query.Page, 1, MediaLibraryQuery.MaxPage);
-            var pageSize = query.PageSize is < 1 or > MediaLibraryQuery.MaxPageSize
-                ? MediaLibraryQuery.DefaultPageSize
-                : query.PageSize;
-
-            var matched = new List<MediaItemProjection>();
-            var reprocessableCount = 0;
-
-            foreach (var source in Sources(context, query))
-            {
-                var rows = await source.Query.ToListAsync(ctoken);
-                matched.AddRange(rows);
-
-                if (source.Reprocessable)
-                    reprocessableCount += rows.Count;
-            }
-
-            // keep-comment: long, so the arithmetic cannot wrap even if the clamp above is ever loosened - unwrapped, a negative Skip silently serves page 1 under the page number that was asked for
-            var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
-
-            var items = Ordered(matched, query.Sort)
-                .Skip(skip)
-                .Take(pageSize)
-                .ToList();
-
-            return RepositoryResult<MediaLibraryPage>.Success(new MediaLibraryPage(
-                items,
-                page,
-                (long)page * pageSize < matched.Count,
-                matched.Count,
-                reprocessableCount,
-                matched.Sum(m => m.SizeBytes)));
+            if (source.Reprocessable)
+                reprocessableCount += rows.Count;
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaRepository: GetMediaPagedAsync -> Something went wrong when fetching media.");
-            return RepositoryResult<MediaLibraryPage>.Error();
-        }
+
+        // keep-comment: long, so the arithmetic cannot wrap even if the clamp above is ever loosened - unwrapped, a negative Skip silently serves page 1 under the page number that was asked for
+        var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
+
+        var items = Ordered(matched, query.Sort)
+            .Skip(skip)
+            .Take(pageSize)
+            .ToList();
+
+        return new MediaLibraryPage(
+            items,
+            page,
+            (long)page * pageSize < matched.Count,
+            matched.Count,
+            reprocessableCount,
+            matched.Sum(m => m.SizeBytes));
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>> GetMatchingAsync(
+    public async Task<IReadOnlyCollection<MediaLookupProjection>> GetMatchingAsync(
         MediaFilter filter, int limit, CancellationToken ctoken)
     {
-        try
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var matching = new List<MediaLookupProjection>();
+
+        // keep-comment: rowLimit is what bounds this read - the cap the caller applies afterwards is a batch-size cap, and without it a filter matching the whole library is materialised in full before being refused
+        foreach (var source in Sources(context, filter, rowLimit: limit).Where(s => s.Reprocessable))
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+            var rows = await source.Query.ToListAsync(ctoken);
 
-            var matching = new List<MediaLookupProjection>();
-
-            // keep-comment: rowLimit is what bounds this read - the cap the caller applies afterwards is a batch-size cap, and without it a filter matching the whole library is materialised in full before being refused
-            foreach (var source in Sources(context, filter, rowLimit: limit).Where(s => s.Reprocessable))
-            {
-                var rows = await source.Query.ToListAsync(ctoken);
-
-                matching.AddRange(rows
-                    .Select(m => new MediaLookupProjection(m.Identifier, m.OwnerType, m.ImageUrl)));
-            }
-
-            IReadOnlyCollection<MediaLookupProjection> capped = matching.Take(limit).ToList();
-
-            return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Success(capped);
+            matching.AddRange(rows
+                .Select(m => new MediaLookupProjection(m.Identifier, m.OwnerType, m.ImageUrl)));
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaRepository: GetMatchingAsync -> Something went wrong when expanding a media filter.");
-            return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Error();
-        }
+
+        IReadOnlyCollection<MediaLookupProjection> capped = matching.Take(limit).ToList();
+
+        return capped;
     }
 
     private sealed record MediaSource(IQueryable<MediaItemProjection> Query, bool Reprocessable);
@@ -246,34 +228,26 @@ public class MediaRepository : IMediaRepository
         };
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>> GetByIdentifiersAsync(
+    public async Task<IReadOnlyCollection<MediaLookupProjection>> GetByIdentifiersAsync(
         IReadOnlyCollection<string> identifiers, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var trailImages = await context.TrailImages
-                .AsNoTracking()
-                .Where(ti => identifiers.Contains(ti.Identifier))
-                .Select(ti => new MediaLookupProjection(ti.Identifier, "Trail", ti.ImageUrl))
-                .ToListAsync(ctoken);
+        var trailImages = await context.TrailImages
+            .AsNoTracking()
+            .Where(ti => identifiers.Contains(ti.Identifier))
+            .Select(ti => new MediaLookupProjection(ti.Identifier, "Trail", ti.ImageUrl))
+            .ToListAsync(ctoken);
 
-            var facilityImages = await context.FacilityImages
-                .AsNoTracking()
-                .Where(fi => identifiers.Contains(fi.Identifier))
-                .Select(fi => new MediaLookupProjection(fi.Identifier, "Facility", fi.ImageUrl))
-                .ToListAsync(ctoken);
+        var facilityImages = await context.FacilityImages
+            .AsNoTracking()
+            .Where(fi => identifiers.Contains(fi.Identifier))
+            .Select(fi => new MediaLookupProjection(fi.Identifier, "Facility", fi.ImageUrl))
+            .ToListAsync(ctoken);
 
-            var all = trailImages.Concat(facilityImages).ToList();
+        var all = trailImages.Concat(facilityImages).ToList();
 
-            return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Success(all);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "MediaRepository: GetByIdentifiersAsync -> Something went wrong when looking up media by identifier.");
-            return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Error();
-        }
+        return all;
     }
 
     // keep-comment: PATCH semantics - null leaves a field as it is, blank clears it; the admin sends "" to clear, other callers may send one field only
@@ -286,40 +260,32 @@ public class MediaRepository : IMediaRepository
 
     public async Task<RepositoryResult> UpdateImageMetadataAsync(string imageIdentifier, string? altText, string? caption, CancellationToken ctoken)
     {
-        try
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var trailImage = await context.TrailImages
+            .FirstOrDefaultAsync(ti => ti.Identifier == imageIdentifier, ctoken);
+
+        if (trailImage is not null)
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            var trailImage = await context.TrailImages
-                .FirstOrDefaultAsync(ti => ti.Identifier == imageIdentifier, ctoken);
-
-            if (trailImage is not null)
-            {
-                trailImage.AltText = Patch(trailImage.AltText, altText);
-                trailImage.Caption = Patch(trailImage.Caption, caption);
-                trailImage.LastUpdatedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync(ctoken);
-                return RepositoryResult.Success();
-            }
-
-            var facilityImage = await context.FacilityImages
-                .FirstOrDefaultAsync(fi => fi.Identifier == imageIdentifier, ctoken);
-
-            if (facilityImage is not null)
-            {
-                facilityImage.AltText = Patch(facilityImage.AltText, altText);
-                facilityImage.Caption = Patch(facilityImage.Caption, caption);
-                facilityImage.LastUpdatedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync(ctoken);
-                return RepositoryResult.Success();
-            }
-
-            return RepositoryResult.NotFound();
+            trailImage.AltText = Patch(trailImage.AltText, altText);
+            trailImage.Caption = Patch(trailImage.Caption, caption);
+            trailImage.LastUpdatedAt = DateTime.UtcNow;
+            await context.SaveChangesAsync(ctoken);
+            return RepositoryResult.Success();
         }
-        catch (Exception ex)
+
+        var facilityImage = await context.FacilityImages
+            .FirstOrDefaultAsync(fi => fi.Identifier == imageIdentifier, ctoken);
+
+        if (facilityImage is not null)
         {
-            _logger.LogError(ex, "MediaRepository: UpdateImageMetadataAsync -> Something went wrong updating image {ImageIdentifier}.", imageIdentifier);
-            return RepositoryResult.Error();
+            facilityImage.AltText = Patch(facilityImage.AltText, altText);
+            facilityImage.Caption = Patch(facilityImage.Caption, caption);
+            facilityImage.LastUpdatedAt = DateTime.UtcNow;
+            await context.SaveChangesAsync(ctoken);
+            return RepositoryResult.Success();
         }
+
+        return RepositoryResult.NotFound();
     }
 }

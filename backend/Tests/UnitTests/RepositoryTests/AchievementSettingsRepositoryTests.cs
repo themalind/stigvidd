@@ -4,7 +4,6 @@
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using UnitTests.DomainEvents;
 
 namespace UnitTests.RepositoryTests;
@@ -19,13 +18,12 @@ public class AchievementSettingsRepositoryTests : TestBase
         // Arrange
         var factory = CreateSeededFactory();
         var signal = new RecordingSignal();
-        var repo = new AchievementSettingsRepository(factory, signal, NullLogger<AchievementSettingsRepository>.Instance);
+        var repo = new AchievementSettingsRepository(factory, signal);
 
         // Act
-        var result = await repo.UpdateAsync(UserId, true, null, [], TestContext.Current.CancellationToken);
+        await repo.UpdateAsync(UserId, true, null, [], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         signal.Pokes.Should().Be(1);
         using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         (await db.UserAchievementSettings.SingleAsync(TestContext.Current.CancellationToken)).Enabled.Should().BeTrue();
@@ -40,7 +38,7 @@ public class AchievementSettingsRepositoryTests : TestBase
         // Arrange
         var factory = CreateSeededFactory();
         var signal = new RecordingSignal();
-        var repo = new AchievementSettingsRepository(factory, signal, NullLogger<AchievementSettingsRepository>.Instance);
+        var repo = new AchievementSettingsRepository(factory, signal);
 
         // Act
         await repo.UpdateAsync(UserId, false, null, [], TestContext.Current.CancellationToken);
@@ -57,7 +55,7 @@ public class AchievementSettingsRepositoryTests : TestBase
         // Arrange
         var factory = CreateSeededFactory();
         var signal = new RecordingSignal();
-        var repo = new AchievementSettingsRepository(factory, signal, NullLogger<AchievementSettingsRepository>.Instance);
+        var repo = new AchievementSettingsRepository(factory, signal);
         var ctoken = TestContext.Current.CancellationToken;
         await repo.UpdateAsync(UserId, true, null, [], ctoken);
 
@@ -77,7 +75,7 @@ public class AchievementSettingsRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new AchievementSettingsRepository(factory, new RecordingSignal(), NullLogger<AchievementSettingsRepository>.Instance);
+        var repo = new AchievementSettingsRepository(factory, new RecordingSignal());
         var ctoken = TestContext.Current.CancellationToken;
         await repo.UpdateAsync(UserId, true, true, [], ctoken);
 
@@ -97,7 +95,7 @@ public class AchievementSettingsRepositoryTests : TestBase
         // Arrange
         var ctoken = TestContext.Current.CancellationToken;
         var factory = CreateSeededFactory();
-        var repo = new AchievementSettingsRepository(factory, new RecordingSignal(), NullLogger<AchievementSettingsRepository>.Instance);
+        var repo = new AchievementSettingsRepository(factory, new RecordingSignal());
         await repo.UpdateAsync(UserId, false, true, [], ctoken);
         DateTime? beforeOn;
         using (var db = await factory.CreateDbContextAsync(ctoken))

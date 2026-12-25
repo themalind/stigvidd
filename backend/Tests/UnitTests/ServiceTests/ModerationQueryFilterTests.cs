@@ -45,7 +45,7 @@ public class ModerationQueryFilterTests : TestBase
         cfg.Setup(c => c["PresentableBaseUrl"]).Returns("http://stigvidd.se/testing/");
 
         return new TrailService(
-            new TrailRepository(factory, NullLogger<TrailRepository>.Instance),
+            new TrailRepository(factory),
             Utilities.MockFactory.WebDavService().Object,
             Utilities.MockFactory.MediaUploadService().Object,
             NullLogger<TrailService>.Instance,
@@ -140,7 +140,7 @@ public class ModerationQueryFilterTests : TestBase
         cfg.Setup(c => c["PresentableBaseUrl"]).Returns("http://stigvidd.se/testing/");
 
         return new TrailService(
-            new TrailRepository(factory, NullLogger<TrailRepository>.Instance),
+            new TrailRepository(factory),
             Utilities.MockFactory.WebDavService().Object,
             Utilities.MockFactory.MediaUploadService().Object,
             NullLogger<TrailService>.Instance,
@@ -152,7 +152,7 @@ public class ModerationQueryFilterTests : TestBase
 
     private static (int High, int Low) PositionsIn(IReadOnlyCollection<TrailOverviewResponse?> overviews)
     {
-        var order = overviews.Select(o => o!.Identifier).ToList();
+        var order = overviews.Select(o => o?.Identifier).ToList();
         return (order.IndexOf(HighTrailIdentifier), order.IndexOf(LowTrailIdentifier));
     }
 
@@ -194,7 +194,7 @@ public class ModerationQueryFilterTests : TestBase
         high.Should().BeGreaterThanOrEqualTo(0);
         low.Should().BeGreaterThanOrEqualTo(0);
         low.Should().BeLessThan(high);
-        var highTrail = result.Value.Single(o => o!.Identifier == HighTrailIdentifier);
+        var highTrail = result.Value.Single(o => o?.Identifier == HighTrailIdentifier);
         highTrail.Should().NotBeNull();
         highTrail.AverageRating.Should().Be(0M);
     }
@@ -247,7 +247,7 @@ public class ModerationQueryFilterTests : TestBase
         cfg.Setup(c => c["PresentableBaseUrl"]).Returns("http://stigvidd.se/testing/");
 
         return new CityAreaService(
-            new CityAreaRepository(factory, NullLogger<CityAreaRepository>.Instance),
+            new CityAreaRepository(factory),
             new CityAreaResponseFactory(cfg.Object));
     }
 

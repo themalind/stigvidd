@@ -32,7 +32,7 @@ public class MediaServiceTests
         IReadOnlyCollection<MediaItemProjection> media = [MakeProjection()];
         var repo = new Mock<IMediaRepository>();
         repo.Setup(r => r.GetMediaPagedAsync(It.IsAny<MediaLibraryQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<MediaLibraryPage>.Success(new MediaLibraryPage(media, 1, false, 1, 1, 12345)));
+            .ReturnsAsync(new MediaLibraryPage(media, 1, false, 1, 1, 12345));
 
         // Act
         var result = await Build(repo).GetMediaAsync(new MediaLibraryQuery(), TestContext.Current.CancellationToken);
@@ -52,7 +52,7 @@ public class MediaServiceTests
         // Arrange
         var repo = new Mock<IMediaRepository>();
         repo.Setup(r => r.GetMediaPagedAsync(It.IsAny<MediaLibraryQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<MediaLibraryPage>.Success(new MediaLibraryPage([], 1, false, 0, 0, 0)));
+            .ReturnsAsync(new MediaLibraryPage([], 1, false, 0, 0, 0));
 
         // Act
         var result = await Build(repo).GetMediaAsync(new MediaLibraryQuery(), TestContext.Current.CancellationToken);
@@ -61,23 +61,6 @@ public class MediaServiceTests
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Items.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GetMediaAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IMediaRepository>();
-        repo.Setup(r => r.GetMediaPagedAsync(It.IsAny<MediaLibraryQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<MediaLibraryPage>.Error());
-
-        // Act
-        var result = await Build(repo).GetMediaAsync(new MediaLibraryQuery(), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -110,22 +93,5 @@ public class MediaServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
-    public async Task UpdateImageMetadataAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IMediaRepository>();
-        repo.Setup(r => r.UpdateImageMetadataAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(repo).UpdateImageMetadataAsync(ImageIdentifier, "alt", "caption", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

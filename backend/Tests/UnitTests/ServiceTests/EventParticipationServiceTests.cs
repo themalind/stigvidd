@@ -28,11 +28,11 @@ public class EventParticipationServiceTests : TestBase
 
         return new EventParticipationService(
             new EventLoader(
-                new EventRepository(factory, NullLogger<EventRepository>.Instance),
-                new UserRepository(factory, NullLogger<UserRepository>.Instance),
+                new EventRepository(factory),
+                new UserRepository(factory),
                 blocks),
             new EventParticipantRepository(factory, NullLogger<EventParticipantRepository>.Instance),
-            new EventInvitationRepository(factory, NullLogger<EventInvitationRepository>.Instance),
+            new EventInvitationRepository(factory),
             blocks,
             _pushQueue.Object,
             NullLogger<EventParticipationService>.Instance);
@@ -44,11 +44,11 @@ public class EventParticipationServiceTests : TestBase
 
         return new EventParticipationService(
             new EventLoader(
-                new EventRepository(factory, NullLogger<EventRepository>.Instance),
-                new UserRepository(factory, NullLogger<UserRepository>.Instance),
+                new EventRepository(factory),
+                new UserRepository(factory),
                 blocks),
             participants,
-            new EventInvitationRepository(factory, NullLogger<EventInvitationRepository>.Instance),
+            new EventInvitationRepository(factory),
             blocks,
             _pushQueue.Object,
             NullLogger<EventParticipationService>.Instance);

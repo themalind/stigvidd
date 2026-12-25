@@ -163,7 +163,7 @@ public class CreateHikeRequestValidatorTests
     public void Validate_WithCoordinatesExceedingMaxLength_ShouldFail()
     {
         var request = ValidRequest();
-        request.Coordinates = new string('0', 2_000_001);
+        request.Coordinates = new string('0', Core.Spatial.CoordinatePathParser.MaxJsonLength + 1);
 
         var result = _validator.Validate(request);
 

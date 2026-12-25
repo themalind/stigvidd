@@ -69,16 +69,16 @@ public class TrailImportAnalysisServiceTests : IDisposable
             .ReturnsAsync(RepositoryResult<TrailImportSession>.Success(session));
 
         repository.Setup(r => r.UpdateSessionAsync(It.IsAny<TrailImportSession>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         repository.Setup(r => r.GetTrailGeometriesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailGeometry>>.Success(trails ?? []));
+            .ReturnsAsync(trails ?? []);
 
         repository.Setup(r => r.GetExcludedFingerprintsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<string>>.Success(excluded ?? []));
+            .ReturnsAsync(excluded ?? []);
 
         repository.Setup(r => r.ReplaceProposalsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         return repository;
     }
@@ -94,7 +94,7 @@ public class TrailImportAnalysisServiceTests : IDisposable
     {
         repository.Setup(r => r.ReplaceProposalsAsync(12, It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()))
             .Callback<int, IReadOnlyCollection<TrailImportProposal>, CancellationToken>((_, p, _) => capture(p))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         return repository;
     }
@@ -218,25 +218,6 @@ public class TrailImportAnalysisServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AnalyzeAsync_WhenTheExcludedLinksCannotBeRead_ShouldFailRatherThanQueueDecidedFeaturesAgain()
-    {
-        // Arrange - an empty list and a failed query look identical here, and one of them
-        // puts every earlier exclusion back in the queue as if it were new.
-        var session = WriteSession(TwoFeatures);
-        var repository = Repository(session);
-
-        repository.Setup(r => r.GetExcludedFingerprintsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<string>>.Error());
-
-        // Act
-        await Build(repository).AnalyzeAsync(12, TestContext.Current.CancellationToken);
-
-        // Assert
-        session.Status.Should().Be(ImportSessionStatus.Failed);
-        repository.Verify(r => r.ReplaceProposalsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
     public async Task AnalyzeAsync_ShouldKeepThePropertiesAndGeometryOnTheProposal()
     {
         // Arrange - the review view reads these instead of opening the uploaded file again.
@@ -286,42 +267,6 @@ public class TrailImportAnalysisServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task AnalyzeAsync_WhenTheTrailsCannotBeRead_ShouldFailRatherThanProposeEverythingAsNew()
-    {
-        // Arrange - an empty candidate list and a failed query look identical to the
-        // matcher, and one of them would propose creating all 203 trails afresh.
-        var session = WriteSession(TwoFeatures);
-        var repository = Repository(session);
-
-        repository.Setup(r => r.GetTrailGeometriesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailGeometry>>.Error());
-
-        // Act
-        await Build(repository).AnalyzeAsync(12, TestContext.Current.CancellationToken);
-
-        // Assert
-        session.Status.Should().Be(ImportSessionStatus.Failed);
-        repository.Verify(r => r.ReplaceProposalsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task AnalyzeAsync_WhenTheProposalsCannotBeSaved_ShouldFailTheSession()
-    {
-        // Arrange
-        var session = WriteSession(TwoFeatures);
-        var repository = Repository(session);
-
-        repository.Setup(r => r.ReplaceProposalsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        await Build(repository).AnalyzeAsync(12, TestContext.Current.CancellationToken);
-
-        // Assert
-        session.Status.Should().Be(ImportSessionStatus.Failed);
-    }
-
-    [Fact]
     public async Task AnalyzeAsync_ForAnUnknownSession_ShouldDoNothing()
     {
         // Arrange
@@ -361,13 +306,68 @@ public class TrailImportAnalysisServiceTests : IDisposable
 
         repository.Setup(r => r.FailInterruptedSessionsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Callback<string, CancellationToken>((m, _) => message = m)
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+            .ReturnsAsync(1);
 
         // Act
         await Build(repository).FailInterruptedSessionsAsync(TestContext.Current.CancellationToken);
 
         // Assert — the reviewer reads this instead of watching a spinner that never stops.
         message.Should().Contain("restart");
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenTheExcludedLinksCannotBeRead_ShouldFailRatherThanQueueDecidedFeaturesAgain()
+    {
+        // Arrange - an empty list and a failed query look identical here, and one of them
+        // puts every earlier exclusion back in the queue as if it were new.
+        var session = WriteSession(TwoFeatures);
+        var repository = Repository(session);
+
+        repository.Setup(r => r.GetExcludedFingerprintsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        // Act
+        await Build(repository).AnalyzeAsync(12, TestContext.Current.CancellationToken);
+
+        // Assert
+        session.Status.Should().Be(ImportSessionStatus.Failed);
+        repository.Verify(r => r.ReplaceProposalsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenTheTrailsCannotBeRead_ShouldFailRatherThanProposeEverythingAsNew()
+    {
+        // Arrange - an empty candidate list and a failed query look identical to the
+        // matcher, and one of them would propose creating all 203 trails afresh.
+        var session = WriteSession(TwoFeatures);
+        var repository = Repository(session);
+
+        repository.Setup(r => r.GetTrailGeometriesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        // Act
+        await Build(repository).AnalyzeAsync(12, TestContext.Current.CancellationToken);
+
+        // Assert
+        session.Status.Should().Be(ImportSessionStatus.Failed);
+        repository.Verify(r => r.ReplaceProposalsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_WhenTheProposalsCannotBeSaved_ShouldFailTheSession()
+    {
+        // Arrange
+        var session = WriteSession(TwoFeatures);
+        var repository = Repository(session);
+
+        repository.Setup(r => r.ReplaceProposalsAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<TrailImportProposal>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        // Act
+        await Build(repository).AnalyzeAsync(12, TestContext.Current.CancellationToken);
+
+        // Assert
+        session.Status.Should().Be(ImportSessionStatus.Failed);
     }
 
     [Fact]
@@ -378,7 +378,7 @@ public class TrailImportAnalysisServiceTests : IDisposable
         var repository = new Mock<ITrailImportRepository>();
 
         repository.Setup(r => r.FailInterruptedSessionsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
 
         // Act
         var act = () => Build(repository).FailInterruptedSessionsAsync(TestContext.Current.CancellationToken);

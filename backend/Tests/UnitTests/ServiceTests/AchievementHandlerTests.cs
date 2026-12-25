@@ -13,8 +13,6 @@ public class AchievementHandlerTests
 
     public AchievementHandlerTests()
     {
-        _service.Setup(s => s.EvaluateAsync(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok());
         _trailProgress.Setup(s => s.RecordAsync(It.IsAny<HikeSaved>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Ok());
     }
@@ -43,8 +41,7 @@ public class AchievementHandlerTests
             .Callback(() => order.Add("progress"))
             .ReturnsAsync(Result.Ok());
         _service.Setup(s => s.EvaluateAsync(7, false, It.IsAny<CancellationToken>()))
-            .Callback(() => order.Add("evaluate"))
-            .ReturnsAsync(Result.Ok());
+            .Callback(() => order.Add("evaluate"));
         var saved = new HikeSaved("hike-1", 7, "trail-1");
 
         // Act
@@ -78,16 +75,5 @@ public class AchievementHandlerTests
 
         result.Success.Should().BeTrue();
         _service.Verify(s => s.EvaluateAsync(7, true, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task AFailedEvaluation_IsHandedBack_SoTheEventRetries()
-    {
-        _service.Setup(s => s.EvaluateAsync(7, false, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Fail(new Message(500, "boom")));
-
-        var result = await HikeSavedHandler().HandleAsync(new HikeSaved("hike-1", 7), TestContext.Current.CancellationToken);
-
-        result.Success.Should().BeFalse();
     }
 }

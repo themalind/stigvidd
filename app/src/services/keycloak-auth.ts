@@ -281,11 +281,6 @@ async function refresh(token: string): Promise<RefreshOutcome> {
   }
 }
 
-export async function refreshGrant(token: string): Promise<AuthUser | null> {
-  const outcome = await refresh(token);
-  return outcome === "refreshed" && accessToken ? decodeUser(accessToken) : null;
-}
-
 function refreshOnce(): Promise<RefreshOutcome> {
   const token = refreshToken;
   if (!token) {

@@ -32,36 +32,25 @@ public class FriendProfileService : IFriendProfileService
 
     public async Task<Result<FriendProfileResponse>> GetProfileAsync(string currentUserIdentifier, string friendIdentifier, CancellationToken ctoken)
     {
-        var currentUserIdResult = await _userRepository.GetUserIdByIdentifierAsync(currentUserIdentifier, ctoken);
-        if (!currentUserIdResult.IsSuccess)
-        {
-            if (currentUserIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<FriendProfileResponse>(new Message(404, "Current user not found."));
+        var currentUserIdResult = await _userRepository.ResolveUserIdAsync(currentUserIdentifier, ctoken, "Current user not found.");
 
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while retrieving the current user."));
-        }
+        if (currentUserIdResult.Message is not null)
+            return Result.Fail<FriendProfileResponse>(currentUserIdResult.Message);
 
-        var friendIdResult = await _userRepository.GetUserIdByIdentifierAsync(friendIdentifier, ctoken);
-        if (!friendIdResult.IsSuccess)
-        {
-            if (friendIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<FriendProfileResponse>(new Message(404, "Friend not found."));
+        var friendIdResult = await _userRepository.ResolveUserIdAsync(friendIdentifier, ctoken, "Friend not found.");
 
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while retrieving the user."));
-        }
+        if (friendIdResult.Message is not null)
+            return Result.Fail<FriendProfileResponse>(friendIdResult.Message);
 
         var friendId = friendIdResult.Value;
-        var areFriendsResult = await _friendRepository.FriendshipExistsAsync(currentUserIdResult.Value, friendId, ctoken);
-        if (!areFriendsResult.IsSuccess)
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while checking friendship status."));
-
+        var areFriends = await _friendRepository.FriendshipExistsAsync(currentUserIdResult.Value, friendId, ctoken);
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(currentUserIdentifier, ctoken);
 
         // keep-comment: same answer for a stranger, a blocked friend and an unknown user, so the endpoint cannot probe either
-        if (!areFriendsResult.Value || hiddenUserIds.Contains(friendId))
+        if (!areFriends || hiddenUserIds.Contains(friendId))
             return Result.Fail<FriendProfileResponse>(new Message(404, "Friend not found."));
 
-        var reviewsResult = await _reviewRepository.GetReviewsByUserIdAsync(friendId, r => new FriendReviewResponse
+        var reviews = await _reviewRepository.GetReviewsByUserIdAsync(friendId, r => new FriendReviewResponse
         {
             Identifier = r.Identifier,
             TrailIdentifier = r.Trail == null ? "" : r.Trail.Identifier,
@@ -70,19 +59,14 @@ public class FriendProfileService : IFriendProfileService
             Text = r.TrailReview,
             CreatedAt = r.CreatedAt,
         }, ctoken);
-        if (!reviewsResult.IsSuccess || reviewsResult.Value is null)
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while fetching the friend's reviews."));
 
-        var trailsResult = await _trailRepository.GetTrailsCreditedToUserAsync(friendId, ctoken);
-        if (!trailsResult.IsSuccess || trailsResult.Value is null)
-            return Result.Fail<FriendProfileResponse>(new Message(500, "An error occurred while fetching the friend's trails."));
-
+        var trails = await _trailRepository.GetTrailsCreditedToUserAsync(friendId, ctoken);
         var baseUrl = _trailResponseFactory.PresentableBaseUrl;
 
         return Result.Ok(new FriendProfileResponse
         {
-            Reviews = [.. reviewsResult.Value],
-            PublishedTrails = [.. trailsResult.Value.Select(t => new FriendPublishedTrailResponse
+            Reviews = [.. reviews],
+            PublishedTrails = [.. trails.Select(t => new FriendPublishedTrailResponse
             {
                 Identifier = t.Identifier,
                 Name = t.Name,

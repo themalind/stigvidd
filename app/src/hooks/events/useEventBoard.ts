@@ -18,6 +18,7 @@ import {
 import { retryUnlessAuthFailure } from "@/api/core/unauthorized";
 import { userAtom } from "@/atoms/auth-atoms";
 import { EVENT_BOARD_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { EventBoard, EventPage, EventPost, HikingEvent } from "@/data/types";
 import { useRetryKey } from "@/hooks/useRetryKey";
 import { track } from "@/services/analytics";
@@ -26,14 +27,10 @@ import { useAtomValue } from "jotai";
 import { useMemo } from "react";
 import { useEventErrorHandler } from "./useEventErrorHandler";
 
-export function eventBoardKey(identifier: string | undefined) {
-  return ["events", "board", identifier];
-}
-
 export function useEventBoard(identifier: string | undefined) {
   const user = useAtomValue(userAtom);
   const query = useInfiniteQuery({
-    queryKey: [...eventBoardKey(identifier), user?.id],
+    queryKey: queryKeys.events.board(identifier, user?.id),
     queryFn: ({ pageParam }) => {
       if (!identifier) throw new Error("expected an event identifier");
       return getEventPosts(identifier, pageParam);
@@ -79,10 +76,11 @@ export function useEventBoardMutations(identifier: string) {
   const { onEventError } = useEventErrorHandler();
   const { keyFor, forget } = useRetryKey();
   // A new post or a pin refetches this board, as others may have posted meanwhile. keep-comment: errors still refresh every event query
-  const refreshBoard = () => void queryClient.invalidateQueries({ queryKey: eventBoardKey(identifier) });
+  const refreshBoard = () =>
+    void queryClient.invalidateQueries({ queryKey: queryKeys.events.boardForAnyone(identifier) });
   // An edit, delete or mute is written into the loaded pages, so no page is fetched again. keep-comment: a refetch reloads every page scrolled back to
   const patchBoard = (patch: (data: BoardData) => BoardData) =>
-    queryClient.setQueriesData<BoardData>({ queryKey: eventBoardKey(identifier) }, (data) =>
+    queryClient.setQueriesData<BoardData>({ queryKey: queryKeys.events.boardForAnyone(identifier) }, (data) =>
       data ? patch(data) : data,
     );
 
@@ -140,10 +138,10 @@ export function useEventBoardMutations(identifier: string) {
             items: page.items.map((item) => (item.identifier === identifier ? { ...item, unreadPostCount: 0 } : item)),
           })),
         };
-      queryClient.setQueriesData<InfiniteData<EventPage>>({ queryKey: ["events", "mine"] }, clearUnread);
-      queryClient.setQueriesData<InfiniteData<EventPage>>({ queryKey: ["events", "feed"] }, clearUnread);
+      queryClient.setQueriesData<InfiniteData<EventPage>>({ queryKey: queryKeys.events.allMine }, clearUnread);
+      queryClient.setQueriesData<InfiniteData<EventPage>>({ queryKey: queryKeys.events.allFeeds }, clearUnread);
       queryClient.setQueriesData<HikingEvent>(
-        { queryKey: ["events", "detail", identifier] },
+        { queryKey: queryKeys.events.detailForAnyone(identifier) },
         (event) => event && { ...event, unreadPostCount: 0 },
       );
     },

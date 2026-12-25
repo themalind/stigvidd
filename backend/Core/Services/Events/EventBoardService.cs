@@ -46,7 +46,7 @@ public class EventBoardService : IEventBoardService
             return Result.Fail<EventBoardResponse>(refusal);
 
         var viewerId = loaded.Value.ViewerId;
-        var page = await _postRepository.GetBoardAsync(
+        var board = await _postRepository.GetBoardAsync(
             loaded.Value.Detail.Event.Id,
             viewerId,
             [.. loaded.Value.HiddenUserIds],
@@ -55,10 +55,6 @@ public class EventBoardService : IEventBoardService
             includePinned: before is null,
             ctoken);
 
-        if (!page.IsSuccess || page.Value is null)
-            return Result.Fail<EventBoardResponse>(new Message(500, "An error occurred while fetching the board."));
-
-        var board = page.Value;
         var oldest = board.Posts.Count > 0 ? board.Posts[0] : null;
 
         return Result.Ok(new EventBoardResponse
@@ -86,11 +82,8 @@ public class EventBoardService : IEventBoardService
         var e = loaded.Value.Detail.Event;
         var created = await _postRepository.CreateAsync(e.Id, loaded.Value.ViewerId, request.Body, request.ClientRequestId, DateTime.UtcNow, _limits.PostPushThrottle, ctoken);
 
-        if (created.Status == RepositoryResultStatus.NotFound)
+        if (!created.IsSuccess)
             return Result.Fail<EventPostResponse>(await RefusedSinceAsync(userIdentifier, identifier, ctoken));
-
-        if (!created.IsSuccess || created.Value is null)
-            return Result.Fail<EventPostResponse>(new Message(500, "An error occurred while saving the post."));
 
         var post = created.Value.Post;
 
@@ -132,12 +125,9 @@ public class EventBoardService : IEventBoardService
         var readUpTo = UtcDates.ToUtc(request.ReadUpTo);
         var marked = await _postRepository.MarkReadAsync(loaded.Value.Detail.Event.Id, loaded.Value.ViewerId, readUpTo > now ? now : readUpTo, ctoken);
 
-        if (marked.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(EventErrors.NotAllowed());
-
         return marked.IsSuccess
             ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while saving the read marker."));
+            : Result.Fail(EventErrors.NotAllowed());
     }
 
     public async Task<Result<EventPostResponse>> UpdatePostAsync(string userIdentifier, string postIdentifier, EventPostRequest request, CancellationToken ctoken)
@@ -162,11 +152,8 @@ public class EventBoardService : IEventBoardService
 
         var updated = await _postRepository.UpdateAsync(target.Value.Id, request.Body, DateTime.UtcNow, ctoken);
 
-        if (updated.Status == RepositoryResultStatus.NotFound)
+        if (!updated.IsSuccess)
             return Result.Fail<EventPostResponse>(EventErrors.PostGone());
-
-        if (!updated.IsSuccess || updated.Value is null)
-            return Result.Fail<EventPostResponse>(new Message(500, "An error occurred while saving the post."));
 
         return Result.Ok(EventResponseFactory.CreatePost(updated.Value, loaded.Value.ViewerId, loaded.Value.Membership));
     }
@@ -201,11 +188,9 @@ public class EventBoardService : IEventBoardService
                 return Result.Fail(EventErrors.NotAllowed());
         }
 
-        var deleted = await _postRepository.DeleteAsync(target.Value.Id, ctoken);
+        await _postRepository.DeleteAsync(target.Value.Id, ctoken);
 
-        return deleted.IsSuccess
-            ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while deleting the post."));
+        return Result.Ok();
     }
 
     public async Task<Result> SetPinnedAsync(string userIdentifier, string postIdentifier, EventPostPinRequest request, CancellationToken ctoken)
@@ -225,25 +210,17 @@ public class EventBoardService : IEventBoardService
 
         var pinned = await _postRepository.SetPinnedAsync(target.Value.Id, request.Pinned, ctoken);
 
-        if (pinned.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(EventErrors.PostGone());
-
         return pinned.IsSuccess
             ? Result.Ok()
-            : Result.Fail(new Message(500, "An error occurred while pinning the post."));
+            : Result.Fail(EventErrors.PostGone());
     }
 
     private async Task<Result<EventPostTarget>> FindPostAsync(string postIdentifier, CancellationToken ctoken)
     {
         var target = await _postRepository.FindAsync(postIdentifier, ctoken);
 
-        if (target.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<EventPostTarget>(EventErrors.PostGone());
-
-        if (!target.IsSuccess || target.Value is null)
-            return Result.Fail<EventPostTarget>(new Message(500, "An error occurred while fetching the post."));
-
-        return Result.Ok(target.Value);
+        return target.IsSuccess
+            ? Result.Ok(target.Value)
+            : Result.Fail<EventPostTarget>(EventErrors.PostGone());
     }
-
 }

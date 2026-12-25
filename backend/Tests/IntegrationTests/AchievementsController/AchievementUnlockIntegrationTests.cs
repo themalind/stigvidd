@@ -175,10 +175,9 @@ public class AchievementUnlockIntegrationTests : IClassFixture<StigViddWebApplic
         await AddUnlockedAsync("distance.total.1");
 
         // Act
-        var result = await AddUnlockedAsync("distance.total.1", "distance.total.5");
+        await AddUnlockedAsync("distance.total.1", "distance.total.5");
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         (await _host.AchievementsOf(NaturElskarenId)).Select(a => a.Key).Should().Equal("distance.total.1", "distance.total.5");
     }
 
@@ -190,18 +189,17 @@ public class AchievementUnlockIntegrationTests : IClassFixture<StigViddWebApplic
         await _host.Client().DeleteAsync("/api/v1/achievements", TestContext.Current.CancellationToken);
 
         // Act
-        var result = await AddUnlockedAsync("distance.total.1");
+        await AddUnlockedAsync("distance.total.1");
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         (await _host.AchievementsOf(NaturElskarenId)).Should().BeEmpty();
     }
 
-    private async Task<RepositoryResult> AddUnlockedAsync(params string[] keys)
+    private async Task AddUnlockedAsync(params string[] keys)
     {
         using var scope = _factory.Services.CreateScope();
         var badges = keys.Select(key => new UserAchievement { UserId = NaturElskarenId, Key = key, UnlockedAt = DateTime.UtcNow, KmTotalAtUnlock = 5m });
-        return await scope.ServiceProvider.GetRequiredService<IUserAchievementRepository>()
+        await scope.ServiceProvider.GetRequiredService<IUserAchievementRepository>()
             .AddUnlockedAsync(NaturElskarenId, [.. badges], TestContext.Current.CancellationToken);
     }
 

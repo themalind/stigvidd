@@ -34,8 +34,7 @@ public class HikeShareRepositoryTests : TestBase
         var result = await repo.IsAlreadySharedAsync(1, 2, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeTrue();
+        result.Should().BeTrue();
     }
 
     [Fact]
@@ -50,8 +49,7 @@ public class HikeShareRepositoryTests : TestBase
         var result = await repo.IsAlreadySharedAsync(2, 1, TestContext.Current.CancellationToken);
 
         // Assert — pending shares must also block re-sharing
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeTrue();
+        result.Should().BeTrue();
     }
 
     [Fact]
@@ -64,8 +62,7 @@ public class HikeShareRepositoryTests : TestBase
         var result = await repo.IsAlreadySharedAsync(1, 6, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeFalse();
+        result.Should().BeFalse();
     }
 
     // GetHikeShareCountAsync
@@ -80,8 +77,7 @@ public class HikeShareRepositoryTests : TestBase
         var result = await repo.GetHikeShareCountAsync(User1Identifier, Hike1Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
     }
 
     [Fact]
@@ -94,8 +90,7 @@ public class HikeShareRepositoryTests : TestBase
         var result = await repo.GetHikeShareCountAsync(User6Identifier, Hike1Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(0);
+        result.Should().Be(0);
     }
 
     [Fact]
@@ -108,8 +103,7 @@ public class HikeShareRepositoryTests : TestBase
         var result = await repo.GetHikeShareCountAsync(User1Identifier, Hike2Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
     }
 
     [Fact]
@@ -121,8 +115,7 @@ public class HikeShareRepositoryTests : TestBase
 
         var result = await repo.GetHikesSharedByUserAsync(1, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        var hikes = result.Value;
+        var hikes = result;
         hikes.Should().NotBeNull();
         if (hikes is null) return;
         hikes.Select(h => h.HikeIdentifier).Should().BeEquivalentTo([Hike1Identifier, Hike2Identifier]);
@@ -145,7 +138,7 @@ public class HikeShareRepositoryTests : TestBase
 
         var result = await repo.GetHikesSharedByUserAsync(1, TestContext.Current.CancellationToken);
 
-        var hikes = result.Value;
+        var hikes = result;
         hikes.Should().NotBeNull();
         if (hikes is null) return;
         hikes.Single(h => h.HikeIdentifier == Hike1Identifier).ImageUrl.Should().Be("first.jpg");
@@ -161,7 +154,7 @@ public class HikeShareRepositoryTests : TestBase
 
         var result = await repo.GetHikesSharedByUserAsync(1, TestContext.Current.CancellationToken);
 
-        var hikes = result.Value;
+        var hikes = result;
         hikes.Should().NotBeNull();
         if (hikes is null) return;
         hikes.Single(h => h.HikeIdentifier == Hike1Identifier).Recipients.Select(r => r.Identifier)
@@ -177,7 +170,7 @@ public class HikeShareRepositoryTests : TestBase
 
         var result = await repo.GetHikesSharedByUserAsync(2, TestContext.Current.CancellationToken);
 
-        var hikes = result.Value;
+        var hikes = result;
         hikes.Should().NotBeNull();
         if (hikes is null) return;
         hikes.Single(h => h.HikeIdentifier == Hike1Identifier).IsOwnHike.Should().BeFalse();
@@ -190,7 +183,6 @@ public class HikeShareRepositoryTests : TestBase
 
         var result = await repo.GetHikesSharedByUserAsync(6, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 }

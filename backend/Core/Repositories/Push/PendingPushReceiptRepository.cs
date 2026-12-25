@@ -4,102 +4,60 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Push;
 
+// Any exception goes on to the caller.
 public class PendingPushReceiptRepository : IPendingPushReceiptRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _dbContextFactory;
-    private readonly ILogger<PendingPushReceiptRepository> _logger;
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
 
-    public PendingPushReceiptRepository(IDbContextFactory<StigViddDbContext> dbContextFactory, ILogger<PendingPushReceiptRepository> logger)
+    public PendingPushReceiptRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
-        _dbContextFactory = dbContextFactory;
-        _logger = logger;
+        _contextFactory = contextFactory;
     }
 
-    public async Task<RepositoryResult> AddAsync(IReadOnlyCollection<PushTicket> tickets, DateTime sentAt, CancellationToken ctoken)
+    public async Task AddAsync(IReadOnlyCollection<PushTicket> tickets, DateTime sentAt, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            context.PendingPushReceipts.AddRange(tickets.Select(t => new PendingPushReceipt
-            {
-                UserPushTokenId = t.UserPushTokenId,
-                TicketId = t.TicketId,
-                SentAt = sentAt,
-            }));
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }
-        catch (Exception ex)
+        context.PendingPushReceipts.AddRange(tickets.Select(t => new PendingPushReceipt
         {
-            _logger.LogError(ex, "Error saving {Count} push tickets", tickets.Count);
-            return RepositoryResult.Error();
-        }
+            UserPushTokenId = t.UserPushTokenId,
+            TicketId = t.TicketId,
+            SentAt = sentAt,
+        }));
+        await context.SaveChangesAsync(ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<DuePushReceipt>>> GetDueAsync(DateTime sentBefore, int afterId, int take, CancellationToken ctoken)
+    public async Task<IReadOnlyList<DuePushReceipt>> GetDueAsync(DateTime sentBefore, int afterId, int take, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var due = await context.PendingPushReceipts
-                .Where(r => r.SentAt < sentBefore && r.Id > afterId)
-                .OrderBy(r => r.Id)
-                .Take(take)
-                .Join(context.UserPushTokens, r => r.UserPushTokenId, t => t.Id,
-                    (r, t) => new DuePushReceipt(r.Id, r.TicketId, t.ExpoToken, t.UserId))
-                .ToListAsync(ctoken);
-
-            return RepositoryResult<IReadOnlyList<DuePushReceipt>>.Success(due);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error reading due push receipts");
-            return RepositoryResult<IReadOnlyList<DuePushReceipt>>.Error();
-        }
+        return await context.PendingPushReceipts
+            .Where(r => r.SentAt < sentBefore && r.Id > afterId)
+            .OrderBy(r => r.Id)
+            .Take(take)
+            .Join(context.UserPushTokens, r => r.UserPushTokenId, t => t.Id,
+                (r, t) => new DuePushReceipt(r.Id, r.TicketId, t.ExpoToken, t.UserId))
+            .ToListAsync(ctoken);
     }
 
-    public async Task<RepositoryResult<int>> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ctoken)
+    public async Task<int> DeleteAsync(IReadOnlyCollection<int> ids, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var deleted = await context.PendingPushReceipts
-                .Where(r => ids.Contains(r.Id))
-                .ExecuteDeleteAsync(ctoken);
-
-            return RepositoryResult<int>.Success(deleted);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error deleting {Count} read push receipts", ids.Count);
-            return RepositoryResult<int>.Error();
-        }
+        return await context.PendingPushReceipts
+            .Where(r => ids.Contains(r.Id))
+            .ExecuteDeleteAsync(ctoken);
     }
 
-    public async Task<RepositoryResult<int>> DeleteSentBeforeAsync(DateTime sentBefore, CancellationToken ctoken)
+    public async Task<int> DeleteSentBeforeAsync(DateTime sentBefore, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var deleted = await context.PendingPushReceipts
-                .Where(r => r.SentAt < sentBefore)
-                .ExecuteDeleteAsync(ctoken);
-
-            return RepositoryResult<int>.Success(deleted);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error deleting expired push receipts");
-            return RepositoryResult<int>.Error();
-        }
+        return await context.PendingPushReceipts
+            .Where(r => r.SentAt < sentBefore)
+            .ExecuteDeleteAsync(ctoken);
     }
 }

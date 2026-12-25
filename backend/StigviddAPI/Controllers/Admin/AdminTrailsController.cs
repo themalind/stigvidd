@@ -20,12 +20,10 @@ namespace StigviddAPI.Controllers.Admin;
 public class AdminTrailsController : StigViddController
 {
     private readonly ITrailService _trailService;
-    private readonly ILogger<AdminTrailsController> _logger;
 
-    public AdminTrailsController(ITrailService trailService, ILogger<AdminTrailsController> logger)
+    public AdminTrailsController(ITrailService trailService)
     {
         _trailService = trailService;
-        _logger = logger;
     }
 
     [HttpGet]
@@ -33,14 +31,7 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.GetAllTrailsForAdminAsync(ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation("GetAllTrails: Failed to fetch trails.");
-
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("{identifier}")]
@@ -48,15 +39,7 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.GetTrailForAdminAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation(
-                "GetTrail: Failed to fetch trail with identifier: {identifier}.", identifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("{identifier}/path")]
@@ -64,15 +47,7 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.GetTrailPathForAdminAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation(
-                "GetTrailPath: Failed to fetch the path of trail with identifier: {identifier}.", identifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPut("{identifier}/verified")]
@@ -83,15 +58,7 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.SetTrailVerifiedAsync(identifier, request.IsVerified, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation(
-                "SetTrailVerified: Failed to set IsVerified on trail with identifier: {identifier}.", identifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpPut("{identifier}")]
@@ -102,15 +69,7 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.UpdateTrailAsync(request, identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation(
-                "UpdateTrail: Failed to update trail with identifier: {identifier}.", identifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpDelete("images/{imageIdentifier}")]
@@ -120,15 +79,7 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.DeleteTrailImageAsync(imageIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation(
-                "DeleteTrailImage: Failed to delete image with identifier: {imageIdentifier}.", imageIdentifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpPost("{identifier}/images")]
@@ -140,15 +91,7 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.AddTrailImagesAsync(identifier, images, options.ToOptions(), ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            _logger.LogInformation(
-                "AddTrailImages: Failed to add images to trail with identifier: {identifier}.", identifier);
-
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost("{identifier}/symbol")]
@@ -162,9 +105,6 @@ public class AdminTrailsController : StigViddController
 
         if (!result.Success && result.Message != null)
         {
-            _logger.LogInformation(
-                "SetTrailSymbol: Failed to set symbol for trail with identifier: {identifier}.", identifier);
-
             return ToActionResult(result.Message);
         }
 

@@ -5,14 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import NoMatches from "@/components/status/no-matches";
 import { trailListSourceAtom } from "@/atoms/trail-list-atoms";
 import AreaList from "@/components/area/area-list";
 import { TRAILS_TAB_AREA_ROUTES } from "@/components/area/area-routes";
 import ErrorView from "@/components/status/error-view";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import ScreenTitleBar from "@/components/layout/screen-title-bar";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import TabScreen, { type TabScreenHandle } from "@/components/layout/tab-screen";
 import SearchField from "@/components/form/search-field";
 import SegmentedControl from "@/components/form/segmented-control";
 import { TrailFilterModal } from "@/components/trail/trail-list/trail-filter-modal";
@@ -25,15 +25,15 @@ import { guardedNavigate } from "@/utils/navigation";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useAtom } from "jotai";
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
+import { Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 
 export default function TrailsScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop, hide } = useBackToTop<FlatList>();
+  const listRef = useRef<TabScreenHandle>(null);
   // keep-comment: null without a real fix, which hides the distance sort and the "near me" filter
   const userLocation = useRealUserLocation();
 
@@ -73,8 +73,6 @@ export default function TrailsScreen() {
   } = useTrailFilters(showAreas ? undefined : sourceTrails, userLocation);
 
   const [filterModalVisible, setFilterModalVisible] = useState(false);
-  // keep-comment: the trail list remounts at the top after the destinations, so its back-to-top button must not linger
-  if (showAreas && showBackToTop) hide();
 
   const handlePress = useCallback((identifier: string) => {
     guardedNavigate(() =>
@@ -129,7 +127,7 @@ export default function TrailsScreen() {
           ]}
           value={source}
           onChange={(next) => {
-            listRef.current?.scrollToOffset({ offset: 0, animated: false });
+            listRef.current?.scrollToTop(false);
             setSource(next);
           }}
           style={s.sourceToggle}
@@ -157,15 +155,13 @@ export default function TrailsScreen() {
       {showAreas ? (
         <AreaList routes={TRAILS_TAB_AREA_ROUTES} />
       ) : (
-        <FlatList
+        <TabScreen
           testID="trail-list"
           ref={listRef}
           data={filteredTrails}
           renderItem={renderTrailItem}
           keyExtractor={(item) => item.identifier}
           contentContainerStyle={s.listContent}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
           initialNumToRender={10}
           maxToRenderPerBatch={10}
           windowSize={5}
@@ -179,15 +175,9 @@ export default function TrailsScreen() {
               title={t("trailList.refreshing")}
             />
           }
-          ListEmptyComponent={
-            <View style={s.emptyContainer}>
-              <Text style={s.emptyText}>{t("trailList.noResults")}</Text>
-              <Text style={s.emptySubtext}>{t("trailList.noResultsHint")}</Text>
-            </View>
-          }
+          ListEmptyComponent={<NoMatches title={t("trailList.noResults")} hint={t("trailList.noResultsHint")} />}
         />
       )}
-      {!showAreas && <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />}
 
       <TrailFilterModal
         visible={filterModalVisible}
@@ -223,18 +213,6 @@ const s = StyleSheet.create({
   },
   sourceToggle: {
     marginBottom: 10,
-  },
-  emptyContainer: {
-    alignItems: "center",
-    padding: 40,
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: "600",
-    marginBottom: 5,
-  },
-  emptySubtext: {
-    fontSize: 14,
   },
   filterContainer: {
     padding: 5,

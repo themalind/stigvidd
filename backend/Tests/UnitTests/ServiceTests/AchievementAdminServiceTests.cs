@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Linq.Expressions;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Moq;
@@ -19,15 +18,12 @@ public class AchievementAdminServiceTests
 
     public AchievementAdminServiceTests()
     {
-        _users.Setup(r => r.GetUserByIdentifierAsync("user", It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
+        _users.Setup(r => r.GetUserIdByIdentifierAsync("user", It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.Success(UserId));
         _settings.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<UserAchievementSettings>.Success(new UserAchievementSettings { UserId = UserId, Enabled = true }));
         _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<UserAchievement>>.Success(
-                [new UserAchievement { UserId = UserId, Key = "distance.total.1", KmTotalAtUnlock = 1.2m }]));
-        _service.Setup(s => s.EvaluateAsync(UserId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok());
+            .ReturnsAsync([new UserAchievement { UserId = UserId, Key = "distance.total.1", KmTotalAtUnlock = 1.2m }]);
     }
 
     private AchievementAdminService Build()
@@ -64,42 +60,13 @@ public class AchievementAdminServiceTests
     }
 
     [Fact]
-    public async Task Recalculate_WhenTheEvaluationFails_IsAServerError()
+    public async Task GetAndRecalculate_WhenTheUserIsUnknown_AreNotFound()
     {
-        _service.Setup(s => s.EvaluateAsync(UserId, true, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Fail(new Message(500, "boom")));
+        _users.Setup(r => r.GetUserIdByIdentifierAsync("user", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<int>.NotFound());
 
-        ShouldFailWith(await Build().RecalculateAsync("user", TestContext.Current.CancellationToken), 500);
-    }
-
-    [Theory]
-    [InlineData(RepositoryResultStatus.NotFound, 404)]
-    [InlineData(RepositoryResultStatus.Error, 500)]
-    public async Task GetAndRecalculate_WhenTheUserLookupFails_SayWhy(RepositoryResultStatus status, int statusCode)
-    {
-        _users.Setup(r => r.GetUserByIdentifierAsync("user", It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(status == RepositoryResultStatus.Error ? RepositoryResult<int>.Error() : RepositoryResult<int>.NotFound());
-
-        ShouldFailWith(await Build().GetAsync("user", TestContext.Current.CancellationToken), statusCode);
-        ShouldFailWith(await Build().RecalculateAsync("user", TestContext.Current.CancellationToken), statusCode);
+        ShouldFailWith(await Build().GetAsync("user", TestContext.Current.CancellationToken), 404);
+        ShouldFailWith(await Build().RecalculateAsync("user", TestContext.Current.CancellationToken), 404);
         _service.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task Get_WhenTheBadgesCannotBeRead_IsAServerError()
-    {
-        _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<UserAchievement>>.Error());
-
-        ShouldFailWith(await Build().GetAsync("user", TestContext.Current.CancellationToken), 500);
-    }
-
-    [Fact]
-    public async Task Get_WhenTheSettingsCannotBeRead_IsAServerError()
-    {
-        _settings.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserAchievementSettings>.Error());
-
-        ShouldFailWith(await Build().GetAsync("user", TestContext.Current.CancellationToken), 500);
     }
 }

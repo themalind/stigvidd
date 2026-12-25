@@ -6,7 +6,7 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Moq;
 
 namespace UnitTests.RepositoryTests;
@@ -15,7 +15,7 @@ public class MediaReprocessRepositoryTests : TestBase
 {
     private static MediaReprocessRepository Build(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<MediaReprocessRepository>.Instance);
+        return new(factory);
     }
 
     private static MediaReprocessItem MakeItem(
@@ -60,11 +60,9 @@ public class MediaReprocessRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().HaveCount(2);
-        result.Value.Items.Should().OnlyContain(i => i.Status == MediaReprocessItemStatus.Pending);
-        result.Value.Items.Select(i => i.Id).Should().OnlyContain(id => id > 0);
+        result.Items.Should().HaveCount(2);
+        result.Items.Should().OnlyContain(i => i.Status == MediaReprocessItemStatus.Pending);
+        result.Items.Select(i => i.Id).Should().OnlyContain(id => id > 0);
     }
 
     [Fact]
@@ -107,6 +105,7 @@ public class MediaReprocessRepositoryTests : TestBase
         // Arrange
         var options = new DbContextOptionsBuilder<StigViddDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
 
         using (var seed = new StigViddDbContext(options))
@@ -167,8 +166,7 @@ public class MediaReprocessRepositoryTests : TestBase
         var result = await repo.ResetInterruptedAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
 
         var items = await repo.GetJobItemsAsync("job-1", TestContext.Current.CancellationToken);
         items.Value.Should().Contain(i => i.MediaIdentifier == "media-1" && i.Status == MediaReprocessItemStatus.Pending);
@@ -192,7 +190,7 @@ public class MediaReprocessRepositoryTests : TestBase
         var result = await repo.GetPendingItemIdsAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().Equal(2, 3);
+        result.Should().Equal(2, 3);
     }
 
     [Fact]
@@ -284,9 +282,8 @@ public class MediaReprocessRepositoryTests : TestBase
         var result = await repo.GetJobsPagedAsync(1, 10, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Select(j => j.Identifier).Should().Equal("job-2", "job-1");
-        result.Value.TotalCount.Should().Be(2);
+        result.Items.Select(j => j.Identifier).Should().Equal("job-2", "job-1");
+        result.TotalCount.Should().Be(2);
     }
 
     [Fact]

@@ -8,6 +8,7 @@
 import { userAtom } from "@/atoms/auth-atoms";
 import { getTrailObstaclesByTrailIdentifier } from "@/api/trail-obstacles";
 import { TRAIL_DETAIL_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
@@ -16,7 +17,7 @@ export function useTrailObstacles(identifier: string | undefined) {
   const user = useAtomValue(userAtom);
 
   return useQuery({
-    queryKey: ["obstacles", identifier, user?.id],
+    queryKey: queryKeys.obstacles.list(identifier, user?.id),
     queryFn: () => {
       if (!identifier) throw new Error("expected a trail identifier");
       return getTrailObstaclesByTrailIdentifier(identifier);

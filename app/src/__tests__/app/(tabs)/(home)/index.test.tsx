@@ -7,7 +7,6 @@
 
 import { deferred } from "@/test/deferred";
 import { getPopularTrails } from "@/api/trails";
-import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { Hike, TrailOverview } from "@/data/types";
 import PagerCarouselSkeleton from "@/components/skeletons/pager-carousel-skeleton";
 import { LatestHikeState } from "@/hooks/hike/useLatestHike";
@@ -16,7 +15,7 @@ import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen, userEvent } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import HomeScreen from "@/app/(tabs)/(home)/index";
 
 const user = userEvent.setup();
@@ -105,8 +104,8 @@ const HIKE = {
   ]),
 } as unknown as Hike;
 
-function show(theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTheme) {
-  return renderWithProviders(<HomeScreen />, { theme });
+function show() {
+  return renderWithProviders(<HomeScreen />);
 }
 
 async function showLoaded() {
@@ -325,22 +324,19 @@ it("leaves the nature guide to the drawer", async () => {
   expect(screen.queryByText("Naturguide")).not.toBeOnTheScreen();
 });
 
-it("fills the screen with the theme's background", async () => {
+it("starts at the top when the tab comes into view", async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
+  await showLoaded();
+
+  expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+});
+
+it("fills the screen and spaces its sections evenly", async () => {
   await showLoaded();
 
   expect(StyleSheet.flatten(screen.getByTestId("home-scroll").props.contentContainerStyle)).toMatchObject({
     flexGrow: 1,
     gap: 16,
-    backgroundColor: AppDefaultTheme.colors.background,
-  });
-});
-
-it("fills the screen with the dark theme's background too", async () => {
-  await show(AppDarkTheme);
-  await screen.findByText("Skogsleden");
-
-  expect(StyleSheet.flatten(screen.getByTestId("home-scroll").props.contentContainerStyle)).toMatchObject({
-    backgroundColor: AppDarkTheme.colors.background,
   });
 });
 

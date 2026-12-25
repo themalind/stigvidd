@@ -10,7 +10,7 @@ import LoadingIndicator from "@/components/status/loading-indicator";
 import LocationDisclosureDialog from "@/components/hike/recorder/location-disclosure-dialog";
 import RecordingInfoDialog from "@/components/hike/recorder/recording-info-dialog";
 import HikeRecorder from "@/components/hike/recorder/hike-recorder";
-import { USER_LOCATION_KEY } from "@/hooks/location/useUserLocation";
+import { queryKeys } from "@/constants/query-keys";
 import { hasHikeInProgress } from "@/services/location-task";
 import { logger } from "@/services/logger";
 import { useQueryClient } from "@tanstack/react-query";
@@ -56,7 +56,7 @@ export default function CreateHikeScreen() {
   // keep-comment: the shared location query misses an in-app grant and would keep the Borås fallback app-wide
   const markGranted = useCallback(() => {
     setPhase("granted");
-    void queryClient.invalidateQueries({ queryKey: USER_LOCATION_KEY });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.location.user });
   }, [queryClient]);
 
   const handleContinue = async () => {

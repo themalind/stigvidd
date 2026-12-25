@@ -10,13 +10,14 @@ import { getIncomingSharedHikes } from "@/api/shared-hikes";
 import { atom } from "jotai";
 import { atomWithQuery } from "jotai-tanstack-query";
 import { FRIENDS_STALE_TIME, REQUESTS_STALE_TIME, USER_SEARCH_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { MIN_USER_SEARCH_LENGTH } from "@/constants/constants";
 import { userAtom } from "./auth-atoms";
 
 export const incomingRequestsAtom = atomWithQuery((get) => {
   const user = get(userAtom);
   return {
-    queryKey: ["friends", "incoming", user?.id],
+    queryKey: queryKeys.friends.incoming(user?.id),
     queryFn: () => {
       if (!user?.id) return Promise.resolve([]);
       return getIncomingRequests();
@@ -29,7 +30,7 @@ export const incomingRequestsAtom = atomWithQuery((get) => {
 export const incomingSharedHikesAtom = atomWithQuery((get) => {
   const user = get(userAtom);
   return {
-    queryKey: ["shared-hikes", "incoming", user?.id],
+    queryKey: queryKeys.sharedHikes.incoming(user?.id),
     queryFn: () => getIncomingSharedHikes(),
     enabled: !!user?.id,
     staleTime: REQUESTS_STALE_TIME,
@@ -39,7 +40,7 @@ export const incomingSharedHikesAtom = atomWithQuery((get) => {
 export const friendsAtom = atomWithQuery((get) => {
   const user = get(userAtom);
   return {
-    queryKey: ["friends", user?.id],
+    queryKey: queryKeys.friends.list(user?.id),
     queryFn: () => getFriends(),
     enabled: !!user?.id,
     staleTime: FRIENDS_STALE_TIME,
@@ -50,7 +51,7 @@ export const userSearchAtomFamily = (query: string) =>
   atomWithQuery((get) => {
     const user = get(userAtom);
     return {
-      queryKey: ["users", "search", user?.id, query],
+      queryKey: queryKeys.user.search(user?.id, query),
       queryFn: () => searchUsers(query),
       enabled: !!user?.id && query.trim().length >= MIN_USER_SEARCH_LENGTH,
       staleTime: USER_SEARCH_STALE_TIME,

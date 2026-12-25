@@ -9,11 +9,10 @@ import { getAllHikesByUserId } from "@/api/hikes";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import { HIKES_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { Hike } from "@/data/types";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-
-export const myHikesQueryKey = (userIdentifier: string | undefined) => ["hikes", userIdentifier] as const;
 
 export function useMyHikes<T = Hike[]>(select?: (hikes: Hike[]) => T) {
   const { isAuthenticated } = useAuth();
@@ -21,7 +20,7 @@ export function useMyHikes<T = Hike[]>(select?: (hikes: Hike[]) => T) {
   const userIdentifier = user.data?.identifier;
 
   return useQuery({
-    queryKey: myHikesQueryKey(userIdentifier),
+    queryKey: queryKeys.hikes.list(userIdentifier),
     queryFn: isAuthenticated && userIdentifier ? () => getAllHikesByUserId(userIdentifier) : skipToken,
     staleTime: HIKES_STALE_TIME,
     select,

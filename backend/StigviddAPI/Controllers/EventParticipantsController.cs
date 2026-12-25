@@ -11,43 +11,30 @@ namespace StigviddAPI.Controllers;
 [ApiController]
 [Route("api/v1/events")]
 [Authorize]
+[RequireUser]
 public class EventParticipantsController : StigViddController
 {
     private readonly IEventParticipationService _participationService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public EventParticipantsController(IEventParticipationService participationService, IUserService userService)
+    public EventParticipantsController(IEventParticipationService participationService, ICurrentUser currentUser)
     {
         _participationService = participationService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpPost]
     [Route("{identifier}/join")]
     public async Task<ActionResult> JoinEvent([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _participationService.JoinAsync(userResponse.Identifier, identifier, ctoken));
+        return NoContentOr(await _participationService.JoinAsync(_currentUser.Identifier, identifier, ctoken));
     }
 
     [HttpPost]
     [Route("{identifier}/interested")]
     public async Task<ActionResult> MarkInterested([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _participationService.MarkInterestedAsync(userResponse.Identifier, identifier, ctoken));
+        return NoContentOr(await _participationService.MarkInterestedAsync(_currentUser.Identifier, identifier, ctoken));
     }
 
     [AllowWhenBanned]
@@ -55,14 +42,7 @@ public class EventParticipantsController : StigViddController
     [Route("{identifier}/interested")]
     public async Task<ActionResult> UnmarkInterested([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _participationService.UnmarkInterestedAsync(userResponse.Identifier, identifier, ctoken));
+        return NoContentOr(await _participationService.UnmarkInterestedAsync(_currentUser.Identifier, identifier, ctoken));
     }
 
     [AllowWhenBanned]
@@ -70,49 +50,23 @@ public class EventParticipantsController : StigViddController
     [Route("{identifier}/leave")]
     public async Task<ActionResult> LeaveEvent([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _participationService.LeaveAsync(userResponse.Identifier, identifier, ctoken));
+        return NoContentOr(await _participationService.LeaveAsync(_currentUser.Identifier, identifier, ctoken));
     }
 
     [HttpGet]
     [Route("{identifier}/participants")]
     public async Task<ActionResult<EventParticipantsResponse>> GetParticipants([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _participationService.GetParticipantsAsync(_currentUser.Identifier, identifier, ctoken);
 
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _participationService.GetParticipantsAsync(userResponse.Identifier, identifier, ctoken);
-
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpDelete]
     [Route("{identifier}/participants/{participantIdentifier}")]
     public async Task<ActionResult> RemoveParticipant([FromRoute] string identifier, [FromRoute] string participantIdentifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _participationService.RemoveParticipantAsync(userResponse.Identifier, identifier, participantIdentifier, ctoken));
+        return NoContentOr(await _participationService.RemoveParticipantAsync(_currentUser.Identifier, identifier, participantIdentifier, ctoken));
     }
 
     [HttpPut]
@@ -123,14 +77,7 @@ public class EventParticipantsController : StigViddController
         [FromBody] EventRoleRequest request,
         CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _participationService.SetRoleAsync(userResponse.Identifier, identifier, participantIdentifier, request, ctoken));
+        return NoContentOr(await _participationService.SetRoleAsync(_currentUser.Identifier, identifier, participantIdentifier, request, ctoken));
     }
 
     [AllowWhenBanned]
@@ -138,23 +85,6 @@ public class EventParticipantsController : StigViddController
     [Route("{identifier}/mute")]
     public async Task<ActionResult> SetMuted([FromRoute] string identifier, [FromBody] EventMuteRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _participationService.SetMutedAsync(userResponse.Identifier, identifier, request, ctoken));
-    }
-
-    private ActionResult NoContentOr(Result result)
-    {
-        if (!result.Success)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return NoContent();
+        return NoContentOr(await _participationService.SetMutedAsync(_currentUser.Identifier, identifier, request, ctoken));
     }
 }

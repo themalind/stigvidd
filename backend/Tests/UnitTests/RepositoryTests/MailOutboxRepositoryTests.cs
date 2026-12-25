@@ -6,7 +6,6 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -16,7 +15,7 @@ public class MailOutboxRepositoryTests : TestBase
 
     private static MailOutboxRepository Build(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<MailOutboxRepository>.Instance);
+        return new(factory);
     }
 
     private static OutboxEmail MakeEmail(
@@ -231,8 +230,7 @@ public class MailOutboxRepositoryTests : TestBase
         var result = await repo.GetPendingIdsAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Should().BeEquivalentTo([2]);
+        result.Should().BeEquivalentTo([2]);
     }
 
     [Fact]
@@ -247,7 +245,7 @@ public class MailOutboxRepositoryTests : TestBase
         var result = await repo.ResetInterruptedAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
     }
 
     [Fact]
@@ -265,10 +263,8 @@ public class MailOutboxRepositoryTests : TestBase
             null, null, null, 1, 25, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.TotalCount.Should().Be(2);
-        result.Value.Items.Select(i => i.Identifier).Should().ContainInOrder("mail-2", "mail-1");
+        result.TotalCount.Should().Be(2);
+        result.Items.Select(i => i.Identifier).Should().ContainInOrder("mail-2", "mail-1");
     }
 
     [Fact]
@@ -284,8 +280,7 @@ public class MailOutboxRepositoryTests : TestBase
             OutboxEmailStatus.Failed, null, null, 1, 25, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Select(i => i.Identifier).Should().BeEquivalentTo(["mail-1"]);
+        result.Items.Select(i => i.Identifier).Should().BeEquivalentTo(["mail-1"]);
     }
 
     [Fact]
@@ -305,8 +300,7 @@ public class MailOutboxRepositoryTests : TestBase
             null, null, "VANDRARE@EXAMPLE", 1, 25, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Select(i => i.Identifier).Should().BeEquivalentTo(["mail-1"]);
+        result.Items.Select(i => i.Identifier).Should().BeEquivalentTo(["mail-1"]);
     }
 
     [Fact]
@@ -323,10 +317,9 @@ public class MailOutboxRepositoryTests : TestBase
         var result = await repo.GetCountsByStatusAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value[OutboxEmailStatus.Failed].Should().Be(2);
-        result.Value[OutboxEmailStatus.Pending].Should().Be(1);
-        result.Value[OutboxEmailStatus.Cancelled].Should().Be(1);
+        result[OutboxEmailStatus.Failed].Should().Be(2);
+        result[OutboxEmailStatus.Pending].Should().Be(1);
+        result[OutboxEmailStatus.Cancelled].Should().Be(1);
     }
 
     [Fact]
@@ -685,8 +678,7 @@ public class MailOutboxRepositoryTests : TestBase
         var result = await repo.ResetInterruptedAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
 
         using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         db.OutboxEmails.Single(e => e.Id == 1).Status.Should().Be(OutboxEmailStatus.Pending);
@@ -710,8 +702,7 @@ public class MailOutboxRepositoryTests : TestBase
         var result = await repo.GetPendingIdsAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEquivalentTo([1, 2]);
+        result.Should().BeEquivalentTo([1, 2]);
     }
 
     [Fact]
@@ -722,10 +713,9 @@ public class MailOutboxRepositoryTests : TestBase
         var repo = Build(factory);
 
         // Act
-        var result = await repo.AddAsync(MakeEmail(0), TestContext.Current.CancellationToken);
+        await repo.AddAsync(MakeEmail(0), TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         db.OutboxEmails.Should().ContainSingle(e => e.Status == OutboxEmailStatus.Pending);
     }

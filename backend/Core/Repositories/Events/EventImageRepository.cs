@@ -4,72 +4,56 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Events;
 
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
 public class EventImageRepository : IEventImageRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<EventImageRepository> _logger;
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
 
-    public EventImageRepository(IDbContextFactory<StigViddDbContext> context, ILogger<EventImageRepository> logger)
+    public EventImageRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
-        _context = context;
-        _logger = logger;
+        _contextFactory = contextFactory;
     }
 
     // A new row rather than a new path, so a pending report on the old image is not carried over to this one. keep-comment: the report names the row
     public async Task<RepositoryResult<ReplacedEventImage>> ReplaceAsync(int eventId, string imageUrl, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
-            // Serialises two uploads to the same event, which would otherwise both pass the one-image-per-event check. keep-comment: the unique index on EventId
-            await EventCounts.LockAsync(context, eventId, ctoken);
+        // Serialises two uploads to the same event, which would otherwise both pass the one-image-per-event check. keep-comment: the unique index on EventId
+        await EventCounts.LockAsync(context, eventId, ctoken);
 
-            if (!await context.Events.AnyAsync(e => e.Id == eventId, ctoken))
-                return RepositoryResult<ReplacedEventImage>.NotFound();
+        if (!await context.Events.AnyAsync(e => e.Id == eventId, ctoken))
+            return RepositoryResult<ReplacedEventImage>.NotFound();
 
-            var removed = await RemoveExistingAsync(context, eventId, ctoken);
+        var removed = await RemoveExistingAsync(context, eventId, ctoken);
 
-            var image = new EventImage { EventId = eventId, ImageUrl = imageUrl };
-            context.EventImages.Add(image);
-            await context.SaveChangesAsync(ctoken);
+        var image = new EventImage { EventId = eventId, ImageUrl = imageUrl };
+        context.EventImages.Add(image);
+        await context.SaveChangesAsync(ctoken);
 
-            await transaction.CommitAsync(ctoken);
+        // keep-comment: not cancellable, the caller deletes files by whether this threw
+        await transaction.CommitAsync(CancellationToken.None);
 
-            return RepositoryResult<ReplacedEventImage>.Success(new ReplacedEventImage(image.Identifier, removed));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventImageRepository: ReplaceAsync -> Something went wrong when replacing the image of event {EventId}.", eventId);
-            return RepositoryResult<ReplacedEventImage>.Error();
-        }
+        return RepositoryResult<ReplacedEventImage>.Success(new ReplacedEventImage(image.Identifier, removed));
     }
 
-    public async Task<RepositoryResult<string?>> DeleteAsync(int eventId, CancellationToken ctoken)
+    public async Task<string?> DeleteAsync(int eventId, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
-            await EventCounts.LockAsync(context, eventId, ctoken);
+        await EventCounts.LockAsync(context, eventId, ctoken);
 
-            var removed = await RemoveExistingAsync(context, eventId, ctoken);
+        var removed = await RemoveExistingAsync(context, eventId, ctoken);
 
-            await transaction.CommitAsync(ctoken);
+        // keep-comment: not cancellable, the caller deletes the file only when this returns
+        await transaction.CommitAsync(CancellationToken.None);
 
-            return RepositoryResult<string?>.Success(removed);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventImageRepository: DeleteAsync -> Something went wrong when deleting the image of event {EventId}.", eventId);
-            return RepositoryResult<string?>.Error();
-        }
+        return removed;
     }
 
     // Saved before it returns, so the reference check no longer sees this row. keep-comment: and the unique index on EventId frees up for an insert

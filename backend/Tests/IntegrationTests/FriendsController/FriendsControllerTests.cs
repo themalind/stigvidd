@@ -19,7 +19,6 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     private const string BASE_URL = "/api/v1/friends";
     private const string AuthenticatedUser = "firebase-uid-12346";    // User 2: VandrarVennen
     private const string OtherAuthenticatedUser = "firebase-uid-12345"; // User 1: NaturElskaren
-    private const string NotAuthenticatedUser = "not-a-valid-uid";
 
     private const string NaturElskarenIdentifier = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
     private const string VandrarVennenNickName = "VandrarVennen";
@@ -61,20 +60,6 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    [Fact]
-    public async Task GetFriends_WithUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", NotAuthenticatedUser);
-
-        // Act
-        var response = await client.GetAsync(BASE_URL, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
     #endregion
 
     #region GetIncomingFriendRequests
@@ -104,20 +89,6 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-    }
-
-    [Fact]
-    public async Task GetIncomingFriendRequests_WithUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", NotAuthenticatedUser);
-
-        // Act
-        var response = await client.GetAsync($"{BASE_URL}/requests/incoming", TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     #endregion
@@ -151,20 +122,6 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
-    [Fact]
-    public async Task GetOutgoingFriendRequests_WithUnknownUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", NotAuthenticatedUser);
-
-        // Act
-        var response = await client.GetAsync($"{BASE_URL}/requests/outgoing", TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
     #endregion
 
     #region SendFriendRequest
@@ -184,7 +141,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task SendFriendRequest_ToExistingUser_ReturnsOk()
+    public async Task SendFriendRequest_ToExistingUser_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -195,7 +152,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.PostAsJsonAsync($"{BASE_URL}/requests", request, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]
@@ -306,7 +263,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task AcceptFriendRequest_WhenRequestExists_ReturnsOk()
+    public async Task AcceptFriendRequest_WhenRequestExists_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -319,7 +276,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.PutAsync($"{BASE_URL}/requests/accept/{NaturElskarenIdentifier}", null, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     #endregion
@@ -354,7 +311,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task RejectConnection_WhenPendingRequestExists_ReturnsOk()
+    public async Task RejectConnection_WhenPendingRequestExists_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -366,7 +323,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.DeleteAsync($"{BASE_URL}/reject/{NaturElskarenIdentifier}", TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     #endregion
@@ -401,7 +358,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
     }
 
     [Fact]
-    public async Task RemoveFriend_WhenFriendshipExists_ReturnsOk()
+    public async Task RemoveFriend_WhenFriendshipExists_ReturnsNoContent()
     {
         // Arrange
         var client = _factory.CreateClient();
@@ -415,7 +372,7 @@ public class FriendsControllerTests : IClassFixture<StigViddWebApplicationFactor
         var response = await client.DeleteAsync($"{BASE_URL}/{NaturElskarenIdentifier}", TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     #endregion

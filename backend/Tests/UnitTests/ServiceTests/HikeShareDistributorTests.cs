@@ -39,7 +39,7 @@ public class HikeShareDistributorTests
     {
         var friendRepo = new Mock<IFriendRepository>();
         friendRepo.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(areFriends));
+            .ReturnsAsync(areFriends);
         return friendRepo;
     }
 
@@ -47,9 +47,9 @@ public class HikeShareDistributorTests
     {
         var shareRepo = new Mock<IHikeShareRepository>();
         shareRepo.Setup(r => r.IsAlreadySharedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((int _, int sharedWithId, CancellationToken _) => RepositoryResult<bool>.Success(alreadyHaveIt.Contains(sharedWithId)));
+            .ReturnsAsync((int _, int sharedWithId, CancellationToken _) => alreadyHaveIt.Contains(sharedWithId));
         shareRepo.Setup(r => r.ShareHikesAsync(It.IsAny<IReadOnlyCollection<HikeShare>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
         return shareRepo;
     }
 
@@ -146,40 +146,6 @@ public class HikeShareDistributorTests
     }
 
     [Fact]
-    public async Task WhenTheRecipientLookupErrors_Returns500()
-    {
-        // Arrange
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetUserByNickNameAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, ReceiverProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ReceiverProjection>.Error());
-
-        // Act
-        var result = await Distribute(Distributor(userRepo), ["Vän"]);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task WhenTheFriendshipCheckErrors_Returns500()
-    {
-        // Arrange
-        var userRepo = new Mock<IUserRepository>();
-        FriendNamed(userRepo, "Vän", 2);
-        var friendRepo = new Mock<IFriendRepository>();
-        friendRepo.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Error());
-
-        // Act
-        var result = await Distribute(Distributor(userRepo, friendRepo), ["Vän"]);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task WhenTheOwnerIsAmongTheRecipients_SkipsThemSilently()
     {
         // Arrange — a resharer picking the owner, who already has the hike
@@ -216,24 +182,6 @@ public class HikeShareDistributorTests
     }
 
     [Fact]
-    public async Task WhenTheAlreadySharedCheckErrors_Returns500()
-    {
-        // Arrange
-        var userRepo = new Mock<IUserRepository>();
-        FriendNamed(userRepo, "Vän", 2);
-        var shareRepo = ShareRepo();
-        shareRepo.Setup(r => r.IsAlreadySharedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Error());
-
-        // Act
-        var result = await Distribute(Distributor(userRepo, shareRepo: shareRepo), ["Vän"]);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task WithSeveralRecipients_SharesOnceWithEachNewOneAndNotifiesThemInOneCall()
     {
         // Arrange — Kompis already has it, and Vän is named twice
@@ -245,7 +193,7 @@ public class HikeShareDistributorTests
         var shareRepo = ShareRepo(alreadyHaveIt: 3);
         shareRepo.Setup(r => r.ShareHikesAsync(It.IsAny<IReadOnlyCollection<HikeShare>>(), It.IsAny<CancellationToken>()))
             .Callback<IReadOnlyCollection<HikeShare>, CancellationToken>((hs, _) => saved = hs)
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
         var push = Push();
 
         // Act
@@ -262,25 +210,5 @@ public class HikeShareDistributorTests
             && m.Body.Contains(SenderNickName)
             && m.Data["type"].ToString() == "hike_share"
             && m.FromUserId == SenderId)), Times.Once);
-    }
-
-    [Fact]
-    public async Task WhenTheInsertFails_Returns500AndNotifiesNobody()
-    {
-        // Arrange
-        var userRepo = new Mock<IUserRepository>();
-        FriendNamed(userRepo, "Vän", 2);
-        var shareRepo = ShareRepo();
-        shareRepo.Setup(r => r.ShareHikesAsync(It.IsAny<IReadOnlyCollection<HikeShare>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-        var push = Push();
-
-        // Act
-        var result = await Distribute(Distributor(userRepo, shareRepo: shareRepo, push: push), ["Vän"]);
-
-        // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        push.Verify(p => p.Enqueue(It.IsAny<PushMessage>()), Times.Never);
     }
 }

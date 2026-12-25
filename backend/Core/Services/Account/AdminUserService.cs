@@ -28,11 +28,7 @@ public class AdminUserService : IAdminUserService
 
     public async Task<Result<List<AdminUserMatchResponse>>> FindAsync(FindUserRequest request, CancellationToken ctoken)
     {
-        var found = await _userRepository.FindUsersByNickNameOrEmailAsync(request.Query, u => new AdminUserMatch(u.Identifier, u.NickName), ctoken);
-        if (!found.IsSuccess || found.Value is not { } matches)
-        {
-            return Result.Fail<List<AdminUserMatchResponse>>(new Message(500, "An error occurred while looking up the user."));
-        }
+        var matches = await _userRepository.FindUsersByNickNameOrEmailAsync(request.Query, u => new AdminUserMatch(u.Identifier, u.NickName), ctoken);
 
         return Result.Ok(matches.Select(_matchFactory.Create).ToList());
     }
@@ -62,9 +58,6 @@ public class AdminUserService : IAdminUserService
 
         if (status == RepositoryResultStatus.Conflict)
             return Result.Fail(new Message(409, conflictMessage));
-
-        if (status != RepositoryResultStatus.Success)
-            return Result.Fail(new Message(500, $"An error occurred while the user was being {action}."));
 
         _logger.LogInformation("AdminUserService: user {identifier} was {action} by {moderator}.", identifier, action, moderator);
 

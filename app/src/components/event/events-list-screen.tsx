@@ -5,9 +5,11 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import NoMatches from "@/components/status/no-matches";
 import { incomingEventInvitationsAtom } from "@/atoms/event-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import NotAuthenticatedDialog from "@/components/auth/not-authenticated-msg-dialog";
+import EmptyStateHint from "@/components/status/empty-state-hint";
 import InlineError from "@/components/status/inline-error";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import ScreenTitleBar from "@/components/layout/screen-title-bar";
@@ -24,11 +26,10 @@ import { useReturnHereAfterLogin } from "@/hooks/auth/useReturnHereAfterLogin";
 import { guardedNavigate } from "@/utils/navigation";
 import { router } from "expo-router";
 import { useAtomValue } from "jotai";
-import { useCallback, useMemo, useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { useCallback, useMemo, useRef, useState } from "react";
+import TabScreen, { type TabScreenHandle } from "@/components/layout/tab-screen";
 import { useTranslation } from "react-i18next";
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import EventCard from "./event-card";
 import EventsEmptyCard from "./events-empty-card";
@@ -47,7 +48,7 @@ export default function EventsListScreen() {
   const { isAuthenticated } = useAuth();
   const [showAuthDialog, setAuthDialog] = useState(false);
   const [chosenTab, setTab] = useState<EventsTab>("explore");
-  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop, hide } = useBackToTop<FlatList<EventSummary>>();
+  const screenRef = useRef<TabScreenHandle>(null);
   const returnHere = useReturnHereAfterLogin();
   const invitations = useAtomValue(incomingEventInvitationsAtom);
   const tab: EventsTab = isAuthenticated ? chosenTab : "explore";
@@ -70,8 +71,7 @@ export default function EventsListScreen() {
   const hidesSearch = !search.isActive && !!active.data && data.length === 0;
 
   const chooseTab = (next: EventsTab) => {
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-    hide();
+    screenRef.current?.scrollToTop(false);
     setTab(next);
   };
 
@@ -93,7 +93,7 @@ export default function EventsListScreen() {
     [isPast],
   );
 
-  const header =
+  const invitationRows =
     tab === "mine" && invitationCount > 0 ? (
       <View style={s.header}>
         <SectionPanel title={t("events.invitations")} testID="event-invitations">
@@ -121,70 +121,86 @@ export default function EventsListScreen() {
     }
     if (search.isActive) {
       return (
-        <View testID="events-no-matches" style={s.noMatches}>
-          <Text style={[s.noMatchesTitle, { color: theme.colors.onBackground }]}>{t("events.search.noMatches")}</Text>
-          <Text style={[s.empty, { color: theme.colors.onSurfaceVariant }]}>{t("events.search.noMatchesHint")}</Text>
-        </View>
+        <NoMatches
+          testID="events-no-matches"
+          title={t("events.search.noMatches")}
+          hint={t("events.search.noMatchesHint")}
+        />
       );
     }
     if (tab === "explore") return <EventsEmptyCard variant="explore" onCreate={create} />;
     if (tab === "mine")
       return <EventsEmptyCard variant="mine" onCreate={create} onExplore={() => chooseTab("explore")} />;
-    return <Text style={[s.empty, { color: theme.colors.onSurfaceVariant }]}>{t("events.noPastEvents")}</Text>;
+    return (
+      <SectionPanel style={s.noPast}>
+        <EmptyStateHint
+          icon="calendar-blank"
+          title={t("emptyState.pastEvents.title")}
+          body={t("emptyState.pastEvents.body")}
+          action={{
+            label: t("emptyState.pastEvents.action"),
+            onPress: () => chooseTab("explore"),
+            mode: "outlined",
+          }}
+        />
+      </SectionPanel>
+    );
   };
 
-  return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <View style={s.top}>
-        <ScreenTitleBar
-          title={t("events.title")}
-          leading={<MaterialCommunityIcons name="calendar-month-outline" size={25} color={theme.colors.onBackground} />}
-          trailing={
-            <FilterIconButton
-              testID="events-filter-button"
-              label={t("events.search.filters")}
-              activeCount={search.activeCount}
-              onPress={() => setShowFilters(true)}
-            />
-          }
-          action={{
-            testID: "events-create",
-            label: t("events.form.create"),
-            icon: "add",
-            onPress: create,
-          }}
-          style={s.titleBar}
-        />
-        {isAuthenticated ? (
-          <SegmentedControl
-            testID="events-tabs"
-            options={[
-              { value: "explore", label: t("events.tabExplore") },
-              {
-                value: "mine",
-                label: t("events.tabMine"),
-                badge: invitationCount,
-                badgeLabel: t("events.pendingInvitations", { count: invitationCount }),
-              },
-              { value: "past", label: t("events.tabPast") },
-            ]}
-            value={tab}
-            onChange={chooseTab}
-            style={s.tabs}
+  const header = (
+    <View style={s.top}>
+      <ScreenTitleBar
+        title={t("events.title")}
+        leading={<MaterialCommunityIcons name="calendar-month-outline" size={25} color={theme.colors.onBackground} />}
+        trailing={
+          <FilterIconButton
+            testID="events-filter-button"
+            label={t("events.search.filters")}
+            activeCount={search.activeCount}
+            onPress={() => setShowFilters(true)}
           />
-        ) : null}
-        {hidesSearch ? null : <EventSearchBar search={search} showWhen={!isPast} />}
-      </View>
-      <FlatList
-        ref={listRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+        }
+        action={{
+          testID: "events-create",
+          label: t("events.form.create"),
+          icon: "add",
+          onPress: create,
+        }}
+        style={s.titleBar}
+      />
+      {isAuthenticated ? (
+        <SegmentedControl
+          testID="events-tabs"
+          options={[
+            { value: "explore", label: t("events.tabExplore") },
+            {
+              value: "mine",
+              label: t("events.tabMine"),
+              badge: invitationCount,
+              badgeLabel: t("events.pendingInvitations", { count: invitationCount }),
+            },
+            { value: "past", label: t("events.tabPast") },
+          ]}
+          value={tab}
+          onChange={chooseTab}
+          style={s.tabs}
+        />
+      ) : null}
+      {hidesSearch ? null : <EventSearchBar search={search} showWhen={!isPast} />}
+    </View>
+  );
+
+  return (
+    <>
+      <TabScreen
+        ref={screenRef}
+        header={header}
         testID="events-list"
         contentContainerStyle={s.content}
         data={data}
         keyExtractor={(item) => item.identifier}
         renderItem={renderItem}
-        ListHeaderComponent={header ?? undefined}
+        ListHeaderComponent={invitationRows ?? undefined}
         ListEmptyComponent={empty}
         ListFooterComponent={active.isFetchingNextPage ? <LoadingIndicator /> : undefined}
         keyboardShouldPersistTaps="handled"
@@ -201,7 +217,6 @@ export default function EventsListScreen() {
           />
         }
       />
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <EventFilterSheet
         visible={showFilters}
         onClose={() => setShowFilters(false)}
@@ -214,19 +229,17 @@ export default function EventsListScreen() {
         infoMessage={t("events.signInToCreate")}
         onBeforeNavigate={returnHere}
       />
-    </View>
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   top: {
     paddingHorizontal: SCREEN_PADDING,
   },
   titleBar: {
-    paddingVertical: 10,
+    paddingTop: 2,
+    paddingBottom: 10,
   },
   tabs: {
     marginBottom: 10,
@@ -249,17 +262,8 @@ const s = StyleSheet.create({
     marginTop: 6,
     marginHorizontal: SCREEN_PADDING,
   },
-  empty: {
-    fontSize: 14,
-    textAlign: "center",
-    paddingVertical: 24,
-  },
-  noMatches: {
-    alignItems: "center",
-    paddingTop: 24,
-  },
-  noMatchesTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
+  // keep-comment: the list already pads its content
+  noPast: {
+    marginHorizontal: 0,
   },
 });

@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { REVERSE_GEOCODE_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import * as Location from "expo-location";
 
@@ -13,7 +14,7 @@ import * as Location from "expo-location";
 // keep-comment: disabled without a real position: geocoding needs the permission, and a stand-in names the wrong town
 export function useCityName(latitude?: number, longitude?: number) {
   return useQuery<string | null>({
-    queryKey: ["reverseGeocode", latitude, longitude],
+    queryKey: queryKeys.location.cityName(latitude, longitude),
     queryFn: async () => {
       if (latitude == null || longitude == null) return null;
       const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });

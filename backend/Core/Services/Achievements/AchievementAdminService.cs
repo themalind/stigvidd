@@ -29,48 +29,33 @@ public class AchievementAdminService : IAchievementAdminService
 
     public async Task<Result<AdminUserAchievementsResponse>> GetAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
         {
-            return Result.Fail<AdminUserAchievementsResponse>(UserFailure(user.Status));
+            return Result.Fail<AdminUserAchievementsResponse>(user.Message);
         }
 
-        return await CurrentAsync(user.Value, ctoken);
+        return Result.Ok(await CurrentAsync(user.Value, ctoken));
     }
 
     public async Task<Result<AdminUserAchievementsResponse>> RecalculateAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var user = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
-        if (!user.IsSuccess)
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
         {
-            return Result.Fail<AdminUserAchievementsResponse>(UserFailure(user.Status));
+            return Result.Fail<AdminUserAchievementsResponse>(user.Message);
         }
 
-        var evaluated = await _achievementService.EvaluateAsync(user.Value, backdated: true, ctoken);
-        if (evaluated.IsFailure)
-        {
-            return Result.Fail<AdminUserAchievementsResponse>(new Message(500, "An error occurred while recalculating the achievements."));
-        }
+        await _achievementService.EvaluateAsync(user.Value, backdated: true, ctoken);
 
-        return await CurrentAsync(user.Value, ctoken);
+        return Result.Ok(await CurrentAsync(user.Value, ctoken));
     }
 
-    private async Task<Result<AdminUserAchievementsResponse>> CurrentAsync(int userId, CancellationToken ctoken)
+    private async Task<AdminUserAchievementsResponse> CurrentAsync(int userId, CancellationToken ctoken)
     {
         var settings = await _settingsRepository.GetAsync(userId, ctoken);
-        var achievements = await _achievementRepository.GetUnlockedAsync(userId, ctoken);
-        if (settings.Status == RepositoryResultStatus.Error || !achievements.IsSuccess || achievements.Value is not { } unlocked)
-        {
-            return Result.Fail<AdminUserAchievementsResponse>(new Message(500, "An error occurred while reading the achievements."));
-        }
+        var unlocked = await _achievementRepository.GetUnlockedAsync(userId, ctoken);
 
-        return Result.Ok(_factory.Create(settings.Value, unlocked));
-    }
-
-    private static Message UserFailure(RepositoryResultStatus status)
-    {
-        return status == RepositoryResultStatus.Error
-            ? new Message(500, "An error occurred while fetching the user.")
-            : new Message(404, "User not found");
+        return _factory.Create(settings.Value, unlocked);
     }
 }

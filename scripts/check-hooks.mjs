@@ -21,6 +21,7 @@
  *      platforms at once. Exec form has no shell and no quoting.
  *   4. docs/notes/INDEX.md and docs/notes/*.md name each other, so no note is
  *      unreachable and no index line dangles.
+ *   5. Every file that docs/, a README or CLAUDE.md names exists (check-docs.mjs).
  *
  * Runs in ~2 s, needs only node and git, and is wired into .github/workflows/ci.yml (on
  * both ubuntu and windows) and the Jenkinsfile Preflight stage.
@@ -110,6 +111,20 @@ if (existsSync(planEval)) {
   });
   const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
   if (r.status !== 0) fail(`docs/notes is inconsistent\n${out.replace(/^/gm, "    ")}`);
+  else note(`  ok  ${out.split("\n").pop()}`);
+}
+
+// --- 5. files named in the docs ------------------------------------------------------
+for (const args of [["--self-test"], []]) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "check-docs.mjs"), ...args], {
+    cwd: ROOT,
+    encoding: "utf8",
+    timeout: 60_000,
+    windowsHide: true,
+    shell: false,
+  });
+  const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
+  if (r.status !== 0) fail(`the docs name missing files\n${out.replace(/^/gm, "    ")}`);
   else note(`  ok  ${out.split("\n").pop()}`);
 }
 

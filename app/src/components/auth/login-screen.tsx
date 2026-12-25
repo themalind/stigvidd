@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { asTranslationKey } from "@/i18n";
+import FieldErrorBadge from "@/components/form/field-error-badge";
 import { AccountNotVerifiedError, InvalidCredentialsError } from "@/services/keycloak-auth";
 import PasswordInputField from "@/components/auth/password-input-field";
 import { ImageBackdrop } from "@/components/layout/image-backdrop";
@@ -139,17 +140,10 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
                 name="email"
               />
               <View style={s.errorContainer}>
-                {errors.email && (
-                  <Text
-                    testID="login-email-error"
-                    style={[
-                      s.errorBadge,
-                      { color: theme.colors.onErrorContainer, backgroundColor: theme.colors.errorContainer },
-                    ]}
-                  >
-                    {errors.email.message ? t(asTranslationKey(errors.email.message)) : ""}
-                  </Text>
-                )}
+                <FieldErrorBadge
+                  testID="login-email-error"
+                  text={errors.email?.message && t(asTranslationKey(errors.email.message))}
+                />
               </View>
               <Controller
                 control={control}
@@ -167,17 +161,10 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
                 name="password"
               />
               <View style={s.errorContainer}>
-                {errors.password && (
-                  <Text
-                    testID="login-password-error"
-                    style={[
-                      s.errorBadge,
-                      { color: theme.colors.onErrorContainer, backgroundColor: theme.colors.errorContainer },
-                    ]}
-                  >
-                    {errors.password.message ? t(asTranslationKey(errors.password.message)) : ""}
-                  </Text>
-                )}
+                <FieldErrorBadge
+                  testID="login-password-error"
+                  text={errors.password?.message && t(asTranslationKey(errors.password.message))}
+                />
               </View>
             </View>
             <View style={s.actionContainer}>
@@ -290,14 +277,6 @@ const s = StyleSheet.create({
     // keep-comment: doubles as the gap between fields, growing only when there is a message
     minHeight: 12,
     justifyContent: "center",
-  },
-  errorBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: "600",
   },
   errorText: {
     fontSize: 15,

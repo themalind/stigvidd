@@ -49,17 +49,17 @@ public class PasswordResetServiceTests
         var tokens = new Mock<IPasswordResetTokenRepository>();
 
         tokens.Setup(t => t.GetUserByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(user ?? TestUser()));
+            .ReturnsAsync(user ?? TestUser());
 
         // No previous reset, so nothing is inside a cooldown.
         tokens.Setup(t => t.GetLatestForUserAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PasswordResetToken>.NotFound());
+            .ReturnsAsync((PasswordResetToken?)null);
 
         tokens.Setup(t => t.ReplaceOutstandingAsync(It.IsAny<PasswordResetToken>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         tokens.Setup(t => t.ConsumeAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .ReturnsAsync(true);
 
         return tokens;
     }
@@ -117,8 +117,8 @@ public class PasswordResetServiceTests
 
         tokens.Setup(t => t.GetByTokenHashAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(token is null
-                ? RepositoryResult<PasswordResetToken>.NotFound()
-                : RepositoryResult<PasswordResetToken>.Success(token));
+                ? (PasswordResetToken?)null
+                : token);
 
         return tokens;
     }
@@ -132,7 +132,7 @@ public class PasswordResetServiceTests
         // unknown address is a user-enumeration oracle.
         var tokens = SucceedingTokens();
         tokens.Setup(t => t.GetUserByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.NotFound());
+            .ReturnsAsync((User?)null);
         var mail = SucceedingMail();
 
         // Act
@@ -153,14 +153,14 @@ public class PasswordResetServiceTests
         // Arrange
         var tokens = SucceedingTokens();
         tokens.Setup(t => t.GetLatestForUserAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PasswordResetToken>.Success(new PasswordResetToken
+            .ReturnsAsync(new PasswordResetToken
             {
                 Id = TokenId,
                 UserId = UserId,
                 TokenHash = "previous",
                 ExpiresAt = DateTime.UtcNow.AddHours(1),
                 CreatedAt = DateTime.UtcNow.AddSeconds(-5),
-            }));
+            });
         var mail = SucceedingMail();
 
         // Act
@@ -183,7 +183,7 @@ public class PasswordResetServiceTests
         PasswordResetToken? stored = null;
         tokens.Setup(t => t.ReplaceOutstandingAsync(It.IsAny<PasswordResetToken>(), It.IsAny<CancellationToken>()))
             .Callback<PasswordResetToken, CancellationToken>((t, _) => stored = t)
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         var mail = SucceedingMail();
         IReadOnlyDictionary<string, string?>? model = null;
@@ -203,12 +203,13 @@ public class PasswordResetServiceTests
         stored.Should().NotBeNull();
         model.Should().NotBeNull();
 
-        var resetUrl = model!["ResetUrl"]!;
+        var resetUrl = model["ResetUrl"];
+        resetUrl.Should().NotBeNull();
         resetUrl.Should().StartWith($"{BaseUrl}/api/v1/account/reset-password?token=");
 
         var rawToken = resetUrl.Split("token=")[1];
         rawToken.Should().NotBeNullOrWhiteSpace();
-        stored!.TokenHash.Should().NotBe(
+        stored.TokenHash.Should().NotBe(
             rawToken,
             "the database must hold a hash — a dump that contains the raw token is an account takeover");
     }
@@ -237,7 +238,8 @@ public class PasswordResetServiceTests
             .IssueAndSendAsync(Email, "http://insecure.internal", TestContext.Current.CancellationToken);
 
         // Assert
-        model!["ResetUrl"].Should().StartWith("https://configured.test.local/");
+        model.Should().NotBeNull();
+        model["ResetUrl"].Should().StartWith("https://configured.test.local/");
     }
 
     [Fact]
@@ -327,8 +329,24 @@ public class PasswordResetServiceTests
 
         // Assert
         result.Value.Should().Be(PasswordResetOutcome.Reset);
-        keycloak.Verify(k => k.SetPasswordAsync(SubjectId, NewPassword, It.IsAny<CancellationToken>()), Times.Once);
+        keycloak.Verify(k => k.SetPasswordAsync(SubjectId, NewPassword, CancellationToken.None), Times.Once);
         tokens.Verify(t => t.ConsumeAsync(TokenId, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ResetAsync_WhenTheLinkCannotBeSpent_StillSaysThePasswordWasChanged()
+    {
+        // Arrange
+        var tokens = TokensReturning(LiveToken());
+        tokens.Setup(t => t.ConsumeAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        // Act
+        var result = await Build(tokens).ResetAsync("raw", NewPassword, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().Be(PasswordResetOutcome.Reset);
+        tokens.Verify(t => t.ConsumeAsync(TokenId, It.IsAny<DateTime>(), CancellationToken.None), Times.Once);
     }
 
     [Fact]

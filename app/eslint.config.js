@@ -26,6 +26,17 @@ const layers = [
 
 const to = (...types) => ({ to: { element: { types } } });
 
+const backButtonImport = {
+  group: ["**/back-button"],
+  message: "Use ScreenHeader (components/layout/screen-header), so every screen's header looks the same.",
+};
+
+const paperModalImport = {
+  name: "react-native-paper",
+  importNames: ["Modal"],
+  message: "Use Modal from components/dialog/modal, whose backdrop has a translated name.",
+};
+
 module.exports = defineConfig([
   expoConfig,
   {
@@ -141,6 +152,16 @@ module.exports = defineConfig([
             "Read form state with useFormState({ control }); formState from useFormContext goes stale under the React Compiler.",
         },
         {
+          selector: [
+            "Property[key.name='queryKey'] > ArrayExpression",
+            "Property[key.name='queryKeys'] ArrayExpression > ArrayExpression",
+            "VariableDeclarator[id.name=/queryKey$/i] > ArrayExpression",
+            "JSXAttribute[name.name=/QueryKey$/] ArrayExpression",
+            "CallExpression[callee.property.name=/^[gs]etQueryData$/] > ArrayExpression:first-child",
+          ].join(", "),
+          message: "Take the key from queryKeys (constants/query-keys.ts), so every user of it changes together.",
+        },
+        {
           selector:
             "JSXOpeningElement[name.name='Pressable']:not(:has(> JSXAttribute[name.name=/^(accessibilityRole|accessible)$/]))",
           message:
@@ -158,20 +179,37 @@ module.exports = defineConfig([
             "Pass a translated label: overlayAccessibilityLabel (Menu), closeIconAccessibilityLabel (Chip), searchAccessibilityLabel and clearAccessibilityLabel (Searchbar).",
         },
       ],
+      "no-restricted-imports": ["error", { paths: [paperModalImport], patterns: [backButtonImport] }],
+    },
+  },
+  {
+    // keep-comment: the files that draw a tab's scrolling screen; forms, sign-in and the event board scroll on their own
+    files: [
+      "src/app/**/*.tsx",
+      "src/components/**/*-screen.tsx",
+      "src/components/area/area-list.tsx",
+      "src/components/hike/hike-detail-layout.tsx",
+      "src/components/user/user-trail-collection.tsx",
+    ],
+    ignores: [
+      "src/app/**/register.tsx",
+      "src/app/**/verify-email.tsx",
+      "src/components/auth/login-screen.tsx",
+      "src/components/event/event-board-screen.tsx",
+      "src/components/event/event-form-screen.tsx",
+      "src/components/layout/tab-screen.tsx",
+    ],
+    rules: {
       "no-restricted-imports": [
         "error",
         {
+          patterns: [backButtonImport],
           paths: [
+            paperModalImport,
             {
-              name: "react-native-paper",
-              importNames: ["Modal"],
-              message: "Use Modal from components/dialog/modal, whose backdrop has a translated name.",
-            },
-          ],
-          patterns: [
-            {
-              group: ["**/back-button"],
-              message: "Use ScreenHeader (components/layout/screen-header), so every screen's header looks the same.",
+              name: "react-native",
+              importNames: ["ScrollView", "FlatList", "SectionList"],
+              message: "Use TabScreen (components/layout/tab-screen), which scrolls and brings the back-to-top button.",
             },
           ],
         },

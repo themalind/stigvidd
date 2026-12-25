@@ -160,21 +160,6 @@ it("goes back from the header button", async () => {
   expect(mockBack).toHaveBeenCalled();
 });
 
-it("fills the screen with the theme's background", async () => {
-  await show();
-
-  expect(screen.getByTestId("about-screen")).toHaveStyle({
-    flex: 1,
-    backgroundColor: AppDefaultTheme.colors.background,
-  });
-});
-
-it("fills the screen with the dark theme's background too", async () => {
-  await show(AppDarkTheme);
-
-  expect(screen.getByTestId("about-screen")).toHaveStyle({ backgroundColor: AppDarkTheme.colors.background });
-});
-
 it("keeps the text off the edges of the screen", async () => {
   await show();
 

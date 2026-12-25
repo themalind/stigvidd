@@ -9,14 +9,10 @@ import { getMyHikeSubmissions } from "@/api/hike-submissions";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import { HIKES_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { HikeSubmission } from "@/data/types";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-
-export const HIKE_SUBMISSIONS_QUERY_ROOT = "hikeSubmissions";
-
-export const myHikeSubmissionsQueryKey = (userIdentifier: string | undefined) =>
-  [HIKE_SUBMISSIONS_QUERY_ROOT, userIdentifier] as const;
 
 export function useMyHikeSubmissions<T = HikeSubmission[]>(select?: (submissions: HikeSubmission[]) => T) {
   const { isAuthenticated } = useAuth();
@@ -24,7 +20,7 @@ export function useMyHikeSubmissions<T = HikeSubmission[]>(select?: (submissions
   const userIdentifier = user.data?.identifier;
 
   return useQuery({
-    queryKey: myHikeSubmissionsQueryKey(userIdentifier),
+    queryKey: queryKeys.hikeSubmissions.list(userIdentifier),
     queryFn: isAuthenticated && userIdentifier ? () => getMyHikeSubmissions() : skipToken,
     staleTime: HIKES_STALE_TIME,
     // keep-comment: an admin decides on submissions in the background, so each screen visit asks again

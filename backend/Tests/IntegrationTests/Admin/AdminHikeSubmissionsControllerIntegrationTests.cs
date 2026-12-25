@@ -72,6 +72,22 @@ public class AdminHikeSubmissionsControllerIntegrationTests : IClassFixture<Stig
     }
 
     [Fact]
+    public async Task Approve_KeepsTheAdminsNameOutOfThePublicTrail()
+    {
+        // Arrange
+        var identifier = await SeedPendingSubmissionAsync();
+        var response = await AdminClient().PostAsync($"/api/v1/admin/hike-submissions/{identifier}/approve", null, TestContext.Current.CancellationToken);
+        var approved = await response.Content.ReadFromJsonAsync<ApproveHikeSubmissionResponse>(TestContext.Current.CancellationToken);
+        approved.Should().NotBeNull();
+
+        // Act
+        var trail = await _factory.CreateClient().GetStringAsync($"/api/v1/trails/{approved.TrailIdentifier}", TestContext.Current.CancellationToken);
+
+        // Assert
+        trail.Should().Contain(approved.TrailIdentifier).And.NotContain("Test User");
+    }
+
+    [Fact]
     public async Task Approve_ListsTheTrailAsAContribution()
     {
         var identifier = await SeedPendingSubmissionAsync();

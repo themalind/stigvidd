@@ -42,14 +42,13 @@ public class HikeShareRepositoryIntegrationTests : IClassFixture<StigViddWebAppl
         var (repo, db) = Resolve(scope);
         var ctoken = TestContext.Current.CancellationToken;
 
-        var result = await repo.ShareHikesAsync(
+        await repo.ShareHikesAsync(
         [
             new HikeShare { HikeId = Hike3, SharedById = NaturElskaren, SharedWithId = Eremiten, AllowResharing = true },
             new HikeShare { HikeId = Hike3, SharedById = NaturElskaren, SharedWithId = SkogsGreven },
             new HikeShare { HikeId = Hike3, SharedById = null, SharedWithId = VandrarVennen },
         ], ctoken);
 
-        result.IsSuccess.Should().BeTrue();
         await using var context = await db.CreateDbContextAsync(ctoken);
         var rows = await context.HikeShares.AsNoTracking()
             .Where(hs => hs.HikeId == Hike3 && hs.SharedWithId != NaturElskaren)
@@ -69,13 +68,12 @@ public class HikeShareRepositoryIntegrationTests : IClassFixture<StigViddWebAppl
         var (repo, db) = Resolve(scope);
         var ctoken = TestContext.Current.CancellationToken;
 
-        var result = await repo.ShareHikesAsync(
+        await repo.ShareHikesAsync(
         [
             new HikeShare { HikeId = Hike3, SharedById = Eremiten, SharedWithId = NaturElskaren },
             new HikeShare { HikeId = Hike3, SharedById = NaturElskaren, SharedWithId = Eremiten },
         ], ctoken);
 
-        result.IsSuccess.Should().BeTrue();
         await using var context = await db.CreateDbContextAsync(ctoken);
         var existing = await context.HikeShares.AsNoTracking()
             .SingleAsync(hs => hs.HikeId == Hike3 && hs.SharedWithId == NaturElskaren, ctoken);

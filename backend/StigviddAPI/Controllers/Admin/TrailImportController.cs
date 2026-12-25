@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using WebDataContracts.RequestModels.TrailImport;
 using WebDataContracts.ResponseModels.TrailImport;
 
-namespace StigviddAPI.Controllers;
+namespace StigviddAPI.Controllers.Admin;
 
 /// <summary>
 /// Reviewing a source export before any of it reaches Trails. Upload, analyse, work
@@ -40,15 +40,14 @@ public class TrailImportController : StigViddController
 
         await using var content = file.OpenReadStream();
 
-        var result = await _trailImport.CreateSessionAsync(content, file.FileName, source, CurrentUser(), ctoken);
+        var result = await _trailImport.CreateSessionAsync(content, file.FileName, source, User.AdminName(), ctoken);
 
-        if (result.IsFailure && result.Message is not null)
+        if (!result.Success || result.Value is null)
         {
-            _logger.LogInformation("CreateSession: Upload of {fileName} was rejected.", file.FileName);
-            return ToActionResult(result.Message);
+            return ToActionResult(result.Message ?? new Message(500));
         }
 
-        return Created($"/api/v1/admin/trail-import/sessions/{result.Value!.Id}", result.Value);
+        return Created($"/api/v1/admin/trail-import/sessions/{result.Value.Id}", result.Value);
     }
 
     /// <summary>
@@ -72,10 +71,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.GetSessionsAsync(ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>One session with the counts per confidence and per decision.</summary>
@@ -84,10 +80,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.GetSessionAsync(id, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("sessions/{id:int}/proposals")]
@@ -101,10 +94,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.GetProposalsAsync(id, confidence, decision, page, pageSize, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>Both lines as coordinate pairs, plus the lengths needed to judge the match.</summary>
@@ -114,10 +104,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.GetPreviewAsync(id, proposalId, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>What applying this session would write, without writing any of it.</summary>
@@ -127,10 +114,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.GetDiffAsync(id, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -142,13 +126,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.ApplyAsync(id, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-        {
-            _logger.LogInformation("Apply: Session {sessionId} was not applied.", id);
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost("sessions/{id:int}/proposals/{proposalId:int}/decide")]
@@ -160,12 +138,9 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.DecideAsync(
             id, [proposalId], request.Decision, request.TrailIdentifier, request.Role, request.Note,
-            new ProposalOverrides(request.Name, request.LengthKm), CurrentUser(), ctoken);
+            new ProposalOverrides(request.Name, request.LengthKm), User.AdminName(), ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     /// <summary>The same decision across a batch, for clearing the certain matches at once.</summary>
@@ -177,7 +152,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.DecideAsync(
             id, request.ProposalIds, request.Decision, trailIdentifier: null, request.Role, request.Note,
-            overrides: null, CurrentUser(), ctoken);
+            overrides: null, User.AdminName(), ctoken);
 
         if (result.IsFailure && result.Message is not null)
             return ToActionResult(result.Message);
@@ -193,10 +168,7 @@ public class TrailImportController : StigViddController
 
         var result = await _trailImport.DeleteSessionAsync(id, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     /// <summary>The confidence and decision names the filters and requests accept.</summary>
@@ -210,10 +182,5 @@ public class TrailImportController : StigViddController
             roles = Enum.GetNames<TrailSourceLinkRole>(),
             statuses = Enum.GetNames<ImportSessionStatus>(),
         });
-    }
-
-    private string CurrentUser()
-    {
-        return User.Identity?.Name ?? "unknown";
     }
 }

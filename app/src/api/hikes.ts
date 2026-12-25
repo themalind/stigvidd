@@ -33,8 +33,6 @@ export function updateHike(request: UpdateHikeRequest): Promise<Hike> {
   });
 }
 
-export const hikeRouteQueryKey = (hikeIdentifier: string) => ["hike-route", hikeIdentifier] as const;
-
 export function getHikeByIdentifier(hikeIdentifier: string): Promise<Hike> {
   return sendForJson({ name: "getHikeByIdentifier", path: `/hikes/${hikeIdentifier}`, endpoint: "/hikes/{param}" });
 }

@@ -15,8 +15,10 @@ public class AchievementsEnabledHandler : IDomainEventHandler<AchievementsEnable
         _achievementService = achievementService;
     }
 
-    public Task<Result> HandleAsync(AchievementsEnabled @event, CancellationToken ctoken)
+    public async Task<Result> HandleAsync(AchievementsEnabled @event, CancellationToken ctoken)
     {
-        return _achievementService.EvaluateAsync(@event.UserId, backdated: true, ctoken);
+        await _achievementService.EvaluateAsync(@event.UserId, backdated: true, ctoken);
+
+        return Result.Ok();
     }
 }

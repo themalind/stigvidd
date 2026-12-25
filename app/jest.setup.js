@@ -30,6 +30,9 @@ jest.mock("@maplibre/maplibre-react-native");
 // Icon fonts load asynchronously and setState after the test has finished; see __mocks__/@expo/vector-icons.js.
 jest.mock("@expo/vector-icons");
 
+// The router's useScrollToTop throws outside a navigator, and most screen tests mock expo-router without it.
+jest.mock("@/hooks/useTabPressToTop", () => ({ useTabPressToTop: () => {} }));
+
 // Nothing under test may reach the network: a real request holds Node's event loop open long after
 // the assertions pass. Tests that need a response assign their own fetch.
 //

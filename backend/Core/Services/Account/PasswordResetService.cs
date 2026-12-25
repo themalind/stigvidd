@@ -61,12 +61,9 @@ public class PasswordResetService : IPasswordResetService
 
     public async Task<Result> IssueAndSendAsync(string email, string requestBaseUrl, CancellationToken ctoken)
     {
-        var userLookup = await _tokenRepository.GetUserByEmailAsync(email, ctoken);
+        var user = await _tokenRepository.GetUserByEmailAsync(email, ctoken);
 
-        if (userLookup.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while sending the password reset email."));
-
-        if (!userLookup.IsSuccess)
+        if (user is null)
         {
             // Don't reveal whether the email is registered -- the caller is unauthenticated,
             // so any difference here is a user-enumeration oracle.
@@ -74,18 +71,13 @@ public class PasswordResetService : IPasswordResetService
             return Result.Ok();
         }
 
-        var user = userLookup.Value;
-
         // An unverified user is deliberately NOT refused: refusing would tell an anonymous
         // caller which addresses have been verified. Their Keycloak account stays disabled,
         // so they still cannot log in until they verify -- a reset must not be a second way
         // past the verification gate. See docs/notes/verification-gate-lives-in-keycloak-not-the-api.md.
         var latest = await _tokenRepository.GetLatestForUserAsync(user.Id, ctoken);
 
-        if (latest.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while sending the password reset email."));
-
-        if (latest.IsSuccess && latest.Value.CreatedAt.AddSeconds(_resendCooldownSeconds) > DateTime.UtcNow)
+        if (latest is not null && latest.CreatedAt.AddSeconds(_resendCooldownSeconds) > DateTime.UtcNow)
         {
             // Inside the cooldown. Reported as success, for the same enumeration reason.
             _logger.LogInformation("Password reset for user {userId} is inside its cooldown; ignoring.", user.Id);
@@ -104,10 +96,7 @@ public class PasswordResetService : IPasswordResetService
             LastUpdatedAt = now,
         };
 
-        var stored = await _tokenRepository.ReplaceOutstandingAsync(token, ctoken);
-
-        if (!stored.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while sending the password reset email."));
+        await _tokenRepository.ReplaceOutstandingAsync(token, ctoken);
 
         var baseUrl = (string.IsNullOrWhiteSpace(_configuredBaseUrl) ? requestBaseUrl : _configuredBaseUrl).TrimEnd('/');
         var resetUrl = $"{baseUrl}/api/v1/account/reset-password?token={Uri.EscapeDataString(rawToken)}";
@@ -144,25 +133,19 @@ public class PasswordResetService : IPasswordResetService
     {
         var lookup = await LookUpAsync(rawToken, ctoken);
 
-        if (lookup.IsFailure)
-            return Result.Fail<PasswordResetOutcome>(lookup.Message!);
-
         // Nothing is written here. A mail scanner prefetching the link gets the form, and the
         // human who clicks it afterwards gets the same form against the same live token.
-        return Result.Ok(lookup.Value.Outcome);
+        return Result.Ok(lookup.Outcome);
     }
 
     public async Task<Result<PasswordResetOutcome>> ResetAsync(string rawToken, string newPassword, CancellationToken ctoken)
     {
         var lookup = await LookUpAsync(rawToken, ctoken);
 
-        if (lookup.IsFailure)
-            return Result.Fail<PasswordResetOutcome>(lookup.Message!);
+        if (lookup.Token is null)
+            return Result.Ok(lookup.Outcome);
 
-        if (lookup.Value.Token is null)
-            return Result.Ok(lookup.Value.Outcome);
-
-        var token = lookup.Value.Token;
+        var token = lookup.Token;
 
         if (token.User is null)
         {
@@ -174,7 +157,8 @@ public class PasswordResetService : IPasswordResetService
 
         try
         {
-            accepted = await _keycloakAdminRepository.SetPasswordAsync(token.User.SubjectId, newPassword, ctoken);
+            // keep-comment: not cancellable, or a changed password could leave its link usable
+            accepted = await _keycloakAdminRepository.SetPasswordAsync(token.User.SubjectId, newPassword, CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -187,14 +171,17 @@ public class PasswordResetService : IPasswordResetService
         if (!accepted)
             return Result.Ok(PasswordResetOutcome.WeakPassword);
 
-        var consumed = await _tokenRepository.ConsumeAsync(token.Id, DateTime.UtcNow, ctoken);
-
-        if (!consumed.IsSuccess)
+        try
+        {
+            await _tokenRepository.ConsumeAsync(token.Id, DateTime.UtcNow, CancellationToken.None);
+        }
+        catch (Exception ex)
         {
             // The password IS changed at this point. Failing the request would tell the user
             // it did not work and invite them to try the link again, which is worse than
             // leaving a spent-but-unmarked row for the expiry to collect.
             _logger.LogError(
+                ex,
                 "PasswordResetService: password for user {userId} was changed but token {tokenId} could not be consumed.",
                 token.UserId,
                 token.Id);
@@ -215,23 +202,18 @@ public class PasswordResetService : IPasswordResetService
     private readonly record struct PasswordResetLookup(PasswordResetToken? Token, PasswordResetOutcome Outcome);
 
     /// <summary>Finds a live token for a raw value, writing nothing.</summary>
-    private async Task<Result<PasswordResetLookup>> LookUpAsync(string rawToken, CancellationToken ctoken)
+    private async Task<PasswordResetLookup> LookUpAsync(string rawToken, CancellationToken ctoken)
     {
         if (string.IsNullOrWhiteSpace(rawToken))
-            return Result.Ok(new PasswordResetLookup(null, PasswordResetOutcome.Invalid));
+            return new PasswordResetLookup(null, PasswordResetOutcome.Invalid);
 
-        var lookup = await _tokenRepository.GetByTokenHashAsync(Hash(rawToken), ctoken);
+        var token = await _tokenRepository.GetByTokenHashAsync(Hash(rawToken), ctoken);
 
-        if (lookup.Status == RepositoryResultStatus.Error)
-            return Result.Fail<PasswordResetLookup>(new Message(500, "An error occurred while resetting the password."));
-
-        if (!lookup.IsSuccess)
+        if (token is null)
         {
             _logger.LogInformation("PasswordResetService: the link matches no reset token.");
-            return Result.Ok(new PasswordResetLookup(null, PasswordResetOutcome.Invalid));
+            return new PasswordResetLookup(null, PasswordResetOutcome.Invalid);
         }
-
-        var token = lookup.Value;
 
         // A consumed or expired row is reported as Expired rather than Invalid, so the page can
         // say "ask for a new mail" instead of "this link is wrong".
@@ -242,10 +224,10 @@ public class PasswordResetService : IPasswordResetService
                 token.Id,
                 token.UserId,
                 token.ConsumedAt is not null ? "already used" : "expired");
-            return Result.Ok(new PasswordResetLookup(null, PasswordResetOutcome.Expired));
+            return new PasswordResetLookup(null, PasswordResetOutcome.Expired);
         }
 
-        return Result.Ok(new PasswordResetLookup(token, PasswordResetOutcome.Valid));
+        return new PasswordResetLookup(token, PasswordResetOutcome.Valid);
     }
 
     /// <summary>32 random bytes, base64url. Long enough that the link is the secret, which is

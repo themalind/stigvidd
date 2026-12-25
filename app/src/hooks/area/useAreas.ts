@@ -7,17 +7,16 @@
 
 import { getAreas } from "@/api/areas";
 import { CITY_AREAS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { useApproximatePosition } from "@/hooks/location/useApproximatePosition";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-
-export const areasQueryKey = (latitude?: number, longitude?: number) => ["cityAreas", latitude, longitude] as const;
 
 // keep-comment: nearest first when the user's real position is known
 export function useAreas() {
   const { latitude, longitude, hasPosition: positionKnown, isPending: locationPending } = useApproximatePosition();
 
   const query = useQuery({
-    queryKey: areasQueryKey(latitude, longitude),
+    queryKey: queryKeys.areas.list(latitude, longitude),
     queryFn: () => getAreas(latitude, longitude),
     enabled: !locationPending,
     placeholderData: keepPreviousData,
@@ -32,7 +31,7 @@ export function useAreas() {
 
 export function usePopularAreas(enabled: boolean) {
   return useQuery({
-    queryKey: areasQueryKey(),
+    queryKey: queryKeys.areas.list(),
     queryFn: () => getAreas(),
     enabled,
     staleTime: CITY_AREAS_STALE_TIME,

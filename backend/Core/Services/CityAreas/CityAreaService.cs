@@ -26,11 +26,8 @@ public class CityAreaService : ICityAreaService
         // keep-comment: the boundary is only read to measure distance, so it is not loaded without a position
         var result = await _cityAreaRepository.GetAllAsync(Projection(withBoundary: user is not null, withPaths: false), ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<CityAreaResponse>>(new Message(500, "An error occurred while retrieving city areas."));
-
         return Result.Ok<IReadOnlyCollection<CityAreaResponse>>(
-            [.. CityAreaRanking.Order(result.Value, user)
+            [.. CityAreaRanking.Order(result, user)
                 .Select(ranked => _cityAreaResponseFactory.Create(ranked.Area, ranked.DistanceKm, includeShapes: false))]);
     }
 
@@ -38,9 +35,6 @@ public class CityAreaService : ICityAreaService
     {
         var result = await _cityAreaRepository.GetByIdentifierAsync(
             identifier, Projection(withBoundary: true, withPaths: true), ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<CityAreaResponse>(new Message(500, "An error occurred while retrieving the city area."));
 
         if (!result.IsSuccess)
             return Result.Fail<CityAreaResponse>(new Message(404, $"No city area found with identifier: {identifier}"));
@@ -52,20 +46,12 @@ public class CityAreaService : ICityAreaService
     {
         var result = await _cityAreaRepository.GetAllForAdminAsync(ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<AdminCityAreaResponse>>(new Message(500, "An error occurred while retrieving city areas."));
-
-        return Result.Ok(_cityAreaResponseFactory.CreateAdmin(result.Value));
+        return Result.Ok(_cityAreaResponseFactory.CreateAdmin(result));
     }
 
     public async Task<Result<AdminLinkSuggestionsResponse>> GetLinkSuggestionsAsync(CancellationToken ctoken)
     {
-        var result = await _cityAreaRepository.GetLinkSuggestionSourcesAsync(ctoken);
-
-        if (!result.IsSuccess)
-            return Result.Fail<AdminLinkSuggestionsResponse>(new Message(500, "An error occurred while retrieving unlinked facilities and trails."));
-
-        var sources = result.Value;
+        var sources = await _cityAreaRepository.GetLinkSuggestionSourcesAsync(ctoken);
         var facilities = sources.Facilities
             .Select(f => new SuggestedFacility(f, CityAreaSuggester.Suggest(f.Name, f.Latitude, f.Longitude, sources.Areas)))
             .ToList();
@@ -125,11 +111,8 @@ public class CityAreaService : ICityAreaService
 
         var result = await _cityAreaRepository.PreviewBoundaryAsync(areaIdentifier, boundary, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<AdminCityAreaBoundaryPreviewResponse>(new Message(404, $"No city area found with identifier: {areaIdentifier}"));
-
         if (!result.IsSuccess)
-            return Result.Fail<AdminCityAreaBoundaryPreviewResponse>(new Message(500, "An error occurred while previewing the boundary."));
+            return Result.Fail<AdminCityAreaBoundaryPreviewResponse>(new Message(404, $"No city area found with identifier: {areaIdentifier}"));
 
         return Result.Ok(_cityAreaResponseFactory.CreateBoundaryPreview(result.Value));
     }
@@ -138,11 +121,8 @@ public class CityAreaService : ICityAreaService
     {
         var result = await _cityAreaRepository.GetTrailPathsAsync(areaIdentifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<IReadOnlyCollection<AdminCityAreaTrailPathResponse>>(new Message(404, $"No city area found with identifier: {areaIdentifier}"));
-
         if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<AdminCityAreaTrailPathResponse>>(new Message(500, "An error occurred while retrieving the area's trails."));
+            return Result.Fail<IReadOnlyCollection<AdminCityAreaTrailPathResponse>>(new Message(404, $"No city area found with identifier: {areaIdentifier}"));
 
         return Result.Ok(_cityAreaResponseFactory.CreateTrailPaths(result.Value));
     }
@@ -151,11 +131,8 @@ public class CityAreaService : ICityAreaService
     {
         var result = await _cityAreaRepository.GetBoundarySuggestionSourcesAsync(areaIdentifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<AdminCityAreaBoundaryResponse>(new Message(404, $"No city area found with identifier: {areaIdentifier}"));
-
         if (!result.IsSuccess)
-            return Result.Fail<AdminCityAreaBoundaryResponse>(new Message(500, "An error occurred while suggesting a boundary."));
+            return Result.Fail<AdminCityAreaBoundaryResponse>(new Message(404, $"No city area found with identifier: {areaIdentifier}"));
 
         var suggestion = CityAreaBoundarySuggester.Suggest(result.Value.Paths, result.Value.Points);
 
@@ -186,10 +163,7 @@ public class CityAreaService : ICityAreaService
     {
         var result = await _cityAreaRepository.RecalculateAllAsync(ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<AdminCityAreaRecalculationResponse>(new Message(500, "Could not recalculate the city areas."));
-
-        return Result.Ok(_cityAreaResponseFactory.CreateRecalculation(result.Value));
+        return Result.Ok(_cityAreaResponseFactory.CreateRecalculation(result));
     }
 
     private static Expression<Func<CityArea, CityAreaProjection>> Projection(bool withBoundary, bool withPaths)
@@ -234,12 +208,6 @@ public class CityAreaService : ICityAreaService
 
     private static Result ToResult(RepositoryResult result, string notFoundMessage)
     {
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(new Message(404, notFoundMessage));
-
-        if (!result.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while updating the city area."));
-
-        return Result.Ok();
+        return result.IsSuccess ? Result.Ok() : Result.Fail(new Message(404, notFoundMessage));
     }
 }

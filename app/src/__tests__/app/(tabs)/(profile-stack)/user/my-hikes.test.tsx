@@ -46,7 +46,7 @@ const HIKES = [
 
 async function show() {
   const rendered = await renderWithProviders(<MyHikesScreen />);
-  await screen.findByText(/^(Kvällspromenad|Inga sparade promenader)$/);
+  await screen.findByText(/^(Kvällspromenad|Redo för din första promenad\?)$/);
   return rendered;
 }
 
@@ -80,7 +80,7 @@ it("fetches only the signed-in user's own walks", async () => {
 it("tells an empty list apart from a search that matched nothing", async () => {
   mockGetHikes.mockResolvedValue([]);
   const { unmount } = await show();
-  expect(screen.getByText("Inga sparade promenader")).toBeOnTheScreen();
+  expect(screen.getByText("Redo för din första promenad?")).toBeOnTheScreen();
   await unmount();
 
   mockGetHikes.mockResolvedValue(HIKES);
@@ -132,6 +132,15 @@ it("loads the walks again when the user retries after a failure", async () => {
   expect(mockGetHikes).toHaveBeenCalledTimes(2);
 });
 
+it("keeps the way back on an iPhone when the walks fail to load", async () => {
+  setPlatform("ios");
+  mockGetHikes.mockRejectedValueOnce(new Error("nätverket"));
+  await renderWithProviders(<MyHikesScreen />);
+  await screen.findByText("Försök igen");
+
+  expect(screen.getByTestId("back-button")).toBeOnTheScreen();
+});
+
 it("opens the walk that was tapped", async () => {
   await show();
 
@@ -154,4 +163,13 @@ it("keeps the walks on screen when a later refetch fails", async () => {
 
   expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
   expect(screen.queryByText("Försök igen")).not.toBeOnTheScreen();
+});
+
+it("leads from an empty list to the recorder", async () => {
+  mockGetHikes.mockResolvedValue([]);
+  await show();
+
+  await user.press(screen.getByRole("button", { name: "Spela in en promenad" }));
+
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/create-hike");
 });

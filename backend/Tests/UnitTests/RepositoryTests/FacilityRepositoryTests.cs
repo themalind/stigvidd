@@ -15,31 +15,6 @@ public class FacilityRepositoryTests : TestBase
     private const string Facility1Identifier = Utilities.Identifiers.Facility1;
 
     [Fact]
-    public async Task CreateFacilityAsync_WhenValid_ReturnsFacility()
-    {
-        // Arrange
-        var repo = new FacilityRepository(CreateSeededFactory(), NullLogger<FacilityRepository>.Instance);
-        var facility = new Facility
-        {
-            Identifier = Guid.NewGuid().ToString(),
-            Name = "Ny Grillplats",
-            FacilityType = FacilityType.FirePit,
-            IsAccessible = true,
-            Coordinates = GeoPointFactory.FromLonLat(13.2, 57.5),
-            CreatedAt = DateTime.UtcNow,
-            LastUpdatedAt = DateTime.UtcNow
-        };
-
-        // Act
-        var result = await repo.CreateFacilityAsync(facility, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Name.Should().Be("Ny Grillplats");
-    }
-
-    [Fact]
     public async Task CreateFacilityAsync_PersistsToDatabase()
     {
         // Arrange
@@ -77,8 +52,7 @@ public class FacilityRepositoryTests : TestBase
         var result = await repo.GetAllAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(2);
+        result.Should().HaveCount(2);
     }
 
     [Fact]

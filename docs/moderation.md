@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Moderation — Content Reports
 
-How a user reports a review or a trail obstacle, what the report does to that content
+How a user reports a review, a trail obstacle, a hike photo, an event, a board post or an event cover, what the report does to that content
 straight away, and how an admin decides it in the web dashboard. This is a behavioural
 reference: upholding a report **hard-deletes** the content, so most of the shape below exists
 to make that one irreversible step safe.
@@ -14,19 +14,21 @@ to make that one irreversible step safe.
 
 | Concern | File |
 | --- | --- |
-| Report form (app) | `app/src/components/report/report-content-form.tsx`, opened from `review-section.tsx` and `trail-obstacle-item.tsx` |
+| Report form (app) | `app/src/components/report/report-content-form.tsx`, opened from `review-section.tsx`, `trail-obstacle-item.tsx`, `shared-hike-details-screen.tsx`, `event-manage-menu.tsx` and `event-board-screen.tsx` |
 | Public endpoints | `backend/StigviddAPI/Controllers/ContentReportsController.cs` |
 | Admin endpoints | `backend/StigviddAPI/Controllers/Admin/AdminContentReportsController.cs` |
 | Rules: cap, hide decision, decide | `backend/Core/Services/Reporting/ContentReportService.cs` |
 | Hide / restore / delete, account deletion | `backend/Core/Repositories/Reporting/ContentReportRepository.cs` |
+| One handler per content type: find, hide, delete | `backend/Core/Repositories/Reporting/*ReportHandler.cs` |
 | The report row | `backend/Infrastructure/Data/Entities/ContentReport.cs` |
-| The hidden-content filter | `backend/Infrastructure/Data/StigViddDbContext.cs` (`HasQueryFilter("Moderation", …)`) |
+| The hidden-content filter | `HasQueryFilter("Moderation", …)` in `backend/Infrastructure/Data/Configurations/` |
 | Moderation page (web) | `web/src/app/routes/moderation.tsx` |
-| Decide-button rules, strike and accuracy arithmetic (tested) | `web/src/features/moderation/utils/moderation-review.ts`, `web/src/features/moderation/utils/moderation-statistics.ts` |
+| Decide-button rules (tested) | `web/src/features/moderation/utils/moderation-review.ts` |
+| Strike and accuracy arithmetic (tested) | `web/src/features/users/utils/user-statistics.ts` |
 
 ## What can be reported
 
-`ReportedContentType` is `Review`, `TrailObstacle` or `HikeImage`. Reasons are `Offensive`, `Spam`,
+`ReportedContentType` is `Review`, `TrailObstacle`, `HikeImage`, `Event`, `EventPost` or `EventImage`. Reasons are `Offensive`, `Spam`,
 `PersonalData`, `Misinformation` and `Other`, served to the app by
 `GET api/v1/contentreports/reasons`, with an optional free-text note.
 
@@ -35,6 +37,10 @@ recipient). Hikes are private, so only someone holding an **accepted** share of 
 report one of its images; anyone else gets the same 404 as for a missing image, and the owner
 gets the usual 400. The snapshot is the image's relative path, and the queue shows it as a
 picture (`ContentImageUrl`, prefixed with `PresentableBaseUrl`).
+
+An **event** and its **cover** can be reported by anyone who can find the event: for a private one,
+only its participants and invitees. A **board post** can be reported only by a joined participant.
+Everyone else gets the 404 for missing content, so a report cannot confirm that something exists.
 
 `POST api/v1/contentreports` (any signed-in user) refuses, with nothing written:
 
@@ -48,8 +54,9 @@ picture (`ContentImageUrl`, prefixed with `PresentableBaseUrl`).
 
 ## A report hides the content immediately
 
-Both reportable tables carry a `ModerationState` (`Visible` / `HiddenPendingReview`) and a
-**named global query filter**, `"Moderation"`, that only lets `Visible` rows through. So a
+Every reportable table carries a `ModerationState` (`Visible` / `HiddenPendingReview`). Reviews,
+obstacles and board posts also have a **named global query filter**, `"Moderation"`, that only lets
+`Visible` rows through. So a
 hidden review disappears from every read in the API — including the trail rating averages,
 which reach reviews through a navigation ([note](notes/query-filter-reaches-navigation-aggregates.md)).
 Code that must see hidden rows opts out by name: `IgnoreQueryFilters(["Moderation"])`.
@@ -63,6 +70,10 @@ account (there is no rating to give back, and a shared hike outlives its owner).
 the row and then the file, but only if no other image row still points at the same file
 ([note](notes/media-files-are-shared-by-many-image-rows.md)); that check now covers upheld review
 images too.
+
+`Events` and `EventImages` have no query filter either. A hidden event leaves the lists and takes no
+new participants, but those already in it can still open it (`EventQueries`, `EventMembership`). A
+hidden cover is left out of the response by `EventResponseFactory`.
 
 Each report records what it did as `HideOutcome`:
 
@@ -89,7 +100,7 @@ not just the one opened.
 | decision | effect on the content | report status |
 | --- | --- | --- |
 | **Dismiss** | restored to `Visible` | `Dismissed` — or `ContentExpired` if the content is already gone |
-| **Uphold** | **hard-deleted** (an obstacle's solved-votes with it; a review's image files are removed from WebDAV afterwards, best-effort and logged) | `Upheld` — a strike against the author |
+| **Uphold** | **hard-deleted** (an obstacle's solved-votes with it; image files are removed from WebDAV afterwards, best-effort and logged; an event is removed for everyone and its participants get the cancellation push) | `Upheld` — a strike against the author |
 
 - **Idempotent.** The same decision again changes nothing and does not rewrite who decided.
 - **A contradicting decision is a 409.** Once upheld there is nothing left to dismiss.
@@ -121,7 +132,10 @@ The admin page also lists reporters and authors (`GET …/reporters`, `GET …/a
 
 - **As an author:** snapshots are cleared, pending reports become `ContentExpired`, and the
   content is restored to `Visible` — it is already anonymised, and leaving it hidden would
-  drop a legitimate rating from the trail average forever.
+  drop a legitimate rating from the trail average forever. This is the rule for reviews and
+  obstacles. A report on an event or its cover stays pending, because the event is handed over or
+  cancelled with its text intact; a board post is deleted with its author, so its report expires.
+  Each handler says which in `WhenAuthorDeletesAccount`.
 - **As a reporter:** only their free-text note is removed. The reports still point at content
   that exists and still need a decision.
 
@@ -154,7 +168,7 @@ unlifted row per user, and banning an account that is already banned is a **409*
 the first ban untouched — two moderators acting on the same author from stale pages cannot
 overwrite each other. The rows cascade with the account when it is deleted. **Users →
 Authors** shows the count as **Bans**, lifted ones included. The
-`strikeSeverity` grading in `web/src/features/moderation/utils/moderation-statistics.ts` (one or two is *watch*,
+`strikeSeverity` grading in `web/src/features/users/utils/user-statistics.ts` (one or two is *watch*,
 three or more is *serious*) is the list that decision is made from.
 
 Banning from the Author card works for a review and an obstacle report alike, and records the

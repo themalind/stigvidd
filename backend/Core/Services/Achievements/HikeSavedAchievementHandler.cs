@@ -25,6 +25,8 @@ public class HikeSavedAchievementHandler : IDomainEventHandler<HikeSaved>
             return progress;
         }
 
-        return await _achievementService.EvaluateAsync(@event.UserId, backdated: false, ctoken);
+        await _achievementService.EvaluateAsync(@event.UserId, backdated: false, ctoken);
+
+        return Result.Ok();
     }
 }

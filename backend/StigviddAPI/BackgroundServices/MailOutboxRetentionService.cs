@@ -86,29 +86,14 @@ public class MailOutboxRetentionService : BackgroundService
             // Redaction first. If the delete below fails, the bodies are still gone -- which is
             // the half that matters, since the row without its body carries an address and a
             // subject and the body carries a live link.
-            var redacted = await repository.RedactBodiesBeforeAsync(
-                now.AddHours(-_bodyRetentionHours), stoppingToken);
+            await RunStepAsync("clear the bodies of settled mails", () => repository.RedactBodiesBeforeAsync(
+                now.AddHours(-_bodyRetentionHours), stoppingToken), stoppingToken);
 
-            if (!redacted.IsSuccess)
-                _logger.LogWarning("MailOutboxRetentionService: Redacting settled mail bodies failed. Retrying at the next interval.");
-            else if (redacted.Value > 0)
-                _logger.LogInformation("MailOutboxRetentionService: Cleared the bodies of {count} settled mails.", redacted.Value);
+            await RunStepAsync("delete sent mails", () => repository.PurgeSentBeforeAsync(
+                now.AddDays(-_sentRetentionDays), stoppingToken), stoppingToken);
 
-            var sent = await repository.PurgeSentBeforeAsync(
-                now.AddDays(-_sentRetentionDays), stoppingToken);
-
-            if (!sent.IsSuccess)
-                _logger.LogWarning("MailOutboxRetentionService: Purging sent mail failed. Retrying at the next interval.");
-            else if (sent.Value > 0)
-                _logger.LogInformation("MailOutboxRetentionService: Deleted {count} sent mails past the retention period.", sent.Value);
-
-            var settled = await repository.PurgeSettledBeforeAsync(
-                now.AddDays(-_settledRetentionDays), stoppingToken);
-
-            if (!settled.IsSuccess)
-                _logger.LogWarning("MailOutboxRetentionService: Purging settled mail failed. Retrying at the next interval.");
-            else if (settled.Value > 0)
-                _logger.LogInformation("MailOutboxRetentionService: Deleted {count} failed or cancelled mails past the retention period.", settled.Value);
+            await RunStepAsync("delete failed and cancelled mails", () => repository.PurgeSettledBeforeAsync(
+                now.AddDays(-_settledRetentionDays), stoppingToken), stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -118,6 +103,22 @@ public class MailOutboxRetentionService : BackgroundService
         {
             // Swallowed so a failed run does not stop the host; the next tick retries.
             _logger.LogError(ex, "MailOutboxRetentionService: Unexpected error during the retention run.");
+        }
+    }
+
+    // Each step is caught on its own, so a failing one does not hold up the others.
+    private async Task RunStepAsync(string step, Func<Task<int>> run, CancellationToken stoppingToken)
+    {
+        try
+        {
+            var count = await run();
+
+            if (count > 0)
+                _logger.LogInformation("MailOutboxRetentionService: {step}: {count} done.", step, count);
+        }
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "MailOutboxRetentionService: Could not {step}. Retrying at the next interval.", step);
         }
     }
 

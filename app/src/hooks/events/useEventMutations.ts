@@ -14,6 +14,7 @@ import {
   unmarkEventInterested,
 } from "@/api/events";
 import { showSuccessAtom } from "@/atoms/snackbar-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { HikingEvent } from "@/data/types";
 import { track } from "@/services/analytics";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -39,7 +40,7 @@ export function useEventMutations() {
 
   // Only a participant or invitee can read a private event, so leaving or declining one loses it. keep-comment: why these skip its refetch
   const refreshAfterLeaving = (identifier: string) => {
-    const cached = queryClient.getQueriesData<HikingEvent>({ queryKey: ["events", "detail", identifier] });
+    const cached = queryClient.getQueriesData<HikingEvent>({ queryKey: queryKeys.events.detailForAnyone(identifier) });
     const isPrivate = cached.some(([, event]) => event?.visibility === "Private");
     refresh(isPrivate ? identifier : undefined);
   };

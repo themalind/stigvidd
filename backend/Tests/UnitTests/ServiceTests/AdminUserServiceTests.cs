@@ -30,8 +30,7 @@ public class AdminUserServiceTests
         {
             RepositoryResultStatus.Success => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Success(handOvers),
             RepositoryResultStatus.NotFound => RepositoryResult<IReadOnlyList<HandOverOutcome>>.NotFound(),
-            RepositoryResultStatus.Conflict => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict(),
-            _ => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Error(),
+            _ => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict(),
         };
     }
 
@@ -50,7 +49,7 @@ public class AdminUserServiceTests
         // Arrange
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.FindUsersByNickNameOrEmailAsync("natur@example.local", It.IsAny<Expression<Func<User, AdminUserMatch>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<AdminUserMatch>>.Success([new AdminUserMatch("id-1", "NaturElskaren")]));
+            .ReturnsAsync([new AdminUserMatch("id-1", "NaturElskaren")]);
 
         // Act
         var result = await Build(userRepo).FindAsync(new FindUserRequest { Query = "natur@example.local" }, TestContext.Current.CancellationToken);
@@ -60,24 +59,6 @@ public class AdminUserServiceTests
         var match = result.Value.Should().ContainSingle().Which;
         match.Identifier.Should().Be("id-1");
         match.NickName.Should().Be("NaturElskaren");
-    }
-
-    [Fact]
-    public async Task FindAsync_WhenTheLookupFails_Is500_WithoutTheQueryInTheMessage()
-    {
-        // Arrange
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.FindUsersByNickNameOrEmailAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, AdminUserMatch>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<AdminUserMatch>>.Error());
-
-        // Act
-        var result = await Build(userRepo).FindAsync(new FindUserRequest { Query = "natur@example.local" }, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().NotContain("natur");
     }
 
     [Fact]
@@ -210,20 +191,5 @@ public class AdminUserServiceTests
             It.IsAny<It.IsAnyType>(),
             It.IsAny<Exception?>(),
             It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task BanAsync_WhenTheWriteFails_ReportsTheFailure()
-    {
-        // Arrange
-        var userRepo = UserRepo(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(userRepo).BanAsync(Identifier, "moderator", "spam", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

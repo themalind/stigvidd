@@ -7,13 +7,14 @@
 
 import { getAchievements } from "@/api/achievements";
 import { useAuth } from "@/components/auth/auth-provider";
+import { queryKeys } from "@/constants/query-keys";
 import { Achievement } from "@/data/types";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { refetchUntilChanged } from "./refetch-until-changed";
 import { achievementSettingsQueryOptions } from "./useAchievementSettings";
 
 export const achievementsQueryOptions = queryOptions({
-  queryKey: ["achievements", "badges"] as const,
+  queryKey: queryKeys.achievements.badges,
   queryFn: getAchievements,
 });
 

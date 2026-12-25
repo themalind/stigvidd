@@ -53,18 +53,12 @@ public class ExpiredObstacleCleanupService : BackgroundService
             var repository = scope.ServiceProvider.GetRequiredService<ITrailObstacleRepository>();
             var webDavService = scope.ServiceProvider.GetRequiredService<IWebDavService>();
 
-            var result = await repository.DeleteExpiredObstaclesAsync(stoppingToken);
+            var deleted = await repository.DeleteExpiredObstaclesAsync(stoppingToken);
 
-            if (!result.IsSuccess)
-            {
-                _logger.LogWarning("ExpiredObstacleCleanupService: The cleanup run failed. Retrying at the next interval.");
-                return;
-            }
+            await MediaFiles.DeleteAsync(webDavService, _logger, deleted.ImageUrls, "Expired obstacle cleanup");
 
-            await MediaFiles.DeleteAsync(webDavService, _logger, result.Value.ImageUrls, "Expired obstacle cleanup");
-
-            if (result.Value.Count > 0)
-                _logger.LogInformation("ExpiredObstacleCleanupService: Deleted {count} expired obstacle reports.", result.Value.Count);
+            if (deleted.Count > 0)
+                _logger.LogInformation("ExpiredObstacleCleanupService: Deleted {count} expired obstacle reports.", deleted.Count);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -75,4 +69,5 @@ public class ExpiredObstacleCleanupService : BackgroundService
             // keep-comment: swallowed so a failed run does not stop the host; the next tick retries
             _logger.LogError(ex, "ExpiredObstacleCleanupService: Unexpected error during cleanup.");
         }
-    }}
+    }
+}

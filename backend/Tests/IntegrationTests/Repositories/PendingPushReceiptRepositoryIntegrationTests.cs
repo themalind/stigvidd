@@ -65,8 +65,8 @@ public class PendingPushReceiptRepositoryIntegrationTests : IClassFixture<StigVi
         await using (var lookup = await dbFactory.CreateDbContextAsync(ctoken))
             readId = await lookup.PendingPushReceipts.Where(r => r.TicketId == "delete-read").Select(r => r.Id).SingleAsync(ctoken);
 
-        (await repo.DeleteAsync([readId], ctoken)).Value.Should().Be(1);
-        (await repo.DeleteSentBeforeAsync(Now.AddHours(-24), ctoken)).Value.Should().Be(1);
+        (await repo.DeleteAsync([readId], ctoken)).Should().Be(1);
+        (await repo.DeleteSentBeforeAsync(Now.AddHours(-24), ctoken)).Should().Be(1);
 
         await using var db = await dbFactory.CreateDbContextAsync(ctoken);
         (await db.PendingPushReceipts.Where(r => r.TicketId.StartsWith("delete-")).Select(r => r.TicketId).ToListAsync(ctoken))

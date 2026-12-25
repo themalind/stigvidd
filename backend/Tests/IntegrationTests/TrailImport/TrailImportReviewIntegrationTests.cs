@@ -110,18 +110,16 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
         var result = await repository.GetProposalsAsync(sessionId, null, null, 1, 50, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.TotalCount.Should().Be(3);
-        result.Value.HasMore.Should().BeFalse();
+        result.TotalCount.Should().Be(3);
+        result.HasMore.Should().BeFalse();
 
-        result.Value.Items.Select(p => p.Confidence).Should()
+        result.Items.Select(p => p.Confidence).Should()
             .ContainInOrder(MatchConfidence.Unmatched, MatchConfidence.Medium, MatchConfidence.Certain);
 
-        result.Value.Items.Single(p => p.Confidence == MatchConfidence.Medium)
+        result.Items.Single(p => p.Confidence == MatchConfidence.Medium)
             .SuggestedTrailName.Should().Be("Storsjöleden");
 
-        result.Value.Items.Single(p => p.Confidence == MatchConfidence.Unmatched)
+        result.Items.Single(p => p.Confidence == MatchConfidence.Unmatched)
             .SuggestedTrailName.Should().BeNull();
     }
 
@@ -139,8 +137,7 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
         var result = await repository.GetProposalsAsync(sessionId, null, null, 1, 50, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        var proposal = result.Value.Items.Single();
+        var proposal = result.Items.Single();
 
         proposal.NearestTrailName.Should().Be("Tiveden");
         proposal.NearestTrailId.Should().Be(TivedenId);
@@ -166,8 +163,7 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             sessionId, MatchConfidence.Certain, null, 1, 50, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Select(p => p.FeatureName).Should()
+        result.Items.Select(p => p.FeatureName).Should()
             .ContainInOrder("Brämhult", "Kröcklings hage", "Vänga mosse");
     }
 
@@ -186,9 +182,7 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             sessionId, MatchConfidence.Medium, null, 1, 50, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().ContainSingle().Which.FeatureName.Should().Be("Osäker");
+        result.Items.Should().ContainSingle().Which.FeatureName.Should().Be("Osäker");
     }
 
     [Fact]
@@ -206,12 +200,10 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
         var second = await repository.GetProposalsAsync(sessionId, null, null, 2, 2, TestContext.Current.CancellationToken);
 
         // Assert
-        first.Value.Should().NotBeNull();
-        first.Value.Items.Should().HaveCount(2);
-        first.Value.HasMore.Should().BeTrue();
-        second.Value.Should().NotBeNull();
-        second.Value.Items.Should().HaveCount(1);
-        second.Value.HasMore.Should().BeFalse();
+        first.Items.Should().HaveCount(2);
+        first.HasMore.Should().BeTrue();
+        second.Items.Should().HaveCount(1);
+        second.HasMore.Should().BeFalse();
     }
 
     [Fact]
@@ -229,14 +221,12 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
         var result = await repository.GetProposalCountsAsync(sessionId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Total.Should().Be(3);
-        result.Value.Certain.Should().Be(2);
-        result.Value.Unmatched.Should().Be(1);
-        result.Value.Medium.Should().Be(0);
-        result.Value.Pending.Should().Be(3);
-        result.Value.Accepted.Should().Be(0);
+        result.Total.Should().Be(3);
+        result.Certain.Should().Be(2);
+        result.Unmatched.Should().Be(1);
+        result.Medium.Should().Be(0);
+        result.Pending.Should().Be(3);
+        result.Accepted.Should().Be(0);
     }
 
     [Fact]
@@ -256,8 +246,7 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(2);
+        result.Should().Be(2);
 
         var rows = await context.TrailImportProposals
             .AsNoTracking()
@@ -287,8 +276,6 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         var row = await context.TrailImportProposals
             .AsNoTracking()
             .SingleAsync(p => p.Id == proposal.Id, TestContext.Current.CancellationToken);
@@ -315,11 +302,10 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             sessionId, first.Id, TivedenId, AsSibling, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainSingle();
-        result.Value[0].ProposalId.Should().Be(second.Id);
-        result.Value[0].FeatureName.Should().Be("Vildmarksspåret (gran)");
-        result.Value[0].Decision.Should().Be(nameof(ProposalDecision.Pending));
+        result.Should().ContainSingle();
+        result[0].ProposalId.Should().Be(second.Id);
+        result[0].FeatureName.Should().Be("Vildmarksspåret (gran)");
+        result[0].Decision.Should().Be(nameof(ProposalDecision.Pending));
     }
 
     [Fact]
@@ -347,7 +333,7 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             sessionId, mine.Id, TivedenId, AsSibling, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -370,8 +356,8 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             sessionId, mine.Id, StorsjoledenId, AsSibling, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().ContainSingle();
-        result.Value[0].ProposalId.Should().Be(moved.Id);
+        result.Should().ContainSingle();
+        result[0].ProposalId.Should().Be(moved.Id);
     }
 
     [Fact]
@@ -390,7 +376,7 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             mineSession, mine.Id, TivedenId, AsSibling, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -411,8 +397,6 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         var row = await context.TrailImportProposals
             .AsNoTracking()
             .SingleAsync(p => p.Id == proposal.Id, TestContext.Current.CancellationToken);
@@ -473,8 +457,6 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         var row = await context.TrailImportProposals
             .AsNoTracking()
             .SingleAsync(p => p.Id == proposal.Id, TestContext.Current.CancellationToken);
@@ -533,7 +515,7 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().Be(0);
+        result.Should().Be(0);
 
         var row = await context.TrailImportProposals
             .AsNoTracking()
@@ -559,10 +541,8 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
             sessionId, [matched.Id, unmatched.Id, elsewhere.Id], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Found.Should().Be(2);
-        result.Value.WithoutSuggestion.Should().Be(1);
+        result.Found.Should().Be(2);
+        result.WithoutSuggestion.Should().Be(1);
     }
 
     [Fact]
@@ -625,8 +605,8 @@ public class TrailImportReviewIntegrationTests : IClassFixture<StigViddWebApplic
         var otherSource = await repository.GetSessionsByFileHashAsync("annan-kalla", hash, TestContext.Current.CancellationToken);
 
         // Assert
-        same.Value.Should().ContainSingle().Which.Id.Should().Be(session.Id);
-        otherSource.Value.Should().BeEmpty();
+        same.Should().ContainSingle().Which.Id.Should().Be(session.Id);
+        otherSource.Should().BeEmpty();
     }
 
     [Fact]

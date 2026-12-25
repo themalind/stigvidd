@@ -9,10 +9,10 @@ namespace Core.Interfaces.Repositories.CityAreas;
 
 public interface ICityAreaRepository
 {
-    Task<RepositoryResult<IReadOnlyCollection<T>>> GetAllAsync<T>(Expression<Func<CityArea, T>> selector, CancellationToken ctoken);
+    Task<IReadOnlyCollection<T>> GetAllAsync<T>(Expression<Func<CityArea, T>> selector, CancellationToken ctoken);
     Task<RepositoryResult<T>> GetByIdentifierAsync<T>(string identifier, Expression<Func<CityArea, T>> selector, CancellationToken ctoken);
-    Task<RepositoryResult<IReadOnlyCollection<AdminCityAreaProjection>>> GetAllForAdminAsync(CancellationToken ctoken);
-    Task<RepositoryResult<LinkSuggestionSourcesProjection>> GetLinkSuggestionSourcesAsync(CancellationToken ctoken);
+    Task<IReadOnlyCollection<AdminCityAreaProjection>> GetAllForAdminAsync(CancellationToken ctoken);
+    Task<LinkSuggestionSourcesProjection> GetLinkSuggestionSourcesAsync(CancellationToken ctoken);
     // keep-comment: linking adds a manual link and lifts an exclusion; unlinking excludes what the boundary would bring back
     Task<RepositoryResult> SetFacilityLinkAsync(string areaIdentifier, string facilityIdentifier, bool linked, CancellationToken ctoken);
     Task<RepositoryResult> SetTrailLinkAsync(string areaIdentifier, string trailIdentifier, bool linked, CancellationToken ctoken);
@@ -30,8 +30,8 @@ public interface ICityAreaRepository
 
     Task<RepositoryResult<IReadOnlyCollection<AreaTrailPathProjection>>> GetTrailPathsAsync(string areaIdentifier, CancellationToken ctoken);
 
-    Task<RepositoryResult> RecalculateTrailsAsync(IReadOnlyCollection<int> trailIds, CancellationToken ctoken);
-    Task<RepositoryResult> RecalculateFacilitiesAsync(IReadOnlyCollection<int> facilityIds, CancellationToken ctoken);
+    Task RecalculateTrailsAsync(IReadOnlyCollection<int> trailIds, CancellationToken ctoken);
+    Task RecalculateFacilitiesAsync(IReadOnlyCollection<int> facilityIds, CancellationToken ctoken);
     // keep-comment: every area with a boundary; returns how many
-    Task<RepositoryResult<int>> RecalculateAllAsync(CancellationToken ctoken);
+    Task<int> RecalculateAllAsync(CancellationToken ctoken);
 }

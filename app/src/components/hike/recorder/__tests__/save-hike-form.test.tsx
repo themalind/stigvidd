@@ -20,12 +20,20 @@ import { act, screen, userEvent } from "@testing-library/react-native";
 const user = userEvent.setup();
 
 const mockCreateHike = jest.mocked(createHike);
+const mockDismissTo = jest.fn();
 const mockReplace = jest.fn();
+let mockCurrentRoute = "user/create-hike";
 
 jest.mock("@/api/hikes");
 
 jest.mock("expo-router", () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args) },
+  router: {
+    dismissTo: (...args: unknown[]) => mockDismissTo(...args),
+    replace: (...args: unknown[]) => mockReplace(...args),
+  },
+  useNavigationContainerRef: () => ({
+    getRootState: () => ({ index: 0, routes: [{ name: "(tabs)", state: { routes: [{ name: mockCurrentRoute }] } }] }),
+  }),
 }));
 
 const mockRefetchAchievements = jest.fn();
@@ -74,6 +82,7 @@ async function save() {
 }
 
 beforeEach(() => {
+  mockCurrentRoute = "user/create-hike";
   mockCreateHike.mockResolvedValue({ success: true });
   mockRefetchAchievements.mockResolvedValue(undefined);
 });
@@ -106,14 +115,13 @@ it("saves the walk under the name it was given", async () => {
   );
 });
 
-it("sends no trail with a plain recording, and opens my hikes once saved", async () => {
+it("sends no trail with a plain recording", async () => {
   await show();
 
   await user.type(nameField(), "Kvällspromenad");
   await save();
 
   expect(mockCreateHike.mock.calls[0]?.[0]).toHaveProperty("trailIdentifier", undefined);
-  expect(mockReplace).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
 });
 
 it("sends the walked trail, and stays on its follow screen once saved", async () => {
@@ -124,6 +132,7 @@ it("sends the walked trail, and stays on its follow screen once saved", async ()
 
   expect(mockCreateHike).toHaveBeenCalledWith(expect.objectContaining({ trailIdentifier: "rya" }));
   expect(onSaveSuccess).toHaveBeenCalled();
+  expect(mockDismissTo).not.toHaveBeenCalled();
   expect(mockReplace).not.toHaveBeenCalled();
 });
 
@@ -167,7 +176,20 @@ it("goes to the saved walks once the save lands", async () => {
 
   expect(onSaveSuccess).toHaveBeenCalled();
   expect(onDismiss).toHaveBeenCalled();
+  expect(mockDismissTo).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
+  expect(mockReplace).not.toHaveBeenCalled();
+});
+
+// dismissTo is dropped when it comes from another tab.
+it("still opens the saved walks when the user has left for another tab while it saved", async () => {
+  await show();
+  await user.type(nameField(), "Kvällspromenad");
+  mockCurrentRoute = "index";
+
+  await save();
+
   expect(mockReplace).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
+  expect(mockDismissTo).not.toHaveBeenCalled();
 });
 
 it("keeps the form open and says so when the save fails", async () => {
@@ -179,8 +201,9 @@ it("keeps the form open and says so when the save fails", async () => {
 
   expect(store.get(snackbarAtom)).toMatchObject({
     type: "error",
-    message: "Turen kunde inte sparas just nu. Den ligger kvar i telefonen – försök igen.",
+    message: "Turen kunde inte sparas just nu. Den ligger kvar i telefonen. Försök igen.",
   });
+  expect(mockDismissTo).not.toHaveBeenCalled();
   expect(mockReplace).not.toHaveBeenCalled();
   expect(onSaveSuccess).not.toHaveBeenCalled();
 });

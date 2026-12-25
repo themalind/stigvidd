@@ -18,15 +18,16 @@ import { UserFavoritesTrail, UserWishlistTrail } from "@/data/types";
 import { retryUnlessAuthFailure } from "@/api/core/unauthorized";
 import { atomWithMutation, atomWithQuery, queryClientAtom } from "jotai-tanstack-query";
 import { CURRENT_USER_STALE_TIME, USER_LIST_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
+import type { QueryKey } from "@tanstack/react-query";
 import { userAtom } from "./auth-atoms";
-import { logger } from "../services/logger";
 
 export const stigviddUserAtom = atomWithQuery((get) => {
   const user = get(userAtom);
   const subjectId = user?.id;
 
   return {
-    queryKey: ["currentUser", subjectId],
+    queryKey: queryKeys.user.current(subjectId),
     queryFn: async () => {
       return getStigViddUser();
     },
@@ -40,7 +41,7 @@ export const userFavoritesAtom = atomWithQuery((get) => {
   const user = get(userAtom);
 
   return {
-    queryKey: ["userFavorites", user?.id],
+    queryKey: queryKeys.user.favorites(user?.id),
     queryFn: async () => {
       return getUserFavorites();
     },
@@ -53,7 +54,7 @@ export const userWishlistAtom = atomWithQuery((get) => {
   const user = get(userAtom);
 
   return {
-    queryKey: ["userWishlist", user?.id],
+    queryKey: queryKeys.user.wishlist(user?.id),
     queryFn: async () => {
       return getUserWishlist();
     },
@@ -62,163 +63,69 @@ export const userWishlistAtom = atomWithQuery((get) => {
   };
 });
 
-export const addToFavoritesAtom = atomWithMutation((get) => {
-  const queryClient = get(queryClientAtom);
-  const uid = get(userAtom)?.id;
+type SavedTrail = UserFavoritesTrail | UserWishlistTrail;
 
-  return {
-    mutationKey: ["addToFavorites"],
-    mutationFn: async (trailIdentifier: string) => {
-      await addToUserFavorite(trailIdentifier);
-    },
+interface SavedTrailMutation {
+  name: string;
+  listKey: (userId?: string) => QueryKey;
+  send: (trailIdentifier: string) => Promise<unknown>;
+  change: (trails: SavedTrail[], trailIdentifier: string) => SavedTrail[];
+}
 
-    onMutate: async (trailIdentifier: string) => {
-      await queryClient.cancelQueries({
-        queryKey: ["userFavorites", uid],
-      });
+// Changes the cached list at once, and puts it back if the request fails.
+function savedTrailMutationAtom({ name, listKey, send, change }: SavedTrailMutation) {
+  return atomWithMutation((get) => {
+    const queryClient = get(queryClientAtom);
+    const queryKey = listKey(get(userAtom)?.id);
 
-      const previousFavoritesList = queryClient.getQueryData<UserFavoritesTrail[]>(["userFavorites", uid]);
+    return {
+      mutationKey: [name],
+      mutationFn: (trailIdentifier: string) => send(trailIdentifier),
+      onMutate: async (trailIdentifier: string) => {
+        // keep-comment: or a refetch in flight overwrites the optimistic list
+        await queryClient.cancelQueries({ queryKey });
+        const previous = queryClient.getQueryData<SavedTrail[]>(queryKey);
+        queryClient.setQueryData<SavedTrail[]>(queryKey, (trails) => trails && change(trails, trailIdentifier));
+        return { previous };
+      },
+      onError: (_error, _trailIdentifier, context: { previous?: SavedTrail[] } | undefined) => {
+        if (context?.previous) queryClient.setQueryData(queryKey, context.previous);
+      },
+      onSettled: () => void queryClient.invalidateQueries({ queryKey }),
+    };
+  });
+}
 
-      queryClient.setQueryData<UserFavoritesTrail[]>(["userFavorites", uid], (old) => {
-        if (!old) return old;
-        const alreadyExists = old.some((fav) => fav.identifier === trailIdentifier);
+const withTrail = (trails: SavedTrail[], identifier: string) =>
+  trails.some((trail) => trail.identifier === identifier) ? trails : [...trails, { identifier } as SavedTrail];
 
-        if (alreadyExists) {
-          return old; // Already a favourite.
-        }
+const withoutTrail = (trails: SavedTrail[], identifier: string) =>
+  trails.filter((trail) => trail.identifier !== identifier);
 
-        return [...old, { identifier: trailIdentifier } as UserFavoritesTrail];
-      });
-
-      return { previousFavoritesList };
-    },
-    onError: (_error, _trailIdentifier, context: { previousFavoritesList?: UserFavoritesTrail[] } | undefined) => {
-      if (context?.previousFavoritesList) {
-        queryClient.setQueryData(["userFavorites", uid], context.previousFavoritesList);
-      }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["userFavorites", uid],
-      });
-    },
-  };
+export const addToFavoritesAtom = savedTrailMutationAtom({
+  name: "addToFavorites",
+  listKey: queryKeys.user.favorites,
+  send: addToUserFavorite,
+  change: withTrail,
 });
 
-export const addToWishlistAtom = atomWithMutation((get) => {
-  const queryClient = get(queryClientAtom);
-  const uid = get(userAtom)?.id;
-
-  return {
-    mutationKey: ["addToWishlist"],
-    mutationFn: async (trailIdentifier: string) => {
-      return addToUserWishlist(trailIdentifier);
-    },
-
-    onMutate: async (trailIdentifier: string) => {
-      await queryClient.cancelQueries({ queryKey: ["userWishlist", uid] });
-
-      const previousWishlist = queryClient.getQueryData<UserWishlistTrail[]>(["userWishlist", uid]);
-
-      queryClient.setQueryData<UserWishlistTrail[]>(["userWishlist", uid], (old) => {
-        if (!old) return old;
-        const alreadyExists = old.some((fav) => fav.identifier === trailIdentifier);
-
-        if (alreadyExists) {
-          return old; // Already on the list.
-        }
-        return [...old, { identifier: trailIdentifier } as UserWishlistTrail];
-      });
-
-      return { previousWishlist };
-    },
-
-    onError: (_error, _trailIdentifier, context: { previousWishlist?: UserWishlistTrail[] } | undefined) => {
-      if (context?.previousWishlist) {
-        queryClient.setQueryData(["userWishlist", uid], context.previousWishlist);
-      }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["userWishlist", uid],
-      });
-    },
-  };
+export const removeFromFavoritesAtom = savedTrailMutationAtom({
+  name: "removeFromFavorites",
+  listKey: queryKeys.user.favorites,
+  send: removeUserFavorite,
+  change: withoutTrail,
 });
 
-export const removeFromWishlistAtom = atomWithMutation((get) => {
-  const queryClient = get(queryClientAtom);
-  const uid = get(userAtom)?.id;
-
-  return {
-    mutationKey: ["removeFromWishlist"],
-    mutationFn: async (trailIdentifier: string) => {
-      return removeUserWishlist(trailIdentifier);
-    },
-
-    onMutate: async (trailIdentifier: string) => {
-      // keep-comment: or a refetch in flight overwrites the optimistic list
-      await queryClient.cancelQueries({
-        queryKey: ["userWishlist", uid],
-      });
-
-      const previousWishlist = queryClient.getQueryData<UserWishlistTrail[]>(["userWishlist", uid]);
-
-      queryClient.setQueryData<UserWishlistTrail[]>(["userWishlist", uid], (old) =>
-        old?.filter((trail) => trail.identifier !== trailIdentifier),
-      );
-
-      return { previousWishlist };
-    },
-
-    onError: (error, _, context: { previousWishlist?: UserWishlistTrail[] } | undefined) => {
-      if (context?.previousWishlist) {
-        queryClient.setQueryData<UserWishlistTrail[]>(["userWishlist", uid], context.previousWishlist);
-      }
-      logger.error("Failed to remove trail from wishlist", { error: String(error) });
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["userWishlist", uid],
-      });
-    },
-  };
+export const addToWishlistAtom = savedTrailMutationAtom({
+  name: "addToWishlist",
+  listKey: queryKeys.user.wishlist,
+  send: addToUserWishlist,
+  change: withTrail,
 });
 
-export const removeFromFavoritesAtom = atomWithMutation((get) => {
-  const queryClient = get(queryClientAtom);
-  const uid = get(userAtom)?.id;
-
-  return {
-    mutationKey: ["removeFromFavorites"],
-    mutationFn: async (trailIdentifier: string) => {
-      return removeUserFavorite(trailIdentifier);
-    },
-
-    onMutate: async (trailIdentifier: string) => {
-      await queryClient.cancelQueries({
-        queryKey: ["userFavorites", uid],
-      });
-
-      const previousFavoritesList = queryClient.getQueryData<UserFavoritesTrail[]>(["userFavorites", uid]);
-
-      queryClient.setQueryData<UserFavoritesTrail[]>(["userFavorites", uid], (old) =>
-        old?.filter((trail) => trail.identifier !== trailIdentifier),
-      );
-
-      return { previousFavoritesList };
-    },
-
-    onError: (error, _, context: { previousFavoritesList?: UserFavoritesTrail[] } | undefined) => {
-      if (context?.previousFavoritesList) {
-        queryClient.setQueryData(["userFavorites", uid], context.previousFavoritesList);
-      }
-      logger.error("Failed to remove trail from favorites", { error: String(error) });
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["userFavorites", uid],
-      });
-    },
-  };
+export const removeFromWishlistAtom = savedTrailMutationAtom({
+  name: "removeFromWishlist",
+  listKey: queryKeys.user.wishlist,
+  send: removeUserWishlist,
+  change: withoutTrail,
 });

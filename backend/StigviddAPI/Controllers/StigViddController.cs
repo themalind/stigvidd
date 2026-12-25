@@ -4,8 +4,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Net;
-using System.Security.Claims;
-using WebDataContracts.ResponseModels.User;
 
 namespace StigviddAPI.Controllers;
 
@@ -54,41 +52,39 @@ public abstract class StigViddController : Controller
 
     }
 
+    protected ActionResult OkOr<T>(Result<T> result)
+    {
+        if (!result.Success)
+        {
+            return ToActionResult(result.Message ?? new Message(500));
+        }
+
+        return Ok(result.Value);
+    }
+
+    protected ActionResult NoContentOr(Result result)
+    {
+        if (!result.Success)
+        {
+            return ToActionResult(result.Message ?? new Message(500));
+        }
+
+        return NoContent();
+    }
+
     private StatusCodeResult ServerError(Message message)
     {
-        Logger.LogError(
+        // keep-comment: the caller hung up, so the failure is the cancelled query and nobody reads the answer
+        var level = HttpContext?.RequestAborted.IsCancellationRequested == true ? LogLevel.Debug : LogLevel.Error;
+
+        Logger.Log(
+            level,
             "{Controller}: a {StatusCode} from the service layer was returned as 500: {ResultMessage}",
             GetType().Name,
             message.StatusCode,
             message.ResultMessage);
 
         return StatusCode(StatusCodes.Status500InternalServerError);
-    }
-
-    protected async Task<UserResponse?> GetAuthenticatedUserAsync(
-        IUserService userService,
-        CancellationToken ctoken)
-    {
-        var subjectId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(subjectId))
-        {
-            // keep-comment: Debug, since an anonymous caller on an endpoint that only optionally identifies the user is routine
-            Logger.LogDebug("{Controller}: the token carries no subject id.", GetType().Name);
-            return null;
-        }
-
-        var userResult = await userService.GetUserBySubjectAsync(subjectId, ctoken);
-
-        if (userResult?.Value is null)
-        {
-            Logger.LogInformation(
-                "{Controller}: no user found for subject {SubjectId}.",
-                GetType().Name,
-                subjectId);
-        }
-
-        return userResult?.Value;
     }
 
     private ILogger Logger =>

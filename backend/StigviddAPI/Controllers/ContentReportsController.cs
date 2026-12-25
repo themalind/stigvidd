@@ -14,22 +14,18 @@ namespace StigviddAPI.Controllers;
 public class ContentReportsController : StigViddController
 {
     private readonly IContentReportService _reportService;
-    private readonly IUserService _userService;
-    private readonly ILogger<ContentReportsController> _logger;
+    private readonly ICurrentUser _currentUser;
 
-    public ContentReportsController(
-        IContentReportService reportService,
-        IUserService userService,
-        ILogger<ContentReportsController> logger)
+    public ContentReportsController(IContentReportService reportService, ICurrentUser currentUser)
     {
         _reportService = reportService;
-        _userService = userService;
-        _logger = logger;
+        _currentUser = currentUser;
     }
 
     // Reporting stays open to a banned account: it reaches a moderator, not the public.
     [AllowWhenBanned]
     [Authorize]
+    [RequireUser]
     [HttpPost]
     [Route("")]
     [ProducesResponseType(StatusCodes.Status201Created)]
@@ -41,21 +37,10 @@ public class ContentReportsController : StigViddController
         CreateContentReportRequest request,
         CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (user is null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _reportService.CreateAsync(user.Identifier, request, ctoken);
+        var result = await _reportService.CreateAsync(_currentUser.Identifier, request, ctoken);
 
         if (!result.Success && result.Message != null)
         {
-            _logger.LogInformation(
-                "CreateContentReport: Failed to report {contentType} {contentIdentifier} for user {user}.",
-                request.ContentType, request.ContentIdentifier, user.Identifier);
-
             return ToActionResult(result.Message);
         }
 

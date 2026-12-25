@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-using System.Linq.Expressions;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Moq;
@@ -19,18 +18,14 @@ public class AchievementSettingsServiceTests
 
     public AchievementSettingsServiceTests()
     {
-        _users.Setup(r => r.GetUserByIdentifierAsync("me", It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
+        _users.Setup(r => r.GetUserIdByIdentifierAsync("me", It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.Success(UserId));
         _settings.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<UserAchievementSettings>.NotFound());
-        _settings.Setup(r => r.UpdateAsync(UserId, It.IsAny<bool>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
-        _settings.Setup(r => r.DeleteAllAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
         _hikes.Setup(r => r.GetUncountedHikesAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<UncountedHike>>.Success([]));
+            .ReturnsAsync([]);
         _hikes.Setup(r => r.GetSavedMetricsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<SavedHikeMetrics>>.Success([]));
+            .ReturnsAsync([]);
     }
 
     private AchievementSettingsService Build()
@@ -55,14 +50,12 @@ public class AchievementSettingsServiceTests
         result.Message.StatusCode.Should().Be(statusCode);
     }
 
-    [Theory]
-    [InlineData(RepositoryResultStatus.NotFound, 404)]
-    [InlineData(RepositoryResultStatus.Error, 500)]
-    public async Task EveryAction_WhenTheUserCannotBeRead_FailsWithoutTouchingTheSettings(RepositoryResultStatus status, int expected)
+    [Fact]
+    public async Task EveryAction_WhenTheUserIsUnknown_IsNotFound_WithoutTouchingTheSettings()
     {
         // Arrange
-        _users.Setup(r => r.GetUserByIdentifierAsync("me", It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(status == RepositoryResultStatus.Error ? RepositoryResult<int>.Error() : RepositoryResult<int>.NotFound());
+        _users.Setup(r => r.GetUserIdByIdentifierAsync("me", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<int>.NotFound());
         var service = Build();
         var ctoken = TestContext.Current.CancellationToken;
 
@@ -72,9 +65,9 @@ public class AchievementSettingsServiceTests
         var delete = await service.DeleteAllAsync("me", ctoken);
 
         // Assert
-        ShouldFailWith(get, expected);
-        ShouldFailWith(update, expected);
-        ShouldFailWith(delete, expected);
+        ShouldFailWith(get, 404);
+        ShouldFailWith(update, 404);
+        ShouldFailWith(delete, 404);
         _settings.VerifyNoOtherCalls();
     }
 
@@ -91,27 +84,12 @@ public class AchievementSettingsServiceTests
     }
 
     [Fact]
-    public async Task GetAsync_WhenTheSettingsCannotBeRead_Is500()
-    {
-        // Arrange
-        _settings.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserAchievementSettings>.Error());
-
-        // Act
-        var result = await Build().GetAsync("me", TestContext.Current.CancellationToken);
-
-        // Assert
-        ShouldFailWith(result, 500);
-    }
-
-    [Fact]
     public async Task UpdateAsync_TurningOn_SavesTheBackfillOfTheUncountedHikes()
     {
         // Arrange
         var path = Utilities.GeoPath((12.94, 57.70), (12.94, 57.709));
         _hikes.Setup(r => r.GetUncountedHikesAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<UncountedHike>>.Success(
-                [new UncountedHike(11, path, null, 5m, new DateTime(2026, 3, 2, 12, 0, 0, DateTimeKind.Utc))]));
+            .ReturnsAsync([new UncountedHike(11, path, null, 5m, new DateTime(2026, 3, 2, 12, 0, 0, DateTimeKind.Utc))]);
         var saved = CaptureBackfill();
 
         // Act
@@ -153,78 +131,12 @@ public class AchievementSettingsServiceTests
         _hikes.VerifyNoOtherCalls();
     }
 
-    [Fact]
-    public async Task UpdateAsync_WhenTheSettingsCannotBeRead_Is500AndSavesNothing()
-    {
-        // Arrange
-        _settings.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserAchievementSettings>.Error());
-
-        // Act
-        var result = await Build().UpdateAsync("me", Request(true), TestContext.Current.CancellationToken);
-
-        // Assert
-        ShouldFailWith(result, 500);
-        VerifyNothingSaved();
-    }
-
     private Func<IReadOnlyCollection<HikeMetrics>> CaptureBackfill()
     {
         IReadOnlyCollection<HikeMetrics>? saved = null;
         _settings.Setup(r => r.UpdateAsync(UserId, It.IsAny<bool>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()))
-            .Callback<int, bool, bool?, IReadOnlyCollection<HikeMetrics>, CancellationToken>((_, _, _, backfill, _) => saved = backfill)
-            .ReturnsAsync(RepositoryResult.Success());
+            .Callback<int, bool, bool?, IReadOnlyCollection<HikeMetrics>, CancellationToken>((_, _, _, backfill, _) => saved = backfill);
 
         return () => saved ?? throw new InvalidOperationException("expected the settings to be saved");
-    }
-
-    private void VerifyNothingSaved()
-    {
-        _settings.Verify(
-            r => r.UpdateAsync(It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public async Task UpdateAsync_TurningOn_WhenTheHikesCannotBeRead_Is500AndTurnsNothingOn()
-    {
-        // Arrange
-        _hikes.Setup(r => r.GetUncountedHikesAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyList<UncountedHike>>.Error());
-
-        // Act
-        var result = await Build().UpdateAsync("me", Request(true), TestContext.Current.CancellationToken);
-
-        // Assert
-        ShouldFailWith(result, 500);
-        VerifyNothingSaved();
-    }
-
-    [Fact]
-    public async Task UpdateAsync_WhenTheSaveFails_Is500()
-    {
-        // Arrange
-        _settings.Setup(r => r.UpdateAsync(UserId, It.IsAny<bool>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build().UpdateAsync("me", Request(false), TestContext.Current.CancellationToken);
-
-        // Assert
-        ShouldFailWith(result, 500);
-    }
-
-    [Fact]
-    public async Task DeleteAllAsync_WhenTheDeleteFails_Is500()
-    {
-        // Arrange
-        _settings.Setup(r => r.DeleteAllAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build().DeleteAllAsync("me", TestContext.Current.CancellationToken);
-
-        // Assert
-        ShouldFailWith(result, 500);
     }
 }

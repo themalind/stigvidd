@@ -93,7 +93,7 @@ test file. EF-generated migrations are exempt from all four style rules.
 
 | Layer | Must not depend on | Why |
 | --- | --- | --- |
-| Controllers | repositories, `Infrastructure.Data` | Controllers are thin and call services |
+| StigviddAPI, except `BackgroundServices/` and `HealthChecks/` | repositories, `Infrastructure.Data` | The API is thin and calls services |
 | Repositories | service interfaces | Data access does not call back up into logic |
 | Factories | repositories, services, `StigViddDbContext` | A factory maps what it is given and reads nothing |
 | Validators | repositories, services (interfaces and `Core.Services.<Domain>`), `StigViddDbContext` | A validator checks the request's shape |
@@ -115,9 +115,29 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
 
 ### By review (not checked automatically)
 
-- A controller action is thin: it validates, calls one service and maps the `Result`. Admin
+- A controller action is thin: it validates, calls one service and maps the `Result` with `OkOr(result)` or
+  `NoContentOr(result)` from `StigViddController`; any other answer uses `ToActionResult(result.Message)`. Admin
   controllers live in `Controllers/Admin/` with `[Authorize(Policy = "AdminOnly")]`.
+- An action that needs the signed-in user has `[RequireUser]` and reads `_currentUser.Identifier` (`ICurrentUser`); the
+  attribute answers 401 when there is no account, and `RequireUserTests` fails if it is missing. Where signing in is
+  optional, use `await _currentUser.FindIdentifierAsync(ctoken)`, which may be null. `ReviewsController` is the model.
+- Every rule the app enforces in a form is also in the request's validator: anyone can call the API without the app.
+- Search typed text with `x.Name.ToLower().Contains(text)` (`text` lower-cased first) plus an ordered `Take`. Never
+  `EF.Functions.ILike`: `%` and `_` in the text match everything, and it throws on SQLite, so no test can cover it.
 - Services return `Result`, and repositories return `RepositoryResult`. Neither throws for an expected failure.
+- A repository opens its own context (`await using var context = await _contextFactory.CreateDbContextAsync(ctoken);`)
+  and catches only what it can name, such as `UniqueViolation.Is(ex)`. Any other exception goes on to the global
+  exception handler, which logs it and answers 500 (a caller that hung up gets a 499 and no error log). `RepositoryResult` is for several expected outcomes
+  (found, NotFound, Conflict); a method with one outcome returns the value, or `Task`.
+- A service that uploads files uses `await using var uploads = new PendingUploads(…)` and calls `uploads.Keep()` right
+  after the save; without it the files are deleted. Each such method has a test that the files are kept.
+- A service catches only to undo its own work, then `throw;`. What it does after a save,
+  or undoes when one throws, needs that save uncancellable: pass `CancellationToken.None`. The examples are
+  `ReviewRepository` and `ReviewService`.
+- The handler sees requests only. A background job catches and logs for itself, per item or step, so one
+  failure does not stop the rest; so does work that must not fail the request, such as a push.
+- A service finds the signed-in user with `ResolveUserIdAsync` (`Core/Services/Account/UserIdLookup.cs`)
+  and passes its `Message` on. Never answer 404 for every failed lookup: a database error is a 500.
 - A request `DateTime` goes through `UtcDates.ToUtc`. Geometry is built only through `GeoPointFactory.FromLonLat`.
 - An error with a `Message.Code` becomes ProblemDetails with a `code`. Without one, it becomes a
   plain string, which shipped apps read.

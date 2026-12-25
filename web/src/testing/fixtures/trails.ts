@@ -36,7 +36,6 @@ export function trailDetail(overrides: Partial<TrailResponse> = {}): TrailRespon
     description: "A long walk",
     fullDescription: "A very long walk",
     tags: '["forest"]',
-    createdBy: "admin",
     isVerified: true,
     city: "Borås",
     visitorInformation: {

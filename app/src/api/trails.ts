@@ -5,17 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import {
-  Coordinates,
-  CreateTrailRequest,
-  Trail,
-  TrailCard,
-  TrailLike,
-  TrailOverview,
-  TrailShortInfoResponse,
-} from "@/data/types";
-import { imageFormPart } from "./core/image-form-part";
-import { positionQuery, send, sendForJson } from "./core/request";
+import { Coordinates, Trail, TrailCard, TrailLike, TrailOverview, TrailShortInfoResponse } from "@/data/types";
+import { positionQuery, sendForJson } from "./core/request";
 
 export function getPopularTrails(latitude?: number, longitude?: number): Promise<TrailOverview[]> {
   return sendForJson({
@@ -88,30 +79,4 @@ export function getCoordinatesByTrailIdentifier(identifier: string): Promise<Coo
     endpoint: "/trails/{param}/coordinates",
     auth: "none",
   });
-}
-
-export async function addTrail(request: CreateTrailRequest): Promise<{ success: boolean }> {
-  const form = new FormData();
-
-  request.images.forEach((image) => {
-    form.append("images", imageFormPart(image.imageUrl));
-  });
-
-  form.append("trailSymbolImage", imageFormPart(request.trailSymbolImage));
-
-  form.append("name", request.name);
-  form.append("trailLength", `${request.trailLength}`);
-  form.append("classification", `${request.classification}`);
-  form.append("accessibility", `${request.accessibility}`);
-  form.append("accessibilityInfo", `${request.accessibilityInfo}`);
-  form.append("trailSymbol", `${request.trailSymbol}`);
-  form.append("description", `${request.description}`);
-  form.append("fullDescription", `${request.fullDescription}`);
-  form.append("coordinates", `${request.coordinates}`);
-  form.append("tags", request.tags.join(","));
-  form.append("isVerified", `${request.isVerified}`);
-  form.append("city", `${request.city}`);
-
-  await send({ name: "addTrail", method: "POST", path: "/trails/create", endpoint: "/trails/create", form });
-  return { success: true };
 }

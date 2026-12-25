@@ -50,33 +50,22 @@ public class EventService : IEventService
             return Result.Fail<EventResponse>(viewer.Message);
 
         // keep-comment: before the limits, or a retry at the daily cap is refused although the event exists
-        if (request.ClientRequestId is Guid key)
+        if (request.ClientRequestId is Guid key
+            && await _eventRepository.FindRetriedAsync(key, viewer.Value, ctoken) is string retried)
         {
-            var retried = await _eventRepository.FindRetriedAsync(key, viewer.Value, ctoken);
-
-            if (retried.Status == RepositoryResultStatus.Error)
-                return Result.Fail<EventResponse>(new Message(500, "An error occurred while creating the event."));
-
-            if (retried.IsSuccess)
-                return await GetAsync(userIdentifier, retried.Value, ctoken);
+            return await GetAsync(userIdentifier, retried, ctoken);
         }
 
         var now = DateTime.UtcNow;
 
         var upcoming = await _eventRepository.CountUpcomingAsOrganizerAsync(viewer.Value, now, ctoken);
 
-        if (!upcoming.IsSuccess)
-            return Result.Fail<EventResponse>(new Message(500, "An error occurred while counting your events."));
-
-        if (upcoming.Value >= _limits.UpcomingAsOrganizer)
+        if (upcoming >= _limits.UpcomingAsOrganizer)
             return Result.Fail<EventResponse>(new Message(429, $"You can arrange at most {_limits.UpcomingAsOrganizer} upcoming events at a time.", EventErrorCodes.TooManyUpcoming));
 
         var today = await _eventRepository.CountCreatedSinceAsync(viewer.Value, now - _limits.CreatedPerDayWindow, ctoken);
 
-        if (!today.IsSuccess)
-            return Result.Fail<EventResponse>(new Message(500, "An error occurred while counting your events."));
-
-        if (today.Value >= _limits.CreatedPerDay)
+        if (today >= _limits.CreatedPerDay)
             return Result.Fail<EventResponse>(new Message(429, $"You can create at most {_limits.CreatedPerDay} events a day.", EventErrorCodes.TooManyToday));
 
         var place = await ResolvePlaceAsync(request, viewer.Value, currentTrailId: null, keptLocation: null, removeRoute: false, ctoken);
@@ -99,14 +88,11 @@ public class EventService : IEventService
 
         var created = await _eventRepository.CreateAsync(newEvent, viewer.Value, _limits.CreatedPerDayWindow, ctoken);
 
-        if (!created.IsSuccess)
-            return Result.Fail<EventResponse>(new Message(500, "An error occurred while creating the event."));
-
         _logger.LogInformation(
             "EventService: CreateAsync -> User {UserId} created {Visibility} event {EventIdentifier} (trail {HasTrail}, own route {HasRoute}, max {MaxParticipants}).",
-            viewer.Value, newEvent.Visibility, created.Value, place.Value.TrailId is not null, place.Value.NewRoute is not null, request.MaxParticipants);
+            viewer.Value, newEvent.Visibility, created, place.Value.TrailId is not null, place.Value.NewRoute is not null, request.MaxParticipants);
 
-        return await GetAsync(userIdentifier, created.Value, ctoken);
+        return await GetAsync(userIdentifier, created, ctoken);
     }
 
     public async Task<Result<EventPageResponse>> GetFeedAsync(string? userIdentifier, EventFeedQuery query, CancellationToken ctoken)
@@ -141,10 +127,7 @@ public class EventService : IEventService
 
         var cards = await _eventRepository.GetFeedAsync(filter, ctoken);
 
-        if (!cards.IsSuccess)
-            return Result.Fail<EventPageResponse>(new Message(500, "An error occurred while fetching events."));
-
-        return Result.Ok(Page(cards.Value, query, order));
+        return Result.Ok(Page(cards, query, order));
     }
 
     public async Task<Result<EventPageResponse>> GetMineAsync(string userIdentifier, MyEventsQuery query, CancellationToken ctoken)
@@ -162,23 +145,16 @@ public class EventService : IEventService
 
         var cards = await _eventRepository.GetMineAsync(filter, ctoken);
 
-        if (!cards.IsSuccess)
-            return Result.Fail<EventPageResponse>(new Message(500, "An error occurred while fetching your events."));
-
-        return Result.Ok(Page(cards.Value, query, order));
+        return Result.Ok(Page(cards, query, order));
     }
 
     public async Task<Result<EventPreviewResponse>> GetPreviewAsync(string identifier, CancellationToken ctoken)
     {
         var card = await _eventRepository.GetPublicCardAsync(identifier, DateTime.UtcNow, ctoken);
 
-        if (card.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<EventPreviewResponse>(EventErrors.Gone());
-
-        if (!card.IsSuccess)
-            return Result.Fail<EventPreviewResponse>(new Message(500, "An error occurred while fetching the event."));
-
-        return Result.Ok(_factory.CreatePreview(card.Value));
+        return card.IsSuccess
+            ? Result.Ok(_factory.CreatePreview(card.Value))
+            : Result.Fail<EventPreviewResponse>(EventErrors.Gone());
     }
 
     public async Task<Result<EventResponse>> GetAsync(string? userIdentifier, string identifier, CancellationToken ctoken)
@@ -189,28 +165,15 @@ public class EventService : IEventService
             return Result.Fail<EventResponse>(loaded.Message ?? EventErrors.Gone());
 
         var detail = loaded.Value.Detail;
-        LineString? routePath = null;
-
-        if (detail.RouteLengthMetres.HasValue)
-        {
-            var route = await _eventRepository.GetRoutePathAsync(detail.Event.Id, ctoken);
-
-            if (!route.IsSuccess)
-                return Result.Fail<EventResponse>(new Message(500, "An error occurred while fetching the route."));
-
-            routePath = route.Value;
-        }
+        var routePath = detail.RouteLengthMetres.HasValue
+            ? await _eventRepository.GetRoutePathAsync(detail.Event.Id, ctoken)
+            : null;
 
         var response = _factory.Create(detail, loaded.Value.Membership, loaded.Value.ShowOrganizer, routePath);
 
         if (detail.MyStatus == EventParticipantStatus.Joined)
         {
-            var unread = await _eventRepository.CountUnreadPostsAsync(detail.Event.Id, loaded.Value.ViewerId, loaded.Value.HiddenUserIds, ctoken);
-
-            if (!unread.IsSuccess)
-                return Result.Fail<EventResponse>(new Message(500, "An error occurred while counting unread posts."));
-
-            response.UnreadPostCount = unread.Value;
+            response.UnreadPostCount = await _eventRepository.CountUnreadPostsAsync(detail.Event.Id, loaded.Value.ViewerId, loaded.Value.HiddenUserIds, ctoken);
         }
 
         return Result.Ok(response);
@@ -249,12 +212,8 @@ public class EventService : IEventService
         if (capacity is not null)
             return Result.Fail<EventResponse>(capacity);
 
-        var storedRoute = await StoredRouteStartAsync(loaded.Value.Detail, request, ctoken);
-
-        if (storedRoute.Message is not null)
-            return Result.Fail<EventResponse>(storedRoute.Message);
-
-        var keptLocation = storedRoute.Value ?? (HasNoPlaceLeft(loaded.Value.Detail) ? current.Location : null);
+        var keptLocation = await StoredRouteStartAsync(loaded.Value.Detail, request, ctoken)
+            ?? (HasNoPlaceLeft(loaded.Value.Detail) ? current.Location : null);
         var place = await ResolvePlaceAsync(request, loaded.Value.ViewerId, current.TrailId, keptLocation, request.RemoveRoute, ctoken);
 
         if (place.Message is not null || place.Value is null)
@@ -272,14 +231,11 @@ public class EventService : IEventService
                 e.AllowParticipantInvites = request.AllowParticipantInvites;
         }, ctoken);
 
-        if (updated.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<EventResponse>(EventErrors.Gone());
-
         if (updated.Status == RepositoryResultStatus.Conflict)
             return Result.Fail<EventResponse>(await EditConflictAsync(userIdentifier, identifier, request.MaxParticipants, ctoken));
 
-        if (!updated.IsSuccess || updated.Value is null)
-            return Result.Fail<EventResponse>(new Message(500, "An error occurred while updating the event."));
+        if (!updated.IsSuccess)
+            return Result.Fail<EventResponse>(EventErrors.Gone());
 
         var change = new EventChange(
             Moved(startsAt, current.StartsAt) ? startsAt : null,
@@ -362,14 +318,11 @@ public class EventService : IEventService
 
         var cancelled = await _eventRepository.CancelAsync(identifier, loaded.Value.ViewerId, DateTime.UtcNow, ctoken);
 
-        if (cancelled.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(EventErrors.Gone());
-
         if (cancelled.Status == RepositoryResultStatus.Conflict)
             return Result.Fail(EventErrors.Cancelled());
 
         if (!cancelled.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while cancelling the event."));
+            return Result.Fail(EventErrors.Gone());
 
         if (cancelled.Value.NotifyUserIds.Count > 0)
             _pushQueue.Enqueue(EventPushes.Cancelled(identifier, cancelled.Value.Title, cancelled.Value.StartsAt, cancelled.Value.NotifyUserIds, loaded.Value.ViewerId));
@@ -393,11 +346,8 @@ public class EventService : IEventService
 
         var deleted = await _eventRepository.DeleteAsync(identifier, loaded.Value.ViewerId, DateTime.UtcNow, ctoken);
 
-        if (deleted.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(EventErrors.Gone());
-
         if (!deleted.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while deleting the event."));
+            return Result.Fail(EventErrors.Gone());
 
         if (deleted.Value.NotifyUserIds.Count > 0)
             _pushQueue.Enqueue(EventPushes.Cancelled(identifier, deleted.Value.Title, deleted.Value.StartsAt, deleted.Value.NotifyUserIds, loaded.Value.ViewerId));
@@ -416,7 +366,7 @@ public class EventService : IEventService
     private sealed record Place(int? TrailId, Point? MeetingPoint, Point Location, EventRoute? NewRoute, bool KeepRoute);
 
     // The start of the route an edit keeps, or null when there is none to keep or a meeting point makes it moot. keep-comment: only then is the path read
-    private async Task<Result<Point?>> StoredRouteStartAsync(EventDetail detail, UpdateEventRequest request, CancellationToken ctoken)
+    private async Task<Point?> StoredRouteStartAsync(EventDetail detail, UpdateEventRequest request, CancellationToken ctoken)
     {
         var keeps = detail.RouteLengthMetres.HasValue
             && !request.MeetingPointLatitude.HasValue
@@ -425,14 +375,11 @@ public class EventService : IEventService
             && string.IsNullOrWhiteSpace(request.HikeIdentifier);
 
         if (!keeps)
-            return Result.Ok<Point?>(null);
+            return null;
 
         var route = await _eventRepository.GetRoutePathAsync(detail.Event.Id, ctoken);
 
-        if (!route.IsSuccess)
-            return Result.Fail<Point?>(new Message(500, "An error occurred while fetching the route."));
-
-        return Result.Ok<Point?>(route.Value.StartPoint);
+        return route?.StartPoint;
     }
 
     // A hike is copied only from the editor's own hikes, so a CoHost can never pick the organizer's. keep-comment: the own-hike rule
@@ -447,11 +394,8 @@ public class EventService : IEventService
         {
             var anchor = await _eventRepository.GetTrailAnchorAsync(request.TrailIdentifier, currentTrailId, ctoken);
 
-            if (anchor.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<Place>(new Message(400, "TrailIdentifier must name a published trail."));
-
             if (!anchor.IsSuccess)
-                return Result.Fail<Place>(new Message(500, "An error occurred while fetching the trail."));
+                return Result.Fail<Place>(new Message(400, "TrailIdentifier must name a published trail."));
 
             trailId = anchor.Value.TrailId;
             trailStart = anchor.Value.Start;
@@ -460,11 +404,8 @@ public class EventService : IEventService
         {
             var hikePath = await _eventRepository.GetOwnHikePathAsync(request.HikeIdentifier, editorId, ctoken);
 
-            if (hikePath.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<Place>(new Message(400, "HikeIdentifier must name one of your own hikes."));
-
             if (!hikePath.IsSuccess)
-                return Result.Fail<Place>(new Message(500, "An error occurred while fetching the hike."));
+                return Result.Fail<Place>(new Message(400, "HikeIdentifier must name one of your own hikes."));
 
             var copy = EventRouteCopy.FromHike(hikePath.Value, request.RouteTrimStartIndex, request.RouteTrimEndIndex);
 

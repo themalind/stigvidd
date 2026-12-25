@@ -16,9 +16,10 @@ import LoadingIndicator from "@/components/status/loading-indicator";
 import ReportContentForm from "@/components/report/report-content-form";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
 import { EVENT_REQUEST_LIMITS } from "@/constants/event-limits";
+import { queryKeys } from "@/constants/query-keys";
 import { EventPost } from "@/data/types";
 import { usePopToTopOnSignOut } from "@/hooks/auth/usePopToTopOnSignOut";
-import { eventBoardKey, firstUnreadPostId, useEventBoard, useEventBoardMutations } from "@/hooks/events/useEventBoard";
+import { firstUnreadPostId, useEventBoard, useEventBoardMutations } from "@/hooks/events/useEventBoard";
 import { useEvent } from "@/hooks/events/useEventQueries";
 import { eventErrorCode } from "@/utils/event/event-errors";
 import { useKeyboardHeight } from "@/hooks/useKeyboardHeight";
@@ -274,7 +275,7 @@ function EventBoard({ identifier }: { identifier: string }) {
         <ReportContentForm
           contentType="EventPost"
           contentIdentifier={postToReport.identifier}
-          invalidateQueryKey={eventBoardKey(identifier)}
+          invalidateQueryKey={queryKeys.events.boardForAnyone(identifier)}
           visible
           onDismiss={() => setPostToReport(null)}
         />

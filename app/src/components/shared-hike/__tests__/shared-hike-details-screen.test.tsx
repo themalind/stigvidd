@@ -15,6 +15,7 @@ import SharedHikeDetailsScreen from "@/components/shared-hike/shared-hike-detail
 import { SharedHike } from "@/data/types";
 import { settle } from "@/test/flush";
 import { defined } from "@/test/defined";
+import { deferred } from "@/test/deferred";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent, waitFor } from "@testing-library/react-native";
 
@@ -30,9 +31,7 @@ let mockIdentifier = "hike-1";
 let mockIsAuthenticated = true;
 jest.mock("@/api/shared-hikes");
 
-jest.mock("@/api/hikes", () => ({
-  hikeRouteQueryKey: (identifier: string) => ["hike-route", identifier],
-}));
+jest.mock("@/api/hikes", () => ({}));
 
 jest.mock("@/api/friends");
 
@@ -83,6 +82,10 @@ async function reshareWith(...nickNames: string[]) {
   for (const nickName of nickNames) await user.press(screen.getByText(nickName));
   await user.press(screen.getByText(nickNames.length === 1 ? "Dela med 1 vän" : `Dela med ${nickNames.length} vänner`));
 }
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 async function confirmDelete() {
   await user.press(screen.getByRole("button", { name: "Ta bort promenaden" }));
@@ -169,6 +172,51 @@ it("removes the walk only once confirmed, then leaves the screen", async () => {
 
   expect(mockRemove).toHaveBeenCalledWith("hike-1");
   expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+it("sends one removal however often the question is asked and confirmed", async () => {
+  const removal = deferred<{ success: boolean }>();
+  mockRemove.mockReturnValue(removal.promise);
+  await show();
+  // keep-comment: real time can fade the dialog out before the second press
+  jest.useFakeTimers();
+  await confirmDelete();
+
+  await user.press(screen.getByTestId("alert-dialog-confirm"));
+  await waitFor(() => expect(screen.queryByTestId("alert-dialog-confirm")).not.toBeOnTheScreen());
+  await user.press(screen.getByTestId("shared-hike-delete"));
+  expect(screen.queryByTestId("alert-dialog-confirm")).not.toBeOnTheScreen();
+  expect(mockRemove).toHaveBeenCalledTimes(1);
+
+  removal.resolve({ success: true });
+  await settle();
+  expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+it("refetches the list once a walk is removed, and keeps drawing that walk while the screen pops", async () => {
+  const { queryClient } = await show();
+  const listed = () => queryClient.getQueryData<SharedHike[]>(["shared-hikes", "me"]);
+
+  mockGetSharedHikes.mockResolvedValue([sharedHike({ hikeIdentifier: "other", hikeName: "Annan runda" })]);
+  await confirmDelete();
+  await waitFor(() => expect(listed()).toHaveLength(1));
+  await settle();
+
+  expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+  expect(screen.queryByText("Hittades inte")).not.toBeOnTheScreen();
+});
+
+it.each([
+  ["succeeded", undefined],
+  ["failed", new ApiError("boom", 500)],
+])("closes the reshare list once the share has %s", async (_outcome, error) => {
+  mockGetFriends.mockResolvedValue([{ identifier: "f1", nickName: "cissi" }]);
+  if (error) mockReshare.mockRejectedValue(error);
+  await show();
+
+  await reshareWith("cissi");
+  await waitFor(() => expect(screen.queryByText("cissi")).not.toBeOnTheScreen());
+  expect(mockReshare).toHaveBeenCalledTimes(1);
 });
 
 it("stays on the walk when removing it fails", async () => {
@@ -290,6 +338,30 @@ describe("images", () => {
     );
     expect(screen.queryByTestId("image-viewer-list")).not.toBeOnTheScreen();
     expect(mockTrack).toHaveBeenCalledWith("hike.image_reported", {});
+  });
+
+  it("leaves a dialog opened since alone when a closed report is sent", async () => {
+    let send: (report: { identifier: string }) => void = () => {};
+    mockCreateReport.mockReturnValue(new Promise<{ identifier: string }>((resolve) => (send = resolve)));
+    await show({ images: [photo(1)] });
+
+    await user.press(defined(screen.getAllByTestId("image-strip-thumb")[0], "first thumb"));
+    await settle();
+    await user.press(screen.getByTestId("image-viewer-report"));
+    await screen.findByTestId("report-submit");
+    await user.press(screen.getByTestId("report-submit"));
+    await waitFor(() => expect(mockCreateReport).toHaveBeenCalled());
+    await user.press(screen.getByLabelText("Stäng"));
+    expect(screen.queryByTestId("report-submit")).not.toBeOnTheScreen();
+    await user.press(screen.getByTestId("shared-hike-delete"));
+
+    send({ identifier: "report-1" });
+    await waitFor(() => expect(mockTrack).toHaveBeenCalled());
+    await settle();
+    await user.press(screen.getByTestId("alert-dialog-confirm"));
+    await settle();
+
+    expect(mockRemove).toHaveBeenCalledTimes(1);
   });
 
   it("explains the ban instead of opening the report form", async () => {

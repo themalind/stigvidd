@@ -55,29 +55,37 @@ public class MediaReprocessDispatcher : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var repository = scope.ServiceProvider.GetRequiredService<IMediaReprocessRepository>();
 
-            var reset = await repository.ResetInterruptedAsync(stoppingToken);
-            if (reset.IsSuccess && reset.Value > 0)
-                _logger.LogInformation("MediaReprocessDispatcher: Reset {count} item(s) interrupted by a restart.", reset.Value);
+            await ResetInterruptedAsync(repository, stoppingToken);
 
             var pending = await repository.GetPendingItemIdsAsync(stoppingToken);
-            if (!pending.IsSuccess)
-            {
-                _logger.LogError("MediaReprocessDispatcher: Could not list pending items at startup; queued work will wait for the next restart.");
-                return;
-            }
 
-            foreach (var id in pending.Value)
+            foreach (var id in pending)
                 _queue.Enqueue(id);
 
-            if (pending.Value.Count > 0)
-                _logger.LogInformation("MediaReprocessDispatcher: Re-queued {count} pending item(s).", pending.Value.Count);
+            if (pending.Count > 0)
+                _logger.LogInformation("MediaReprocessDispatcher: Re-queued {count} pending item(s).", pending.Count);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "MediaReprocessDispatcher: Startup recovery failed.");
+            _logger.LogError(ex, "MediaReprocessDispatcher: Startup recovery failed; queued work will wait for the next restart.");
+        }
+    }
+
+    // A failure is only logged, so the pending rows are still queued.
+    private async Task ResetInterruptedAsync(IMediaReprocessRepository repository, CancellationToken stoppingToken)
+    {
+        try
+        {
+            var reset = await repository.ResetInterruptedAsync(stoppingToken);
+            if (reset > 0)
+                _logger.LogInformation("MediaReprocessDispatcher: Reset {count} item(s) interrupted by a restart.", reset);
+        }
+        catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "MediaReprocessDispatcher: Could not reset the item(s) interrupted by a restart.");
         }
     }
 

@@ -114,7 +114,7 @@ public class DomainEventDispatchLoopTests
         var signal = new RecordingSignal();
         var rig = Build([], signal);
         rig.Repository.Setup(r => r.ResetInterruptedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(2));
+            .ReturnsAsync(2);
 
         await rig.Loop.RecoverAsync(TestContext.Current.CancellationToken);
 
@@ -127,27 +127,11 @@ public class DomainEventDispatchLoopTests
     {
         var rig = Build(new() { ["DomainEvents:MaxAttempts"] = "9" });
         rig.Repository.Setup(r => r.ResetInterruptedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(0));
+            .ReturnsAsync(0);
 
         await rig.Loop.RecoverAsync(TestContext.Current.CancellationToken);
 
         rig.Repository.Verify(r => r.ResetInterruptedAsync(9, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task RunOnceAsync_AfterAFailedRecovery_RetriesTheResetBeforeProcessing()
-    {
-        var rig = Build([]);
-        rig.Repository.SetupSequence(r => r.ResetInterruptedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error())
-            .ReturnsAsync(RepositoryResult<int>.Success(3));
-        rig.Processor.Setup(p => p.ProcessDueAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
-
-        await rig.Loop.RecoverAsync(TestContext.Current.CancellationToken);
-        await rig.Loop.RunOnceAsync(TestContext.Current.CancellationToken);
-        await rig.Loop.RunOnceAsync(TestContext.Current.CancellationToken);
-
-        rig.Repository.Verify(r => r.ResetInterruptedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]
@@ -161,5 +145,21 @@ public class DomainEventDispatchLoopTests
         await rig.Loop.RecoverAsync(TestContext.Current.CancellationToken);
 
         signal.Pokes.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RunOnceAsync_AfterAFailedRecovery_RetriesTheResetBeforeProcessing()
+    {
+        var rig = Build([]);
+        rig.Repository.SetupSequence(r => r.ResetInterruptedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."))
+            .ReturnsAsync(3);
+        rig.Processor.Setup(p => p.ProcessDueAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+
+        await rig.Loop.RecoverAsync(TestContext.Current.CancellationToken);
+        await rig.Loop.RunOnceAsync(TestContext.Current.CancellationToken);
+        await rig.Loop.RunOnceAsync(TestContext.Current.CancellationToken);
+
+        rig.Repository.Verify(r => r.ResetInterruptedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 }

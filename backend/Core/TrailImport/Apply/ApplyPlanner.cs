@@ -43,10 +43,10 @@ public static class ApplyPlanner
         // Accept and Relink land on trails that already exist, and several features can land
         // on the same one, so it is updated once.
         foreach (var group in features
-            .Where(f => f.Decision is ProposalDecision.Accept or ProposalDecision.Relink && f.TargetTrailId is not null)
-            .GroupBy(f => f.TargetTrailId!.Value))
+            .Where(f => f.Decision is ProposalDecision.Accept or ProposalDecision.Relink)
+            .GroupBy(f => f.TargetTrailId))
         {
-            if (!input.Targets.TryGetValue(group.Key, out var target))
+            if (group.Key is not int targetTrailId || !input.Targets.TryGetValue(targetTrailId, out var target))
                 continue;
 
             var update = Update([.. group], target, input, conflicts);
@@ -61,7 +61,8 @@ public static class ApplyPlanner
     private static TrailCreate Create(ApplyFeature feature)
     {
         var source = SourceTrailFields.Read(feature.FeatureProperties);
-        var geometry = feature.FeatureGeometry!;
+        var geometry = feature.FeatureGeometry
+            ?? throw new InvalidOperationException($"Proposal {feature.ProposalId} has no geometry to create a trail from.");
 
         return new TrailCreate(
             feature.ProposalId,
@@ -175,8 +176,9 @@ public static class ApplyPlanner
             return null;
 
         var segments = onTrail
-            .Where(f => f.Role == TrailSourceLinkRole.Segment && f.FeatureGeometry is not null)
-            .Select(f => f.FeatureGeometry!)
+            .Where(f => f.Role == TrailSourceLinkRole.Segment)
+            .Select(f => f.FeatureGeometry)
+            .OfType<LineString>()
             .ToList();
 
         if (segments.Count == 0)

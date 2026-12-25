@@ -10,7 +10,7 @@ import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { queryByType } from "@/test/composites";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent } from "@testing-library/react-native";
-import { ActivityIndicator, StyleSheet } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet } from "react-native";
 import ProfilePageScreen from "@/app/(tabs)/(profile-stack)/profile-page";
 
 const user = userEvent.setup();
@@ -254,22 +254,20 @@ it("uses the wizard that matches the theme on screen", async () => {
   expect(screen.getByTestId("profile-avatar").props.source).not.toEqual(light);
 });
 
-it("fills the screen with the theme's background", async () => {
+it("starts at the top when the tab comes into view", async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype, "scrollTo").mockImplementation(() => {});
+  await show();
+
+  expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+});
+
+it("fills the screen and keeps its content off the edges", async () => {
   await show();
 
   expect(StyleSheet.flatten(screen.getByTestId("profile-scroll").props.contentContainerStyle)).toMatchObject({
     flexGrow: 1,
     padding: 10,
     gap: 10,
-    backgroundColor: AppDefaultTheme.colors.background,
-  });
-});
-
-it("fills the screen with the dark theme's background too", async () => {
-  await show({ theme: AppDarkTheme });
-
-  expect(StyleSheet.flatten(screen.getByTestId("profile-scroll").props.contentContainerStyle)).toMatchObject({
-    backgroundColor: AppDarkTheme.colors.background,
   });
 });
 

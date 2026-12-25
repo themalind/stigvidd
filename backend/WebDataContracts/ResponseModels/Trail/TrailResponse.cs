@@ -17,7 +17,6 @@ public class TrailResponse
     public required string FullDescription { get; set; }
     public string? Coordinates { get; set; }
     public required string Tags { get; set; }
-    public required string CreatedBy { get; set; }
     public required bool IsVerified { get; set; }
     public required string City { get; set; }
 
@@ -39,7 +38,6 @@ public class TrailResponse
         string fullDescription,
         string coordinates,
         string tags,
-        string createdBy,
         bool isVerified,
         string city,
         IEnumerable<TrailImageResponse>? trailImages,
@@ -61,7 +59,6 @@ public class TrailResponse
             FullDescription = fullDescription,
             Coordinates = coordinates,
             Tags = tags,
-            CreatedBy = createdBy,
             IsVerified = isVerified,
             City = city,
             TrailImagesResponse = trailImages?.ToList(),
@@ -82,7 +79,6 @@ public class TrailResponse
        string description,
        string fullDescription,
        string tags,
-       string createdBy,
        bool isVerified,
        string city,
        IEnumerable<TrailImageResponse>? trailImages,
@@ -103,7 +99,6 @@ public class TrailResponse
             Description = description,
             FullDescription = fullDescription,
             Tags = tags,
-            CreatedBy = createdBy,
             IsVerified = isVerified,
             City = city,
             TrailImagesResponse = trailImages?.ToList(),

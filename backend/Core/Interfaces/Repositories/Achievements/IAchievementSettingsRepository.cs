@@ -11,8 +11,8 @@ public interface IAchievementSettingsRepository
 
     // keep-comment: one save; only a change from off to on stores the backfill and an AchievementsEnabled event
     // keep-comment: a null showSecret keeps the stored choice
-    Task<RepositoryResult> UpdateAsync(
+    Task UpdateAsync(
         int userId, bool enabled, bool? showSecret, IReadOnlyCollection<HikeMetrics> backfill, CancellationToken ctoken);
 
-    Task<RepositoryResult> DeleteAllAsync(int userId, CancellationToken ctoken);
+    Task DeleteAllAsync(int userId, CancellationToken ctoken);
 }

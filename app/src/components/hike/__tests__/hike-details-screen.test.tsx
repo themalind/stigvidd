@@ -9,19 +9,20 @@ import { hike, hikeSubmission } from "@/test/fixtures/hike";
 import { track } from "@/services/analytics";
 import { getOutgoingSharedHikes } from "@/api/shared-hikes";
 import { getFriends } from "@/api/friends";
-import { getMyHikeSubmissions } from "@/api/hike-submissions";
+import { createHikeSubmission, getMyHikeSubmissions } from "@/api/hike-submissions";
 import { pickImages } from "@/utils/image/pick-images";
 import { ApiError } from "@/api/core/api-error";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import HikeDetailsScreen, { HikeFollowRoute } from "@/components/hike/hike-details-screen";
 import { MAX_PENDING_SUBMISSIONS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
-import { Hike } from "@/data/types";
+import { Hike, HikeSubmission } from "@/data/types";
 import { settle } from "@/test/flush";
 import { formatDate } from "@/utils/format/format-date";
 import { defined } from "@/test/defined";
+import { deferred } from "@/test/deferred";
 import { renderWithProviders } from "@/test/render";
-import { screen, userEvent, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { View } from "react-native";
 
 const user = userEvent.setup();
@@ -45,11 +46,11 @@ jest.mock("@/api/hikes", () => ({
   updateHike: (...args: unknown[]) => mockUpdateHike(...args),
   uploadHikeImage: (...args: unknown[]) => mockUploadImage(...args),
   deleteHikeImage: (...args: unknown[]) => mockDeleteImage(...args),
-  hikeRouteQueryKey: (identifier: string) => ["hike-route", identifier],
 }));
 
 jest.mock("@/utils/image/pick-images");
 
+const mockCreateSubmission = jest.mocked(createHikeSubmission);
 const mockGetSubmissions = jest.mocked(getMyHikeSubmissions);
 jest.mock("@/api/hike-submissions");
 
@@ -195,15 +196,51 @@ it("deletes only after confirming, then leaves the screen", async () => {
 });
 
 it("keeps drawing the deleted walk while the screen pops", async () => {
-  await show();
+  const { queryClient } = await show();
 
   mockGetHikes.mockResolvedValue([hike({ identifier: "other", name: "Annan runda" })]);
   await confirmDelete();
-  await waitFor(() => expect(mockGetHikes.mock.calls.length).toBeGreaterThan(1));
+  await waitFor(() => expect(queryClient.getQueryData(["hikes", "me"])).toHaveLength(1));
   await settle();
 
   expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
   expect(screen.queryByText("Hittades inte")).not.toBeOnTheScreen();
+});
+
+it("sends one delete however often the question is asked and confirmed", async () => {
+  let finish: () => void = () => {};
+  mockDeleteHike.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  await show();
+  await user.press(screen.getByTestId("hike-delete"));
+  const confirm = screen.getByTestId("alert-dialog-confirm");
+  /* eslint-disable no-restricted-syntax -- user.press waits out a real press, and the closing dialog may be gone by then */
+  await fireEvent.press(confirm);
+  await fireEvent.press(confirm);
+  /* eslint-enable no-restricted-syntax */
+  await waitFor(() => expect(mockDeleteHike).toHaveBeenCalled());
+  await waitFor(() => expect(screen.queryByTestId("alert-dialog-confirm")).not.toBeOnTheScreen());
+  await user.press(screen.getByTestId("hike-delete"));
+  expect(screen.queryByTestId("alert-dialog-confirm")).not.toBeOnTheScreen();
+  expect(mockDeleteHike).toHaveBeenCalledTimes(1);
+
+  finish();
+  await settle();
+  expect(mockBack).toHaveBeenCalledTimes(1);
+});
+
+it("does not go back a second time when the user left before the delete was done", async () => {
+  let finish: () => void = () => {};
+  mockDeleteHike.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+  const { unmount, store } = await show();
+  await confirmDelete();
+  await waitFor(() => expect(mockDeleteHike).toHaveBeenCalled());
+
+  await unmount();
+  finish();
+  await settle();
+
+  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "success" });
+  expect(mockBack).not.toHaveBeenCalled();
 });
 
 it("stays on the walk when the delete fails", async () => {
@@ -273,6 +310,27 @@ it("keeps the edit form open when the update fails", async () => {
   expect(mockUpdateHike).toHaveBeenCalled();
   expect(screen.getByTestId("edit-name")).toBeOnTheScreen();
   expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
+});
+
+it("leaves a dialog opened since alone when a closed edit form is saved", async () => {
+  let save: (updated: Hike) => void = () => {};
+  mockUpdateHike.mockReturnValue(new Promise<Hike>((resolve) => (save = resolve)));
+  await show();
+
+  await user.press(screen.getByTestId("hike-edit"));
+  await user.paste(screen.getByTestId("edit-name"), "Morgonrundan");
+  await user.press(screen.getByTestId("edit-hike-save"));
+  await waitFor(() => expect(mockUpdateHike).toHaveBeenCalled());
+  await user.press(screen.getByLabelText("Stäng"));
+  expect(screen.queryByTestId("edit-name")).not.toBeOnTheScreen();
+  await user.press(screen.getByTestId("hike-delete"));
+
+  mockGetHikes.mockResolvedValue([hike({ name: "Morgonrundan" })]);
+  save(hike({ name: "Morgonrundan" }));
+  await screen.findByText("Morgonrundan");
+  await settle();
+
+  expect(screen.getByText("Vill du ta bort promenaden?")).toBeOnTheScreen();
 });
 
 it("opens the share form for an account that may write", async () => {
@@ -568,6 +626,15 @@ describe("sharing", () => {
     expect(screen.queryByText("Dela med en vän")).not.toBeOnTheScreen();
   });
 
+  it.each([
+    ["succeeded", undefined],
+    ["failed", new ApiError("boom", 500)],
+  ])("closes the share form once the share has %s", async (_outcome, error) => {
+    if (error) mockShareHike.mockRejectedValue(error);
+    await shareWith("bertil");
+    await waitFor(() => expect(screen.queryByText("Dela med 1 vän")).not.toBeOnTheScreen());
+  });
+
   it("refreshes who the walk was shared with after a share", async () => {
     await shareWith("bertil");
     await waitFor(() => expect(mockGetOutgoing.mock.calls.length).toBeGreaterThan(1));
@@ -593,14 +660,20 @@ describe("sharing", () => {
     expect(screen.queryByTestId("share-recipients-row")).not.toBeOnTheScreen();
   });
 
-  it("reports any other failure as a plain error", async () => {
-    mockShareHike.mockRejectedValue(new ApiError("boom", 500));
+  it.each([
+    [500, "error"],
+    [403, "not_allowed"],
+  ])("reports a %s as a plain error", async (status, outcome) => {
+    mockShareHike.mockRejectedValue(new ApiError("boom", status));
 
     const { store } = await shareWith("bertil");
 
-    expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error" });
-    expect(store.get(snackbarAtom).message).not.toBe("Någon du valde är inte längre din vän. Välj igen.");
-    expect(mockTrack).toHaveBeenCalledWith("hike.shared", expect.objectContaining({ outcome: "error" }));
+    expect(store.get(snackbarAtom)).toMatchObject({
+      visible: true,
+      type: "error",
+      message: "Något gick fel försök igen senare.",
+    });
+    expect(mockTrack).toHaveBeenCalledWith("hike.shared", expect.objectContaining({ kind: "share", outcome }));
   });
 });
 
@@ -776,6 +849,30 @@ describe("publishing", () => {
 
     await user.press(screen.getByRole("button", { name: "Gå vidare till publicering" }));
     expect(await screen.findByTestId("publish-submit")).toBeOnTheScreen();
+  });
+
+  it("leaves a dialog opened since alone when a closed publish form is sent", async () => {
+    const sending = deferred<HikeSubmission>();
+    mockCreateSubmission.mockReturnValue(sending.promise);
+    const { store } = await show({ description: "Fin runda längs sjön.", gettingThere: "Buss 1 från centrum." });
+    await settle();
+    await expandPublish();
+    await user.press(screen.getByTestId("hike-publish"));
+    await screen.findByTestId("publish-submit");
+    await user.paste(screen.getByTestId("publish-city"), "Borås");
+    await user.press(screen.getByTestId("publish-consent"));
+    await user.press(screen.getByTestId("publish-difficulty-2"));
+    await user.press(screen.getByTestId("publish-submit"));
+    await waitFor(() => expect(mockCreateSubmission).toHaveBeenCalled());
+
+    await user.press(screen.getByTestId("publish-close"));
+    expect(screen.queryByTestId("publish-submit")).not.toBeOnTheScreen();
+    await user.press(screen.getByTestId("hike-edit"));
+    sending.resolve(hikeSubmission());
+    await waitFor(() => expect(store.get(snackbarAtom).visible).toBe(true));
+    await settle();
+
+    expect(screen.getByTestId("edit-name")).toBeOnTheScreen();
   });
 
   it("keeps a banned user out of the form", async () => {

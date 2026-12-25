@@ -10,6 +10,8 @@ using StigviddAPI;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using WebDataContracts.RequestModels.Event;
+using WebDataContracts.ResponseModels.Event;
 using WebDataContracts.ResponseModels.Review;
 using WebDataContracts.ResponseModels.TrailObstacle;
 
@@ -19,6 +21,7 @@ public class BlockedContentOnPublicReadsTests : IClassFixture<StigViddWebApplica
 {
     private const string SkogsGrevenSubject = "firebase-uid-12347";
     private const int SkogsGrevenId = 3;
+    private const string NaturElskarenSubject = "firebase-uid-12345";
     private const int NaturElskarenId = 1;
     private const string NaturElskarenIdentifier = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
     private const int VandrarVennenId = 2;
@@ -76,6 +79,32 @@ public class BlockedContentOnPublicReadsTests : IClassFixture<StigViddWebApplica
         var obstacles = await response.Content.ReadFromJsonAsync<List<TrailObstacleResponse>>(TestContext.Current.CancellationToken);
         obstacles.Should().NotBeNull();
         return obstacles;
+    }
+
+    private async Task<string> CreateOpenEventAsync(string organizerSubject)
+    {
+        var request = new CreateEventRequest
+        {
+            Title = "Kvällsvandring",
+            Description = "Runt sjön",
+            Visibility = "Open",
+            TrailIdentifier = TivedenIdentifier,
+            StartsAt = DateTime.UtcNow.AddDays(3),
+        };
+        var response = await SignedIn(organizerSubject).PostAsJsonAsync("/api/v1/events", request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var created = await response.Content.ReadFromJsonAsync<EventResponse>(TestContext.Current.CancellationToken);
+        created.Should().NotBeNull();
+        return created.Identifier;
+    }
+
+    private static async Task<IReadOnlyCollection<string>> EventIdentifiersAsync(HttpClient client)
+    {
+        var feed = await client.GetFromJsonAsync<EventPageResponse>("/api/v1/events", TestContext.Current.CancellationToken);
+
+        feed.Should().NotBeNull();
+        return feed.Items.Select(e => e.Identifier).ToList();
     }
 
     [Fact]
@@ -149,5 +178,21 @@ public class BlockedContentOnPublicReadsTests : IClassFixture<StigViddWebApplica
         obstacle.SolvedVotes.Should().NotBeNull();
         obstacle.SolvedVotes.Should().NotContain(v => v.UserIdentifier == NaturElskarenIdentifier);
         obstacle.SolvedVoteCount.Should().Be(unfiltered.SolvedVotes.Count);
+    }
+
+    [Fact]
+    public async Task Events_OnlyTheSignedInBlockerMissesTheBlockedOrganizersEvent()
+    {
+        // Arrange
+        var created = await CreateOpenEventAsync(NaturElskarenSubject);
+        await BlockAsync(SkogsGrevenId, NaturElskarenId);
+
+        // Act
+        var blockersFeed = await EventIdentifiersAsync(SignedIn(SkogsGrevenSubject));
+        var signedOutFeed = await EventIdentifiersAsync(_factory.CreateClient());
+
+        // Assert
+        blockersFeed.Should().NotContain(created);
+        signedOutFeed.Should().Contain(created);
     }
 }

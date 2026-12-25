@@ -6,7 +6,6 @@ using Infrastructure.Data;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -51,12 +50,12 @@ public class ModerationVisibilityRepositoryTests : TestBase
 
     private static ReviewRepository BuildReviewRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<ReviewRepository>.Instance);
+        return new(factory);
     }
 
     private static TrailObstacleRepository BuildObstacleRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<TrailObstacleRepository>.Instance, new ConfigurationBuilder().Build());
+        return new(factory, new ConfigurationBuilder().Build());
     }
 
     // Tiveden carries reviews 1 and 8. Paging is zero-indexed at this level.
@@ -71,10 +70,8 @@ public class ModerationVisibilityRepositoryTests : TestBase
             TivedenIdentifier, 0, 20, [], r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().Contain([Review1Identifier, Review8Identifier]);
-        result.Value.TotalCount.Should().Be(2);
+        result.Items.Should().Contain([Review1Identifier, Review8Identifier]);
+        result.TotalCount.Should().Be(2);
     }
 
     [Fact]
@@ -88,11 +85,9 @@ public class ModerationVisibilityRepositoryTests : TestBase
             TivedenIdentifier, 0, 20, [], r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert — both, or the paging lies about how many pages there are
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().NotContain(Review1Identifier);
-        result.Value.Items.Should().Contain(Review8Identifier);
-        result.Value.TotalCount.Should().Be(1);
+        result.Items.Should().NotContain(Review1Identifier);
+        result.Items.Should().Contain(Review8Identifier);
+        result.TotalCount.Should().Be(1);
     }
 
     // Without this the author simply writes a replacement the moment theirs is hidden, and
@@ -108,8 +103,7 @@ public class ModerationVisibilityRepositoryTests : TestBase
             Review1TrailId, Review1UserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeTrue();
+        result.Should().BeTrue();
     }
 
     // The subquery case the design flags: UserReviews is fed into a Contains against
@@ -174,8 +168,7 @@ public class ModerationVisibilityRepositoryTests : TestBase
             TivedenIdentifier, [], o => o.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotContain(Obstacle1Identifier);
+        result.Should().NotContain(Obstacle1Identifier);
     }
 
     // The vote freeze, and it is emergent rather than written: this is a general lookup by
@@ -217,11 +210,9 @@ public class ModerationVisibilityRepositoryTests : TestBase
         var factory = FactoryWithHiddenObstacle(Obstacle3Identifier);
 
         // Act
-        var result = await BuildObstacleRepo(factory).DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
+        await BuildObstacleRepo(factory).DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var stillThere = await context.TrailObstacles
             .IgnoreQueryFilters(["Moderation"])

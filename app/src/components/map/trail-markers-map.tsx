@@ -37,6 +37,7 @@ import {
   type ViewStateChangeEvent,
 } from "@maplibre/maplibre-react-native";
 import { TRAIL_MARKERS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { onlineManager, useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -129,14 +130,14 @@ export default function TrailMarkersMap({
   }
 
   const { data: trailMarkers, isError: trailMarkersError } = useQuery({
-    queryKey: ["trails", "markers"],
+    queryKey: queryKeys.trails.markers,
     queryFn: getTrailMarkers,
     enabled: filter.trails || filter.contributions,
     staleTime: TRAIL_MARKERS_STALE_TIME,
   });
 
   const { data: facilities, isError: facilitiesError } = useQuery({
-    queryKey: ["facilities", "markers"],
+    queryKey: queryKeys.facilities.markers,
     queryFn: getFacilityMarkers,
     enabled: filter.firePits || filter.shelters || filter.swimming,
     staleTime: TRAIL_MARKERS_STALE_TIME,

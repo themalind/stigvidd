@@ -9,10 +9,12 @@ retry/cleanup logic, on both the client and the server.
 
 | Concern                                         | File                                                                |
 | ----------------------------------------------- | ------------------------------------------------------------------- |
-| Client register/unregister + payload→route maps | `app/src/services/notifications.ts`                                 |
+| Client register/unregister + what each push does | `app/src/services/notifications.ts`                                 |
 | Client token API calls                          | `app/src/api/notifications.ts`                                      |
 | Foreground receive + tap navigation             | `app/src/app/_layout.tsx`                                           |
 | Backend send/register/unregister via Expo       | `backend/Core/Services/Push/ExpoPushService.cs`                     |
+| Queue between the services and the sender       | `backend/Core/Services/Push/PushQueue.cs`, `backend/StigviddAPI/BackgroundServices/PushDispatcher.cs` |
+| The push types, and the event texts             | `backend/Core/Services/Push/PushTypes.cs`, `EventPushes.cs`         |
 | Token persistence                               | `backend/Core/Repositories/Push/UserPushTokenRepository.cs`         |
 | Tickets awaiting a receipt                      | `backend/Core/Repositories/Push/PendingPushReceiptRepository.cs`    |
 | Receipt check every 5 minutes                   | `backend/StigviddAPI/BackgroundServices/PushReceiptCheckService.cs` |
@@ -25,8 +27,10 @@ retry/cleanup logic, on both the client and the server.
  ──────                        ───────────                 ────                 ──────
  register token  ── POST ──►  UpsertAsync (DB)
                               ...later, a friend request...
-                              SendToUserAsync
-                                get tokens for user
+                              IPushQueue.Enqueue
+                              PushDispatcher → SendToUsersAsync
+                                drop users who blocked the sender
+                                get tokens for the users
                                 batch (≤100) ── POST push/send ──► fan-out ──► notification
                                 read tickets ◄── DeviceNotRegistered → delete token
                                 ok tickets → PendingPushReceipts
@@ -67,38 +71,45 @@ pushes. It's best-effort — logout swallows its failure.
 
 ## Client: receiving & tapping (`_layout.tsx`)
 
-Two data-driven maps in `notifications.ts` keep behavior declarative:
+One map in `notifications.ts`, `NOTIFICATION_HANDLERS`, says what each `data.type` does: which
+queries it invalidates (`queryKeys`), where a tap goes (`route`) and, for a board post, which
+screen to put beneath it so Back works (`routeBeneath`).
 
-- `NOTIFICATION_QUERY_KEYS`: `data.type` → the React Query key to invalidate.
-- `NOTIFICATION_ROUTES`: `data.type` → the screen to navigate to on tap.
+| `data.type`                                           | Refreshes                                  | Route on tap           |
+| ----------------------------------------------------- | ------------------------------------------ | ---------------------- |
+| `friend_request`                                      | incoming friend requests                   | `…/user/friends`       |
+| `friend_request_accepted`                             | everything about friends                   | `…/user/friends`       |
+| `hike_share`                                          | shared hikes                               | `…/user/shared-hikes`  |
+| `event_cancelled`, `event_updated`, `event_promoted` | every event query                          | the event              |
+| `event_invite`                                        | invitations and that event                 | the event              |
+| `event_post`                                          | that board, my events and the event lists  | the event's board      |
 
-| `data.type`               | Invalidates              | Route on tap          |
-| ------------------------- | ------------------------ | --------------------- |
-| `friend_request`          | `["friends","incoming"]` | `…/user/friends`      |
-| `friend_request_accepted` | `["friends"]`            | `…/user/friends`      |
-| `hike_share`              | `["shared-hikes"]`       | `…/user/shared-hikes` |
+An event push carries `eventIdentifier`. Without it every event query is refreshed and a tap
+goes nowhere.
 
 Two listeners:
 
 - **Foreground receive** (`addNotificationReceivedListener`) — a notification arriving
-  while the app is open just **refreshes data** (invalidate the mapped query key). No
+  while the app is open just **refreshes data** (invalidate the mapped query keys). No
   navigation — the user didn't ask to go anywhere.
 - **Tap / cold-start tap** (`useLastNotificationResponse`) — a background or
-  cold-start tap invalidates the query key **and** navigates to the mapped route,
-  after `user` is resolved. A `handledNotificationId` ref guards against
-  re-navigating if the app is restarted after a tap (the last response persists).
+  cold-start tap invalidates the query keys **and** navigates to the mapped route,
+  after `user` is resolved. `claimNotificationResponse` stores each handled id in AsyncStorage,
+  because Android restores a killed app with the intent that first opened it, and an old tap
+  then looks new. A tap that never opened its screen is released, so the next launch opens it.
 
 The foreground banner presentation is set globally via `setNotificationHandler`
 (banner + list, no sound, no badge).
 
-## Backend: sending (`ExpoPushService.SendToUserAsync`)
+## Backend: sending (`ExpoPushService.SendToUsersAsync`)
 
-Triggered by domain events (e.g. a friend request creates one `SendToUserAsync` call).
+A service puts a `PushMessage` on `IPushQueue` and returns; `PushDispatcher` sends it in the
+background. The queue lives in memory, so a push still waiting when the API restarts is lost.
 Steps:
 
-1. Resolve the user id from the identifier (404 if unknown).
-2. Load **all** the user's registered Expo tokens. **One token = one device**; a
-   single event fans out to all of the recipient's devices (usually one).
+1. Drop every recipient who has blocked `fromUserId`, the person who triggered the push.
+2. Load **all** registered Expo tokens of the users that are left. **One token = one device**;
+   a single event fans out to all of a recipient's devices (usually one).
 3. Build one `ExpoPushMessage` per token and **chunk into batches of 100** (Expo's
    recommended batch size).
 4. `POST` each batch to Expo's push endpoint. A network error, timeout, 429 or 5xx is
@@ -174,15 +185,14 @@ sleeping phone and may be delayed; iOS defaults to `high` anyway.
 | No receipt within 24 hours                   | Ticket dropped with a warning.                      |
 | Notification arrives in foreground           | Data refreshed; no navigation.                      |
 | Notification tapped (background/cold)        | Data refreshed **and** routed to the mapped screen. |
-| App restarted after a tap                    | `handledNotificationId` prevents re-navigation.     |
+| API restarted with pushes in the queue       | They are lost; nothing retries them.                |
+| App restarted after a tap                    | The stored id prevents re-navigation.               |
 | Recipient has multiple devices               | Fan-out: one message per token.                     |
 | Push send fails                              | Logged; the originating action still succeeds.      |
 | User logs out                                | Token removed from backend; listener cleaned up.    |
 
 ## Adding a new notification type
 
-1. Backend: call `SendToUserAsync(user, title, body, data)` with `data["type"] = "…"`.
-2. Client: add the type to `NOTIFICATION_QUERY_KEYS` (what to refresh) and, if it
-   should deep-link, `NOTIFICATION_ROUTES` (where to go on tap).
-
-That's it — the listeners in `_layout.tsx` are fully data-driven off those maps.
+1. Backend: add the name to `PushTypes` and enqueue a `PushMessage` with `data["type"]` set to it.
+2. Client: add the type to `NOTIFICATION_HANDLERS` with the queries to refresh and the route.
+   `PushType` makes TypeScript refuse a type without a handler.

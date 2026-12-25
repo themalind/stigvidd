@@ -22,26 +22,12 @@ public class AdminUserAchievementsController : StigViddController
     [HttpGet]
     public async Task<ActionResult<AdminUserAchievementsResponse>> GetAchievements([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var result = await _achievementAdminService.GetAsync(identifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(await _achievementAdminService.GetAsync(identifier, ctoken));
     }
 
     [HttpPost("recalculate")]
     public async Task<ActionResult<AdminUserAchievementsResponse>> RecalculateAchievements([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var result = await _achievementAdminService.RecalculateAsync(identifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(await _achievementAdminService.RecalculateAsync(identifier, ctoken));
     }
 }

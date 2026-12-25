@@ -47,7 +47,7 @@ public class MediaReprocessItemProcessor
         try
         {
             var current = await _mediaRepository.GetByIdentifiersAsync([item.MediaIdentifier], ctoken);
-            var source = current.IsSuccess ? current.Value.FirstOrDefault(m => m.Identifier == item.MediaIdentifier) : null;
+            var source = current.FirstOrDefault(m => m.Identifier == item.MediaIdentifier);
 
             if (source is null)
             {
@@ -81,19 +81,24 @@ public class MediaReprocessItemProcessor
             }
 
             stage = "Save";
-            var marked = await _repository.MarkSucceededAsync(
-                itemId, source.ImageUrl, uploaded.Value, processed.Width, processed.Height, processed.SizeBytes, ctoken);
+            RepositoryResult<MediaReprocessSuccess> marked;
+
+            try
+            {
+                marked = await _repository.MarkSucceededAsync(
+                    itemId, source.ImageUrl, uploaded.Value, processed.Width, processed.Height, processed.SizeBytes, ctoken);
+            }
+            catch
+            {
+                await DiscardUploadAsync(uploaded.Value);
+                throw;
+            }
 
             if (!marked.IsSuccess)
             {
-                _logger.LogError("MediaReprocessItemProcessor: Uploaded {path} but could not record success for item {id}. Status: {status}", uploaded.Value, itemId, marked.Status);
+                _logger.LogWarning("MediaReprocessItemProcessor: The image of item {id} was removed while processing; {path} is discarded.", itemId, uploaded.Value);
                 await DiscardUploadAsync(uploaded.Value);
-                await _repository.MarkFailedAsync(
-                    itemId,
-                    marked.Status == RepositoryResultStatus.NotFound
-                        ? "Save: the image was removed while processing."
-                        : "Save: could not record the result.",
-                    ctoken);
+                await _repository.MarkFailedAsync(itemId, "Save: the image was removed while processing.", ctoken);
                 return;
             }
 

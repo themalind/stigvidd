@@ -50,7 +50,7 @@ public class MediaReprocessServiceTests
                     ? known.Where(k => ids.Contains(k.Identifier)).Select(k => new MediaLookupProjection(k.Identifier, k.OwnerType, $"{k.OwnerType.ToLower()}s/{k.Identifier}.jpg")).ToList()
                     : ids.Select(id => new MediaLookupProjection(id, "Trail", $"trails/{id}.jpg")).ToList();
 
-                return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Success(matches);
+                return matches;
             });
 
         return repo;
@@ -80,7 +80,7 @@ public class MediaReprocessServiceTests
                     }).ToList(),
                 };
 
-                return RepositoryResult<MediaReprocessJob>.Success(job);
+                return job;
             });
 
         return repo;
@@ -111,7 +111,7 @@ public class MediaReprocessServiceTests
                     .Select(i => new MediaLookupProjection($"trail-{i}", "Trail", $"trails/{i}.jpg"))
                     .ToList();
 
-                return RepositoryResult<IReadOnlyCollection<MediaLookupProjection>>.Success(matches);
+                return matches;
             });
 
         return repo;
@@ -149,7 +149,7 @@ public class MediaReprocessServiceTests
         // Assert
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message!.StatusCode.Should().Be(400);
+        result.Message.StatusCode.Should().Be(400);
         result.Message.ResultMessage.Should().Contain("symbol-1");
 
         reprocess.Verify(
@@ -201,13 +201,13 @@ public class MediaReprocessServiceTests
             {
                 queueWasEmptyDuringCreate = queue.Enqueued.Count == 0;
 
-                return RepositoryResult<MediaReprocessJob>.Success(new MediaReprocessJob
+                return new MediaReprocessJob
                 {
                     Id = 1,
                     Identifier = "job-1",
                     OptionsJson = optionsJson,
                     Items = [new MediaReprocessItem { Id = 100, MediaIdentifier = "trail-1", OwnerType = "Trail", Status = MediaReprocessItemStatus.Pending }],
-                });
+                };
             });
 
         // Act
@@ -349,7 +349,7 @@ public class MediaReprocessServiceTests
         // Assert
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message!.StatusCode.Should().Be(404);
+        result.Message.StatusCode.Should().Be(404);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public class MediaReprocessServiceTests
         // Assert
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message!.StatusCode.Should().Be(404);
+        result.Message.StatusCode.Should().Be(404);
     }
 
     [Fact]
@@ -440,8 +440,8 @@ public class MediaReprocessServiceTests
         // Arrange
         var reprocess = new Mock<IMediaReprocessRepository>();
         reprocess.Setup(r => r.GetJobsPagedAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<PagedResult<MediaReprocessJobCounts>>.Success(
-                new PagedResult<MediaReprocessJobCounts>([], expectedPage, false, 0)));
+            .ReturnsAsync(
+                new PagedResult<MediaReprocessJobCounts>([], expectedPage, false, 0));
 
         // Act
         await Build(reprocess).GetJobsPagedAsync(page, pageSize, TestContext.Current.CancellationToken);

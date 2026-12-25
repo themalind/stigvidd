@@ -27,9 +27,4 @@ public class RepositoryResult
     {
         return new(RepositoryResultStatus.Conflict);
     }
-
-    public static RepositoryResult Error()
-    {
-        return new(RepositoryResultStatus.Error);
-    }
 }

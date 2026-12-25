@@ -24,7 +24,6 @@ public class TrailPageTests
             Description = "En lugn runda längs sjön.",
             FullDescription = "",
             Tags = "",
-            CreatedBy = "",
             IsVerified = true,
             City = "Borås",
             TrailImagesResponse = images

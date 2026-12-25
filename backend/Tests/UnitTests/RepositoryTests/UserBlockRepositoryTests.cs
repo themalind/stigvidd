@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -17,7 +16,7 @@ public class UserBlockRepositoryTests : TestBase
 
     private static UserBlockRepository Build(Microsoft.EntityFrameworkCore.IDbContextFactory<Infrastructure.Data.StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<UserBlockRepository>.Instance);
+        return new(factory);
     }
 
     [Fact]
@@ -27,12 +26,11 @@ public class UserBlockRepositoryTests : TestBase
         var repo = Build(CreateSeededFactory());
 
         // Act
-        var result = await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
+        await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         var check = await repo.HasBlockedAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-        check.Value.Should().BeTrue();
+        check.Should().BeTrue();
     }
 
     [Fact]
@@ -44,10 +42,11 @@ public class UserBlockRepositoryTests : TestBase
         await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
 
         // Act
-        var result = await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
+        await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        await using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        (await context.UserBlocks.CountAsync(TestContext.Current.CancellationToken)).Should().Be(1);
     }
 
     [Fact]
@@ -71,10 +70,9 @@ public class UserBlockRepositoryTests : TestBase
         });
 
         // Act
-        var result = await Build(factory).BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
+        await Build(factory).BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         await using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var rows = await context.EventParticipants
             .Where(p => p.UserId == BlockerUserId)
@@ -105,10 +103,9 @@ public class UserBlockRepositoryTests : TestBase
         });
 
         // Act
-        var result = await Build(factory).BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
+        await Build(factory).BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         await using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var invitations = await context.EventInvitations
             .Where(i => i.InvitedUserId == BlockerUserId)
@@ -132,8 +129,7 @@ public class UserBlockRepositoryTests : TestBase
         var result = await repo.HasBlockedAsync(BlockedUserId, BlockerUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeFalse();
+        result.Should().BeFalse();
     }
 
     [Fact]
@@ -147,7 +143,7 @@ public class UserBlockRepositoryTests : TestBase
         var result = await repo.HasBlockedAsync(BlockerUserId, ThirdUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().BeFalse();
+        result.Should().BeFalse();
     }
 
     [Fact]
@@ -165,8 +161,7 @@ public class UserBlockRepositoryTests : TestBase
         var result = await repo.GetUsersWhoBlockedAsync(sender, [blockedSender, blockedBySender, unrelated], ctoken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Equal(blockedSender);
+        result.Should().Equal(blockedSender);
     }
 
     [Fact]
@@ -181,8 +176,7 @@ public class UserBlockRepositoryTests : TestBase
         var result = await repo.GetUsersWhoBlockedAsync(BlockerUserId, [BlockedUserId, ThirdUserId], ctoken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -198,7 +192,7 @@ public class UserBlockRepositoryTests : TestBase
         // Assert
         result.IsSuccess.Should().BeTrue();
         var check = await repo.HasBlockedAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-        check.Value.Should().BeFalse();
+        check.Should().BeFalse();
     }
 
     // Only the person who blocked can undo it, so unblocking from the other side finds nothing.
@@ -215,7 +209,7 @@ public class UserBlockRepositoryTests : TestBase
         // Assert
         result.Status.Should().Be(RepositoryResultStatus.NotFound);
         var check = await repo.HasBlockedAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-        check.Value.Should().BeTrue();
+        check.Should().BeTrue();
     }
 
     [Fact]
@@ -244,8 +238,7 @@ public class UserBlockRepositoryTests : TestBase
         var result = await repo.GetHiddenUserIdsAsync(BlockerUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEquivalentTo([BlockedUserId]);
+        result.Should().BeEquivalentTo([BlockedUserId]);
     }
 
     [Fact]
@@ -258,8 +251,7 @@ public class UserBlockRepositoryTests : TestBase
         var result = await repo.GetHiddenUserIdsAsync(BlockerUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     // The list is the blocker's own, and it carries when the block happened, not when the
@@ -279,9 +271,8 @@ public class UserBlockRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainSingle();
-        var only = result.Value.Single();
+        result.Should().ContainSingle();
+        var only = result.Single();
         only.Id.Should().Be(BlockedUserId);
         only.CreatedAt.Should().BeAfter(DateTime.UtcNow.AddMinutes(-5));
     }

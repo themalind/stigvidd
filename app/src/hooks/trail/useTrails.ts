@@ -7,12 +7,13 @@
 
 import { getAllTrails } from "@/api/trails";
 import { TRAIL_LIST_GC_TIME, TRAIL_LIST_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { TrailShortInfoResponse } from "@/data/types";
 import { useQuery } from "@tanstack/react-query";
 
 export const useTrails = () => {
   return useQuery<TrailShortInfoResponse[]>({
-    queryKey: ["trailList", "trailsWithShortInfo"],
+    queryKey: queryKeys.trails.list,
     queryFn: getAllTrails,
 
     staleTime: TRAIL_LIST_STALE_TIME,

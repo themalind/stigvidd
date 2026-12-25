@@ -4,34 +4,29 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 
 namespace Core.Repositories.Account;
 
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
 public class UserBlockRepository : IUserBlockRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
-    private readonly ILogger<UserBlockRepository> _logger;
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
 
-    public UserBlockRepository(IDbContextFactory<StigViddDbContext> context, ILogger<UserBlockRepository> logger)
+    public UserBlockRepository(IDbContextFactory<StigViddDbContext> contextFactory)
     {
-        _context = context;
-        _logger = logger;
+        _contextFactory = contextFactory;
     }
 
-    public async Task<RepositoryResult> BlockAsync(int blockerUserId, int blockedUserId, CancellationToken ctoken)
+    public async Task BlockAsync(int blockerUserId, int blockedUserId, CancellationToken ctoken)
     {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        if (await HasBlockedAsync(context, blockerUserId, blockedUserId, ctoken))
+            return;
+
         try
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            var exists = await context.UserBlocks
-                .AnyAsync(ub => ub.BlockerUserId == blockerUserId && ub.BlockedUserId == blockedUserId, ctoken);
-
-            if (exists)
-                return RepositoryResult.Success();
-
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             context.UserBlocks.Add(new UserBlock
@@ -43,127 +38,75 @@ public class UserBlockRepository : IUserBlockRepository
             await context.SaveChangesAsync(ctoken);
             await EventBlockedOrganizer.LeaveAsync(context, blockerUserId, blockedUserId, ctoken);
             await transaction.CommitAsync(ctoken);
-
-            return RepositoryResult.Success();
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException)
         {
-            var blocked = await HasBlockedAsync(blockerUserId, blockedUserId, ctoken);
+            // keep-comment: a concurrent block of the same pair already reached the state asked for
+            if (await HasBlockedAsync(context, blockerUserId, blockedUserId, ctoken))
+                return;
 
-            if (blocked.IsSuccess && blocked.Value)
-                return RepositoryResult.Success();
-
-            _logger.LogError(ex, "Error blocking user {BlockedUserId} for user {BlockerUserId}", blockedUserId, blockerUserId);
-            return RepositoryResult.Error();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error blocking user {BlockedUserId} for user {BlockerUserId}", blockedUserId, blockerUserId);
-            return RepositoryResult.Error();
+            throw;
         }
     }
 
     public async Task<RepositoryResult> UnblockAsync(int blockerUserId, int blockedUserId, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var block = await context.UserBlocks
-                .FirstOrDefaultAsync(ub => ub.BlockerUserId == blockerUserId && ub.BlockedUserId == blockedUserId, ctoken);
+        var block = await context.UserBlocks
+            .FirstOrDefaultAsync(ub => ub.BlockerUserId == blockerUserId && ub.BlockedUserId == blockedUserId, ctoken);
 
-            if (block == null)
-                return RepositoryResult.NotFound();
+        if (block == null)
+            return RepositoryResult.NotFound();
 
-            context.UserBlocks.Remove(block);
-            await context.SaveChangesAsync(ctoken);
+        context.UserBlocks.Remove(block);
+        await context.SaveChangesAsync(ctoken);
 
-            return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error unblocking user {BlockedUserId} for user {BlockerUserId}", blockedUserId, blockerUserId);
-            return RepositoryResult.Error();
-        }
+        return RepositoryResult.Success();
     }
 
-    public async Task<RepositoryResult<bool>> HasBlockedAsync(int blockerUserId, int blockedUserId, CancellationToken ctoken)
+    public async Task<bool> HasBlockedAsync(int blockerUserId, int blockedUserId, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var blocked = await context.UserBlocks
-                .AnyAsync(ub => ub.BlockerUserId == blockerUserId && ub.BlockedUserId == blockedUserId, ctoken);
-
-            return RepositoryResult<bool>.Success(blocked);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error checking whether user {BlockerUserId} blocks {BlockedUserId}", blockerUserId, blockedUserId);
-            return RepositoryResult<bool>.Error();
-        }
+        return await HasBlockedAsync(context, blockerUserId, blockedUserId, ctoken);
     }
 
-    public async Task<RepositoryResult<int[]>> GetUsersWhoBlockedAsync(int blockedUserId, IReadOnlyCollection<int> candidateUserIds, CancellationToken ctoken)
+    private static Task<bool> HasBlockedAsync(StigViddDbContext context, int blockerUserId, int blockedUserId, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            var blockers = await context.UserBlocks
-                .Where(ub => ub.BlockedUserId == blockedUserId && candidateUserIds.Contains(ub.BlockerUserId))
-                .Select(ub => ub.BlockerUserId)
-                .ToArrayAsync(ctoken);
-
-            return RepositoryResult<int[]>.Success(blockers);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error checking which of {Count} users block {BlockedUserId}", candidateUserIds.Count, blockedUserId);
-            return RepositoryResult<int[]>.Error();
-        }
+        return context.UserBlocks
+            .AnyAsync(ub => ub.BlockerUserId == blockerUserId && ub.BlockedUserId == blockedUserId, ctoken);
     }
 
-    public async Task<RepositoryResult<int[]>> GetHiddenUserIdsAsync(int userId, CancellationToken ctoken)
+    public async Task<int[]> GetUsersWhoBlockedAsync(int blockedUserId, IReadOnlyCollection<int> candidateUserIds, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var hidden = await context.UserBlocks
-                .Where(ub => ub.BlockerUserId == userId)
-                .Select(ub => ub.BlockedUserId)
-                .ToArrayAsync(ctoken);
-
-            return RepositoryResult<int[]>.Success(hidden);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error reading hidden users for user {UserId}", userId);
-            return RepositoryResult<int[]>.Error();
-        }
+        return await context.UserBlocks
+            .Where(ub => ub.BlockedUserId == blockedUserId && candidateUserIds.Contains(ub.BlockerUserId))
+            .Select(ub => ub.BlockerUserId)
+            .ToArrayAsync(ctoken);
     }
 
-    public async Task<RepositoryResult<IReadOnlyCollection<T>>> GetBlockedByUserAsync<T>(
+    public async Task<int[]> GetHiddenUserIdsAsync(int userId, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        return await context.UserBlocks
+            .Where(ub => ub.BlockerUserId == userId)
+            .Select(ub => ub.BlockedUserId)
+            .ToArrayAsync(ctoken);
+    }
+
+    public async Task<IReadOnlyCollection<T>> GetBlockedByUserAsync<T>(
         int userId, Expression<Func<UserBlock, User, T>> selector, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var blocked = await context.UserBlocks
-                .Where(ub => ub.BlockerUserId == userId)
-                .OrderByDescending(ub => ub.CreatedAt)
-                .Join(context.Users, ub => ub.BlockedUserId, u => u.Id, selector)
-                .ToListAsync(ctoken);
-
-            return RepositoryResult<IReadOnlyCollection<T>>.Success(blocked);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error reading the blocked list for user {UserId}", userId);
-            return RepositoryResult<IReadOnlyCollection<T>>.Error();
-        }
+        return await context.UserBlocks
+            .Where(ub => ub.BlockerUserId == userId)
+            .OrderByDescending(ub => ub.CreatedAt)
+            .Join(context.Users, ub => ub.BlockedUserId, u => u.Id, selector)
+            .ToListAsync(ctoken);
     }
 }

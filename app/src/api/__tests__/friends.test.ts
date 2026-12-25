@@ -10,19 +10,19 @@ jest.mock("@/api/core/api-config", () => ({
   BASE_URL: "http://test/api/v1",
 }));
 
-jest.mock("@/api/users");
+jest.mock("@/services/keycloak-auth");
 
 jest.mock("@/services/logger");
 
 import { mockFetch } from "@/test/fetch";
-import { getUserToken } from "@/api/users";
+import { getValidAccessToken } from "@/services/keycloak-auth";
 import { logger } from "@/services/logger";
 import { getFriendProfile, searchUsers } from "../friends";
 
-const mockGetUserToken = jest.mocked(getUserToken);
+const mockGetAccessToken = jest.mocked(getValidAccessToken);
 
 beforeEach(() => {
-  mockGetUserToken.mockResolvedValue("bearer-token");
+  mockGetAccessToken.mockResolvedValue("bearer-token");
 });
 
 describe("getFriendProfile", () => {
@@ -98,7 +98,7 @@ describe("searchUsers", () => {
   });
 
   it("throws when there is no auth token", async () => {
-    mockGetUserToken.mockResolvedValue(null);
+    mockGetAccessToken.mockResolvedValue(null);
     await expect(searchUsers("alice")).rejects.toThrow("User not authenticated");
   });
 });

@@ -17,7 +17,7 @@ public class AdminDashboardServiceTests
         // Arrange
         var repo = new Mock<IAdminDashboardRepository>();
         repo.Setup(r => r.GetAttentionCountsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<AdminAttentionCounts>.Success(new AdminAttentionCounts(1, 2, 3, 4)));
+            .ReturnsAsync(new AdminAttentionCounts(1, 2, 3, 4));
 
         // Act
         var result = await new AdminDashboardService(repo.Object).GetAttentionAsync(TestContext.Current.CancellationToken);
@@ -31,33 +31,16 @@ public class AdminDashboardServiceTests
         result.Value.ImportsAwaitingReview.Should().Be(4);
     }
 
-    [Fact]
-    public async Task GetAttentionAsync_WhenCountingFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IAdminDashboardRepository>();
-        repo.Setup(r => r.GetAttentionCountsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<AdminAttentionCounts>.Error());
-
-        // Act
-        var result = await new AdminDashboardService(repo.Object).GetAttentionAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    private static Mock<IAdminDashboardRepository> DashboardRepo(RepositoryResult<AdminAchievementCounts> achievements)
+    private static Mock<IAdminDashboardRepository> DashboardRepo(AdminAchievementCounts achievements)
     {
         var repo = new Mock<IAdminDashboardRepository>();
         repo.Setup(r => r.GetCountsAsync(It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<AdminDashboardCounts>.Success(new AdminDashboardCounts(10, 1, 20, 2)));
+            .ReturnsAsync(new AdminDashboardCounts(10, 1, 20, 2));
         repo.Setup(r => r.GetAchievementCountsAsync(It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(achievements);
         repo.Setup(r => r.GetLatestReviewsAsync(
                 It.IsAny<int>(), It.IsAny<Expression<Func<Review, AdminDashboardReviewResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<AdminDashboardReviewResponse>>.Success([]));
+            .ReturnsAsync(Array.Empty<AdminDashboardReviewResponse>());
         return repo;
     }
 
@@ -65,7 +48,7 @@ public class AdminDashboardServiceTests
     public async Task GetDashboardAsync_CarriesTheAchievementCounts_NewOnesFromTheLastWeekAndActiveWalkersFromTheLastMonth()
     {
         // Arrange
-        var repo = DashboardRepo(RepositoryResult<AdminAchievementCounts>.Success(new AdminAchievementCounts(42, 5, 30, 12)));
+        var repo = DashboardRepo(new AdminAchievementCounts(42, 5, 30, 12));
         var before = DateTime.UtcNow;
 
         // Act
@@ -82,20 +65,5 @@ public class AdminDashboardServiceTests
             It.Is<DateTime>(since => since >= before.AddDays(-7).AddMinutes(-1) && since <= before.AddDays(-7).AddMinutes(1)),
             It.Is<DateTime>(active => active >= before.AddDays(-30).AddMinutes(-1) && active <= before.AddDays(-30).AddMinutes(1)),
             It.IsAny<CancellationToken>()));
-    }
-
-    [Fact]
-    public async Task GetDashboardAsync_WhenTheAchievementCountsFail_Returns500()
-    {
-        // Arrange
-        var repo = DashboardRepo(RepositoryResult<AdminAchievementCounts>.Error());
-
-        // Act
-        var result = await new AdminDashboardService(repo.Object).GetDashboardAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

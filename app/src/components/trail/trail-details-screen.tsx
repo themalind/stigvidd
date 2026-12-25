@@ -17,19 +17,19 @@ import TrailInfo from "@/components/trail/trail-info";
 import TrailMap from "@/components/trail/trail-map";
 import UserBar from "@/components/trail/user-action-bar/user-bar";
 import { TRAIL_DETAIL_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { Review, TrailStack } from "@/data/types";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { guardedNavigate } from "@/utils/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useBackToTop } from "@/hooks/useBackToTop";
-import BackToTopButton from "@/components/layout/back-to-top-button";
+import TabScreen, { type TabScreenHandle } from "@/components/layout/tab-screen";
 import { type ComponentRef, startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import ScreenHeader from "@/components/layout/screen-header";
-import ErrorView from "@/components/status/error-view";
+import ErrorScreen from "@/components/status/error-screen";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import MapSkeleton from "../skeletons/map-skeleton";
 import TrailObstacleWarning from "./obstacle/trail-obstacle-warning";
@@ -50,12 +50,7 @@ export default function TrailDetailsScreen({ stack }: Props) {
   const router = useRouter();
   const { identifier } = useLocalSearchParams<{ identifier: string }>();
   const normalizedIdentifier: string = Array.isArray(identifier) ? identifier[0] : identifier;
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
+  const screenRef = useRef<TabScreenHandle>(null);
   const surfaceToScrollToRef = useRef<ComponentRef<typeof View>>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reviewCount, setReviewCount] = useState(0);
@@ -78,7 +73,7 @@ export default function TrailDetailsScreen({ stack }: Props) {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["trail", normalizedIdentifier],
+    queryKey: queryKeys.trails.detail(normalizedIdentifier),
     queryFn: () => getTrailByIdentifier(normalizedIdentifier),
     enabled: !!normalizedIdentifier && typeof normalizedIdentifier === "string",
     staleTime: TRAIL_DETAIL_STALE_TIME,
@@ -97,7 +92,7 @@ export default function TrailDetailsScreen({ stack }: Props) {
 
   // A failed refetch keeps the cached data, so the error screen is only for having nothing to show. keep-comment: refetch-error semantics
   if (isError && !trail) {
-    return <ErrorView error={error} onRetry={refetch} />;
+    return <ErrorScreen error={error} onRetry={refetch} />;
   }
 
   const images = trail?.trailImagesResponse ?? [];
@@ -111,93 +106,78 @@ export default function TrailDetailsScreen({ stack }: Props) {
     guardedNavigate(() => router.navigate({ pathname: routes.follow, params: { identifier: normalizedIdentifier } }));
   };
 
-  const onPressScrollToRatings = () => {
-    surfaceToScrollToRef.current?.measure((_x, _y, _width, _height, _pageX, pageY) => {
-      scrollViewRef.current?.scrollTo({ y: pageY, animated: true });
-    });
-  };
-
   return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView
+    <>
+      <TabScreen
+        ref={screenRef}
         testID="trail-details-scroll"
-        ref={scrollViewRef}
         contentContainerStyle={s.container}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-      >
-        <ScreenHeader
-          testID="trail-details-header"
-          title={trail?.name}
-          subtitle={trail?.city.trim()}
-          subtitleIcon="map-marker"
-        />
-        <View style={s.content}>
-          <View style={s.imageContainer}>
-            <ImageGallery images={images} />
-          </View>
-          {reviewCount > 0 && (
-            <View style={s.ratingSection}>
-              <Rating trailReviews={reviews} starColor={theme.colors.secondary} textStyle={s.ratingNumber} />
-              <Pressable
-                accessibilityRole="button"
-                onPress={onPressScrollToRatings}
-                style={({ pressed }) => pressed && { opacity: 0.7 }}
-              >
-                <Text style={[s.ratingNumber, { color: theme.colors.secondary }]}>
-                  <Text style={s.text}>{t("trail.readReviews")}</Text>
-                  {` (${reviewCount})`}
-                </Text>
-              </Pressable>
-            </View>
-          )}
-          {trail?.contribution && (
-            <TrailContributionBar trailIdentifier={trail.identifier} contribution={trail.contribution} />
-          )}
-          {trail && <TrailInfo trail={trail} />}
-          {obstacles && obstacles.length > 0 && <TrailObstacleWarning onPress={() => setShowObstacleModal(true)} />}
-          {trail && <UserBar trail={trail} />}
-          {trail && <TrailWalkCard trail={trail} stack={stack} />}
-          {trail?.description && <TrailDescription trail={trail} />}
-          {coords?.coordinates && coordinates.length > 0 && transitionComplete ? (
-            <TrailMap trail={coordinates} onPress={handleOpenFollowMap} />
-          ) : (
-            <MapSkeleton text={t("trail.loadingMap")} />
-          )}
-          {trail && (
-            <TrailMiscInfo trail={trail} onOpenGuide={() => guardedNavigate(() => router.navigate(routes.guide))} />
-          )}
-
-          {trail && (
-            <TrailReviewsContainer
-              trail={trail}
-              surfaceToScrollToRef={surfaceToScrollToRef}
-              onReviewsLoaded={handleReviewsLoaded}
-            />
-          )}
-          <TrailObstacleModal
-            visible={showObstacleModal}
-            onDismiss={() => setShowObstacleModal(false)}
-            obstacles={obstacles}
-            trailIdentifier={normalizedIdentifier}
+        header={
+          <ScreenHeader
+            testID="trail-details-header"
+            title={trail?.name}
+            subtitle={trail?.city.trim()}
+            subtitleIcon="map-marker"
           />
+        }
+      >
+        <View style={s.imageContainer}>
+          <ImageGallery images={images} />
         </View>
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
-    </View>
+        {reviewCount > 0 && (
+          <View style={s.ratingSection}>
+            <Rating trailReviews={reviews} starColor={theme.colors.secondary} textStyle={s.ratingNumber} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => screenRef.current?.scrollIntoView(surfaceToScrollToRef.current)}
+              style={({ pressed }) => pressed && { opacity: 0.7 }}
+            >
+              <Text style={[s.ratingNumber, { color: theme.colors.secondary }]}>
+                <Text style={s.text}>{t("trail.readReviews")}</Text>
+                {` (${reviewCount})`}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+        {trail?.contribution && (
+          <TrailContributionBar trailIdentifier={trail.identifier} contribution={trail.contribution} />
+        )}
+        {trail && <TrailInfo trail={trail} />}
+        {obstacles && obstacles.length > 0 && <TrailObstacleWarning onPress={() => setShowObstacleModal(true)} />}
+        {trail && <UserBar trail={trail} />}
+        {trail && <TrailWalkCard trail={trail} stack={stack} />}
+        {trail?.description && <TrailDescription trail={trail} />}
+        {coords?.coordinates && coordinates.length > 0 && transitionComplete ? (
+          <TrailMap trail={coordinates} onPress={handleOpenFollowMap} />
+        ) : (
+          <MapSkeleton text={t("trail.loadingMap")} />
+        )}
+        {trail && (
+          <TrailMiscInfo trail={trail} onOpenGuide={() => guardedNavigate(() => router.navigate(routes.guide))} />
+        )}
+
+        {trail && (
+          <TrailReviewsContainer
+            trail={trail}
+            surfaceToScrollToRef={surfaceToScrollToRef}
+            onReviewsLoaded={handleReviewsLoaded}
+          />
+        )}
+      </TabScreen>
+      <TrailObstacleModal
+        visible={showObstacleModal}
+        onDismiss={() => setShowObstacleModal(false)}
+        obstacles={obstacles}
+        trailIdentifier={normalizedIdentifier}
+      />
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   container: {
     paddingTop: 4,
     paddingBottom: 20,
-    gap: 4,
-  },
-  content: {
     paddingHorizontal: 12,
     gap: 15,
   },

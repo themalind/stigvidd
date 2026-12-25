@@ -22,6 +22,9 @@ public class LayerDependencyTests
             typeof(MediaSort).Assembly)
         .Build();
 
+    // keep-comment: background jobs work on repositories directly, and the health check asks the database itself
+    private const string ApiBehindServices = @"^StigviddAPI(?!\.(BackgroundServices|HealthChecks)(\.|$))(\..+)?$";
+
     private const string DbContext = "Infrastructure.Data.StigViddDbContext";
 
     // keep-comment: the records in a Models folder are plain data, so any layer may hold them
@@ -32,9 +35,9 @@ public class LayerDependencyTests
     private const string DomainLogic = @"^Core\.(Services|Repositories)\.[^.]+(\..+)?$";
 
     [Fact]
-    public void Controllers_ShouldNotReachRepositoriesOrTheDatabase()
+    public void Api_ShouldNotReachRepositoriesOrTheDatabase()
     {
-        var rule = Types().That().ResideInNamespaceOrBelow("StigviddAPI.Controllers")
+        var rule = Types().That().ResideInNamespaceMatching(ApiBehindServices)
             .Should().NotDependOnAny(Types().That()
                 .ResideInNamespaceMatching(Repositories)
                 .Or().ResideInNamespaceOrBelow("Infrastructure.Data"));

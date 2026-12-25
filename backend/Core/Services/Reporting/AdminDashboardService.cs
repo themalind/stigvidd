@@ -23,14 +23,8 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var counts = await _repository.GetCountsAsync(DateTime.UtcNow.AddDays(-RecentDays), ctoken);
 
-        if (!counts.IsSuccess)
-            return Result.Fail<AdminDashboardResponse>(new Message(500, "The dashboard counts could not be read."));
-
         var achievements = await _repository.GetAchievementCountsAsync(
             DateTime.UtcNow.AddDays(-RecentDays), DateTime.UtcNow.AddDays(-ActiveWalkerDays), ctoken);
-
-        if (!achievements.IsSuccess)
-            return Result.Fail<AdminDashboardResponse>(new Message(500, "The achievement counts could not be read."));
 
         var latest = await _repository.GetLatestReviewsAsync(
             LatestReviewCount,
@@ -48,20 +42,17 @@ public class AdminDashboardService : IAdminDashboardService
             },
             ctoken);
 
-        if (!latest.IsSuccess)
-            return Result.Fail<AdminDashboardResponse>(new Message(500, "The latest reviews could not be read."));
-
         return Result.Ok(new AdminDashboardResponse
         {
-            UserCount = counts.Value.UserCount,
-            NewUsersLast7Days = counts.Value.NewUsers,
-            ReviewCount = counts.Value.ReviewCount,
-            ReviewsLast7Days = counts.Value.NewReviews,
-            AchievementsOn = achievements.Value.TurnedOn,
-            AchievementsTurnedOnLast7Days = achievements.Value.NewlyTurnedOn,
-            ActiveWalkersLast30Days = achievements.Value.ActiveWalkers,
-            ActiveWalkersWithAchievementsOn = achievements.Value.ActiveWalkersTurnedOn,
-            LatestReviews = latest.Value,
+            UserCount = counts.UserCount,
+            NewUsersLast7Days = counts.NewUsers,
+            ReviewCount = counts.ReviewCount,
+            ReviewsLast7Days = counts.NewReviews,
+            AchievementsOn = achievements.TurnedOn,
+            AchievementsTurnedOnLast7Days = achievements.NewlyTurnedOn,
+            ActiveWalkersLast30Days = achievements.ActiveWalkers,
+            ActiveWalkersWithAchievementsOn = achievements.ActiveWalkersTurnedOn,
+            LatestReviews = latest,
         });
     }
 
@@ -69,15 +60,12 @@ public class AdminDashboardService : IAdminDashboardService
     {
         var counts = await _repository.GetAttentionCountsAsync(ctoken);
 
-        if (!counts.IsSuccess)
-            return Result.Fail<AdminAttentionResponse>(new Message(500, "The work waiting for an admin could not be counted."));
-
         return Result.Ok(new AdminAttentionResponse
         {
-            PendingHikeSubmissions = counts.Value.PendingHikeSubmissions,
-            PendingReports = counts.Value.PendingReports,
-            FailedMails = counts.Value.FailedMails,
-            ImportsAwaitingReview = counts.Value.ImportsAwaitingReview,
+            PendingHikeSubmissions = counts.PendingHikeSubmissions,
+            PendingReports = counts.PendingReports,
+            FailedMails = counts.FailedMails,
+            ImportsAwaitingReview = counts.ImportsAwaitingReview,
         });
     }
 }

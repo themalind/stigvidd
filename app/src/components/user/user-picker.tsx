@@ -5,11 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { getFriends, searchUsers } from "@/api/friends";
+import { searchUsers } from "@/api/friends";
 import { userAtom } from "@/atoms/auth-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
-import { FRIENDS_STALE_TIME, USER_SEARCH_STALE_TIME } from "@/constants/cache";
+import { USER_SEARCH_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { BORDER_RADIUS, MAX_SHARE_RECIPIENTS, MIN_USER_SEARCH_LENGTH } from "@/constants/constants";
+import InlineError from "@/components/status/inline-error";
+import { useFriends } from "@/hooks/friends/useFriends";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useDeferredValue, useState } from "react";
@@ -69,17 +72,11 @@ export default function UserPicker({
   const query = useDeferredValue(search.trim());
   const searching = searchable && query.length >= MIN_USER_SEARCH_LENGTH;
 
-  const { data: friendsRaw, isLoading } = useQuery({
-    // keep-comment: same key as friendsAtom, so the picker and the friends screen share one cache entry
-    queryKey: ["friends", authUser?.id],
-    queryFn: getFriends,
-    enabled,
-    staleTime: FRIENDS_STALE_TIME,
-  });
+  const friends = useFriends(enabled);
 
-  const { data: hitsRaw, isFetching: isSearching } = useQuery({
+  const hits = useQuery({
     // keep-comment: same key as userSearchAtomFamily
-    queryKey: ["users", "search", authUser?.id, query],
+    queryKey: queryKeys.user.search(authUser?.id, query),
     queryFn: () => searchUsers(query),
     enabled: enabled && searching,
     staleTime: USER_SEARCH_STALE_TIME,
@@ -88,18 +85,27 @@ export default function UserPicker({
   const visible = (people: Person[] | undefined) =>
     people?.filter((p) => p.nickName !== currentUser.data?.nickName && !excludeNickNames?.includes(p.nickName));
 
-  const people = searching ? visible(hitsRaw) : visible(friendsRaw);
+  const source = searching ? hits : friends;
+  const people = visible(source.data);
   const atLimit = selected.length >= limit;
 
   const toggle = (nickName: string) =>
     setSelected((prev) => (prev.includes(nickName) ? prev.filter((n) => n !== nickName) : [...prev, nickName]));
 
   const list = () => {
-    if (isLoading || (searching && isSearching && !hitsRaw)) {
+    if (source.isFetching && !source.data) {
       return (
         <View style={s.centered}>
           <ActivityIndicator color={theme.colors.primary} />
         </View>
+      );
+    }
+    if (source.isError && !source.data) {
+      return (
+        <InlineError
+          message={t(searching ? "friends.searchError" : "friends.friendsError")}
+          onRetry={() => void source.refetch()}
+        />
       );
     }
     if (!people || people.length === 0) {

@@ -7,13 +7,14 @@
 
 import { getTrailProgress } from "@/api/achievements";
 import { useAuth } from "@/components/auth/auth-provider";
+import { queryKeys } from "@/constants/query-keys";
 import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { refetchUntilChanged } from "./refetch-until-changed";
 import { achievementSettingsQueryOptions } from "./useAchievementSettings";
 
 export function trailProgressQueryOptions(trailIdentifier: string) {
   return queryOptions({
-    queryKey: ["achievements", "trails", trailIdentifier, "progress"] as const,
+    queryKey: queryKeys.achievements.trailProgress(trailIdentifier),
     queryFn: () => getTrailProgress(trailIdentifier),
   });
 }
