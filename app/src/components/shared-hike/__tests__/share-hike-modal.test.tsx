@@ -120,13 +120,14 @@ it("shares with every friend ticked, and not one ticked off again", async () => 
 
 it("stops ticking at the recipient limit and says why", async () => {
   const names = Array.from({ length: MAX_SHARE_RECIPIENTS + 1 }, (_, i) => `vän${i}`);
+  const oneBelowLimit = MAX_SHARE_RECIPIENTS - 1;
   mockGetFriends.mockResolvedValue(names.map(friend));
-  await show();
+  await show({ preselectedNickNames: names.slice(0, oneBelowLimit) });
 
   await goToFriends();
   await screen.findByText("vän0");
   expect(screen.queryByText(/högst/)).not.toBeOnTheScreen();
-  for (const name of names) {
+  for (const name of names.slice(oneBelowLimit)) {
     await user.press(screen.getByText(name));
   }
   await user.press(screen.getByText(`Dela med ${MAX_SHARE_RECIPIENTS} vänner`));

@@ -65,7 +65,7 @@ async function showLoaded() {
 // keep-comment: every interaction is flushed before the next: a queried element carries the closure of its own
 // keep-comment: render, so a switch pressed before the re-render commits still sees the geometry as unloaded.
 async function fillDescription(text = DESCRIPTION) {
-  await user.type(screen.getByLabelText("Beskrivning"), text);
+  await user.paste(screen.getByLabelText("Beskrivning"), text);
 }
 
 async function toggleLocationOn() {
