@@ -55,6 +55,9 @@ jest.mock("@/api/content-reports", () => ({
   createContentReport: jest.fn(),
 }));
 
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ identifier: "e1" }),
   router: {
@@ -154,7 +157,7 @@ describe("EventDetailsScreen", () => {
     await user.press(screen.getByText("Logga in"));
 
     expect(mockJoin).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+    expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
     expect(store.get(loginReturnPathAtom)).toBe("/events/event/e1");
   });
 

@@ -7,6 +7,7 @@
 
 import { BORDER_RADIUS, OVERLAY_TEXT_SHADOW, SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { buildDecorativeRoute } from "@/utils/geo/decorative-route";
+import { useOpenTabStart } from "@/hooks/useOpenTabStart";
 import { guardedNavigate } from "@/utils/navigation";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -32,6 +33,7 @@ interface Props {
 // keep-comment: not a real map, which would spend basemap requests on people who have not signed up
 export default function GetStartedCard({ signedIn }: Props) {
   const { t } = useTranslation();
+  const openTabStart = useOpenTabStart();
   const { width } = useWindowDimensions();
 
   const background = require("../../assets/images/createHike.webp");
@@ -50,7 +52,10 @@ export default function GetStartedCard({ signedIn }: Props) {
 
   const animatedRoute = useAnimatedProps(() => ({ strokeDashoffset: route.length * progress.value }));
 
-  const target = signedIn ? "/(tabs)/(profile-stack)/user/create-hike" : "/(tabs)/(profile-stack)/login";
+  const openTarget = () =>
+    signedIn
+      ? router.navigate("/(tabs)/(profile-stack)/user/create-hike", { withAnchor: true })
+      : openTabStart("/(tabs)/(profile-stack)/login");
 
   return (
     <View testID="get-started-card" style={s.card}>
@@ -102,7 +107,7 @@ export default function GetStartedCard({ signedIn }: Props) {
           mode="contained"
           icon={signedIn ? "record-circle-outline" : "login"}
           style={s.action}
-          onPress={() => guardedNavigate(() => router.navigate(target, { withAnchor: true }))}
+          onPress={() => guardedNavigate(openTarget)}
         >
           {signedIn ? t("home.getStartedNoHikesAction") : t("home.getStartedSignedOutAction")}
         </Button>

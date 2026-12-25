@@ -32,6 +32,9 @@ const mockNavigate = jest.fn();
 
 jest.mock("@/api/events");
 
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn(), canGoBack: () => true },
   usePathname: () => "/events",
@@ -331,7 +334,7 @@ describe("EventsListScreen", () => {
 
       await user.press(screen.getByText("Logga in"));
 
-      expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+      expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
       expect(store.get(loginReturnPathAtom)).toBe("/events");
     });
   });

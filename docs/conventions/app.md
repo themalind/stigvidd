@@ -72,6 +72,8 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - A screen shown in more than one tab takes its routes as a prop, one set per stack
   (`components/event/event-routes.ts`, `components/area/area-routes.ts`), so a tap stays in that tab's history.
   A new stack also needs a route file per screen and a `Stack.Screen` in its `_layout.tsx`.
+- A button to another tab's start screen (the trail list, the login) calls `useOpenTabStart()`, never `router.navigate`,
+  which adds a second copy above what the tab had open. A map being followed there stays open beneath it.
 - A scrolling screen in the tabs returns `<TabScreen header={…}>` (`components/layout/tab-screen.tsx`), never a bare
   ScrollView/FlatList. It carries the background, the fixed header, the back-to-top button and the room for it. A long
   list passes `data` and `renderItem` instead of children. Dialogs go beside it. A screen that scrolls itself uses the

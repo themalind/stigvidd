@@ -20,7 +20,6 @@ const user = userEvent.setup();
 const mockAddVote = jest.mocked(addSolvedVote);
 const mockDeleteVote = jest.mocked(deleteSolvedVote);
 const mockDeleteObstacle = jest.mocked(deleteTrailObstacle);
-const mockNavigate = jest.fn();
 
 jest.mock("@/api/trail-obstacles");
 
@@ -62,9 +61,8 @@ jest.mock("@/atoms/user-atoms", () => {
   return { stigviddUserAtom: atom({ data: { identifier: "me" } }) };
 });
 
-jest.mock("expo-router", () => ({
-  router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
-}));
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
 
 let mockWriteBlocked: "banned" | null = null;
 jest.mock("@/hooks/auth/useCanWrite", () => ({
@@ -288,7 +286,7 @@ it("closes the obstacle modal on the way to the login screen", async () => {
   await user.press(screen.getByText("Logga in"));
 
   expect(onCloseModal).toHaveBeenCalled();
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
 });
 
 it("confirms before marking an obstacle as solved", async () => {

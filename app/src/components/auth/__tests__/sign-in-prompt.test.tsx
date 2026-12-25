@@ -12,10 +12,10 @@ import { act, screen, userEvent } from "@testing-library/react-native";
 
 const user = userEvent.setup();
 
-const mockNavigate = jest.fn();
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
 
 jest.mock("expo-router", () => ({
-  router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
   usePathname: () => "/events/event/ev1",
 }));
 
@@ -26,7 +26,7 @@ describe("SignInPrompt", () => {
     await user.press(screen.getByRole("button", { name: "Logga in" }));
 
     expect(store.get(loginReturnPathAtom)).toBe("/events/event/ev1");
-    expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+    expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
   });
 
   it("forgets the screen when the user leaves it still signed out", async () => {

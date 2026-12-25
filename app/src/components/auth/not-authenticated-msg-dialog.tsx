@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { router } from "expo-router";
+import { useOpenTabStart } from "@/hooks/useOpenTabStart";
 import { useTranslation } from "react-i18next";
 import AlertDialog from "@/components/dialog/alert-dialog";
 
@@ -18,6 +18,7 @@ interface DialogProps {
 
 export default function NotAuthenticatedDialog({ infoMessage, visible, onDissmiss, onBeforeNavigate }: DialogProps) {
   const { t } = useTranslation();
+  const openTabStart = useOpenTabStart();
   return (
     <AlertDialog
       testID="not-authenticated-dialog"
@@ -31,7 +32,7 @@ export default function NotAuthenticatedDialog({ infoMessage, visible, onDissmis
       onConfirm={() => {
         onDissmiss();
         onBeforeNavigate?.();
-        router.navigate("/(tabs)/(profile-stack)/login");
+        openTabStart("/(tabs)/(profile-stack)/login");
       }}
     />
   );

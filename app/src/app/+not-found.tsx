@@ -23,7 +23,7 @@ export default function NotFoundScreen() {
         <MaterialIcons name="search-off" size={56} color={theme.colors.error} style={s.icon} />
         <Text style={[s.title, { color: theme.colors.onBackground }]}>{t("notFound.title")}</Text>
         <Text style={[s.message, { color: theme.colors.onSurfaceVariant }]}>{t("error.404.message")}</Text>
-        <Button testID="not-found-home" mode="outlined" onPress={() => router.replace("/")} style={s.button}>
+        <Button testID="not-found-home" mode="outlined" onPress={() => router.dismissTo("/")} style={s.button}>
           {t("notFound.goHome")}
         </Button>
       </View>

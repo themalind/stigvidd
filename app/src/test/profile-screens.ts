@@ -1,0 +1,33 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public License,
+// v. 2.0. If a copy of the MPL was not distributed with this file, You can
+// obtain one at https://mozilla.org/MPL/2.0/.
+
+// The routes in the profile stack, for tests that render its real layout.
+export const PROFILE_SCREENS = [
+  "login",
+  "register",
+  "verify-email",
+  "profile-page",
+  "about",
+  "trail/[identifier]",
+  "follow/[identifier]",
+  "guide",
+  "hike/[identifier]",
+  "shared-hike/[identifier]",
+  "hike-follow/[identifier]",
+  "event/[identifier]",
+  "board/[identifier]",
+  "event-route/[identifier]",
+  "event-edit/[identifier]",
+  "user/favorites",
+  "user/wishlist",
+  "user/my-hikes",
+  "user/published-hikes",
+  "user/create-hike",
+  "user/shared-hikes",
+  "user/friends",
+  "user/friend/[identifier]",
+];

@@ -21,6 +21,9 @@ const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
 }));
@@ -70,7 +73,7 @@ it("sends someone who is not signed in to the login screen", async () => {
 
   await press(SIGNED_OUT_ACTION);
 
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login", { withAnchor: true });
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
 });
 
 it("sends a signed-in user straight to recording", async () => {

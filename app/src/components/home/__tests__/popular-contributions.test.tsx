@@ -19,6 +19,9 @@ const mockGetPopular = jest.mocked(getPopularContributedTrails);
 jest.mock("@/api/trails");
 
 const mockNavigate = jest.fn();
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({ router: { navigate: (...args: unknown[]) => mockNavigate(...args) } }));
 
 function card(identifier: string, name: string, likeCount: number, submitterNickName: string | null) {
@@ -126,7 +129,7 @@ it("opens the trail list on the walks from show all", async () => {
   await user.press(screen.getByRole("link", { name: "Visa alla" }));
 
   expect(store.get(trailListSourceAtom)).toBe("contributions");
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/trails");
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/trails");
 });
 
 it("opens the trail in the home stack", async () => {
