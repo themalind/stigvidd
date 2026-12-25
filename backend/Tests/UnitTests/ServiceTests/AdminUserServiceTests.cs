@@ -150,9 +150,7 @@ public class AdminUserServiceTests
             : await service.UnbanAsync(Identifier, "moderator", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -165,9 +163,7 @@ public class AdminUserServiceTests
         var result = await Build(userRepo).BanAsync(Identifier, "moderator", "spam", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -181,10 +177,7 @@ public class AdminUserServiceTests
             .UnbanAsync(Identifier, "moderator", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.ResultMessage.Should().Be("The user is not banned.");
+        ShouldFailWith(result, 409).ResultMessage.Should().Be("The user is not banned.");
         logger.Verify(l => l.Log(
             LogLevel.Information,
             It.IsAny<EventId>(),

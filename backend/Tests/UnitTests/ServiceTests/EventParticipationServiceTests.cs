@@ -99,9 +99,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).JoinAsync(User1, "event-1", TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.Code.Should().Be(EventErrorCodes.RemovedFromEvent);
+        ShouldFailWith(result, 409).Code.Should().Be(EventErrorCodes.RemovedFromEvent);
     }
 
     [Fact]
@@ -115,9 +113,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await ServiceWith(factory, participants.Object).JoinAsync(User1, "event-1", TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.Code.Should().Be(EventErrorCodes.EventFull);
+        ShouldFailWith(result, 409).Code.Should().Be(EventErrorCodes.EventFull);
     }
 
     [Fact]
@@ -138,9 +134,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await ServiceWith(factory, participants.Object).JoinAsync(User1, "event-1", TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.Code.Should().Be(EventErrorCodes.EventCancelled);
+        ShouldFailWith(result, 409).Code.Should().Be(EventErrorCodes.EventCancelled);
     }
 
     [Fact]
@@ -170,8 +164,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).MarkInterestedAsync(User1, "event-1", TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -344,9 +337,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).RemoveParticipantAsync(User1, "event-1", User3, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.Code.Should().Be(EventErrorCodes.NotAllowed);
+        ShouldFailWith(result, 403).Code.Should().Be(EventErrorCodes.NotAllowed);
     }
 
     [Fact]
@@ -356,8 +347,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).RemoveParticipantAsync(User1, "event-1", User3, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
     }
 
     [Fact]
@@ -377,8 +367,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).RemoveParticipantAsync(User1, "event-1", User1, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -402,9 +391,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).SetRoleAsync(User1, "event-1", User3, new EventRoleRequest { Role = "CoHost" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.Code.Should().Be(EventErrorCodes.EventPast);
+        ShouldFailWith(result, 409).Code.Should().Be(EventErrorCodes.EventPast);
         ((await RowOf(factory, 3))?.Role).Should().Be(EventParticipantRole.Participant);
         _pushQueue.Verify(q => q.Enqueue(It.IsAny<PushMessage>()), Times.Never);
     }
@@ -428,8 +415,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).SetRoleAsync(User1, "event-1", User3, new EventRoleRequest { Role = "CoHost" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
     }
 
     [Fact]
@@ -439,8 +425,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).SetRoleAsync(User1, "event-1", User1, new EventRoleRequest { Role = "Participant" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -450,8 +435,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).SetRoleAsync(User1, "event-1", User3, new EventRoleRequest { Role = "CoHost" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Theory]
@@ -493,9 +477,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await ServiceWith(factory, participants.Object).RemoveParticipantAsync(User1, "event-1", User3, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.Code.Should().Be(EventErrorCodes.NotAllowed);
+        ShouldFailWith(result, 403).Code.Should().Be(EventErrorCodes.NotAllowed);
         participants.Verify(r => r.RemoveAsync(1, 3, It.Is<IReadOnlyCollection<EventParticipantRole>>(roles => roles.SequenceEqual(new[] { EventParticipantRole.Participant })), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -511,8 +493,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await ServiceWith(factory, participants.Object).SetRoleAsync(User1, "event-1", User3, new EventRoleRequest { Role = "Participant" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         _pushQueue.Verify(q => q.Enqueue(It.IsAny<PushMessage>()), Times.Never);
     }
 
@@ -534,8 +515,7 @@ public class EventParticipationServiceTests : TestBase
 
         var result = await Service(factory).SetMutedAsync(User1, "event-1", new EventMuteRequest { Muted = true }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
     }
 
     [Fact]

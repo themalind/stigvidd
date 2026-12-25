@@ -140,9 +140,7 @@ public class EmailVerificationServiceTests
             .IssueAndSendAsync(UserId, Email, NickName, BaseUrl, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
     }
 
     [Fact]

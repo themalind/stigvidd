@@ -42,8 +42,7 @@ public class UserLookupServiceTests
             .GetIdentifierBySubjectAsync(SubjectId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Theory]

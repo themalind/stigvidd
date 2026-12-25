@@ -91,9 +91,7 @@ public class MediaUploadServiceTests
             .ProcessAndUploadAsync(new MemoryStream(), "facilities", new ImageProcessingOptions());
 
         // Assert — the upstream WebDAV message is surfaced, not a generic one.
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(507);
+        ShouldFailWith(result, 507);
     }
 
     [Fact]
@@ -113,9 +111,7 @@ public class MediaUploadServiceTests
             .ProcessAndUploadAsync(new MemoryStream(), "facilities", new ImageProcessingOptions());
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
     }
 
     [Fact]
@@ -133,9 +129,7 @@ public class MediaUploadServiceTests
             .ProcessAndUploadAsync(new MemoryStream(), "facilities", new ImageProcessingOptions());
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
         // Nothing should be uploaded when processing blows up first.
         webDav.Verify(w => w.UploadFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }

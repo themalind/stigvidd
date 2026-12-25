@@ -148,8 +148,7 @@ public class EventServiceTests : TestBase
     {
         var result = await Service(CreateSeededFactory()).CreateAsync(User1, Create(trail: "no-such-trail"), TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -163,9 +162,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).CreateAsync(User1, Create(), TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(429);
-        result.Message.Code.Should().Be(EventErrorCodes.TooManyUpcoming);
+        ShouldFailWith(result, 429).Code.Should().Be(EventErrorCodes.TooManyUpcoming);
     }
 
     [Fact]
@@ -183,9 +180,7 @@ public class EventServiceTests : TestBase
 
         var result = await service.CreateAsync(User1, Create(), ctoken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(429);
-        result.Message.Code.Should().Be(EventErrorCodes.TooManyToday);
+        ShouldFailWith(result, 429).Code.Should().Be(EventErrorCodes.TooManyToday);
     }
 
     [Fact]
@@ -213,9 +208,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).GetAsync(User1, "event-1", TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.Code.Should().Be(EventErrorCodes.EventGone);
+        ShouldFailWith(result, 404).Code.Should().Be(EventErrorCodes.EventGone);
     }
 
     [Fact]
@@ -241,9 +234,7 @@ public class EventServiceTests : TestBase
         var outsider = await Service(factory, 2).GetAsync(User1, "event-1", TestContext.Current.CancellationToken);
         var inside = await Service(factory, 2).GetAsync(User1, "event-2", TestContext.Current.CancellationToken);
 
-        outsider.Message.Should().NotBeNull();
-        outsider.Message.StatusCode.Should().Be(404);
-        outsider.Message.Code.Should().Be(EventErrorCodes.OrganizerBlocked);
+        ShouldFailWith(outsider, 404).Code.Should().Be(EventErrorCodes.OrganizerBlocked);
         inside.Value.Should().NotBeNull();
         inside.Value.OrganizerNickName.Should().BeNull();
     }
@@ -255,9 +246,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).UpdateAsync(User1, "event-1", UpdateOf(EventRepositoryTests.NewEvent(1, 2)), TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.Code.Should().Be(EventErrorCodes.NotAllowed);
+        ShouldFailWith(result, 403).Code.Should().Be(EventErrorCodes.NotAllowed);
     }
 
     [Fact]
@@ -270,9 +259,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).UpdateAsync(User1, "event-1", revived, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.Code.Should().Be(EventErrorCodes.EventPast);
+        ShouldFailWith(result, 409).Code.Should().Be(EventErrorCodes.EventPast);
     }
 
     [Fact]
@@ -284,9 +271,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).UpdateAsync(User1, "event-1", UpdateOf(reported), TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.Code.Should().Be(EventErrorCodes.NotAllowed);
+        ShouldFailWith(result, 403).Code.Should().Be(EventErrorCodes.NotAllowed);
     }
 
     [Fact]
@@ -305,8 +290,7 @@ public class EventServiceTests : TestBase
         var movedResult = await Service(factory).UpdateAsync(User1, "event-1", moved, TestContext.Current.CancellationToken);
 
         unchanged.Value.Should().NotBeNull();
-        movedResult.Message.Should().NotBeNull();
-        movedResult.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(movedResult, 400);
     }
 
     private static Event Ongoing(DateTime? endsAt = null)
@@ -336,8 +320,7 @@ public class EventServiceTests : TestBase
         var movedResult = await Service(factory).UpdateAsync(User1, "event-1", moved, TestContext.Current.CancellationToken);
 
         rebuiltResult.Value.Should().NotBeNull();
-        movedResult.Message.Should().NotBeNull();
-        movedResult.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(movedResult, 400);
     }
 
     [Fact]
@@ -359,10 +342,8 @@ public class EventServiceTests : TestBase
         var clearedResult = await Service(factory).UpdateAsync(User1, "event-1", cleared, TestContext.Current.CancellationToken);
         var extendedResult = await Service(factory).UpdateAsync(User1, "event-1", extended, TestContext.Current.CancellationToken);
 
-        endedEarlyResult.Message.Should().NotBeNull();
-        endedEarlyResult.Message.StatusCode.Should().Be(400);
-        clearedResult.Message.Should().NotBeNull();
-        clearedResult.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(endedEarlyResult, 400);
+        ShouldFailWith(clearedResult, 400);
         extendedResult.Value.Should().NotBeNull();
     }
 
@@ -383,8 +364,7 @@ public class EventServiceTests : TestBase
 
         kept.Value.Should().NotBeNull();
         kept.Value.Title.Should().Be("Ny titel");
-        refused.Message.Should().NotBeNull();
-        refused.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(refused, 400);
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var stored = await context.Events.SingleAsync(e => e.Id == 1, TestContext.Current.CancellationToken);
         stored.Location.X.Should().Be(12.94);
@@ -451,8 +431,7 @@ public class EventServiceTests : TestBase
 
         kept.Value.Should().NotBeNull();
         kept.Value.TrailIdentifier.Should().Be(Trail2);
-        picked.Message.Should().NotBeNull();
-        picked.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(picked, 400);
     }
 
     [Fact]
@@ -470,8 +449,7 @@ public class EventServiceTests : TestBase
         var movedResult = await Service(factory).UpdateAsync(User1, "event-1", moved, TestContext.Current.CancellationToken);
 
         unchanged.Value.Should().NotBeNull();
-        movedResult.Message.Should().NotBeNull();
-        movedResult.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(movedResult, 400);
     }
 
     [Fact]
@@ -484,8 +462,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).UpdateAsync(User1, "event-1", request, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Theory]
@@ -513,9 +490,7 @@ public class EventServiceTests : TestBase
 
         var result = await ServiceWith(factory, repository.Object).UpdateAsync(User1, "event-1", request, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(expectedStatus);
-        result.Message.Code.Should().Be(cancelled ? EventErrorCodes.EventCancelled : null);
+        ShouldFailWith(result, expectedStatus).Code.Should().Be(cancelled ? EventErrorCodes.EventCancelled : null);
     }
 
     [Fact]
@@ -617,9 +592,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).CancelAsync(User1, "event-1", TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.Code.Should().Be(EventErrorCodes.EventPast);
+        ShouldFailWith(result, 409).Code.Should().Be(EventErrorCodes.EventPast);
         _pushQueue.Verify(q => q.Enqueue(It.IsAny<PushMessage>()), Times.Never);
     }
 
@@ -630,8 +603,7 @@ public class EventServiceTests : TestBase
 
         var result = await Service(factory).CancelAsync(User1, "event-1", TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
         _pushQueue.Verify(q => q.Enqueue(It.IsAny<PushMessage>()), Times.Never);
     }
 
@@ -822,8 +794,7 @@ public class EventServiceTests : TestBase
 
         othersResult.Message.Should().NotBeNull();
         missingResult.Message.Should().NotBeNull();
-        othersResult.Message.StatusCode.Should().Be(400);
-        othersResult.Message.ResultMessage.Should().Be(missingResult.Message.ResultMessage);
+        ShouldFailWith(othersResult, 400).ResultMessage.Should().Be(missingResult.Message.ResultMessage);
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         (await context.Events.AnyAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
     }
@@ -857,8 +828,7 @@ public class EventServiceTests : TestBase
         var refused = await Service(factory).UpdateAsync(User1, "event-1", placeless, TestContext.Current.CancellationToken);
         var removed = await Service(factory).UpdateAsync(User1, "event-1", withMeetingPoint, TestContext.Current.CancellationToken);
 
-        refused.Message.Should().NotBeNull();
-        refused.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(refused, 400);
         removed.Value.Should().NotBeNull();
         removed.Value.Route.Should().BeNull();
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
@@ -899,8 +869,7 @@ public class EventServiceTests : TestBase
         var refused = await Service(factory).UpdateAsync(User1, "event-1", organizers, TestContext.Current.CancellationToken);
         var swapped = await Service(factory).UpdateAsync(User1, "event-1", own, TestContext.Current.CancellationToken);
 
-        refused.Message.Should().NotBeNull();
-        refused.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(refused, 400);
         swapped.Value.Should().NotBeNull();
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var route = await context.EventRoutes.SingleAsync(TestContext.Current.CancellationToken);
@@ -938,7 +907,6 @@ public class EventServiceTests : TestBase
     {
         var result = await Service(CreateSeededFactory()).GetFeedAsync(User1, new EventFeedQuery { Cursor = "not-a-cursor" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 }

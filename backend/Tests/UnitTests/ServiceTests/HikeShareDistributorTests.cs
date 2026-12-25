@@ -100,9 +100,7 @@ public class HikeShareDistributorTests
         var result = await Distribute(Distributor(userRepo, shareRepo: shareRepo, push: push), ["Vän", "Okänd"]);
 
         // Assert — all-or-nothing: the valid friend does not get it either
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         VerifyNothingShared(shareRepo, push);
     }
 
@@ -124,9 +122,7 @@ public class HikeShareDistributorTests
 
         // Assert — the same status and message, so a share request cannot probe which nicknames exist
         unknown.Message.Should().NotBeNull();
-        stranger.Message.Should().NotBeNull();
-        stranger.Message.StatusCode.Should().Be(404);
-        stranger.Message.ResultMessage.Should().Be(unknown.Message.ResultMessage);
+        ShouldFailWith(stranger, 404).ResultMessage.Should().Be(unknown.Message.ResultMessage);
         VerifyNothingShared(shareRepo, push);
     }
 
@@ -141,8 +137,7 @@ public class HikeShareDistributorTests
         var result = await Distribute(Distributor(userRepo), [SenderNickName]);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]

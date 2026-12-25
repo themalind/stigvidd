@@ -98,9 +98,7 @@ public class TrailServiceTests
         var result = await Build(repo).GetTrailIdByIdentifierAsync("no-trail", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -132,9 +130,7 @@ public class TrailServiceTests
         var result = await Build(repo).GetTrailByIdentifierWithoutCoordinatesAsync("no-trail", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -166,9 +162,7 @@ public class TrailServiceTests
         var result = await Build(repo).GetCoordinatesByTrailIdentifierAsync("no-trail", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -266,8 +260,7 @@ public class TrailServiceTests
         var result = await Build(mediaUpload: mediaUpload).AddTrailAsync(request, Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -283,9 +276,7 @@ public class TrailServiceTests
         var result = await Build(mediaUpload: mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
     }
 
     [Fact]
@@ -339,9 +330,7 @@ public class TrailServiceTests
         var result = await Build(repo, webDav, mediaUpload).AddTrailAsync(ValidRequest(), Utilities.Stubs.FakeFile(), Utilities.Stubs.TwoImages(), "user-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
         webDav.Verify(w => w.DeleteFileAsync("symbols/symbol.jpg"), Times.Once);
     }
 
@@ -510,9 +499,7 @@ public class TrailServiceTests
         var result = await Build(repo).GetTrailForAdminAsync("missing", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Theory]
@@ -545,9 +532,7 @@ public class TrailServiceTests
         var result = await Build(repo).SetTrailVerifiedAsync("missing", true, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -599,9 +584,7 @@ public class TrailServiceTests
         var result = await Build(repo).GetTrailCardByIdentifierAsync("no-trail", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -818,9 +801,7 @@ public class TrailServiceTests
         var result = await Build(repo).UpdateTrailAsync(ValidUpdateRequest(), "no-trail", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -862,9 +843,7 @@ public class TrailServiceTests
         var result = await Build(repo).AddTrailImagesAsync("no-trail", Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -882,9 +861,7 @@ public class TrailServiceTests
         var result = await Build(repo, mediaUpload: mediaUpload).AddTrailImagesAsync(Utilities.Identifiers.Trail4, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
     }
 
     private static Mock<ITrailRepository> TrailFound()
@@ -962,8 +939,7 @@ public class TrailServiceTests
         var result = await Build(repo, webDav).SetTrailSymbolAsync("no-trail", Utilities.Stubs.FakeFile(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Once);
     }
 
@@ -1011,8 +987,6 @@ public class TrailServiceTests
         var result = await Build(repo).DeleteTrailImageAsync("no-image", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 }

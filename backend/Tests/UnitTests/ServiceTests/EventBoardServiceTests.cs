@@ -173,9 +173,7 @@ public class EventBoardServiceTests : TestBase
 
         var result = await Service(factory).GetBoardAsync(User2, "event-1", new EventBoardQuery(), TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(statusCode);
-        result.Message.Code.Should().Be(code);
+        ShouldFailWith(result, statusCode).Code.Should().Be(code);
     }
 
     [Fact]
@@ -185,8 +183,7 @@ public class EventBoardServiceTests : TestBase
 
         var result = await Service(factory).GetBoardAsync(User2, "event-1", new EventBoardQuery { Cursor = "not-a-cursor" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -256,9 +253,7 @@ public class EventBoardServiceTests : TestBase
 
         var result = await Service(factory).CreatePostAsync(User2, "event-1", new EventPostRequest { Body = "Hej!" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.Code.Should().Be(EventErrorCodes.RemovedFromEvent);
+        ShouldFailWith(result, 403).Code.Should().Be(EventErrorCodes.RemovedFromEvent);
     }
 
     [Fact]
@@ -309,9 +304,7 @@ public class EventBoardServiceTests : TestBase
 
         var result = await Service(factory).UpdatePostAsync(User2, "post-1", new EventPostRequest { Body = "Rättat" }, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.Code.Should().Be(EventErrorCodes.PostGone);
+        ShouldFailWith(result, 404).Code.Should().Be(EventErrorCodes.PostGone);
     }
 
     [Fact]

@@ -96,9 +96,7 @@ public class UserServiceTests
         var result = await Build(repo).GetUserBySubjectAsync("no-uid", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -129,9 +127,7 @@ public class UserServiceTests
         var result = await Build(repo).GetUserIdByIdentifierAsync("missing", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -244,9 +240,7 @@ public class UserServiceTests
         var result = await Build(repo).CreateUserAsync("new@test.com", "TakenNickname", "new-uid", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -263,8 +257,7 @@ public class UserServiceTests
         var result = await Build(repo).CreateUserAsync("new@test.com", "NewUser", "new-uid", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -281,9 +274,7 @@ public class UserServiceTests
         var result = await Build(repo).CreateUserAsync("other@test.com", "Other", Utilities.Identifiers.UserSubjectId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -315,9 +306,7 @@ public class UserServiceTests
         var result = await Build(repo).AddTrailToUserFavoritesListAsync("invalid", "invalid", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -332,9 +321,7 @@ public class UserServiceTests
         var result = await Build(repo).AddTrailToUserFavoritesListAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -366,9 +353,7 @@ public class UserServiceTests
         var result = await Build(repo).AddTrailToUserWishListAsync("invalid", "invalid", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -383,9 +368,7 @@ public class UserServiceTests
         var result = await Build(repo).AddTrailToUserWishListAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -415,9 +398,7 @@ public class UserServiceTests
         var result = await Build(repo).RemoveTrailFromUserFavoritesListAsync("bad", "bad", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -447,9 +428,7 @@ public class UserServiceTests
         var result = await Build(repo).RemoveTrailFromUserWishListAsync("bad", "bad", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -474,9 +453,7 @@ public class UserServiceTests
         var result = await Build(accountDeletionRepo: accountDeletionRepo).DeleteUserAsync("nobody", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]

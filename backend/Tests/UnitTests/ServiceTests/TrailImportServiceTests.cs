@@ -83,9 +83,7 @@ public class TrailImportServiceTests
         var result = await service.CreateSessionAsync(Content(), "leder.zip", null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
         _fileStore.Verify(f => f.SaveAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -125,8 +123,7 @@ public class TrailImportServiceTests
         var result = await service.QueueAnalysisAsync(SessionId, force: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.Conflict);
+        ShouldFailWith(result, (int)HttpStatusCode.Conflict);
         _queue.Verify(q => q.Enqueue(It.IsAny<int>()), Times.Never);
     }
 
@@ -141,8 +138,7 @@ public class TrailImportServiceTests
         var result = await service.QueueAnalysisAsync(SessionId, force: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.Conflict);
+        ShouldFailWith(result, (int)HttpStatusCode.Conflict);
         _queue.Verify(q => q.Enqueue(It.IsAny<int>()), Times.Never);
     }
 
@@ -157,9 +153,7 @@ public class TrailImportServiceTests
         var result = await service.QueueAnalysisAsync(SessionId, force: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.Conflict);
-        result.Message.ResultMessage.Should().Contain("no longer on disk");
+        ShouldFailWith(result, (int)HttpStatusCode.Conflict).ResultMessage.Should().Contain("no longer on disk");
         _queue.Verify(q => q.Enqueue(It.IsAny<int>()), Times.Never);
     }
 
@@ -209,8 +203,7 @@ public class TrailImportServiceTests
             SessionId, [1], nameof(ProposalDecision.Accept), null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.Conflict);
+        ShouldFailWith(result, (int)HttpStatusCode.Conflict);
         _repository.Verify(r => r.SetDecisionAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<int>>(),
             It.IsAny<ProposalDecision>(), It.IsAny<int?>(), It.IsAny<TrailSourceLinkRole>(),
             It.IsAny<string>(), It.IsAny<ProposalOverrides?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -231,8 +224,7 @@ public class TrailImportServiceTests
             new ProposalOverrides("Bredareds IF Vit", null), Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
         _repository.Verify(r => r.SetDecisionAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<int>>(),
             It.IsAny<ProposalDecision>(), It.IsAny<int?>(), It.IsAny<TrailSourceLinkRole>(),
             It.IsAny<string>(), It.IsAny<ProposalOverrides?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -252,8 +244,7 @@ public class TrailImportServiceTests
             new ProposalOverrides(null, 12.74m), Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -270,8 +261,7 @@ public class TrailImportServiceTests
             new ProposalOverrides(null, 0m), Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -317,9 +307,7 @@ public class TrailImportServiceTests
             SessionId, [1], decision, null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
-        result.Message.ResultMessage.Should().Contain(nameof(ProposalDecision.Relink));
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest).ResultMessage.Should().Contain(nameof(ProposalDecision.Relink));
     }
 
     [Fact]
@@ -334,8 +322,7 @@ public class TrailImportServiceTests
             SessionId, [1], nameof(ProposalDecision.Relink), null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -353,9 +340,7 @@ public class TrailImportServiceTests
             SessionId, [1], nameof(ProposalDecision.Relink), "okand-led", null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
-        result.Message.ResultMessage.Should().Contain("okand-led");
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest).ResultMessage.Should().Contain("okand-led");
     }
 
     [Fact]
@@ -372,8 +357,7 @@ public class TrailImportServiceTests
             SessionId, [1, 2, 3], nameof(ProposalDecision.Skip), null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
         _repository.Verify(r => r.SetDecisionAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<int>>(),
             It.IsAny<ProposalDecision>(), It.IsAny<int?>(), It.IsAny<TrailSourceLinkRole>(),
             It.IsAny<string>(), It.IsAny<ProposalOverrides?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -393,9 +377,7 @@ public class TrailImportServiceTests
             SessionId, [1, 2], nameof(ProposalDecision.Accept), null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
-        result.Message.ResultMessage.Should().Contain("no suggested trail");
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest).ResultMessage.Should().Contain("no suggested trail");
     }
 
     [Fact]
@@ -455,9 +437,7 @@ public class TrailImportServiceTests
             SessionId, [1], nameof(ProposalDecision.Accept), null, "Aggregate", null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
-        result.Message.ResultMessage.Should().Contain(nameof(TrailSourceLinkRole.Segment))
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest).ResultMessage.Should().Contain(nameof(TrailSourceLinkRole.Segment))
             .And.Contain(nameof(TrailSourceLinkRole.Duplicate));
     }
 
@@ -499,8 +479,7 @@ public class TrailImportServiceTests
             SessionId, [], nameof(ProposalDecision.Skip), null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -513,8 +492,7 @@ public class TrailImportServiceTests
         var result = await service.GetProposalsAsync(SessionId, "Kanske", null, 1, 50, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
+        ShouldFailWith(result, (int)HttpStatusCode.BadRequest);
         _repository.Verify(r => r.GetSessionAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -546,8 +524,7 @@ public class TrailImportServiceTests
         var result = await service.DeleteSessionAsync(SessionId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be((int)HttpStatusCode.Conflict);
+        ShouldFailWith(result, (int)HttpStatusCode.Conflict);
         _repository.Verify(r => r.DeleteSessionAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         _fileStore.Verify(f => f.Delete(It.IsAny<string>()), Times.Never);
     }

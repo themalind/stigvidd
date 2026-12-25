@@ -101,3 +101,4 @@ global using Core.Services.Reporting;
 global using Core.Services.TrailImport;
 global using Core.Services.Trails;
 global using Core.Spatial;
+global using static UnitTests.ResultAssertions;

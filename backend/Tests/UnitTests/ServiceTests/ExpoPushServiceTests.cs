@@ -137,9 +137,7 @@ public class ExpoPushServiceTests
 
         var result = await service.RegisterTokenAsync("identifier", "token", "ios", TestContext.Current.CancellationToken);
 
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -170,9 +168,7 @@ public class ExpoPushServiceTests
 
         var result = await service.UnregisterTokenAsync("identifier", "token", TestContext.Current.CancellationToken);
 
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -186,9 +182,7 @@ public class ExpoPushServiceTests
 
         var result = await service.UnregisterTokenAsync("identifier", "token", TestContext.Current.CancellationToken);
 
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]

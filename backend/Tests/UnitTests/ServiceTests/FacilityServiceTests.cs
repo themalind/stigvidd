@@ -202,9 +202,7 @@ public class FacilityServiceTests
         var result = await Build(repo).GetByIdentifierAsync("no-such-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -283,9 +281,7 @@ public class FacilityServiceTests
         var result = await Build(repo).UpdateFacilityAsync("no-such-id", Request("Name"), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -364,9 +360,7 @@ public class FacilityServiceTests
         var result = await Build(repo).DeleteAsync("no-such-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -428,9 +422,7 @@ public class FacilityServiceTests
             "no-such-id", Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -450,9 +442,7 @@ public class FacilityServiceTests
             FacilityIdentifier, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
     }
 
     [Fact]
@@ -522,9 +512,7 @@ public class FacilityServiceTests
         var result = await Build(repo).DeleteFacilityImageAsync("no-such-img", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]

@@ -104,8 +104,7 @@ public class PathSimplifierTests
 
         var copy = EventRouteCopy.FromHike(zigzag, null, null);
 
-        copy.Message.Should().NotBeNull();
-        copy.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(copy, 400);
     }
 
     [Fact]
@@ -113,7 +112,6 @@ public class PathSimplifierTests
     {
         var copy = EventRouteCopy.FromHike(NorthWithBulge(5), trimStartIndex: 4, trimEndIndex: 20);
 
-        copy.Message.Should().NotBeNull();
-        copy.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(copy, 400);
     }
 }

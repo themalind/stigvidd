@@ -105,11 +105,10 @@ public class EventInvitationServiceTests : TestBase
 
         var result = await Service(factory).InviteAsync(User1, "event-1", Invite(NickName2, "FinnsInte"), TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.Code.Should().Be(EventErrorCodes.UnknownNickNames);
-        result.Message.Details.Should().NotBeNull();
-        result.Message.Details["nickNames"].Should().BeEquivalentTo(new[] { "FinnsInte" });
+        var message = ShouldFailWith(result, 404);
+        message.Code.Should().Be(EventErrorCodes.UnknownNickNames);
+        message.Details.Should().NotBeNull();
+        message.Details["nickNames"].Should().BeEquivalentTo(new[] { "FinnsInte" });
         (await InvitationsOf(factory)).Should().BeEmpty();
         _pushes.Should().BeEmpty();
     }
@@ -171,9 +170,7 @@ public class EventInvitationServiceTests : TestBase
         var over = await Service(factory, invitedPerDay: 2).InviteAsync(User1, "event-1", Invite(NickName2, NickName3), TestContext.Current.CancellationToken);
         var within = await Service(factory, invitedPerDay: 2).InviteAsync(User1, "event-1", Invite(NickName2), TestContext.Current.CancellationToken);
 
-        over.Message.Should().NotBeNull();
-        over.Message.StatusCode.Should().Be(429);
-        over.Message.Code.Should().Be(EventErrorCodes.TooManyInvites);
+        ShouldFailWith(over, 429).Code.Should().Be(EventErrorCodes.TooManyInvites);
         within.Success.Should().BeTrue();
         (await InvitationsOf(factory)).Keys.Should().BeEquivalentTo([2]);
     }
@@ -189,9 +186,7 @@ public class EventInvitationServiceTests : TestBase
 
         var result = await Service(factory).InviteAsync(User1, "event-1", Invite(NickName2), TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.Code.Should().Be(EventErrorCodes.EventFull);
+        ShouldFailWith(result, 409).Code.Should().Be(EventErrorCodes.EventFull);
     }
 
     [Theory]

@@ -108,8 +108,7 @@ public class EventImageServiceTests : TestBase
 
         var result = await Service(factory).SetImageAsync(User1, "event-1", Utilities.Stubs.FakeFile(), focusY, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         _media.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -178,8 +177,7 @@ public class EventImageServiceTests : TestBase
 
         var result = await Service(factory, images.Object).SetImageAsync(User1, "event-1", Utilities.Stubs.FakeFile(), null, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         _webDav.Verify(w => w.DeleteFileAsync(Uploaded), Times.Once);
     }
 

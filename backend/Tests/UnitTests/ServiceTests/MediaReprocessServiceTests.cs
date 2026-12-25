@@ -147,10 +147,7 @@ public class MediaReprocessServiceTests
             Request(["trail-1", "symbol-1"]), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Contain("symbol-1");
+        ShouldFailWith(result, 400).ResultMessage.Should().Contain("symbol-1");
 
         reprocess.Verify(
             r => r.CreateJobAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<(string, string)>>(), It.IsAny<CancellationToken>()),
@@ -251,9 +248,7 @@ public class MediaReprocessServiceTests
             FilterRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
 
         reprocess.Verify(
             r => r.CreateJobAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<(string, string)>>(), It.IsAny<CancellationToken>()),
@@ -272,10 +267,7 @@ public class MediaReprocessServiceTests
             FilterRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Contain(MediaReprocessLimits.MaxFilterBatchSize.ToString());
+        ShouldFailWith(result, 400).ResultMessage.Should().Contain(MediaReprocessLimits.MaxFilterBatchSize.ToString());
 
         reprocess.Verify(
             r => r.CreateJobAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<(string, string)>>(), It.IsAny<CancellationToken>()),
@@ -308,9 +300,7 @@ public class MediaReprocessServiceTests
             new CreateMediaReprocessJobRequest { Options = Options() }, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -330,9 +320,7 @@ public class MediaReprocessServiceTests
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -347,9 +335,7 @@ public class MediaReprocessServiceTests
         var result = await Build(reprocess).GetJobDetailAsync("no-such-job", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -364,9 +350,7 @@ public class MediaReprocessServiceTests
         var result = await Build(reprocess).CancelJobAsync("no-such-job", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -425,9 +409,7 @@ public class MediaReprocessServiceTests
         var result = await Build(reprocess, queue: queue).RetryFailedAsync("no-such-job", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         queue.Enqueued.Should().BeEmpty();
     }
 

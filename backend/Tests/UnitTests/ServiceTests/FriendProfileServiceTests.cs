@@ -70,8 +70,7 @@ public class FriendProfileServiceTests
     {
         var result = await Build(areFriends: false).GetProfileAsync("me", "anna", TestContext.Current.CancellationToken);
 
-        result.Success.Should().BeFalse();
-        (result.Message?.StatusCode).Should().Be(404);
+        ShouldFailWith(result, 404);
         _reviews.VerifyNoOtherCalls();
         _trails.VerifyNoOtherCalls();
     }
@@ -81,8 +80,7 @@ public class FriendProfileServiceTests
     {
         var result = await Build(true, FriendId).GetProfileAsync("me", "anna", TestContext.Current.CancellationToken);
 
-        result.Success.Should().BeFalse();
-        (result.Message?.StatusCode).Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -90,6 +88,6 @@ public class FriendProfileServiceTests
     {
         var result = await Build().GetProfileAsync("me", "nobody", TestContext.Current.CancellationToken);
 
-        (result.Message?.StatusCode).Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 }

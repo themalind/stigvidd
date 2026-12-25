@@ -91,10 +91,7 @@ public class MailTemplateAdminServiceTests
 
         // Assert - refused, because this template would fail to render and the mail would
         // simply never arrive. For verify-email that is nobody being able to register.
-        result.IsFailure.Should().BeTrue();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Contain("{{NickNmae}}");
+        ShouldFailWith(result, 400).ResultMessage.Should().Contain("{{NickNmae}}");
 
         repo.Verify(r => r.UpdateAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
@@ -218,9 +215,7 @@ public class MailTemplateAdminServiceTests
 
         var result = await Build(repo).UpdateAsync("nope", Update("s", "<p>h</p>", "t"), TestContext.Current.CancellationToken);
 
-        result.IsFailure.Should().BeTrue();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -265,10 +260,7 @@ public class MailTemplateAdminServiceTests
 
         var result = await Build(repo).PreviewAsync(Identifier, request, TestContext.Current.CancellationToken);
 
-        result.IsFailure.Should().BeTrue();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Contain("NickNmae");
+        ShouldFailWith(result, 400).ResultMessage.Should().Contain("NickNmae");
     }
 
     [Fact]

@@ -158,9 +158,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
         repo.Verify(r => r.AddReportAsync(It.IsAny<ContentReport>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -178,9 +176,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -195,9 +191,7 @@ public class ContentReportServiceTests
         var result = await Build(repo, Config(cap: 5)).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(429);
+        ShouldFailWith(result, 429);
         repo.Verify(r => r.AddReportAsync(It.IsAny<ContentReport>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -337,9 +331,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         repo.Verify(r => r.AddReportAsync(It.IsAny<ContentReport>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -376,9 +368,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).CreateAsync(ReporterIdentifier, request, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         repo.Verify(r => r.GetReportableContentAsync(It.IsAny<ReportedContentType>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -389,9 +379,7 @@ public class ContentReportServiceTests
         var result = await Build(HappyRepository(), reporter: RepositoryResult<int>.NotFound()).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found");
     }
 
     [Fact]
@@ -406,9 +394,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).CreateAsync(ReporterIdentifier, ValidRequest(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     // --- Decisions ---
@@ -486,9 +472,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).DecideAsync(ReportIdentifier, Decide("Maybe"), "moderator", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -503,9 +487,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).DecideAsync(ReportIdentifier, Decide("Uphold"), "moderator", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     // Idempotent: the same decision again must not rewrite who decided it or when.
@@ -536,9 +518,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).DecideAsync(ReportIdentifier, Decide("Dismiss"), "moderator", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
         repo.Verify(r => r.ApplyDecisionAsync(
             It.IsAny<ReportedContentType>(), It.IsAny<int>(), It.IsAny<ReportStatus>(),
             It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -572,9 +552,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).DecideAsync(ReportIdentifier, Decide("Dismiss"), "moderator", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     // A decision is about the content, so every pending report on it is settled together.
@@ -675,9 +653,7 @@ public class ContentReportServiceTests
         var result = await Build(repo).GetQueueAsync("Nonsense", null, null, 1, 25, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         repo.Verify(r => r.GetPagedAsync(
             It.IsAny<ReportStatus?>(), It.IsAny<ReportedContentType?>(), It.IsAny<ReportHideOutcome?>(),
             It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);

@@ -80,9 +80,7 @@ public class HikeSubmissionServiceTests : TestBase
     {
         var result = await Service(CreateSeededFactory()).ListForAdminAsync(status, TestContext.Current.CancellationToken);
 
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Contain("Pending");
+        ShouldFailWith(result, 400).ResultMessage.Should().Contain("Pending");
     }
 
     [Fact]
@@ -119,7 +117,6 @@ public class HikeSubmissionServiceTests : TestBase
 
         var second = await Service(factory).CreateAsync(Request(), Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
-        second.Message.Should().NotBeNull();
-        second.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(second, 409);
     }
 }

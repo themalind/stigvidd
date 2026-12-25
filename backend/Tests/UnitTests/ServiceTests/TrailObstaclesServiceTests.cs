@@ -100,9 +100,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo, mediaUpload: mediaUpload).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   ", "FallenTree", null, null, null, new FormFileCollection(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         repo.Verify(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()), Times.Never);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
@@ -120,9 +118,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(RepoSavingWhatItIsGiven(), mediaUpload: mediaUpload).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, images, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -297,9 +293,7 @@ public class TrailObstaclesServiceTests
         var result = await service.AddTrailObstacleAsync("invalid", Utilities.Identifiers.Trail1, "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -312,9 +306,7 @@ public class TrailObstaclesServiceTests
         var result = await service.AddTrailObstacleAsync(Utilities.Identifiers.User, "invalid", "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -363,9 +355,7 @@ public class TrailObstaclesServiceTests
         var result = await service.AddSolvedVoteAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -380,9 +370,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).AddSolvedVoteAsync(Utilities.Identifiers.User, "invalid-obstacle", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -398,9 +386,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).AddSolvedVoteAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -417,8 +403,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).AddSolvedVoteAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -452,9 +437,7 @@ public class TrailObstaclesServiceTests
         var result = await service.DeleteSolvedVoteByUserIdentifierAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -469,9 +452,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).DeleteSolvedVoteByUserIdentifierAsync(Utilities.Identifiers.User, "invalid-obs", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -488,9 +469,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).DeleteSolvedVoteByUserIdentifierAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -520,9 +499,7 @@ public class TrailObstaclesServiceTests
         var result = await service.UpdateTrailObstacleAsync("invalid", Utilities.Identifiers.Obstacle1, "desc", "Mud", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -537,9 +514,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).UpdateTrailObstacleAsync(Utilities.Identifiers.User, "invalid-obs", "desc", "Mud", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -555,9 +530,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).UpdateTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, "New desc", "TotallyUnknown", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         repo.Verify(r => r.UpdateTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -589,9 +562,7 @@ public class TrailObstaclesServiceTests
         var result = await service.DeleteTrailObstacleAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -606,9 +577,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo).DeleteTrailObstacleAsync(Utilities.Identifiers.User, "invalid-obs", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     private static Mock<ITrailObstacleRepository> RepoWithAnEditableObstacle()
@@ -641,8 +610,7 @@ public class TrailObstaclesServiceTests
         var result = await Build(repo, webDav: webDav).UpdateTrailObstacleWithImagesAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, Edit(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(expectedStatusCode);
+        ShouldFailWith(result, expectedStatusCode);
         webDav.Verify(w => w.DeleteFileAsync("obstacles/test-image.jpg"), Times.Exactly(2));
     }
 

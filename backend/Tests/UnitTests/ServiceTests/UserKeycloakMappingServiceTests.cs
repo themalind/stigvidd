@@ -47,9 +47,7 @@ public class UserKeycloakMappingServiceTests
         var result = await Service().SaveAsync(7, Request(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         _repository.Verify(r => r.SaveAsync(It.IsAny<UserKeycloakMapping>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -66,8 +64,7 @@ public class UserKeycloakMappingServiceTests
         var result = await Service().SaveAsync(7, Request(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -102,8 +99,7 @@ public class UserKeycloakMappingServiceTests
         var result = await Service().SearchKeycloakUsersAsync(term, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         _keycloak.Verify(k => k.SearchUsersAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

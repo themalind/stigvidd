@@ -179,9 +179,7 @@ public class MailOutboxServiceTests
             .EnqueueAsync("welcome", address, Model(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         outbox.Verify(r => r.AddAsync(It.IsAny<OutboxEmail>(), It.IsAny<CancellationToken>()), Times.Never);
         queue.Enqueued.Should().BeEmpty();
     }
@@ -238,9 +236,7 @@ public class MailOutboxServiceTests
             .EnqueueAsync("no-such-template", Recipient, Model(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         queue.Enqueued.Should().BeEmpty();
     }
 

@@ -150,9 +150,7 @@ public class HikeServiceTests
         var result = await service.CreateHikeAsync(ValidRequest(), "unknown", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     // keep-comment: Name, HikeLength and Duration are checked by CreateHikeRequestValidator before the service runs
@@ -178,9 +176,7 @@ public class HikeServiceTests
         var result = await Build(userRepo: UserExistsRepo()).CreateHikeAsync(request, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -193,9 +189,7 @@ public class HikeServiceTests
         var result = await Build(userRepo: UserExistsRepo()).CreateHikeAsync(request, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -215,9 +209,7 @@ public class HikeServiceTests
         var result = await Build(userRepo: UserExistsRepo()).CreateHikeAsync(request, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Theory]
@@ -235,9 +227,7 @@ public class HikeServiceTests
         var result = await Build(userRepo: UserExistsRepo()).CreateHikeAsync(request, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -278,9 +268,7 @@ public class HikeServiceTests
         var result = await Build(hikeRepo, userRepo, shareRepo).GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, "some-other-user", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
     }
 
     [Fact]
@@ -299,9 +287,7 @@ public class HikeServiceTests
         var result = await Build(hikeRepo, userRepo).GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, "stranger", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
     }
 
     [Fact]
@@ -375,9 +361,7 @@ public class HikeServiceTests
         var result = await Build(hikeRepo).GetHikeByIdentifierAsync("no-such-hike", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -431,9 +415,7 @@ public class HikeServiceTests
         var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryNotFoundById()).GetHikesAsync("gone-user", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         hikeRepo.Verify(r => r.GetHikesAsync(It.IsAny<int?>(), It.IsAny<Expression<Func<Hike, HikeOverviewResponse>>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -501,9 +483,7 @@ public class HikeServiceTests
             "NewName", null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -521,9 +501,7 @@ public class HikeServiceTests
             "NewName", null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -563,9 +541,7 @@ public class HikeServiceTests
             "NewName", null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
     }
 
     [Fact]
@@ -601,9 +577,7 @@ public class HikeServiceTests
         var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById()).DeleteHikeAsync("no-such", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -619,10 +593,7 @@ public class HikeServiceTests
         var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById(2)).DeleteHikeAsync(Utilities.Identifiers.Hike1, "other-user", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.ResultMessage.Should().Be("Hike does not belong to the user");
+        ShouldFailWith(result, 403).ResultMessage.Should().Be("Hike does not belong to the user");
     }
 
     [Fact]
@@ -635,8 +606,7 @@ public class HikeServiceTests
         var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryNotFoundById()).DeleteHikeAsync(Utilities.Identifiers.Hike1, "unknown-user", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         hikeRepo.Verify(r => r.DeleteHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -802,9 +772,7 @@ public class HikeServiceTests
             .AddHikeImageAsync(hike.Identifier, Utilities.Identifiers.User, Utilities.Stubs.FakeFile(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
         media.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -821,9 +789,7 @@ public class HikeServiceTests
             .AddHikeImageAsync(hike.Identifier, Utilities.Identifiers.User, Utilities.Stubs.FakeFile(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
         media.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -910,9 +876,7 @@ public class HikeServiceTests
             .AddHikeImageAsync("unknown-hike", Utilities.Identifiers.User, Utilities.Stubs.FakeFile(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -977,9 +941,7 @@ public class HikeServiceTests
             .AddHikeImageAsync(hike.Identifier, Utilities.Identifiers.User, Utilities.Stubs.FakeFile(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
         hikeRepo.Verify(r => r.AddHikeImageAsync(It.IsAny<HikeImage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -1013,9 +975,7 @@ public class HikeServiceTests
             .DeleteHikeImageAsync(hike.Identifier, "image-0", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
+        ShouldFailWith(result, 403);
         hikeRepo.Verify(r => r.DeleteHikeImageAsync(It.IsAny<HikeImage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -1031,9 +991,7 @@ public class HikeServiceTests
             .DeleteHikeImageAsync(hike.Identifier, "image-from-another-hike", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         hikeRepo.Verify(r => r.DeleteHikeImageAsync(It.IsAny<HikeImage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

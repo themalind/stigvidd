@@ -102,10 +102,7 @@ public class MailTemplateRendererTests
         var result = Build().Render(template, model);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Contain("TrailName");
+        ShouldFailWith(result, 400).ResultMessage.Should().Contain("TrailName");
     }
 
     [Fact]

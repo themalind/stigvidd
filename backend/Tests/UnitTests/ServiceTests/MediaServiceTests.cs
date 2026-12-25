@@ -90,8 +90,6 @@ public class MediaServiceTests
         var result = await Build(repo).UpdateImageMetadataAsync("no-such-image", null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 }

@@ -123,9 +123,7 @@ public class CityAreaServiceTests
         var result = await Build(repo).GetByIdentifierAsync("no-such-id", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]

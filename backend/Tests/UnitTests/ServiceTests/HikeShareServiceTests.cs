@@ -123,8 +123,7 @@ public class HikeShareServiceTests
 
         var result = await service.GetOutgoingSharesAsync(OwnerIdentifier, TestContext.Current.CancellationToken);
 
-        result.Success.Should().BeFalse();
-        (result.Message?.StatusCode).Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     private static Mock<IHikeRepository> HikeCreatedBy(string creatorIdentifier)
@@ -170,10 +169,7 @@ public class HikeShareServiceTests
         var result = await service.ShareHikeAsync(OwnerIdentifier, "hike-identifier", ["Vän"], allowResharing: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found with the given identifier.");
     }
 
     [Fact]
@@ -190,10 +186,7 @@ public class HikeShareServiceTests
         var result = await service.ShareHikeAsync(OwnerIdentifier, "hike-identifier", ["Vän"], allowResharing: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Hike not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Hike not found with the given identifier.");
     }
 
     [Fact]
@@ -229,10 +222,7 @@ public class HikeShareServiceTests
         var result = await service.ShareHikeAsync(OwnerIdentifier, "hike-identifier", ["Vän"], allowResharing: false, TestContext.Current.CancellationToken);
 
         // Assert — a non-owner gets 403 whatever names they send, so they cannot probe nicknames
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.ResultMessage.Should().Be("You do not have permission to share this hike.");
+        ShouldFailWith(result, 403).ResultMessage.Should().Be("You do not have permission to share this hike.");
         userRepoMock.Verify(r => r.GetUserByNickNameAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, ReceiverProjection>>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -301,8 +291,7 @@ public class HikeShareServiceTests
         var result = await service.ShareHikeAsync(OwnerIdentifier, "hike-identifier", ["Främling"], allowResharing: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         recorded.For(MetricNames.HikeShareCreated).Should().ContainSingle()
             .Which.Tags.Should().Contain("outcome", "not_found");
         recorded.For(MetricNames.HikeShareRecipients).Should().BeEmpty();

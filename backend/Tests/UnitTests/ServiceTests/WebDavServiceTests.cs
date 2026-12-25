@@ -76,9 +76,7 @@ public class WebDavServiceTests
         var result = await service.UploadFileAsync(stream, "reviews");
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
     }
 
     [Fact]
@@ -133,9 +131,7 @@ public class WebDavServiceTests
         var result = await service.DeleteFileAsync("reviews/nonexistent.jpeg");
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]

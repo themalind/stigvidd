@@ -126,10 +126,7 @@ public class MailOutboxAdminServiceTests
         var result = await service.GetBodyAsync("mail-42", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Contain("retention");
+        ShouldFailWith(result, 404).ResultMessage.Should().Contain("retention");
     }
 
     [Fact]
@@ -152,9 +149,7 @@ public class MailOutboxAdminServiceTests
         var result = await service.RetryAsync("mail-42", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.ResultMessage.Should().Contain("retention");
+        ShouldFailWith(result, 409).ResultMessage.Should().Contain("retention");
     }
 
     [Fact]
@@ -195,8 +190,7 @@ public class MailOutboxAdminServiceTests
         var result = await service.CancelAsync("mail-42", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
     }
 
     [Fact]
@@ -213,9 +207,7 @@ public class MailOutboxAdminServiceTests
             "Panding", null, null, 1, 25, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Contain("Pending");
+        ShouldFailWith(result, 400).ResultMessage.Should().Contain("Pending");
     }
 
     [Theory]
@@ -292,9 +284,7 @@ public class MailOutboxAdminServiceTests
         var result = await service.RetryAsync("mail-42", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(expectedStatusCode);
+        ShouldFailWith(result, expectedStatusCode);
         queue.Enqueued.Should().BeEmpty();
     }
 }

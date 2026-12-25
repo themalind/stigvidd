@@ -292,10 +292,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.ReshareSharedHikeAsync("hike-identifier", "user-identifier", ["reshareToName"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found with the given identifier.");
     }
 
     [Fact]
@@ -316,10 +313,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.ReshareSharedHikeAsync("hike-identifier", "user-identifier", ["reshareToName"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Hike not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Hike not found with the given identifier.");
     }
 
     [Fact]
@@ -375,10 +369,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.ReshareSharedHikeAsync("hike-identifier", "user-identifier", ["reshareToName"], TestContext.Current.CancellationToken);
 
         // Assert — refused before any name is looked up, so nothing is learned and nothing written
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(403);
-        result.Message.ResultMessage.Should().Be("You do not have permission to reshare this hike.");
+        ShouldFailWith(result, 403).ResultMessage.Should().Be("You do not have permission to reshare this hike.");
         userRepoMock.Verify(r => r.GetUserByNickNameAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, ReceiverProjection>>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -396,10 +387,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.RemoveSharedHikeAsync("hike-identifier", "user-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found with the given identifier.");
     }
 
     [Fact]
@@ -420,10 +408,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.RemoveSharedHikeAsync("hike-identifier", "user-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Hike not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Hike not found with the given identifier.");
     }
 
     [Fact]
@@ -530,10 +515,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.GetIncomingPendingSharesAsync("user-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found with the given identifier.");
     }
 
     [Fact]
@@ -584,10 +566,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.GetIncomingPendingShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found with the given identifier.");
     }
 
     [Fact]
@@ -611,10 +590,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.GetIncomingPendingShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Pending share not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Pending share not found.");
     }
 
     [Fact]
@@ -666,10 +642,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.AcceptHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found with the given identifier.");
     }
 
     [Fact]
@@ -690,10 +663,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.AcceptHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Hike not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Hike not found with the given identifier.");
     }
 
     [Fact]
@@ -718,10 +688,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.AcceptHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Pending share not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Pending share not found.");
     }
 
     [Fact]
@@ -766,10 +733,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.RejectHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found with the given identifier.");
     }
 
     [Fact]
@@ -790,10 +754,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.RejectHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Hike not found with the given identifier.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Hike not found with the given identifier.");
     }
 
     [Fact]
@@ -818,10 +779,7 @@ public class HikeShareRecipientServiceTests
         var result = await service.RejectHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Hike share not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Hike share not found.");
     }
 
     [Fact]

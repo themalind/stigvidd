@@ -152,6 +152,8 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
   (`AssertionStyleTests`).
 - Comments are short and say what the code does.
 
+- A unit test checks a failed `Result` with `ShouldFailWith(result, 404)` (`Tests/UnitTests/ResultAssertions.cs`). It
+  returns the message, so a text or code check goes on the end: `ShouldFailWith(result, 409).Code.Should().Be(…)`.
 ## Adding a feature: the checklist
 
 1. Choose the domain. If it is new, see [Domains](#domains).

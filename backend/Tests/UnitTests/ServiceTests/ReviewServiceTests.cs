@@ -136,9 +136,7 @@ public class ReviewServiceTests
         var result = await service.AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 0.5M, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -151,9 +149,7 @@ public class ReviewServiceTests
         var result = await service.AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 5.1M, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
     }
 
     [Fact]
@@ -196,9 +192,7 @@ public class ReviewServiceTests
         var result = await service.AddReviewAsync("invalid", Utilities.Identifiers.Trail7, "text", 4.0M, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -211,9 +205,7 @@ public class ReviewServiceTests
         var result = await service.AddReviewAsync(Utilities.Identifiers.User, "invalid", "text", 4.0M, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -227,8 +219,7 @@ public class ReviewServiceTests
         var result = await service.AddReviewAsync("invalid", Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -243,8 +234,7 @@ public class ReviewServiceTests
         var result = await service.AddReviewAsync(Utilities.Identifiers.User, "invalid", "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -350,8 +340,7 @@ public class ReviewServiceTests
         var result = await Build(repo, webDav, mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
         webDav.Verify(w => w.DeleteFileAsync("reviews/img1.jpg"), Times.Once);
         webDav.Verify(w => w.DeleteFileAsync("reviews/img2.jpg"), Times.Once);
     }
@@ -368,9 +357,7 @@ public class ReviewServiceTests
         var result = await Build(mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
     }
 
     [Fact]
@@ -387,9 +374,7 @@ public class ReviewServiceTests
         var result = await Build(webDav: webDav, mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
         webDav.Verify(w => w.DeleteFileAsync("reviews/img1.jpg"), Times.Once);
     }
 
@@ -513,9 +498,7 @@ public class ReviewServiceTests
         var result = await Build(repo).DeleteReviewAsync("bad-id", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -580,9 +563,7 @@ public class ReviewServiceTests
         var result = await service.AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
+        ShouldFailWith(result, 409);
 
         // Nothing was uploaded before the rejection
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
@@ -600,9 +581,7 @@ public class ReviewServiceTests
         var result = await Build(repo, mediaUpload: mediaUpload).AddReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, "text", 4.0M, Images(ReviewLimits.Images + 1), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
         repo.Verify(r => r.AddReviewAsync(It.IsAny<Review>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -637,9 +616,7 @@ public class ReviewServiceTests
         var result = await Build(repo).GetOwnReviewAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail7, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -700,9 +677,7 @@ public class ReviewServiceTests
         var result = await Build(repo, mediaUpload: mediaUpload).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
         repo.Verify(r => r.UpdateReviewAsync(It.IsAny<ReviewUpdate>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -738,9 +713,7 @@ public class ReviewServiceTests
         var result = await Build(repo).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, request, Images(ReviewLimits.Images), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         repo.Verify(r => r.UpdateReviewAsync(It.IsAny<ReviewUpdate>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -755,9 +728,7 @@ public class ReviewServiceTests
         var result = await Build(repo, mediaUpload: mediaUpload).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(ReviewLimits.Images), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         mediaUpload.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
@@ -814,9 +785,7 @@ public class ReviewServiceTests
         var result = await Build(repo, webDav).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(1), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
+        ShouldFailWith(result, 400);
         webDav.Verify(w => w.DeleteFileAsync("reviews/test-image.jpg"), Times.Once);
     }
 
@@ -875,9 +844,7 @@ public class ReviewServiceTests
         var result = await Build(repo, webDav).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(1), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         webDav.Verify(w => w.DeleteFileAsync("reviews/test-image.jpg"), Times.Once);
     }
 
@@ -894,9 +861,7 @@ public class ReviewServiceTests
         var result = await Build(repo, mediaUpload: mediaUpload).UpdateReviewAsync(Utilities.Identifiers.Review5, Utilities.Identifiers.User, new UpdateReviewRequest { Rating = 3M }, Images(1), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        ShouldFailWith(result, 500);
         repo.Verify(r => r.UpdateReviewAsync(It.IsAny<ReviewUpdate>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

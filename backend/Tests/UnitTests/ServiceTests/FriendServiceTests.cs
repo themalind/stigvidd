@@ -43,10 +43,7 @@ public class FriendServiceTests
         var result = await service.AcceptFriendRequestAsync("current-user-identifier", "requester-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Current user not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Current user not found.");
     }
 
     [Fact]
@@ -68,10 +65,7 @@ public class FriendServiceTests
         var result = await service.AcceptFriendRequestAsync("current-user-identifier", "requester-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Requester user not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Requester user not found.");
     }
 
     [Fact]
@@ -93,10 +87,7 @@ public class FriendServiceTests
         var result = await service.AcceptFriendRequestAsync("current-user-identifier", "requester-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Friend request not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Friend request not found.");
     }
 
     [Fact]
@@ -136,10 +127,7 @@ public class FriendServiceTests
         var result = await service.GetFriendsAsync("current-user-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found.");
     }
 
     [Fact]
@@ -198,9 +186,7 @@ public class FriendServiceTests
         var result = await service.SetNoteAsync("me", "stranger", "Kusin", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
         friendsRepoMock.Verify(r => r.SetNoteAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -271,10 +257,7 @@ public class FriendServiceTests
         var result = await service.GetIncomingRequestsAsync("current-user-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found.");
     }
 
     [Fact]
@@ -292,10 +275,7 @@ public class FriendServiceTests
         var result = await service.GetOutgoingRequestsAsync("current-user-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("User not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("User not found.");
     }
 
     [Fact]
@@ -341,9 +321,7 @@ public class FriendServiceTests
         var result = await service.RemoveConnectionAsync("current-user-identifier", "friend-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -361,9 +339,7 @@ public class FriendServiceTests
         var result = await service.RemoveConnectionAsync("current-user-identifier", "friend-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -408,9 +384,7 @@ public class FriendServiceTests
         var result = await service.RemoveConnectionAsync("current-user-identifier", "friend-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -427,9 +401,7 @@ public class FriendServiceTests
         var result = await service.SendFriendRequestAsync("current-user-identifier", "receiver-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
+        ShouldFailWith(result, 404);
     }
 
     [Fact]
@@ -448,10 +420,7 @@ public class FriendServiceTests
         var result = await service.SendFriendRequestAsync("current-user-identifier", "receiver-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-        result.Message.ResultMessage.Should().Be("Receiver not found.");
+        ShouldFailWith(result, 404).ResultMessage.Should().Be("Receiver not found.");
     }
 
     [Fact]
@@ -470,10 +439,7 @@ public class FriendServiceTests
         var result = await service.SendFriendRequestAsync("current-user-identifier", "current-user-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(400);
-        result.Message.ResultMessage.Should().Be("You cannot send a friend request to yourself.");
+        ShouldFailWith(result, 400).ResultMessage.Should().Be("You cannot send a friend request to yourself.");
     }
 
     [Fact]
@@ -496,10 +462,7 @@ public class FriendServiceTests
         var result = await service.SendFriendRequestAsync("current-user-identifier", "receiver-identifier", TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(409);
-        result.Message.ResultMessage.Should().Be("A friend request or friendship already exists.");
+        ShouldFailWith(result, 409).ResultMessage.Should().Be("A friend request or friendship already exists.");
     }
 
     // Not refused: a refusal would tell the sender they were blocked.
