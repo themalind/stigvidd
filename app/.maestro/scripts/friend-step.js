@@ -3,8 +3,8 @@
 
 /* global json, output, MAESTRO_EMAIL, MAESTRO_PASSWORD, MAESTRO_FRIEND_EMAIL, MAESTRO_FRIEND_PASSWORD, STEP */
 
-// Does one STEP through the API as the second account, except create-hike and create-own-event, which act as the first,
-// and become-friends, which needs both. create-own-event sets output.ownEventIdentifier.
+// Does one STEP through the API as the second account, except create-hike, create-own-event and check-hike-image, which
+// act as the first, and become-friends and join-event, which need both. create-own-event sets output.ownEventIdentifier.
 // Fails when there is nothing to accept. Needs clean-accounts.yaml to have run.
 const account = output.staging.signIn(MAESTRO_EMAIL, MAESTRO_PASSWORD);
 const friend = output.staging.signIn(MAESTRO_FRIEND_EMAIL, MAESTRO_FRIEND_PASSWORD);
@@ -49,6 +49,19 @@ function createEvent(user, title) {
   return json(created.body);
 }
 
+function inviteToEvent() {
+  const event = findEvent() ?? createEvent(friend, output.event);
+  friend.create("/events/" + event.identifier + "/invite", { nickNames: [nickName] });
+  return event.identifier;
+}
+
+function hasJoinedEvent() {
+  const event = findEvent();
+  if (!event) throw new Error("The second account has no event called " + output.event);
+  const { participants } = friend.read("/events/" + event.identifier + "/participants");
+  return participants.some((participant) => participant.userIdentifier === identifier);
+}
+
 const steps = {
   "ask-to-be-friends": () => friend.create("/friends/requests", { receiverNickName: nickName }),
   "accept-friend-request": acceptFriendRequest,
@@ -66,16 +79,17 @@ const steps = {
     if (!shared) throw new Error("The second account got no hike called " + output.hike);
     friend.update("/hikesharerecipient/accept/" + shared.hikeIdentifier);
   },
-  "invite-to-event": () => {
-    const event = findEvent() ?? createEvent(friend, output.event);
-    friend.create("/events/" + event.identifier + "/invite", { nickNames: [nickName] });
+  "invite-to-event": inviteToEvent,
+  "join-event": () => account.create("/events/invitations/" + inviteToEvent() + "/accept", {}),
+  "check-hike-image": () => {
+    const hike = account.read("/hikes").find((saved) => saved.name === output.hike);
+    output.staging.checkImage(hike?.images);
   },
   "check-event-participant": () => {
-    const event = findEvent();
-    if (!event) throw new Error("The second account has no event called " + output.event);
-    const { participants } = friend.read("/events/" + event.identifier + "/participants");
-    const joined = participants.some((participant) => participant.userIdentifier === identifier);
-    if (!joined) throw new Error("The first account has not joined");
+    if (!hasJoinedEvent()) throw new Error("The first account has not joined");
+  },
+  "check-left-event": () => {
+    if (hasJoinedEvent()) throw new Error("The first account is still in the event");
   },
 };
 

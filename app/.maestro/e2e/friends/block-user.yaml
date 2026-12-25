@@ -10,22 +10,10 @@ onFlowStart:
       env:
         STEP: "become-friends"
   - runFlow: ../../subflows/start-signed-in.yaml
-  - openLink: stigvidd://user/friends
 onFlowComplete:
   - runFlow: ../../subflows/clean-accounts.yaml
 ---
-- tapOn: ${output.friend}
-- scrollUntilVisible:
-    element:
-      id: "block-friend"
-- tapOn:
-    id: "block-friend"
-- tapOn:
-    id: "alert-dialog-confirm"
-# The count comes from the server, so it only shows once the block is saved.
-- extendedWaitUntil:
-    visible: "Blockerad (1)"
-    timeout: 20000
+- runFlow: ../../subflows/block-friend.yaml
 - assertNotVisible:
     id: "friend-row"
 - tapOn:

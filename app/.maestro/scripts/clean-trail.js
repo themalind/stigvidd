@@ -15,12 +15,7 @@ if (KIND === "favorites" || KIND === "wishlist") {
     account.remove("/reviews/" + account.read("/reviews/trail/" + output.trail.identifier + "/mine/review").identifier);
   }
 } else if (KIND === "obstacles") {
-  const { identifier } = account.read("/users");
-  if (!identifier) throw new Error("The account has no identifier");
-  account
-    .read("/trailobstacles/trail/" + output.trail.identifier)
-    .filter((obstacle) => obstacle.userIdentifier === identifier)
-    .forEach((obstacle) => account.remove("/trailobstacles/" + obstacle.identifier));
+  output.staging.ownObstacles(account).forEach((obstacle) => account.remove("/trailobstacles/" + obstacle.identifier));
 } else {
   throw new Error("Unknown KIND: " + KIND);
 }

@@ -4,7 +4,7 @@
 /* global output, MAESTRO_EMAIL, MAESTRO_PASSWORD, MAESTRO_FRIEND_EMAIL, MAESTRO_FRIEND_PASSWORD */
 
 // Removes what the flows make with the two test accounts: the friendship or block, the hike and its submission, the place
-// in the event and the first account's own event. The second account's event stays for the next run, since the number of
+// in the event and the first account's own events. The second account's event stays for the next run, since the number of
 // events an account may create in a day is limited, removed ones included.
 // Sets output.friend (the nickname of the second account), output.hike, output.event and output.ownEvent (the names to use).
 // Needs staging-api.js to have run.
@@ -49,9 +49,10 @@ friend
   .read("/events/mine")
   .items.filter((event) => event.title === output.event && event.status === "Published")
   .forEach((event) => friend.remove("/events/" + event.identifier + "/participants/" + accountIdentifier));
+// The first account has left the second one's event above, so what remains is its own.
 account
   .read("/events/mine")
-  .items.filter((event) => event.title === output.ownEvent)
+  .items.filter((event) => [output.event, output.ownEvent].includes(event.title))
   .forEach((event) => account.remove("/events/" + event.identifier));
 
 if (account.read("/friends/blocks").some((person) => person.identifier === identifier)) {
