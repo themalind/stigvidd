@@ -9,14 +9,17 @@ import { withdrawHikeSubmission } from "@/api/hike-submissions";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import ScreenHeader from "@/components/layout/screen-header";
-import ErrorView from "@/components/status/error-view";
+import TabScreen from "@/components/layout/tab-screen";
+import ErrorScreen from "@/components/status/error-screen";
+import EmptyStateCard from "@/components/status/empty-state-card";
 import LikeCount from "@/components/display/like-count";
 import RouteThumbnail from "@/components/hike/route-thumbnail";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { Hike, HikeSubmission, HikeSubmissionStatus } from "@/data/types";
 import { useMyHikes } from "@/hooks/hike/useMyHikes";
-import { HIKE_SUBMISSIONS_QUERY_ROOT, useMyHikeSubmissions } from "@/hooks/hike/useMyHikeSubmissions";
+import { useMyHikeSubmissions } from "@/hooks/hike/useMyHikeSubmissions";
 import { formatDate } from "@/utils/format/format-date";
 import { formatDistanceKm } from "@/utils/format/format-distance";
 import { guardedNavigate } from "@/utils/navigation";
@@ -25,10 +28,8 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useSetAtom } from "jotai";
 import { useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, IconButton, MD3Theme, Text, useTheme } from "react-native-paper";
 
 const THUMBNAIL_SIZE = 64;
@@ -124,7 +125,6 @@ function SubmissionRow({ submission, coordinates, onWithdraw }: RowProps) {
 
 export default function PublishedHikesScreen() {
   const theme = useTheme();
-  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop } = useBackToTop<FlatList<HikeSubmission>>();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const setErrorMsg = useSetAtom(showErrorAtom);
@@ -137,7 +137,7 @@ export default function PublishedHikesScreen() {
     mutationFn: (submission: HikeSubmission) => withdrawHikeSubmission(submission.identifier),
     onSuccess: () => {
       setSuccessMsg(t("publish.withdrawn"));
-      void queryClient.invalidateQueries({ queryKey: [HIKE_SUBMISSIONS_QUERY_ROOT] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.hikeSubmissions.all });
     },
     onError: () => setErrorMsg(t("hike.genericError")),
     onSettled: () => setToWithdraw(null),
@@ -146,18 +146,17 @@ export default function PublishedHikesScreen() {
   if (isLoading) return <LoadingIndicator />;
 
   // keep-comment: a failed refetch keeps the cached data, so the error screen is only for having nothing to show
-  if (isError && !data) return <ErrorView error={error} onRetry={refetch} />;
+  if (isError && !data) return <ErrorScreen error={error} onRetry={refetch} />;
 
   return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenHeader
-        title={t("profile.myPublishedHikes")}
-        icon={<Icon source="upload" size={24} color={theme.colors.tertiary} />}
-      />
-      <FlatList
-        ref={listRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+    <>
+      <TabScreen
+        header={
+          <ScreenHeader
+            title={t("profile.myPublishedHikes")}
+            icon={<Icon source="upload" size={24} color={theme.colors.tertiary} />}
+          />
+        }
         data={data ?? []}
         keyExtractor={(item) => item.identifier}
         contentContainerStyle={s.list}
@@ -168,9 +167,19 @@ export default function PublishedHikesScreen() {
             onWithdraw={setToWithdraw}
           />
         )}
-        ListEmptyComponent={<Text style={s.empty}>{t("publish.empty")}</Text>}
+        ListEmptyComponent={
+          <EmptyStateCard
+            icon="upload"
+            titleKey="emptyState.published.title"
+            bodyKey="emptyState.published.body"
+            stepKeys={["emptyState.published.open", "emptyState.published.publish", "emptyState.published.review"]}
+            action={{
+              labelKey: "profile.myHikes",
+              onPress: () => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/my-hikes")),
+            }}
+          />
+        }
       />
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <AlertDialog
         visible={toWithdraw !== null}
         onDismiss={() => setToWithdraw(null)}
@@ -182,14 +191,11 @@ export default function PublishedHikesScreen() {
         cancelText={t("common.cancel")}
         onConfirm={() => toWithdraw && withdraw.mutate(toWithdraw)}
       />
-    </View>
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   list: {
     paddingTop: 8,
     paddingHorizontal: SCREEN_PADDING,
@@ -238,10 +244,5 @@ const s = StyleSheet.create({
   },
   bold: {
     fontFamily: "Inter_600SemiBold",
-  },
-  empty: {
-    textAlign: "center",
-    marginTop: 40,
-    opacity: 0.7,
   },
 });

@@ -12,64 +12,39 @@ namespace StigviddAPI.Controllers;
 [ApiController]
 [Route("api/v1/events")]
 [Authorize]
+[RequireUser]
 public class EventInvitationsController : StigViddController
 {
     private readonly IEventInvitationService _invitationService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public EventInvitationsController(IEventInvitationService invitationService, IUserService userService)
+    public EventInvitationsController(IEventInvitationService invitationService, ICurrentUser currentUser)
     {
         _invitationService = invitationService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpPost]
     [Route("{identifier}/invite")]
     public async Task<ActionResult> Invite([FromRoute] string identifier, [FromBody] EventInviteRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _invitationService.InviteAsync(userResponse.Identifier, identifier, request, ctoken));
+        return NoContentOr(await _invitationService.InviteAsync(_currentUser.Identifier, identifier, request, ctoken));
     }
 
     [HttpGet]
     [Route("invitations")]
     public async Task<ActionResult<IReadOnlyList<EventInvitationResponse>>> GetInvitations(CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _invitationService.GetPendingAsync(_currentUser.Identifier, ctoken);
 
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _invitationService.GetPendingAsync(userResponse.Identifier, ctoken);
-
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]
     [Route("invitations/{identifier}/accept")]
     public async Task<ActionResult> AcceptInvitation([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _invitationService.AcceptAsync(userResponse.Identifier, identifier, ctoken));
+        return NoContentOr(await _invitationService.AcceptAsync(_currentUser.Identifier, identifier, ctoken));
     }
 
     [AllowWhenBanned]
@@ -77,14 +52,7 @@ public class EventInvitationsController : StigViddController
     [Route("invitations/{identifier}")]
     public async Task<ActionResult> DeclineInvitation([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _invitationService.DeclineAsync(userResponse.Identifier, identifier, ctoken));
+        return NoContentOr(await _invitationService.DeclineAsync(_currentUser.Identifier, identifier, ctoken));
     }
 
     [AllowWhenBanned]
@@ -92,23 +60,6 @@ public class EventInvitationsController : StigViddController
     [Route("{identifier}/invitations/{inviteeIdentifier}")]
     public async Task<ActionResult> RevokeInvitation([FromRoute] string identifier, [FromRoute] string inviteeIdentifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        return NoContentOr(await _invitationService.RevokeAsync(userResponse.Identifier, identifier, inviteeIdentifier, ctoken));
-    }
-
-    private ActionResult NoContentOr(Result result)
-    {
-        if (!result.Success)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return NoContent();
+        return NoContentOr(await _invitationService.RevokeAsync(_currentUser.Identifier, identifier, inviteeIdentifier, ctoken));
     }
 }

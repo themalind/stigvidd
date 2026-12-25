@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Telemetry;
-using Microsoft.Extensions.Logging;
 using WebDataContracts.ResponseModels.HikeShare;
 
 namespace Core.Services.HikeShares;
@@ -15,7 +14,6 @@ public class HikeShareService : IHikeShareService
     private readonly HikeShareDistributor _distributor;
     private readonly HikeResponseFactory _hikeResponseFactory;
     private readonly StigviddMetrics _metrics;
-    private readonly ILogger _logger;
 
     public HikeShareService(
         IHikeShareRepository hikeShareRepository,
@@ -23,8 +21,7 @@ public class HikeShareService : IHikeShareService
         IHikeRepository hikeRepository,
         HikeShareDistributor distributor,
         HikeResponseFactory hikeResponseFactory,
-        StigviddMetrics metrics,
-        ILogger<HikeShareService> logger)
+        StigviddMetrics metrics)
     {
         _hikeShareRepository = hikeShareRepository;
         _userRepository = userRepository;
@@ -32,35 +29,22 @@ public class HikeShareService : IHikeShareService
         _distributor = distributor;
         _hikeResponseFactory = hikeResponseFactory;
         _metrics = metrics;
-        _logger = logger;
     }
 
     public async Task<Result<int>> GetHikeShareCountAsync(string identifier, string hikeIdentifier, CancellationToken ctoken)
     {
-        var result = await _hikeShareRepository.GetHikeShareCountAsync(identifier, hikeIdentifier, ctoken);
-
-        if (!result.IsSuccess)
-            return Result.Fail<int>(new Message(500, "Something went wrong when fetching hike share count."));
-
-        return Result.Ok<int>(result.Value);
+        return Result.Ok(await _hikeShareRepository.GetHikeShareCountAsync(identifier, hikeIdentifier, ctoken));
     }
 
     public async Task<Result<IReadOnlyCollection<OutgoingHikeShareResponse>>> GetOutgoingSharesAsync(string identifier, CancellationToken ctoken)
     {
-        var senderResult = await _userRepository.GetUserByIdentifierAsync(identifier, u => new SenderProjection(u.Id, u.NickName), ctoken);
-        if (!senderResult.IsSuccess || senderResult.Value is null)
-        {
-            if (senderResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<IReadOnlyCollection<OutgoingHikeShareResponse>>(new Message(404, "User not found with the given identifier."));
+        var senderIdResult = await _userRepository.ResolveUserIdAsync(identifier, ctoken, "User not found with the given identifier.");
+        if (senderIdResult.Message is not null)
+            return Result.Fail<IReadOnlyCollection<OutgoingHikeShareResponse>>(senderIdResult.Message);
 
-            return Result.Fail<IReadOnlyCollection<OutgoingHikeShareResponse>>(new Message(500, "Something went wrong when fetching user ID."));
-        }
+        var sentShares = await _hikeShareRepository.GetHikesSharedByUserAsync(senderIdResult.Value, ctoken);
 
-        var result = await _hikeShareRepository.GetHikesSharedByUserAsync(senderResult.Value.Id, ctoken);
-        if (!result.IsSuccess || result.Value is null)
-            return Result.Fail<IReadOnlyCollection<OutgoingHikeShareResponse>>(new Message(500, "Something went wrong when fetching sent shares."));
-
-        IReadOnlyCollection<OutgoingHikeShareResponse> shares = result.Value
+        IReadOnlyCollection<OutgoingHikeShareResponse> shares = sentShares
             .Where(h => h.Recipients.Count > 0)
             .Select(h => new OutgoingHikeShareResponse
             {
@@ -86,9 +70,11 @@ public class HikeShareService : IHikeShareService
 
     public async Task<Result> ShareHikeAsync(string identifier, string hikeIdentifier, IReadOnlyCollection<string> sharedWithNames, bool allowResharing, CancellationToken ctoken)
     {
-        var result = await ShareHikeCoreAsync(identifier, hikeIdentifier, sharedWithNames, allowResharing, ctoken);
+        var result = await MetricOutcome.RecordAsync(
+            () => ShareHikeCoreAsync(identifier, hikeIdentifier, sharedWithNames, allowResharing, ctoken),
+            outcome => _metrics.RecordHikeShare(MetricTags.Values.KindShare, outcome),
+            ctoken);
 
-        _metrics.RecordHikeShare(MetricTags.Values.KindShare, MetricOutcome.From(result));
         if (result.Success)
             _metrics.RecordHikeShareRecipients(MetricTags.Values.KindShare, result.Value);
 
@@ -97,37 +83,19 @@ public class HikeShareService : IHikeShareService
 
     private async Task<Result<int>> ShareHikeCoreAsync(string identifier, string hikeIdentifier, IReadOnlyCollection<string> sharedWithNames, bool allowResharing, CancellationToken ctoken)
     {
-        try
-        {
-            var senderResult = await _userRepository.GetUserByIdentifierAsync(identifier, u => new SenderProjection(u.Id, u.NickName), ctoken);
-            if (!senderResult.IsSuccess || senderResult.Value is null)
-            {
-                if (senderResult.Status == RepositoryResultStatus.NotFound)
-                    return Result.Fail<int>(new Message(404, "User not found with the given identifier."));
+        var senderResult = await _userRepository.GetUserByIdentifierAsync(identifier, u => new SenderProjection(u.Id, u.NickName), ctoken);
+        if (!senderResult.IsSuccess)
+            return Result.Fail<int>(new Message(404, "User not found with the given identifier."));
 
-                return Result.Fail<int>(new Message(500, "Something went wrong when fetching user ID."));
-            }
+        var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
+        if (!hikeResult.IsSuccess)
+            return Result.Fail<int>(new Message(404, "Hike not found with the given identifier."));
 
-            var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
-            if (!hikeResult.IsSuccess || hikeResult.Value is null)
-            {
-                if (hikeResult.Status == RepositoryResultStatus.NotFound)
-                    return Result.Fail<int>(new Message(404, "Hike not found with the given identifier."));
+        // keep-comment: checked before any name is looked up, so a non-owner learns nothing about the names
+        if (hikeResult.Value.CreatedBy != identifier)
+            return Result.Fail<int>(new Message(403, "You do not have permission to share this hike."));
 
-                return Result.Fail<int>(new Message(500, "Something went wrong when fetching hike."));
-            }
-
-            // keep-comment: checked before any name is looked up, so a non-owner learns nothing about the names
-            if (hikeResult.Value.CreatedBy != identifier)
-                return Result.Fail<int>(new Message(403, "You do not have permission to share this hike."));
-
-            return await _distributor.DistributeAsync(
-                senderResult.Value.Id, senderResult.Value.NickName, hikeResult.Value, sharedWithNames, allowResharing, ctoken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "An unexpected error occurred while sharing the hike.");
-            return Result.Fail<int>(new Message(500, "An unexpected error occurred while sharing the hike."));
-        }
+        return await _distributor.DistributeAsync(
+            senderResult.Value.Id, senderResult.Value.NickName, hikeResult.Value, sharedWithNames, allowResharing, ctoken);
     }
 }

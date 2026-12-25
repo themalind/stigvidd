@@ -17,6 +17,7 @@ const DEFAULT_PREVIEW_COUNT = 5;
 
 interface Props<T> {
   title: string;
+  subtitle?: string;
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
   items: readonly T[] | undefined;
   keyOf: (item: T) => string;
@@ -37,6 +38,7 @@ interface Props<T> {
 
 export default function ListSection<T>({
   title,
+  subtitle,
   icon,
   items,
   keyOf,
@@ -78,6 +80,11 @@ export default function ListSection<T>({
           testID={testID ? `${testID}-badge` : undefined}
         />
       </View>
+      {subtitle && (
+        <Text variant="bodySmall" style={s.subtitle}>
+          {subtitle}
+        </Text>
+      )}
       <View
         testID={testID ? `${testID}-card` : undefined}
         style={bare ? s.plateList : [s.card, { backgroundColor: theme.colors.surface }]}
@@ -88,7 +95,7 @@ export default function ListSection<T>({
           <>
             {errorText && <EmptyText text={errorText} />}
             {onRetry && (
-              <Button mode="text" onPress={onRetry} style={s.footerButton}>
+              <Button testID="list-section-retry" mode="text" onPress={onRetry} style={s.footerButton}>
                 {t("friends.retry")}
               </Button>
             )}
@@ -104,7 +111,12 @@ export default function ListSection<T>({
               </Fragment>
             ))}
             {count > previewCount && (
-              <Button mode="text" onPress={() => setExpanded((v) => !v)} style={s.footerButton}>
+              <Button
+                testID="list-section-show-all"
+                mode="text"
+                onPress={() => setExpanded((v) => !v)}
+                style={s.footerButton}
+              >
                 {expanded ? t("friends.showLess") : t("friends.showAll", { count })}
               </Button>
             )}
@@ -136,6 +148,10 @@ const s = StyleSheet.create({
   title: {
     fontWeight: "600",
     letterSpacing: 0.3,
+  },
+  subtitle: {
+    opacity: 0.6,
+    paddingHorizontal: 6,
   },
   card: {
     borderRadius: BORDER_RADIUS,

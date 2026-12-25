@@ -10,7 +10,7 @@ public interface IMailTemplateRepository
     Task<RepositoryResult<MailTemplate>> GetByKeyAsync(string key, string language, CancellationToken ctoken);
 
     // The three below serve the admin editor. Sending only ever needs GetByKeyAsync.
-    Task<RepositoryResult<List<MailTemplate>>> GetAllAsync(CancellationToken ctoken);
+    Task<List<MailTemplate>> GetAllAsync(CancellationToken ctoken);
 
     Task<RepositoryResult<MailTemplate>> GetByIdentifierAsync(string identifier, CancellationToken ctoken);
 

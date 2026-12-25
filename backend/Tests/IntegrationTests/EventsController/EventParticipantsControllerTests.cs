@@ -116,7 +116,7 @@ public class EventParticipantsControllerTests : IClassFixture<StigViddWebApplica
     }
 
     [Fact]
-    public async Task JoinRepository_AFailedInsertThatIsNotARace_IsAnErrorAndGivesTheSpotBack()
+    public async Task JoinRepository_AFailedInsertThatIsNotARace_PassesTheErrorOnAndGivesTheSpotBack()
     {
         var identifier = await CreateAsync();
         int eventId;
@@ -124,9 +124,9 @@ public class EventParticipantsControllerTests : IClassFixture<StigViddWebApplica
             eventId = (await db.Events.SingleAsync(e => e.Identifier == identifier, TestContext.Current.CancellationToken)).Id;
         var repository = _factory.Services.GetRequiredService<IEventParticipantRepository>();
 
-        var result = await repository.JoinAsync(eventId, userId: 999_999, DateTime.UtcNow, TestContext.Current.CancellationToken);
+        var join = () => repository.JoinAsync(eventId, userId: 999_999, DateTime.UtcNow, TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(RepositoryResultStatus.Error);
+        await join.Should().ThrowAsync<DbUpdateException>();
         await CountMatchesJoinedRows(identifier, 1);
     }
 

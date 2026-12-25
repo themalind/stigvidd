@@ -7,10 +7,15 @@
 
 import { act, renderHook } from "@testing-library/react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
-import { BACK_TO_TOP_OFFSET, type TopScrollable, useBackToTop } from "../useBackToTop";
+import { BACK_TO_TOP_SCREENS, useBackToTop } from "../useBackToTop";
+
+const SCREEN_HEIGHT = 800;
+const LIMIT = SCREEN_HEIGHT * BACK_TO_TOP_SCREENS;
 
 function scrolledTo(y: number) {
-  return { nativeEvent: { contentOffset: { x: 0, y } } } as NativeSyntheticEvent<NativeScrollEvent>;
+  return {
+    nativeEvent: { contentOffset: { x: 0, y }, layoutMeasurement: { width: 400, height: SCREEN_HEIGHT } },
+  } as NativeSyntheticEvent<NativeScrollEvent>;
 }
 
 async function scrollTo(onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void, y: number) {
@@ -19,20 +24,20 @@ async function scrollTo(onScroll: (event: NativeSyntheticEvent<NativeScrollEvent
   });
 }
 
-it("stays hidden until the list is scrolled past the offset", async () => {
-  const { result } = await renderHook(() => useBackToTop<TopScrollable>());
+it("stays hidden until the content is scrolled one and a half screens down", async () => {
+  const { result } = await renderHook(() => useBackToTop());
   expect(result.current.visible).toBe(false);
 
-  await scrollTo(result.current.onScroll, BACK_TO_TOP_OFFSET);
+  await scrollTo(result.current.onScroll, LIMIT);
   expect(result.current.visible).toBe(false);
 
-  await scrollTo(result.current.onScroll, BACK_TO_TOP_OFFSET + 1);
+  await scrollTo(result.current.onScroll, LIMIT + 1);
   expect(result.current.visible).toBe(true);
 });
 
 it("hides again on the way back up", async () => {
-  const { result } = await renderHook(() => useBackToTop<TopScrollable>());
-  await scrollTo(result.current.onScroll, 900);
+  const { result } = await renderHook(() => useBackToTop());
+  await scrollTo(result.current.onScroll, LIMIT + 1);
 
   await scrollTo(result.current.onScroll, 100);
 
@@ -40,42 +45,13 @@ it("hides again on the way back up", async () => {
 });
 
 it("hides on request, as after a programmatic jump to the top", async () => {
-  const { result } = await renderHook(() => useBackToTop<TopScrollable>());
-  await scrollTo(result.current.onScroll, 900);
+  const { result } = await renderHook(() => useBackToTop());
+  await scrollTo(result.current.onScroll, LIMIT + 1);
+  expect(result.current.visible).toBe(true);
 
   await act(() => {
     result.current.hide();
   });
 
   expect(result.current.visible).toBe(false);
-});
-
-it("scrolls a FlatList by offset", async () => {
-  const scrollToOffset = jest.fn();
-  const { result } = await renderHook(() => useBackToTop<TopScrollable>());
-  result.current.ref.current = { scrollToOffset };
-
-  result.current.scrollToTop();
-
-  expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: true });
-});
-
-it("scrolls a ScrollView by position", async () => {
-  const scrollTo = jest.fn();
-  const { result } = await renderHook(() => useBackToTop<TopScrollable>());
-  result.current.ref.current = { scrollTo };
-
-  result.current.scrollToTop();
-
-  expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
-});
-
-it("scrolls a SectionList through its scroll responder", async () => {
-  const scrollTo = jest.fn();
-  const { result } = await renderHook(() => useBackToTop<TopScrollable>());
-  result.current.ref.current = { getScrollResponder: () => ({ scrollTo }) };
-
-  result.current.scrollToTop();
-
-  expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
 });

@@ -10,7 +10,7 @@ import LoadingIndicator from "@/components/status/loading-indicator";
 import LocationDisclosureDialog from "@/components/hike/recorder/location-disclosure-dialog";
 import RecordingInfoDialog from "@/components/hike/recorder/recording-info-dialog";
 import HikeRecorder from "@/components/hike/recorder/hike-recorder";
-import { USER_LOCATION_KEY } from "@/hooks/location/useUserLocation";
+import { queryKeys } from "@/constants/query-keys";
 import { hasHikeInProgress } from "@/services/location-task";
 import { logger } from "@/services/logger";
 import { useQueryClient } from "@tanstack/react-query";
@@ -56,7 +56,7 @@ export default function CreateHikeScreen() {
   // keep-comment: the shared location query misses an in-app grant and would keep the Borås fallback app-wide
   const markGranted = useCallback(() => {
     setPhase("granted");
-    void queryClient.invalidateQueries({ queryKey: USER_LOCATION_KEY });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.location.user });
   }, [queryClient]);
 
   const handleContinue = async () => {
@@ -120,7 +120,7 @@ export default function CreateHikeScreen() {
             {t("createHike.locationRequired")}
           </Text>
           {canAskAgain ? (
-            <Button mode="contained" style={s.deniedButton} onPress={handleContinue}>
+            <Button testID="location-permission-retry" mode="contained" style={s.deniedButton} onPress={handleContinue}>
               {t("createHike.permissionRetry")}
             </Button>
           ) : (
@@ -128,7 +128,12 @@ export default function CreateHikeScreen() {
               <Text variant="bodySmall" style={[s.deniedBody, { color: theme.colors.onSurfaceVariant }]}>
                 {t("createHike.permissionSettingsHint")}
               </Text>
-              <Button mode="contained" style={s.deniedButton} onPress={handleOpenSettings}>
+              <Button
+                testID="location-permission-settings"
+                mode="contained"
+                style={s.deniedButton}
+                onPress={handleOpenSettings}
+              >
                 {t("createHike.bgPermissionOpenSettings")}
               </Button>
             </>

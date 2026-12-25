@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -17,7 +16,7 @@ public class PasswordResetTokenRepositoryTests : TestBase
 
     private static PasswordResetTokenRepository Build(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<PasswordResetTokenRepository>.Instance);
+        return new(factory);
     }
 
     private static PasswordResetToken NewToken(string hash, DateTime? consumedAt = null)
@@ -45,18 +44,17 @@ public class PasswordResetTokenRepositoryTests : TestBase
             .GetUserByEmailAsync(SeededEmail.ToUpperInvariant(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value!.Id.Should().Be(SeededUserId);
+        result.Should().NotBeNull();
+        result.Id.Should().Be(SeededUserId);
     }
 
     [Fact]
-    public async Task GetUserByEmailAsync_ForAnUnknownAddress_IsNotFoundRatherThanAnError()
+    public async Task GetUserByEmailAsync_ForAnUnknownAddress_ReturnsNull()
     {
         var result = await Build(CreateSeededFactory())
             .GetUserByEmailAsync("nobody@example.local", TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeFalse();
-        result.Status.Should().Be(RepositoryResultStatus.NotFound);
+        result.Should().BeNull();
     }
 
     [Fact]
@@ -70,11 +68,9 @@ public class PasswordResetTokenRepositoryTests : TestBase
         });
 
         // Act
-        var result = await Build(factory).ReplaceOutstandingAsync(NewToken("third"), TestContext.Current.CancellationToken);
+        await Build(factory).ReplaceOutstandingAsync(NewToken("third"), TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         await using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var rows = await db.PasswordResetTokens.ToListAsync(TestContext.Current.CancellationToken);
 
@@ -111,9 +107,9 @@ public class PasswordResetTokenRepositoryTests : TestBase
         var result = await Build(factory).GetByTokenHashAsync("a-hash", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value!.User.Should().NotBeNull();
-        result.Value.User!.SubjectId.Should().NotBeNullOrWhiteSpace();
+        result.Should().NotBeNull();
+        result.User.Should().NotBeNull();
+        result.User.SubjectId.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -127,8 +123,8 @@ public class PasswordResetTokenRepositoryTests : TestBase
         var result = await Build(factory).GetByTokenHashAsync("spent", TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value!.ConsumedAt.Should().NotBeNull();
+        result.Should().NotBeNull();
+        result.ConsumedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -145,7 +141,7 @@ public class PasswordResetTokenRepositoryTests : TestBase
         var result = await Build(factory).ConsumeAsync(id, at, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.Should().BeTrue();
 
         await using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         var row = await db.PasswordResetTokens.SingleAsync(TestContext.Current.CancellationToken);
@@ -172,7 +168,7 @@ public class PasswordResetTokenRepositoryTests : TestBase
         var result = await Build(factory).GetLatestForUserAsync(SeededUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value!.TokenHash.Should().Be("newer");
+        result.Should().NotBeNull();
+        result.TokenHash.Should().Be("newer");
     }
 }

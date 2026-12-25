@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Microsoft.Extensions.Logging;
+using WebDataContracts.ResponseModels.User;
 
 namespace Core.Services.Account;
 
@@ -32,7 +33,7 @@ public class AccountRegistrationService : IAccountRegistrationService
         CancellationToken ctoken)
     {
         // Checked before provisioning. keep-comment: a taken nickname then leaves no Keycloak user to roll back
-        var nickNameCheck = await _userService.CheckForUsername(nickName, ctoken);
+        var nickNameCheck = await _userService.CheckForUsernameAsync(nickName, ctoken);
 
         if (!nickNameCheck.Success)
         {
@@ -55,11 +56,21 @@ public class AccountRegistrationService : IAccountRegistrationService
             return new AccountRegistrationResult(AccountRegistrationOutcome.EmailTaken);
         }
 
-        var created = await _userService.CreateUserAsync(email, nickName, subjectId, ctoken);
+        Result<UserResponse?> created;
+
+        try
+        {
+            created = await _userService.CreateUserAsync(email, nickName, subjectId, ctoken);
+        }
+        catch
+        {
+            await RollBackKeycloakUserAsync(subjectId, "DB create failure");
+            throw;
+        }
 
         if (!created.Success)
         {
-            await RollBackKeycloakUserAsync(subjectId, "DB create failure", ctoken);
+            await RollBackKeycloakUserAsync(subjectId, "DB create failure");
 
             // keep-comment: the nickname was free before provisioning, so a conflict here is a lost race
             if (created.Message?.StatusCode == 409)
@@ -75,16 +86,26 @@ public class AccountRegistrationService : IAccountRegistrationService
             return Failed(null);
         }
 
-        var userId = await _userService.GetUserIdByIdentifierAsync(created.Value.Identifier, ctoken);
+        // keep-comment: the account stays disabled until this mail is acted on, so keeping it would lock its email and nickname
+        Result verification;
 
-        var verification = userId.Success
-            ? await _emailVerificationService.IssueAndSendAsync(userId.Value, email, nickName, requestBaseUrl, ctoken)
-            : Result.Fail(new Message(500, "Could not resolve the new user."));
+        try
+        {
+            var userId = await _userService.GetUserIdByIdentifierAsync(created.Value.Identifier, ctoken);
+
+            verification = userId.Success
+                ? await _emailVerificationService.IssueAndSendAsync(userId.Value, email, nickName, requestBaseUrl, ctoken)
+                : Result.Fail(new Message(500, "Could not resolve the new user."));
+        }
+        catch
+        {
+            await RollBackRegistrationAsync(created.Value.Identifier, subjectId);
+            throw;
+        }
 
         if (!verification.Success)
         {
-            // keep-comment: the account stays disabled until this mail is acted on, so keeping it would lock its email and nickname
-            await RollBackRegistrationAsync(created.Value.Identifier, subjectId, ctoken);
+            await RollBackRegistrationAsync(created.Value.Identifier, subjectId);
             return Failed(null);
         }
 
@@ -98,25 +119,26 @@ public class AccountRegistrationService : IAccountRegistrationService
         return new AccountRegistrationResult(AccountRegistrationOutcome.Failed, Failure: failure);
     }
 
-    private async Task RollBackRegistrationAsync(string userIdentifier, string subjectId, CancellationToken ctoken)
+    // keep-comment: the roll-backs are not cancellable, since a caller that hung up is one reason they run
+    private async Task RollBackRegistrationAsync(string userIdentifier, string subjectId)
     {
         try
         {
-            await _userService.DeleteUserAsync(userIdentifier, ctoken);
+            await _userService.DeleteUserAsync(userIdentifier, CancellationToken.None);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to roll back StigVidd user {UserIdentifier} after a failed verification send.", userIdentifier);
         }
 
-        await RollBackKeycloakUserAsync(subjectId, "a failed verification send", ctoken);
+        await RollBackKeycloakUserAsync(subjectId, "a failed verification send");
     }
 
-    private async Task RollBackKeycloakUserAsync(string subjectId, string reason, CancellationToken ctoken)
+    private async Task RollBackKeycloakUserAsync(string subjectId, string reason)
     {
         try
         {
-            await _keycloakAdminRepository.DeleteUserAsync(subjectId, ctoken);
+            await _keycloakAdminRepository.DeleteUserAsync(subjectId, CancellationToken.None);
         }
         catch (Exception ex)
         {

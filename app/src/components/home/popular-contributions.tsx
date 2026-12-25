@@ -12,6 +12,7 @@ import SectionPanel from "@/components/layout/section-panel";
 import SeeAllLink from "@/components/layout/see-all-link";
 import ContributionInfo from "@/components/trail/contribution-info";
 import { usePopularContributions } from "@/hooks/trail/usePopularContributions";
+import { useOpenTabStart } from "@/hooks/useOpenTabStart";
 import { guardedNavigate } from "@/utils/navigation";
 import { router } from "expo-router";
 import { useSetAtom } from "jotai";
@@ -29,6 +30,7 @@ interface Props {
 // keep-comment: with no walk nearby it falls back to the nationwide list; renders nothing only when there are no published walks at all
 export default function PopularContributions({ latitude, longitude, enabled = true }: Props) {
   const { t } = useTranslation();
+  const openTabStart = useOpenTabStart();
   const setTrailListSource = useSetAtom(trailListSourceAtom);
   const { data, showNearby } = usePopularContributions(latitude, longitude, enabled);
 
@@ -40,7 +42,7 @@ export default function PopularContributions({ latitude, longitude, enabled = tr
   const showAll = () =>
     guardedNavigate(() => {
       setTrailListSource("contributions");
-      router.navigate("/(tabs)/trails");
+      openTabStart("/(tabs)/trails");
     });
 
   return (

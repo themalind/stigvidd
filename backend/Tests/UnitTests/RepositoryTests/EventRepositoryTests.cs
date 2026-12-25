@@ -6,7 +6,6 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 using NetTopologySuite.Geometries;
 using WebDataContracts.Enums;
 
@@ -54,7 +53,7 @@ public class EventRepositoryTests : TestBase
 
     private static EventRepository Repository(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new EventRepository(factory, NullLogger<EventRepository>.Instance);
+        return new EventRepository(factory);
     }
 
     private static EventFeedFilter Feed(
@@ -78,15 +77,13 @@ public class EventRepositoryTests : TestBase
     private static async Task<IReadOnlyList<string>> MineIdentifiers(IDbContextFactory<StigViddDbContext> factory, EventMineFilter filter)
     {
         var result = await Repository(factory).GetMineAsync(filter, TestContext.Current.CancellationToken);
-        result.Value.Should().NotBeNull();
-        return result.Value.Select(c => c.Identifier).ToList();
+        return result.Select(c => c.Identifier).ToList();
     }
 
     private static async Task<IReadOnlyList<string>> FeedIdentifiers(IDbContextFactory<StigViddDbContext> factory, EventFeedFilter filter)
     {
         var result = await Repository(factory).GetFeedAsync(filter, TestContext.Current.CancellationToken);
-        result.Value.Should().NotBeNull();
-        return result.Value.Select(c => c.Identifier).ToList();
+        return result.Select(c => c.Identifier).ToList();
     }
 
     [Fact]
@@ -97,11 +94,10 @@ public class EventRepositoryTests : TestBase
         newEvent.Participants.Clear();
         newEvent.ParticipantCount = 0;
 
-        var result = await Repository(factory).CreateAsync(newEvent, 2, TimeSpan.FromDays(1), TestContext.Current.CancellationToken);
+        var identifier = await Repository(factory).CreateAsync(newEvent, 2, TimeSpan.FromDays(1), TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
-        var stored = await context.Events.Include(e => e.Participants).SingleAsync(e => e.Identifier == result.Value, TestContext.Current.CancellationToken);
+        var stored = await context.Events.Include(e => e.Participants).SingleAsync(e => e.Identifier == identifier, TestContext.Current.CancellationToken);
         stored.ParticipantCount.Should().Be(1);
         stored.Participants.Should().ContainSingle()
             .Which.Should().BeEquivalentTo(new { UserId = 2, Role = EventParticipantRole.Organizer, Status = EventParticipantStatus.Joined });
@@ -122,7 +118,7 @@ public class EventRepositoryTests : TestBase
 
         var result = await Repository(factory).CountUpcomingAsOrganizerAsync(1, Now, TestContext.Current.CancellationToken);
 
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
     }
 
     private static Event Draft()
@@ -142,12 +138,11 @@ public class EventRepositoryTests : TestBase
 
         var first = await repository.CreateAsync(Draft(), organizerUserId: 1, TimeSpan.FromDays(1), ctoken);
         await repository.CreateAsync(Draft(), organizerUserId: 1, TimeSpan.FromDays(1), ctoken);
-        first.Value.Should().NotBeNull();
-        (await repository.DeleteAsync(first.Value, deletedByUserId: 1, DateTime.UtcNow, ctoken)).IsSuccess.Should().BeTrue();
+        (await repository.DeleteAsync(first, deletedByUserId: 1, DateTime.UtcNow, ctoken)).IsSuccess.Should().BeTrue();
 
         var result = await repository.CountCreatedSinceAsync(1, DateTime.UtcNow.AddDays(-1), ctoken);
 
-        result.Value.Should().Be(2);
+        result.Should().Be(2);
     }
 
     [Fact]
@@ -417,11 +412,9 @@ public class EventRepositoryTests : TestBase
         var upcoming = await Repository(factory).GetMineAsync(Mine(), TestContext.Current.CancellationToken);
         var past = await Repository(factory).GetMineAsync(Mine(past: true), TestContext.Current.CancellationToken);
 
-        upcoming.Value.Should().NotBeNull();
-        upcoming.Value.Select(c => c.Identifier).Should().BeEquivalentTo(["event-1", "event-2"]);
-        upcoming.Value.Single(c => c.Identifier == "event-2").MyStatus.Should().Be(EventParticipantStatus.Interested);
-        past.Value.Should().NotBeNull();
-        past.Value.Select(c => c.Identifier).Should().Equal("event-4", "event-5");
+        upcoming.Select(c => c.Identifier).Should().BeEquivalentTo(["event-1", "event-2"]);
+        upcoming.Single(c => c.Identifier == "event-2").MyStatus.Should().Be(EventParticipantStatus.Interested);
+        past.Select(c => c.Identifier).Should().Equal("event-4", "event-5");
     }
 
     [Fact]
@@ -441,8 +434,7 @@ public class EventRepositoryTests : TestBase
 
         var result = await Repository(factory).GetMineAsync(Mine(hidden: [3]), TestContext.Current.CancellationToken);
 
-        result.Value.Should().NotBeNull();
-        result.Value.Should().ContainSingle().Which.UnreadPostCount.Should().Be(1);
+        result.Should().ContainSingle().Which.UnreadPostCount.Should().Be(1);
     }
 
     [Fact]

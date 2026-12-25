@@ -26,12 +26,12 @@ public class FacilityServiceTests
         var repository = repo ?? new Mock<IFacilityRepository>();
         repository
             .Setup(r => r.GetAreaNamesAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyDictionary<int, IReadOnlyCollection<string>>>.Success(
-                new Dictionary<int, IReadOnlyCollection<string>>()));
+            .ReturnsAsync(
+                new Dictionary<int, IReadOnlyCollection<string>>());
         repository
             .Setup(r => r.GetAllAreaNamesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyDictionary<int, IReadOnlyCollection<string>>>.Success(
-                new Dictionary<int, IReadOnlyCollection<string>>()));
+            .ReturnsAsync(
+                new Dictionary<int, IReadOnlyCollection<string>>());
 
         return new FacilityService(
             repository.Object,
@@ -77,7 +77,7 @@ public class FacilityServiceTests
         // Arrange
         var repo = new Mock<IFacilityRepository>();
         repo.Setup(r => r.CreateFacilityAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Success(MakeFacility()));
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).CreateFacilityAsync(Request(), TestContext.Current.CancellationToken);
@@ -97,11 +97,11 @@ public class FacilityServiceTests
         facility.SourceId = "boras:grillplatser:12:a";
         var repo = new Mock<IFacilityRepository>();
         repo.Setup(r => r.GetAllIncludingUnmappedAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<Facility>>.Success([facility]));
+            .ReturnsAsync([facility]);
         var service = Build(repo);
         repo.Setup(r => r.GetAllAreaNamesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyDictionary<int, IReadOnlyCollection<string>>>.Success(
-                new Dictionary<int, IReadOnlyCollection<string>> { [7] = ["Kypegården"] }));
+            .ReturnsAsync(
+                new Dictionary<int, IReadOnlyCollection<string>> { [7] = ["Kypegården"] });
 
         // Act
         var result = await service.GetAllIncludingUnmappedAsync(TestContext.Current.CancellationToken);
@@ -113,43 +113,6 @@ public class FacilityServiceTests
         only.AreaNames.Should().Equal("Kypegården");
         only.SourceKey.Should().Be("boras:grillplatser");
         only.NameKey.Should().Be("tiveden");
-    }
-
-    [Fact]
-    public async Task GetAllIncludingUnmappedAsync_WhenAreaNamesFail_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetAllIncludingUnmappedAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<Facility>>.Success([MakeFacility()]));
-        var service = Build(repo);
-        repo.Setup(r => r.GetAllAreaNamesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyDictionary<int, IReadOnlyCollection<string>>>.Error());
-
-        // Act
-        var result = await service.GetAllIncludingUnmappedAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task CreateFacilityAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.CreateFacilityAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Error());
-
-        // Act
-        var result = await Build(repo).CreateFacilityAsync(Request("Grillplats"), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Theory]
@@ -167,7 +130,7 @@ public class FacilityServiceTests
         var repo = new Mock<IFacilityRepository>();
         repo.Setup(r => r.CreateFacilityAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
             .Callback<Facility, CancellationToken>((f, _) => captured = f)
-            .ReturnsAsync(RepositoryResult<Facility>.Success(facility));
+            .Returns(Task.CompletedTask);
 
         // Act
         await Build(repo).CreateFacilityAsync(Request("Name", input, 0M, 0M), TestContext.Current.CancellationToken);
@@ -177,7 +140,6 @@ public class FacilityServiceTests
         captured.FacilityType.Should().Be(expected);
     }
 
-
     [Fact]
     public async Task GetAllAsync_WhenFacilitiesExist_ReturnsAll()
     {
@@ -185,7 +147,7 @@ public class FacilityServiceTests
         IReadOnlyCollection<Facility> facilities = [MakeFacility()];
         var repo = new Mock<IFacilityRepository>();
         repo.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<Facility>>.Success(facilities));
+            .ReturnsAsync(facilities);
 
         // Act
         var result = await Build(repo).GetAllAsync(TestContext.Current.CancellationToken);
@@ -201,7 +163,7 @@ public class FacilityServiceTests
         // Arrange
         var repo = new Mock<IFacilityRepository>();
         repo.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<Facility>>.Success([]));
+            .ReturnsAsync([]);
 
         // Act
         var result = await Build(repo).GetAllAsync(TestContext.Current.CancellationToken);
@@ -209,23 +171,6 @@ public class FacilityServiceTests
         // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GetAllAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<Facility>>.Error());
-
-        // Act
-        var result = await Build(repo).GetAllAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -263,23 +208,6 @@ public class FacilityServiceTests
     }
 
     [Fact]
-    public async Task GetByIdentifierAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Error());
-
-        // Act
-        var result = await Build(repo).GetByIdentifierAsync("some-id", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task UpdateFacilityAsync_WhenValid_ReturnsSuccess()
     {
         // Arrange
@@ -287,7 +215,7 @@ public class FacilityServiceTests
         repo.Setup(r => r.GetByIdentifierAsync(FacilityIdentifier, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Facility>.Success(MakeFacility()));
         repo.Setup(r => r.UpdateAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Success(MakeFacility()));
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).UpdateFacilityAsync(FacilityIdentifier, Request("New Name"), TestContext.Current.CancellationToken);
@@ -306,7 +234,7 @@ public class FacilityServiceTests
         repo.Setup(r => r.GetByIdentifierAsync(FacilityIdentifier, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Facility>.Success(facility));
         repo.Setup(r => r.UpdateAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Success(facility));
+            .Returns(Task.CompletedTask);
         var cityAreas = new Mock<ICityAreaMembershipService>();
 
         // Act
@@ -314,26 +242,25 @@ public class FacilityServiceTests
 
         // Assert
         cityAreas.Verify(c => c.FacilitiesMovedAsync(
-            It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 7 })), It.IsAny<CancellationToken>()), Times.Once);
+            It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 7 }))), Times.Once);
     }
 
     [Fact]
     public async Task CreateFacilityAsync_ReturnsTheAreasItWasPutIn()
     {
         // Arrange
-        var facility = MakeFacility();
-        facility.Id = 7;
         var repo = new Mock<IFacilityRepository>();
         repo.Setup(r => r.CreateFacilityAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Success(facility));
+            .Callback<Facility, CancellationToken>((f, _) => f.Id = 7)
+            .Returns(Task.CompletedTask);
         var moved = false;
         var cityAreas = new Mock<ICityAreaMembershipService>();
-        cityAreas.Setup(c => c.FacilitiesMovedAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+        cityAreas.Setup(c => c.FacilitiesMovedAsync(It.IsAny<IReadOnlyCollection<int>>()))
             .Callback(() => moved = true);
         var service = Build(repo, cityAreas: cityAreas);
         repo.Setup(r => r.GetAreaNamesAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => RepositoryResult<IReadOnlyDictionary<int, IReadOnlyCollection<string>>>.Success(
-                new Dictionary<int, IReadOnlyCollection<string>> { [7] = moved ? ["Kypegården"] : [] }));
+            .ReturnsAsync(() =>
+                new Dictionary<int, IReadOnlyCollection<string>> { [7] = moved ? ["Kypegården"] : [] });
 
         // Act
         var result = await service.CreateFacilityAsync(Request(), TestContext.Current.CancellationToken);
@@ -362,42 +289,6 @@ public class FacilityServiceTests
     }
 
     [Fact]
-    public async Task UpdateFacilityAsync_WhenFetchFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Error());
-
-        // Act
-        var result = await Build(repo).UpdateFacilityAsync(FacilityIdentifier, Request("Name"), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task UpdateFacilityAsync_WhenUpdateFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(FacilityIdentifier, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Success(MakeFacility()));
-        repo.Setup(r => r.UpdateAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Error());
-
-        // Act
-        var result = await Build(repo).UpdateFacilityAsync(FacilityIdentifier, Request("Name"), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task UpdateFacilityAsync_ReplacesEveryField()
     {
         // Arrange
@@ -410,7 +301,7 @@ public class FacilityServiceTests
             .ReturnsAsync(RepositoryResult<Facility>.Success(original));
         repo.Setup(r => r.UpdateAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
             .Callback<Facility, CancellationToken>((f, _) => captured = f)
-            .ReturnsAsync(RepositoryResult<Facility>.Success(original));
+            .Returns(Task.CompletedTask);
 
         var request = new SaveFacilityRequest
         {
@@ -452,7 +343,7 @@ public class FacilityServiceTests
         repo.Setup(r => r.GetByIdentifierAsync(FacilityIdentifier, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Facility>.Success(facility));
         repo.Setup(r => r.DeleteAsync(facility, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).DeleteAsync(FacilityIdentifier, TestContext.Current.CancellationToken);
@@ -479,44 +370,7 @@ public class FacilityServiceTests
     }
 
     [Fact]
-    public async Task DeleteAsync_WhenFetchFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Error());
-
-        // Act
-        var result = await Build(repo).DeleteAsync(FacilityIdentifier, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task DeleteAsync_WhenDeleteFails_Returns500()
-    {
-        // Arrange
-        var facility = MakeFacility();
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(FacilityIdentifier, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Success(facility));
-        repo.Setup(r => r.DeleteAsync(facility, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(repo).DeleteAsync(FacilityIdentifier, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task AddFacilityImagesAsync_WhenValid_ReturnsImagesWithPresentableUrl()
+    public async Task AddFacilityImagesAsync_WhenValid_KeepsTheFilesAndReturnsFullUrls()
     {
         // Arrange
         var repo = new Mock<IFacilityRepository>();
@@ -525,15 +379,17 @@ public class FacilityServiceTests
         repo.Setup(r => r.AddFacilityImagesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<FacilityImage>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int _, IReadOnlyCollection<FacilityImage> imgs, CancellationToken _) =>
                 RepositoryResult<IReadOnlyCollection<FacilityImage>>.Success(imgs));
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo).AddFacilityImagesAsync(
+        var result = await Build(repo, webDav: webDav).AddFacilityImagesAsync(
             FacilityIdentifier, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().HaveCount(2);
         result.Value.Should().OnlyContain(i => i.ImageUrl.StartsWith("http://stigvidd.se/testing/"));
+        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -578,24 +434,6 @@ public class FacilityServiceTests
     }
 
     [Fact]
-    public async Task AddFacilityImagesAsync_WhenFetchFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Error());
-
-        // Act
-        var result = await Build(repo).AddFacilityImagesAsync(
-            FacilityIdentifier, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task AddFacilityImagesAsync_WhenUploadFails_Returns500()
     {
         // Arrange
@@ -618,27 +456,7 @@ public class FacilityServiceTests
     }
 
     [Fact]
-    public async Task AddFacilityImagesAsync_WhenRepositorySaveFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(FacilityIdentifier, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Facility>.Success(MakeFacility()));
-        repo.Setup(r => r.AddFacilityImagesAsync(It.IsAny<int>(), It.IsAny<IReadOnlyCollection<FacilityImage>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<FacilityImage>>.Error());
-
-        // Act
-        var result = await Build(repo).AddFacilityImagesAsync(
-            FacilityIdentifier, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task AddFacilityImagesAsync_WhenSaveThrows_RollsBackUploadedFilesAndReturns500()
+    public async Task AddFacilityImagesAsync_WhenSaveThrows_DeletesTheUploadedFilesAndPassesItOn()
     {
         // Arrange
         var repo = new Mock<IFacilityRepository>();
@@ -650,14 +468,31 @@ public class FacilityServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act — two images are uploaded before the save throws.
-        var result = await Build(repo, webDav: webDav).AddFacilityImagesAsync(
+        var add = () => Build(repo, webDav: webDav).AddFacilityImagesAsync(
             FacilityIdentifier, Utilities.Stubs.TwoImages(), new ImageProcessingOptions(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        await add.Should().ThrowAsync<Exception>();
         webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task UpdateFacilityAsync_WhenTheAreasCannotBeRead_StillAnswersWithTheSavedFacility()
+    {
+        // Arrange
+        var repo = new Mock<IFacilityRepository>();
+        repo.Setup(r => r.GetByIdentifierAsync(FacilityIdentifier, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<Facility>.Success(MakeFacility()));
+        var service = Build(repo);
+        repo.Setup(r => r.GetAreaNamesAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        // Act
+        var result = await service.UpdateFacilityAsync(FacilityIdentifier, Request("Grillplats"), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Success.Should().BeTrue();
+        repo.Verify(r => r.UpdateAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -693,23 +528,6 @@ public class FacilityServiceTests
     }
 
     [Fact]
-    public async Task DeleteFacilityImageAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<IFacilityRepository>();
-        repo.Setup(r => r.DeleteFacilityImageAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(repo).DeleteFacilityImageAsync("img-1", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task CreateFacilityAsync_BuildsPointWithLongitudeAsXAndLatitudeAsY()
     {
         // Arrange
@@ -718,7 +536,7 @@ public class FacilityServiceTests
         var repo = new Mock<IFacilityRepository>();
         repo.Setup(r => r.CreateFacilityAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
             .Callback<Facility, CancellationToken>((f, _) => captured = f)
-            .ReturnsAsync(RepositoryResult<Facility>.Success(MakeFacility()));
+            .Returns(Task.CompletedTask);
 
         // Act
         await Build(repo).CreateFacilityAsync(Request("Grillplats"), TestContext.Current.CancellationToken);
@@ -743,7 +561,7 @@ public class FacilityServiceTests
             .ReturnsAsync(RepositoryResult<Facility>.Success(original));
         repo.Setup(r => r.UpdateAsync(It.IsAny<Facility>(), It.IsAny<CancellationToken>()))
             .Callback<Facility, CancellationToken>((f, _) => captured = f)
-            .ReturnsAsync(RepositoryResult<Facility>.Success(original));
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).UpdateFacilityAsync(

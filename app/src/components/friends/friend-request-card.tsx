@@ -58,12 +58,14 @@ export default function FriendRequestCard({ request, busy, onAccept, onReject, o
               icon: "cancel",
               title: t("friends.block"),
               onPress: () => onBlock(request),
+              testID: "friend-request-block",
             },
           ]}
         />
       </View>
       <View style={s.answers}>
         <SlimButton
+          testID="friend-request-reject"
           mode="text"
           compact
           accessibilityLabel={t("friends.reject")}
@@ -73,6 +75,7 @@ export default function FriendRequestCard({ request, busy, onAccept, onReject, o
           {t("friends.rejectShort")}
         </SlimButton>
         <SlimButton
+          testID="friend-request-accept"
           mode="contained"
           compact
           icon="check"

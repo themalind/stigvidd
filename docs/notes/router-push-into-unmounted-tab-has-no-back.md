@@ -21,8 +21,7 @@ nothing because the screen is already the top.
 when signed out. With the anchor, a signed-out user still gets `login`, because react-navigation
 falls back to the first route whenever the anchor is not in the route list. Every cross-tab
 navigation into a signed-in profile screen needs `withAnchor` (`get-started-card.tsx` passes it
-for both its targets). Navigations to `login` (`drawer.tsx`, `delete-account-modal.tsx`,
-`not-authenticated-msg-dialog.tsx`) do not need it: `login` is the first route a signed-out user
+to the recorder). A jump to `login` (`useOpenTabStart`, `delete-account-modal.tsx`) does not need it: `login` is the first route a signed-out user
 is allowed, so the stack is already right.
 
 **A tapped notification puts its screen on top, by design.** With [profile-page, user/friends,
@@ -34,6 +33,23 @@ back returns to the live map. Navigating to the screen already on top does not a
 app's `Tabs` is type `tab`, not `expo-tab`, so expo-router sends POP_TO to the TabRouter, which
 drops it ("The action 'POP_TO' ... was not handled by any navigator"). Making it work needed a
 `TabActions.jumpTo` dispatch first. An extra back step costs less than a lost live screen.
+
+**Opening a tab's start screen stacks a copy of it.** With [index, trail/x] in the trails tab,
+`router.navigate("/(tabs)/trails")` gives [index, trail/x, index], from the same tab or another, so back
+goes to the old trail. The path is right either way: assert the stack (`getRouterState()`). `withAnchor`
+is about the screen beneath, not this. Measured on expo-router 58.0.33: `router.dismissTo` gives [index]
+inside the focused tab but does nothing at all from another tab; `dangerouslySingular` and `pop: true` in
+the nested params do not help. `TabActions.jumpTo(<tab>)` followed by `router.dismissTo(<start>)` gives
+[index] in every case: tab deep, on its start screen, or never opened. The app does this in
+[useOpenTabStart.ts](../../app/src/hooks/useOpenTabStart.ts). `navigate` then `dismissAll` gives the same stack but
+logs "POP_TO_TOP was not handled" when the tab holds only its start screen. expo-router 58.0.35 fixes `dismissTo`
+across tabs (expo/expo#54920; read in the source, not run here), so the `jumpTo` can go after an upgrade.
+The exception is a tab with a trail being followed (`LIVE_MAP` in the hook): the map stays beneath the start screen,
+for the reason above. Only the trails tab can have one, since a signed-out profile stack has no follow screens.
+"Gå leden" uses the same follow screen, so it is covered.
+
+**The unknown page left the old tabs beneath it.** It sits in the root stack, over `(tabs)`. `router.replace("/")`
+there gives [(tabs), (tabs)]; `router.dismissTo("/")` gives one `(tabs)` on the start page.
 
 **A board post opens with its event beneath the board** (`routeBeneath`,
 [open-push-route.ts](../../app/src/services/open-push-route.ts)). Two `navigate` calls in a row into

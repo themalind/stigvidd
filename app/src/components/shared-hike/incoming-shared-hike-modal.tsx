@@ -94,6 +94,7 @@ export default function IncomingSharedHikeModal({
             </ScrollView>
             <View style={s.buttonGroup}>
               <SlimButton
+                testID="incoming-hike-modal-accept"
                 style={s.button}
                 mode="contained"
                 icon="check"
@@ -103,7 +104,14 @@ export default function IncomingSharedHikeModal({
               >
                 {t("hike.accept")}
               </SlimButton>
-              <SlimButton style={s.button} mode="outlined" icon="close" onPress={onReject} disabled={isPending}>
+              <SlimButton
+                testID="incoming-hike-modal-reject"
+                style={s.button}
+                mode="outlined"
+                icon="close"
+                onPress={onReject}
+                disabled={isPending}
+              >
                 {t("hike.reject")}
               </SlimButton>
             </View>

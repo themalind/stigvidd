@@ -5,10 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import ErrorView from "@/components/status/error-view";
+import ErrorScreen from "@/components/status/error-screen";
+import NoMatches from "@/components/status/no-matches";
+import EmptyStateCard from "@/components/status/empty-state-card";
 import { HikeFilterModal } from "@/components/hike/hike-filter-modal";
 import RouteThumbnail from "@/components/hike/route-thumbnail";
 import ListHeaderActions, { SortField } from "@/components/layout/list-header-actions";
+import TabScreen from "@/components/layout/tab-screen";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import HikeStatsBanner from "@/components/user/hike-stats-banner";
 import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
@@ -21,10 +24,8 @@ import { countSet } from "@/utils/count-set";
 import { guardedNavigate } from "@/utils/navigation";
 import { router } from "expo-router";
 import { memo, useCallback, useMemo, useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
 
 // keep-comment: module level, or the hook's memos recompute every render
@@ -76,7 +77,6 @@ const HikeRow = memo(function HikeRow({ hike, onPress }: HikeRowProps) {
 
 export default function MyHikesScreen() {
   const theme = useTheme();
-  const { ref: listRef, visible: showBackToTop, onScroll, scrollToTop } = useBackToTop<FlatList<Hike>>();
   const { t } = useTranslation();
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
@@ -126,32 +126,29 @@ export default function MyHikesScreen() {
 
   // A failed refetch keeps the cached data, so the error screen is only for having nothing to show. keep-comment: refetch-error semantics
   if (isError && !hikes) {
-    return <ErrorView error={error} onRetry={refetch} />;
+    return <ErrorScreen error={error} onRetry={refetch} />;
   }
 
   return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <View style={s.stickyHeader}>
-        <ListHeaderActions
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          searchPlaceholder={t("hike.searchPlaceholder")}
-          sortFields={SORT_FIELDS}
-          sortBy={sortBy}
-          onSortChange={(v) => setSortBy(v as HikeSortOption)}
-          onOpenFilters={() => setFilterModalVisible(true)}
-          activeFilterCount={activeFilterCount}
-          showingLabel={t("hike.showing", { count: totalCount, shown: filteredCount })}
-          onClearFilters={clearFilters}
-          showActions={totalCount > 0}
-          title={t("hike.myHikesTitle")}
-          icon={<Icon source="hiking" size={24} color={theme.colors.tertiary} />}
-        />
-      </View>
-      <FlatList
-        ref={listRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+    <>
+      <TabScreen
+        header={
+          <ListHeaderActions
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder={t("hike.searchPlaceholder")}
+            sortFields={SORT_FIELDS}
+            sortBy={sortBy}
+            onSortChange={(v) => setSortBy(v as HikeSortOption)}
+            onOpenFilters={() => setFilterModalVisible(true)}
+            activeFilterCount={activeFilterCount}
+            showingLabel={t("hike.showing", { count: totalCount, shown: filteredCount })}
+            onClearFilters={clearFilters}
+            showActions={totalCount > 0}
+            title={t("hike.myHikesTitle")}
+            icon={<Icon source="hiking" size={24} color={theme.colors.tertiary} />}
+          />
+        }
         data={filteredHikes}
         renderItem={renderHike}
         keyExtractor={(item) => item.identifier}
@@ -166,18 +163,21 @@ export default function MyHikesScreen() {
         ListHeaderComponent={hikes && totalCount > 0 ? <HikeStatsBanner hikes={hikes} /> : undefined}
         ListEmptyComponent={
           totalCount === 0 ? (
-            <Text style={s.emptyText}>{t("hike.noHikes")}</Text>
+            <EmptyStateCard
+              icon="hiking"
+              titleKey="home.getStartedNoHikesTitle"
+              bodyKey="home.getStartedNoHikesBody"
+              stepKeys={["emptyState.myHikes.start", "emptyState.myHikes.save", "emptyState.myHikes.saved"]}
+              action={{
+                labelKey: "home.getStartedNoHikesAction",
+                onPress: () => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/user/create-hike")),
+              }}
+            />
           ) : (
-            <View style={s.noResults}>
-              <Text style={s.emptyText}>{t("hike.noResults")}</Text>
-              <Text variant="bodySmall" style={s.sectionSubtitle}>
-                {t("trailList.noResultsHint")}
-              </Text>
-            </View>
+            <NoMatches title={t("hike.noResults")} hint={t("trailList.noResultsHint")} />
           )
         }
       />
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
       <HikeFilterModal
         visible={filterModalVisible}
         onClose={() => setFilterModalVisible(false)}
@@ -188,14 +188,11 @@ export default function MyHikesScreen() {
         onUpdateRangeFilter={updateRangeFilter}
         onClearFilters={clearFilters}
       />
-    </View>
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   hikePressable: {
     padding: 10,
     borderRadius: BORDER_RADIUS,
@@ -220,27 +217,11 @@ const s = StyleSheet.create({
     marginLeft: "auto",
     opacity: 0.6,
   },
-  stickyHeader: {
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
   // keep-comment: the stats banner breaks back out of this padding
   listContent: {
+    paddingTop: 16,
     paddingHorizontal: SCREEN_PADDING,
     paddingBottom: 20,
     gap: 10,
-  },
-  emptyText: {
-    textAlign: "center",
-    paddingVertical: 20,
-    opacity: 0.55,
-  },
-  noResults: {
-    alignItems: "center",
-    gap: 4,
-  },
-  sectionSubtitle: {
-    opacity: 0.6,
-    paddingHorizontal: 2,
   },
 });

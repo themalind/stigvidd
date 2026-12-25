@@ -7,7 +7,7 @@
 
 import { act, waitFor } from "@testing-library/react-native";
 import * as Location from "expo-location";
-import { USER_LOCATION_KEY, resetLocationPrompt, useUserLocation } from "@/hooks/location/useUserLocation";
+import { resetLocationPrompt, useUserLocation } from "@/hooks/location/useUserLocation";
 import { loadConsent, resetConsent, setConsent } from "@/services/consent";
 import { permission, position } from "@/test/location";
 import { renderHookWithProviders } from "@/test/render";
@@ -112,7 +112,7 @@ describe("once the consent dialog is answered", () => {
   it("never shows the dialog a second time in the same launch", async () => {
     const { result, queryClient } = await renderLocation();
 
-    await act(() => queryClient.refetchQueries({ queryKey: USER_LOCATION_KEY }));
+    await act(() => queryClient.refetchQueries({ queryKey: ["userLocation"] }));
 
     expect(getPermissions).toHaveBeenCalledTimes(2);
     expect(requestPermissions).toHaveBeenCalledTimes(1);
@@ -123,7 +123,7 @@ describe("once the consent dialog is answered", () => {
     const { result, queryClient } = await renderLocation();
 
     getPermissions.mockResolvedValue(permission({ granted: true, canAskAgain: false }));
-    await act(() => queryClient.refetchQueries({ queryKey: USER_LOCATION_KEY }));
+    await act(() => queryClient.refetchQueries({ queryKey: ["userLocation"] }));
 
     await waitFor(() => expect(result.current.data).toEqual(REAL_POSITION));
     expect(requestPermissions).toHaveBeenCalledTimes(1);

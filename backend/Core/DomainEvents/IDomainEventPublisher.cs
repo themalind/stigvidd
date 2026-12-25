@@ -5,5 +5,5 @@ namespace Core.DomainEvents;
 
 public interface IDomainEventPublisher
 {
-    Task<Result<string>> PublishAsync(IDomainEvent @event, CancellationToken ctoken, string? entityKey = null);
+    Task<string> PublishAsync(IDomainEvent @event, CancellationToken ctoken, string? entityKey = null);
 }

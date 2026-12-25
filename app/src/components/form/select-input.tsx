@@ -24,11 +24,19 @@ interface SelectInputProps {
   onValueChange: (value: string) => void;
   options: SelectOption[];
   placeholder?: string;
+  testID?: string;
 }
 
 // keep-comment: never a Picker on Android: both its native components double-free on teardown (RN 0.81 +
 // keep-comment: new arch) and crash the app; iOS keeps the wheel, PickerIOS is unaffected
-export default function SelectInput({ title, selectedValue, onValueChange, options, placeholder }: SelectInputProps) {
+export default function SelectInput({
+  title,
+  selectedValue,
+  onValueChange,
+  options,
+  placeholder,
+  testID = "select",
+}: SelectInputProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -38,6 +46,7 @@ export default function SelectInput({ title, selectedValue, onValueChange, optio
   return (
     <>
       <Pressable
+        testID={testID}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`${selectedLabel}, ${title}`}
@@ -54,7 +63,7 @@ export default function SelectInput({ title, selectedValue, onValueChange, optio
         {/* keep-comment: without the bottom inset Android's navigation bar covers the last row */}
         <SafeAreaView edges={["bottom"]} style={[s.sheet, { backgroundColor: theme.colors.surface }]}>
           <View style={[s.header, { borderBottomColor: theme.colors.outline }]}>
-            <Pressable accessibilityRole="button" onPress={() => setOpen(false)}>
+            <Pressable testID={`${testID}-done`} accessibilityRole="button" onPress={() => setOpen(false)}>
               <Text style={{ color: theme.colors.primary, fontSize: 16 }}>{t("common.done")}</Text>
             </Pressable>
           </View>
@@ -76,6 +85,7 @@ export default function SelectInput({ title, selectedValue, onValueChange, optio
                 return (
                   <Pressable
                     key={opt.value}
+                    testID={`${testID}-option-${opt.value}`}
                     accessibilityRole="button"
                     accessibilityState={{ selected: opt.value === selectedValue }}
                     onPress={() => {

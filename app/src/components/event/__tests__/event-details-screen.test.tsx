@@ -55,6 +55,9 @@ jest.mock("@/api/content-reports", () => ({
   createContentReport: jest.fn(),
 }));
 
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ identifier: "e1" }),
   router: {
@@ -120,10 +123,11 @@ describe("EventDetailsScreen", () => {
     expect(screen.getByTestId("back-button")).toBeOnTheScreen();
   });
 
-  it("uses the shared header, with share and the menu on the bar", async () => {
+  it("uses the shared header, with the event's title, share and the menu on the bar", async () => {
     await show(hikingEvent());
     await screen.findByTestId("event-top-bar");
 
+    expect(screen.getByRole("header", { name: "Kvällsvandring Rya åsar" }).props.numberOfLines).toBe(1);
     expect(screen.getByTestId("event-top-bar")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
     expect(within(screen.getByTestId("event-top-bar-bar")).getByTestId("back-button")).toBeOnTheScreen();
   });
@@ -145,7 +149,7 @@ describe("EventDetailsScreen", () => {
     );
     await screen.findByText("Gå med");
 
-    expect(screen.getByText("Kvällsvandring Rya åsar")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Kvällsvandring Rya åsar" })).toBeOnTheScreen();
     expect(mockGetParticipants).not.toHaveBeenCalled();
 
     await user.press(screen.getByText("Gå med"));
@@ -153,7 +157,7 @@ describe("EventDetailsScreen", () => {
     await user.press(screen.getByText("Logga in"));
 
     expect(mockJoin).not.toHaveBeenCalled();
-    expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+    expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
     expect(store.get(loginReturnPathAtom)).toBe("/events/event/e1");
   });
 
@@ -304,7 +308,7 @@ describe("EventDetailsScreen", () => {
 
   it("shows the past banner on an event that has taken place", async () => {
     await show(hikingEvent({ isPast: true }));
-    await screen.findByText("Kvällsvandring Rya åsar");
+    await screen.findByTestId("event-top-bar");
     expect(screen.getByTestId("event-past-banner")).toHaveTextContent("Evenemanget är avslutat.");
   });
 
@@ -324,7 +328,7 @@ describe("EventDetailsScreen", () => {
 
   it("shows no past banner on an upcoming event", async () => {
     await show(hikingEvent());
-    await screen.findByText("Kvällsvandring Rya åsar");
+    await screen.findByTestId("event-top-bar");
     expect(screen.queryByTestId("event-past-banner")).not.toBeOnTheScreen();
   });
 

@@ -3,7 +3,6 @@
 
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
-using Microsoft.Extensions.Logging;
 using Moq;
 using System.Linq.Expressions;
 using WebDataContracts.ResponseModels.Friend;
@@ -22,8 +21,7 @@ public class FriendServiceTests
             friendRepositoryMock?.Object ?? new Mock<IFriendRepository>().Object,
             (userBlockServiceMock ?? Utilities.MockFactory.UserBlockServiceHiding()).Object,
             userRepositoryMock?.Object ?? new Mock<IUserRepository>().Object,
-            pushQueueMock?.Object ?? new Mock<IPushQueue>().Object,
-            new Mock<ILogger<FriendService>>().Object
+            pushQueueMock?.Object ?? new Mock<IPushQueue>().Object
         );
     }
 
@@ -160,14 +158,14 @@ public class FriendServiceTests
 
         var friendsRepoMock = new Mock<IFriendRepository>();
         friendsRepoMock.Setup(r => r.GetFriendsAsync(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<User, FriendResponse>>>(), It.IsAny<CancellationToken>()))
-           .ReturnsAsync(RepositoryResult<IEnumerable<FriendResponse>>.Success(friends));
+           .ReturnsAsync(friends);
         friendsRepoMock.Setup(r => r.GetNotesByFriendIdentifierAsync(1, It.IsAny<CancellationToken>()))
-           .ReturnsAsync(RepositoryResult<IReadOnlyDictionary<string, string>>.Success(
-               new Dictionary<string, string> { ["Hobbit-identifier-2"] = "Trädgårdsmästaren" }));
+           .ReturnsAsync(
+               new Dictionary<string, string> { ["Hobbit-identifier-2"] = "Trädgårdsmästaren" });
         var since = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         friendsRepoMock.Setup(r => r.GetFriendsSinceByIdentifierAsync(1, It.IsAny<CancellationToken>()))
-           .ReturnsAsync(RepositoryResult<IReadOnlyDictionary<string, DateTime>>.Success(
-               new Dictionary<string, DateTime> { ["Hobbit-identifier-1"] = since }));
+           .ReturnsAsync(
+               new Dictionary<string, DateTime> { ["Hobbit-identifier-1"] = since });
 
         var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendsRepoMock);
 
@@ -193,7 +191,7 @@ public class FriendServiceTests
             .ReturnsAsync(RepositoryResult<int>.Success(2));
         var friendsRepoMock = new Mock<IFriendRepository>();
         friendsRepoMock.Setup(r => r.FriendshipExistsAsync(1, 2, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
+            .ReturnsAsync(false);
         var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendsRepoMock);
 
         // Act
@@ -217,9 +215,9 @@ public class FriendServiceTests
             .ReturnsAsync(RepositoryResult<int>.Success(2));
         var friendsRepoMock = new Mock<IFriendRepository>();
         friendsRepoMock.Setup(r => r.FriendshipExistsAsync(1, 2, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(true));
+            .ReturnsAsync(true);
         friendsRepoMock.Setup(r => r.SetNoteAsync(1, 2, "Kusin", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
         var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendsRepoMock);
 
         // Act
@@ -228,54 +226,6 @@ public class FriendServiceTests
         // Assert
         result.Success.Should().BeTrue();
         friendsRepoMock.Verify(r => r.SetNoteAsync(1, 2, "Kusin", It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task GetFriendsAsync_WhenRepositoryError_ReturnsError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var friendsRepoMock = new Mock<IFriendRepository>();
-        friendsRepoMock.Setup(r => r.GetFriendsAsync(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<User, FriendResponse>>>(), It.IsAny<CancellationToken>()))
-           .ReturnsAsync(RepositoryResult<IEnumerable<FriendResponse>>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendsRepoMock);
-
-        // Act
-        var result = await service.GetFriendsAsync("current-user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while fetching friends.");
-    }
-
-    [Fact]
-    public async Task GetIncomingRequestsAsync_WhenRepositoryError_ReturnsError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var requestsRepoMock = new Mock<IFriendRepository>();
-        requestsRepoMock.Setup(r => r.GetIncomingRequestsAsync(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<FriendRequest, FriendRequestResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<FriendRequestResponse>>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: requestsRepoMock);
-
-        // Act
-        var result = await service.GetIncomingRequestsAsync("current-user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while fetching incoming friend requests.");
     }
 
     [Fact]
@@ -294,7 +244,7 @@ public class FriendServiceTests
 
         var requestsRepoMock = new Mock<IFriendRepository>();
         requestsRepoMock.Setup(r => r.GetIncomingRequestsAsync(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<FriendRequest, FriendRequestResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<FriendRequestResponse>>.Success(requests));
+            .ReturnsAsync(requests);
 
         var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: requestsRepoMock);
 
@@ -349,30 +299,6 @@ public class FriendServiceTests
     }
 
     [Fact]
-    public async Task GetOutgoingRequestsAsync_WhenRepositoryError_ReturnsError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var requestsRepoMock = new Mock<IFriendRepository>();
-        requestsRepoMock.Setup(r => r.GetOutgoingRequestsAsync(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<FriendRequest, OutgoingFriendRequestResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<OutgoingFriendRequestResponse>>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: requestsRepoMock);
-
-        // Act
-        var result = await service.GetOutgoingRequestsAsync("current-user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while fetching outgoing friend requests.");
-    }
-
-    [Fact]
     public async Task GetOutgoingRequestsAsync_WhenSuccessful_ReturnsRequests()
     {
         // Arrange
@@ -388,7 +314,7 @@ public class FriendServiceTests
 
         var requestsRepoMock = new Mock<IFriendRepository>();
         requestsRepoMock.Setup(r => r.GetOutgoingRequestsAsync(It.IsAny<int>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<FriendRequest, OutgoingFriendRequestResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IEnumerable<OutgoingFriendRequestResponse>>.Success(requests));
+            .ReturnsAsync(requests);
 
         var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: requestsRepoMock);
 
@@ -418,30 +344,6 @@ public class FriendServiceTests
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
-    public async Task RemoveConnectionAsync_ShouldReturnServerError_WhenRepositoryError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.SetupSequence(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1))
-            .ReturnsAsync(RepositoryResult<int>.Success(2));
-
-        var friendRepoMock = new Mock<IFriendRepository>();
-        friendRepoMock.Setup(r => r.RemoveFriendShipOrFriendRequestAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendRepoMock);
-
-        // Act
-        var result = await service.RemoveConnectionAsync("current-user-identifier", "friend-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -512,45 +414,6 @@ public class FriendServiceTests
     }
 
     [Fact]
-    public async Task RemoveConnectionAsync_ShouldReturnServerError_WhenCurrentUserRepositoryErrors()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.RemoveConnectionAsync("current-user-identifier", "friend-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task RemoveConnectionAsync_ShouldReturnServerError_WhenOtherUserRepositoryErrors()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.SetupSequence(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.RemoveConnectionAsync("current-user-identifier", "friend-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task SendFriendRequestAsync_ShouldReturnNotFound_WhenCurrentUserNotFound()
     {
         // Arrange
@@ -592,33 +455,6 @@ public class FriendServiceTests
     }
 
     [Fact]
-    public async Task SendFriendRequestAsync_ShouldReturnServerError_WhenRepositoryError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, SenderProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<SenderProjection>.Success(new SenderProjection(1, "TestUser")));
-        userRepoMock.Setup(r => r.GetUserByNickNameAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, ReceiverProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ReceiverProjection>.Success(new ReceiverProjection(2)));
-
-        var friendRepoMock = new Mock<IFriendRepository>();
-        friendRepoMock.Setup(r => r.SendRequestAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-        friendRepoMock.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
-
-        var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendRepoMock);
-
-        // Act
-        var result = await service.SendFriendRequestAsync("current-user-identifier", "receiver-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task SendFriendRequestAsync_ShouldReturnBadRequest_WhenUserSendsRequestToSelf()
     {
         // Arrange
@@ -651,8 +487,8 @@ public class FriendServiceTests
             .ReturnsAsync(RepositoryResult<ReceiverProjection>.Success(new ReceiverProjection(2)));
 
         var friendRepoMock = new Mock<IFriendRepository>();
-        friendRepoMock.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(true));
+        friendRepoMock.Setup(r => r.SendRequestAsync(1, 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult.Conflict());
 
         var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendRepoMock);
 
@@ -678,8 +514,6 @@ public class FriendServiceTests
             .ReturnsAsync(RepositoryResult<ReceiverProjection>.Success(new ReceiverProjection(2)));
 
         var friendRepoMock = new Mock<IFriendRepository>();
-        friendRepoMock.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
         friendRepoMock.Setup(r => r.SendRequestAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult.Success());
 
@@ -707,8 +541,6 @@ public class FriendServiceTests
             .ReturnsAsync(RepositoryResult<ReceiverProjection>.Success(new ReceiverProjection(2)));
 
         var friendRepoMock = new Mock<IFriendRepository>();
-        friendRepoMock.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
         friendRepoMock.Setup(r => r.SendRequestAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult.Success());
 
@@ -764,8 +596,6 @@ public class FriendServiceTests
             .ReturnsAsync(RepositoryResult<ReceiverProjection>.Success(new ReceiverProjection(2)));
 
         var friendRepoMock = new Mock<IFriendRepository>();
-        friendRepoMock.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(false));
         friendRepoMock.Setup(r => r.SendRequestAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult.Success());
 
@@ -777,194 +607,5 @@ public class FriendServiceTests
         // Assert
         result.Success.Should().BeTrue();
         result.Message.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task SendFriendRequestAsync_ShouldReturnServerError_WhenCurrentUserRepositoryErrors()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, SenderProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<SenderProjection>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.SendFriendRequestAsync("current-user-identifier", "receiver-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task SendFriendRequestAsync_ShouldReturnServerError_WhenReceiverRepositoryErrors()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, SenderProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<SenderProjection>.Success(new SenderProjection(1, "TestUser")));
-        userRepoMock.Setup(r => r.GetUserByNickNameAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, ReceiverProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ReceiverProjection>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.SendFriendRequestAsync("current-user-identifier", "receiver-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task SendFriendRequestAsync_ShouldReturnServerError_WhenFriendshipExistsCheckFails()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, SenderProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<SenderProjection>.Success(new SenderProjection(1, "TestUser")));
-        userRepoMock.Setup(r => r.GetUserByNickNameAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, ReceiverProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<ReceiverProjection>.Success(new ReceiverProjection(2)));
-
-        var friendRepoMock = new Mock<IFriendRepository>();
-        friendRepoMock.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendRepoMock);
-
-        // Act
-        var result = await service.SendFriendRequestAsync("current-user-identifier", "receiver-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while checking friendship status.");
-    }
-
-    [Fact]
-    public async Task AcceptFriendRequestAsync_WhenCurrentUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.AcceptFriendRequestAsync("current-user-identifier", "requester-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while retrieving the current user.");
-    }
-
-    [Fact]
-    public async Task AcceptFriendRequestAsync_WhenRequesterRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.SetupSequence(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.AcceptFriendRequestAsync("Sauron", "Saruman", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while retrieving the requester user.");
-    }
-
-    [Fact]
-    public async Task AcceptFriendRequestAsync_WhenAcceptRequestRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.SetupSequence(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1))
-            .ReturnsAsync(RepositoryResult<int>.Success(2));
-
-        var friendsRepoMock = new Mock<IFriendRepository>();
-        friendsRepoMock.Setup(r => r.AcceptRequestAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-           .ReturnsAsync(RepositoryResult.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendsRepoMock);
-
-        // Act
-        var result = await service.AcceptFriendRequestAsync("current-user-identifier", "requester-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("An error occurred while accepting the friend request.");
-    }
-
-    [Fact]
-    public async Task GetFriendsAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.GetFriendsAsync("current-user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task GetIncomingRequestsAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.GetIncomingRequestsAsync("current-user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task GetOutgoingRequestsAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.GetOutgoingRequestsAsync("current-user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

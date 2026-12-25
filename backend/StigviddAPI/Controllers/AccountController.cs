@@ -232,7 +232,18 @@ public class AccountController : StigViddController
     [Produces("text/html")]
     public async Task<ActionResult> VerifyEmailByLink([FromQuery] string? token, CancellationToken ctoken)
     {
-        var result = await _emailVerificationService.VerifyByTokenAsync(token ?? string.Empty, ctoken);
+        Result<EmailVerificationOutcome> result;
+
+        try
+        {
+            result = await _emailVerificationService.VerifyByTokenAsync(token ?? string.Empty, ctoken);
+        }
+        catch (Exception ex)
+        {
+            // The global handler answers with an empty body, which a browser shows as a blank page.
+            _logger.LogError(ex, "Failed to verify an email address by link.");
+            return HtmlPage(StatusCodes.Status500InternalServerError, VerificationPage.Error);
+        }
 
         if (!result.Success)
             return HtmlPage(StatusCodes.Status500InternalServerError, VerificationPage.Error);

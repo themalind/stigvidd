@@ -8,7 +8,8 @@
 import { loginReturnPathAtom, userAtom } from "@/atoms/auth-atoms";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MaterialIcons } from "@expo/vector-icons";
-import { router, usePathname } from "expo-router";
+import { useOpenTabStart } from "@/hooks/useOpenTabStart";
+import { usePathname } from "expo-router";
 import { useStore } from "jotai";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,6 +23,7 @@ type Props = {
 export default function SignInPrompt({ message }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const openTabStart = useOpenTabStart();
   const pathname = usePathname();
   const store = useStore();
 
@@ -36,7 +38,7 @@ export default function SignInPrompt({ message }: Props) {
 
   const goToLogin = () => {
     store.set(loginReturnPathAtom, pathname);
-    router.navigate("/(tabs)/(profile-stack)/login");
+    openTabStart("/(tabs)/(profile-stack)/login");
   };
 
   return (

@@ -272,7 +272,7 @@ public class DomainEventProcessorTests : TestBase
         };
         var repository = new Mock<IDomainEventRepository>();
         repository.Setup(r => r.ClaimDueAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<DomainEventBatch>.Success(new DomainEventBatch([MakePing(1)], 1)));
+            .ReturnsAsync(new DomainEventBatch([MakePing(1)], 1));
         var processor = new DomainEventProcessor(
             repository.Object,
             DomainEventRegistry.FromTypes([typeof(TestPing)]),
@@ -295,7 +295,7 @@ public class DomainEventProcessorTests : TestBase
         var handler = new HandlerA();
         var repository = new Mock<IDomainEventRepository>();
         repository.Setup(r => r.ClaimDueAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<DomainEventBatch>.Success(new DomainEventBatch([MakePing(1), MakePing(2)], 2)));
+            .ReturnsAsync(new DomainEventBatch([MakePing(1), MakePing(2)], 2));
         repository.Setup(r => r.MarkHandledAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .Returns(async () =>
             {
@@ -414,7 +414,7 @@ public class DomainEventProcessorTests : TestBase
     {
         var repository = new Mock<IDomainEventRepository>();
         repository.Setup(r => r.ClaimDueAsync(3, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<DomainEventBatch>.Success(new DomainEventBatch([], 3)));
+            .ReturnsAsync(new DomainEventBatch([], 3));
         var processor = new DomainEventProcessor(
             repository.Object,
             DomainEventRegistry.FromTypes([typeof(TestPing)]),
@@ -428,22 +428,6 @@ public class DomainEventProcessorTests : TestBase
     }
 
     [Fact]
-    public async Task ProcessDueAsync_WhenTheClaimFails_ReturnsZero()
-    {
-        var repository = new Mock<IDomainEventRepository>();
-        repository.Setup(r => r.ClaimDueAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<DomainEventBatch>.Error());
-        var processor = new DomainEventProcessor(
-            repository.Object,
-            DomainEventRegistry.FromTypes([typeof(TestPing)]),
-            new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-            new ConfigurationBuilder().Build(),
-            NullLogger<DomainEventProcessor>.Instance);
-
-        (await processor.ProcessDueAsync(3, TestContext.Current.CancellationToken)).Should().Be(0);
-    }
-
-    [Fact]
     public async Task ProcessDueAsync_ReturnsHowManyRowsWereDue()
     {
         var harness = Build([MakePing(1), MakePing(2), MakePing(3)], [new HandlerA()]);
@@ -452,5 +436,56 @@ public class DomainEventProcessorTests : TestBase
 
         due.Should().Be(2);
         (await ReadAsync(harness.Factory, 3)).Status.Should().Be(DomainEventStatus.Pending);
+    }
+
+    [Fact]
+    public async Task ProcessDueAsync_WhenAHandledEventCannotBeMarked_DoesNotCountItAsFailed()
+    {
+        var handler = new HandlerA();
+        var repository = Claiming(MakePing(1));
+        repository.Setup(r => r.MarkHandledAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        await Build(repository, handler).ProcessDueAsync(10, TestContext.Current.CancellationToken);
+
+        handler.Calls.Should().Be(1);
+        repository.Verify(r => r.MarkFailedAsync(
+            It.IsAny<int>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ProcessDueAsync_WhenAFailureCannotBeRecorded_StillProcessesTheNextEvent()
+    {
+        var handler = new HandlerA();
+        var repository = Claiming(MakePing(1, eventType: "test.unknown"), MakePing(2));
+        repository.Setup(r => r.MarkFailedAsync(
+                It.IsAny<int>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+
+        await Build(repository, handler).ProcessDueAsync(10, TestContext.Current.CancellationToken);
+
+        handler.Calls.Should().Be(1);
+    }
+
+    private static Mock<IDomainEventRepository> Claiming(params DomainEventRecord[] records)
+    {
+        var repository = new Mock<IDomainEventRepository>();
+        repository.Setup(r => r.ClaimDueAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DomainEventBatch(records, records.Length));
+        repository.Setup(r => r.MarkHandledAsync(It.IsAny<int>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult.Success());
+
+        return repository;
+    }
+
+    private static DomainEventProcessor Build(Mock<IDomainEventRepository> repository, ScriptedHandler handler)
+    {
+        return new DomainEventProcessor(
+            repository.Object,
+            DomainEventRegistry.FromTypes([typeof(TestPing)]),
+            new ServiceCollection().AddSingleton(typeof(IDomainEventHandler<TestPing>), handler)
+                .BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
+            new ConfigurationBuilder().Build(),
+            NullLogger<DomainEventProcessor>.Instance);
     }
 }

@@ -3,7 +3,6 @@
 
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
-using Microsoft.Extensions.Logging.Abstractions;
 using NetTopologySuite.Geometries;
 
 namespace UnitTests.RepositoryTests;
@@ -44,7 +43,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetTrailIdByIdentifier_WhenFound_ReturnsId()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailIdByIdentifierAsync(TivedenIdentifier, TestContext.Current.CancellationToken);
@@ -58,7 +57,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetTrailIdByIdentifier_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailIdByIdentifierAsync("no-such-trail", TestContext.Current.CancellationToken);
@@ -72,7 +71,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetTrailByIdentifier_WhenFound_ReturnsTrail()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailByIdentifierAsync(TivedenIdentifier, t => t.Identifier, TestContext.Current.CancellationToken);
@@ -87,7 +86,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetTrailByIdentifier_WhenVerified_ReturnsTrail()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         // Storsjöleden has IsVerified = true
@@ -103,7 +102,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetTrailByIdentifier_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailByIdentifierAsync("no-such-trail", t => t.Identifier, TestContext.Current.CancellationToken);
@@ -117,7 +116,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetCoordinates_WhenFound_ReturnsCoordinates()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetCoordinatesByTrailIdentifierAsync(StorsjoledenIdentifier, TestContext.Current.CancellationToken);
@@ -131,7 +130,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetCoordinates_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetCoordinatesByTrailIdentifierAsync("no-such-trail", TestContext.Current.CancellationToken);
@@ -146,7 +145,7 @@ public class TrailRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
         var trail = new Trail
         {
             Identifier = Guid.NewGuid().ToString(),
@@ -170,13 +169,9 @@ public class TrailRepositoryTests : TestBase
         };
 
         // Act
-        var result = await repo.AddTrailAsync(trail, TestContext.Current.CancellationToken);
+        await repo.AddTrailAsync(trail, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Name.Should().Be("NewTestTrail");
-
         var verify = await repo.GetTrailIdByIdentifierAsync(trail.Identifier, TestContext.Current.CancellationToken);
         verify.IsSuccess.Should().BeTrue();
     }
@@ -185,7 +180,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetTrailsByIdentifiers_ReturnsMatchingVerifiedTrails()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailsByIdentifiersAsync(
@@ -194,15 +189,14 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEquivalentTo([Utilities.Identifiers.Trail4, Utilities.Identifiers.Trail7]);
+        result.Should().BeEquivalentTo([Utilities.Identifiers.Trail4, Utilities.Identifiers.Trail7]);
     }
 
     [Fact]
     public async Task GetTrailsByIdentifiers_ExcludesUnverifiedTrails()
     {
         // Arrange — Tiveden is seeded with IsVerified = false
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailsByIdentifiersAsync(
@@ -211,15 +205,14 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
     public async Task GetTrailsByIdentifiers_IgnoresUnknownIdentifiers()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailsByIdentifiersAsync(
@@ -228,15 +221,14 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainSingle().Which.Should().Be(Utilities.Identifiers.Trail4);
+        result.Should().ContainSingle().Which.Should().Be(Utilities.Identifiers.Trail4);
     }
 
     [Fact]
     public async Task GetTrailsByIdentifiers_WhenEmptyInput_ReturnsEmpty()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailsByIdentifiersAsync(
@@ -245,8 +237,7 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -257,7 +248,7 @@ public class TrailRepositoryTests : TestBase
             VerifiedGeoTrail("pop-high", 5.0M),
             VerifiedGeoTrail("pop-low", 2.0M),
             VerifiedGeoTrail("pop-mid", 4.0M)));
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act — without a user location the score is the average rating only
         var result = await repo.GetPopularTrailOverviewsAsync(
@@ -266,10 +257,8 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.First().Identifier.Should().Be("pop-high");
-        result.Value.Select(x => x.Rating).Should().BeInDescendingOrder();
+        result.First().Identifier.Should().Be("pop-high");
+        result.Select(x => x.Rating).Should().BeInDescendingOrder();
     }
 
     [Fact]
@@ -283,7 +272,7 @@ public class TrailRepositoryTests : TestBase
             unverified.IsVerified = false;
             ctx.Trails.Add(unverified);
         });
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act
         var result = await repo.GetPopularTrailOverviewsAsync(
@@ -292,9 +281,8 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert — the unverified trail is excluded despite its higher rating
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain("pop-verified");
-        result.Value.Should().NotContain("pop-unverified");
+        result.Should().Contain("pop-verified");
+        result.Should().NotContain("pop-unverified");
     }
 
     [Fact]
@@ -310,7 +298,7 @@ public class TrailRepositoryTests : TestBase
             noPath.GeoPath = null;
             ctx.Trails.Add(noPath);
         });
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act — a user location selects the proximity-scored branch of the query
         var result = await repo.GetPopularTrailOverviewsAsync(
@@ -319,9 +307,8 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain("pop-with-path");
-        result.Value.Should().NotContain("pop-no-path");
+        result.Should().Contain("pop-with-path");
+        result.Should().NotContain("pop-no-path");
     }
 
     // The user stands ~335 km from the seed trails, so the proximity boost never reaches them
@@ -337,7 +324,7 @@ public class TrailRepositoryTests : TestBase
         var factory = CreateSeededFactory(ctx => ctx.Trails.AddRange(
             VerifiedGeoTrail("pop-near-poor", 2.0M, UserLongitude, UserLatitude),
             VerifiedGeoTrail("pop-far-great", 5.0M, UserLongitude, UserLatitude + 1.0)));
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act
         var result = await repo.GetPopularTrailOverviewsAsync(
@@ -351,9 +338,7 @@ public class TrailRepositoryTests : TestBase
         // 10, so 111 km scored as 0.1 and the far trail kept a boost of 4.55 instead of 0.22 —
         // near-constant for anything in the country, which made the ranking rating-only and put
         // "pop-far-great" first.
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.First().Should().Be("pop-near-poor");
+        result.First().Should().Be("pop-near-poor");
     }
 
     [Fact]
@@ -364,7 +349,7 @@ public class TrailRepositoryTests : TestBase
         var factory = CreateSeededFactory(ctx => ctx.Trails.AddRange(
             VerifiedGeoTrail("pop-same-poor", 2.0M, UserLongitude, UserLatitude),
             VerifiedGeoTrail("pop-same-great", 5.0M, UserLongitude, UserLatitude)));
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act
         var result = await repo.GetPopularTrailOverviewsAsync(
@@ -373,9 +358,7 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.First().Should().Be("pop-same-great");
+        result.First().Should().Be("pop-same-great");
     }
 
     [Fact]
@@ -387,7 +370,7 @@ public class TrailRepositoryTests : TestBase
             for (var i = 0; i < 15; i++)
                 ctx.Trails.Add(VerifiedGeoTrail($"extra-popular-{i}"));
         });
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act
         var result = await repo.GetPopularTrailOverviewsAsync(
@@ -396,8 +379,7 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(10);
+        result.Should().HaveCount(10);
     }
 
     [Fact]
@@ -435,7 +417,7 @@ public class TrailRepositoryTests : TestBase
                 GeoPath = null,
             });
         });
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act
         var result = await repo.GetAllTrailMarkersAsync(
@@ -443,9 +425,8 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotContain(m => m.Identifier == "no-geo-trail");
-        var marker = result.Value.Should().ContainSingle(m => m.Identifier == "geo-trail").Which;
+        result.Should().NotContain(m => m.Identifier == "no-geo-trail");
+        var marker = result.Should().ContainSingle(m => m.Identifier == "geo-trail").Which;
         marker.Lat.Should().NotBeNull();
         marker.Lon.Should().NotBeNull();
         marker.Lat.Value.Should().BeApproximately(startLat, 0.0001);
@@ -481,7 +462,7 @@ public class TrailRepositoryTests : TestBase
                     [new Coordinate(1.0, 2.0), new Coordinate(1.1, 2.1)]),
             });
         });
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
 
         // Act
         var result = await repo.GetAllTrailsWithBasicInfoAsync(
@@ -489,16 +470,15 @@ public class TrailRepositoryTests : TestBase
             TestContext.Current.CancellationToken);
 
         // Assert — verified trail with a GeoPath is included; the unverified one is filtered out
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain("geo-trail");
-        result.Value.Should().NotContain("unverified-geo");
+        result.Should().Contain("geo-trail");
+        result.Should().NotContain("unverified-geo");
     }
 
     [Fact]
     public async Task AddTrailImages_WhenTrailExists_PersistsImages()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
         var trailId = (await repo.GetTrailIdByIdentifierAsync(StorsjoledenIdentifier, TestContext.Current.CancellationToken)).Value;
         var images = new List<TrailImage>
         {
@@ -519,7 +499,7 @@ public class TrailRepositoryTests : TestBase
     public async Task AddTrailImages_WhenTrailDoesNotExist_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
         var images = new List<TrailImage> { new() { Identifier = "x", ImageUrl = "trails/x.jpg" } };
 
         // Act
@@ -534,7 +514,7 @@ public class TrailRepositoryTests : TestBase
     public async Task DeleteTrailImage_WhenImageExists_RemovesIt()
     {
         // Arrange — "img-storlsjon-1" belongs to Storsjöleden in the seed
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.DeleteTrailImageAsync("img-storlsjon-1", TestContext.Current.CancellationToken);
@@ -551,7 +531,7 @@ public class TrailRepositoryTests : TestBase
     public async Task DeleteTrailImage_WhenImageDoesNotExist_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.DeleteTrailImageAsync("no-such-image", TestContext.Current.CancellationToken);
@@ -565,7 +545,7 @@ public class TrailRepositoryTests : TestBase
     public async Task UpdateTrail_WhenTrailExists_UpdatesFields()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
         var updated = new Trail
         {
             Identifier = StorsjoledenIdentifier,
@@ -591,7 +571,7 @@ public class TrailRepositoryTests : TestBase
     public async Task UpdateTrail_WhenTrailDoesNotExist_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
         var updated = new Trail { Identifier = "no-such-trail", Name = "X", TrailLength = 1M };
 
         // Act
@@ -606,7 +586,7 @@ public class TrailRepositoryTests : TestBase
     public async Task UpdateTrail_WhenNoVisitorInformationExists_CreatesIt()
     {
         // Arrange — no seed trail has VisitorInformation set
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
         var updated = new Trail
         {
             Identifier = StorsjoledenIdentifier,
@@ -635,7 +615,7 @@ public class TrailRepositoryTests : TestBase
             var trail = ctx.Trails.First(t => t.Identifier == StorsjoledenIdentifier);
             trail.VisitorInformation = new VisitorInformation { GettingThere = "Old", Parking = "Old parking" };
         });
-        var repo = new TrailRepository(factory, NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(factory);
         var updated = new Trail
         {
             Identifier = StorsjoledenIdentifier,
@@ -664,16 +644,15 @@ public class TrailRepositoryTests : TestBase
     public async Task GetAllTrailsForAdmin_IncludesUnverifiedTrails()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetAllTrailsForAdminAsync(
             row => new { row.Trail.Identifier, row.Trail.IsVerified }, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainEquivalentOf(new { Identifier = TivedenIdentifier, IsVerified = false });
-        result.Value.Should().ContainEquivalentOf(new { Identifier = StorsjoledenIdentifier, IsVerified = true });
+        result.Should().ContainEquivalentOf(new { Identifier = TivedenIdentifier, IsVerified = false });
+        result.Should().ContainEquivalentOf(new { Identifier = StorsjoledenIdentifier, IsVerified = true });
     }
 
     [Fact]
@@ -694,23 +673,22 @@ public class TrailRepositoryTests : TestBase
                 Status = Infrastructure.Enums.HikeSubmissionStatus.Approved,
                 PublishedTrailId = walk.Id,
             });
-        }), NullLogger<TrailRepository>.Instance);
+        }));
 
         // Act
         var result = await repo.GetAllTrailsForAdminAsync(
             row => new { row.Trail.Identifier, row.SubmissionIdentifier }, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainEquivalentOf(new { Identifier = walk.Identifier, SubmissionIdentifier = "submission-1" });
-        result.Value.Should().ContainEquivalentOf(new { Identifier = StorsjoledenIdentifier, SubmissionIdentifier = (string?)null });
+        result.Should().ContainEquivalentOf(new { Identifier = walk.Identifier, SubmissionIdentifier = "submission-1" });
+        result.Should().ContainEquivalentOf(new { Identifier = StorsjoledenIdentifier, SubmissionIdentifier = (string?)null });
     }
 
     [Fact]
     public async Task GetTrailByIdentifierForAdmin_ReturnsUnverifiedTrail()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailByIdentifierForAdminAsync(
@@ -725,7 +703,7 @@ public class TrailRepositoryTests : TestBase
     public async Task GetTrailByIdentifierForAdmin_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetTrailByIdentifierForAdminAsync(
@@ -739,7 +717,7 @@ public class TrailRepositoryTests : TestBase
     public async Task SetTrailVerified_True_MakesTrailPubliclyVisible()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.SetTrailVerifiedAsync(TivedenIdentifier, true, TestContext.Current.CancellationToken);
@@ -754,7 +732,7 @@ public class TrailRepositoryTests : TestBase
     public async Task SetTrailVerified_False_HidesTrailFromPublicReads()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.SetTrailVerifiedAsync(StorsjoledenIdentifier, false, TestContext.Current.CancellationToken);
@@ -769,7 +747,7 @@ public class TrailRepositoryTests : TestBase
     public async Task SetTrailVerified_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new TrailRepository(CreateSeededFactory(), NullLogger<TrailRepository>.Instance);
+        var repo = new TrailRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.SetTrailVerifiedAsync("does-not-exist", true, TestContext.Current.CancellationToken);
@@ -804,13 +782,11 @@ public class TrailRepositoryTests : TestBase
         var repo = new TrailRepository(CreateSeededFactory(db => db.Trails.AddRange(
             Contributed("Med namn", showName: true),
             Contributed("Utan namn", showName: false),
-            Contributed("Ej godkänd", showName: true, verified: false))),
-            NullLogger<TrailRepository>.Instance);
+            Contributed("Ej godkänd", showName: true, verified: false))));
 
         var result = await repo.GetTrailsCreditedToUserAsync(2, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value?.Select(t => t.Name).Should().Equal("Med namn");
+        result?.Select(t => t.Name).Should().Equal("Med namn");
     }
 
     [Fact]
@@ -819,12 +795,11 @@ public class TrailRepositoryTests : TestBase
         var repo = new TrailRepository(CreateSeededFactory(db => db.Trails.AddRange(
             Contributed("Äldre", showName: true, publishedAt: new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc)),
             Contributed("Nyare", showName: true, publishedAt: new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
-                images: [("trails/second.jpg", 2), ("trails/first.jpg", 1)]))),
-            NullLogger<TrailRepository>.Instance);
+                images: [("trails/second.jpg", 2), ("trails/first.jpg", 1)]))));
 
         var result = await repo.GetTrailsCreditedToUserAsync(2, TestContext.Current.CancellationToken);
 
-        var trails = result.Value;
+        var trails = result;
         trails.Should().NotBeNull();
         if (trails is null) return;
         trails.Select(t => t.Name).Should().Equal("Nyare", "Äldre");

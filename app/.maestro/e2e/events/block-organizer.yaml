@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+appId: com.stigvidd.app
+name: Leave an event by blocking its organizer
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "become-friends"
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "join-event"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://events
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn:
+    id: "events-tabs-mine"
+- assertVisible: ${output.event}
+- runFlow: ../../subflows/block-friend.yaml
+- openLink: stigvidd://events
+- tapOn:
+    id: "events-tabs-mine"
+- extendedWaitUntil:
+    notVisible: ${output.event}
+    timeout: 10000
+# The tabs show that this is still the list of events.
+- assertVisible:
+    id: "events-tabs-mine"
+- runScript:
+    file: ../../scripts/friend-step.js
+    env:
+      STEP: "check-left-event"

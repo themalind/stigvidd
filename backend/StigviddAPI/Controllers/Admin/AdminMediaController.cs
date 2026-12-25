@@ -34,10 +34,7 @@ public class AdminMediaController : StigViddController
     {
         var result = await _mediaService.GetMediaAsync(query, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPatch("{imageIdentifier}")]
@@ -51,10 +48,7 @@ public class AdminMediaController : StigViddController
     {
         var result = await _mediaService.UpdateImageMetadataAsync(imageIdentifier, request.AltText, request.Caption, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpPost("reprocess")]
@@ -65,13 +59,7 @@ public class AdminMediaController : StigViddController
     {
         var result = await _reprocessService.EnqueueBatchAsync(request, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        if (result.Value is null)
-            return ToActionResult(new Message(StatusCodes.Status500InternalServerError, "An error occurred while creating the batch."));
-
-        return CreatedAtAction(nameof(GetReprocessJob), new { identifier = result.Value.Identifier }, result.Value);
+        return AnswerOr(result, job => CreatedAtAction(nameof(GetReprocessJob), new { identifier = job.Identifier }, job));
     }
 
     [HttpGet("reprocess")]
@@ -80,10 +68,7 @@ public class AdminMediaController : StigViddController
     {
         var result = await _reprocessService.GetJobsPagedAsync(page, pageSize, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet("reprocess/{identifier}")]
@@ -94,10 +79,7 @@ public class AdminMediaController : StigViddController
     {
         var result = await _reprocessService.GetJobDetailAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost("reprocess/{identifier}/cancel")]
@@ -108,10 +90,7 @@ public class AdminMediaController : StigViddController
     {
         var result = await _reprocessService.CancelJobAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost("reprocess/{identifier}/retry")]
@@ -122,9 +101,6 @@ public class AdminMediaController : StigViddController
     {
         var result = await _reprocessService.RetryFailedAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 }

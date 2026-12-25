@@ -35,6 +35,7 @@ import {
   RESTART_GRACE,
   survivedRestart,
 } from "../location-task";
+import { logger } from "../logger";
 
 // Capture the background task callback when the module registers it
 let locationTaskCallback: (body: { data: unknown; error: unknown }) => Promise<void>;
@@ -143,6 +144,9 @@ describe("readHikeState", () => {
 });
 
 describe("location background task", () => {
+  // keep-comment: kept here, since a test below that reloads the module registers its own copy
+  const runTask = locationTaskCallback;
+
   beforeEach(() => {
     // Pin the clock near the synthetic timestamps so segments aren't seen as stale.
     jest.spyOn(Date, "now").mockReturnValue(NOW);
@@ -153,22 +157,26 @@ describe("location background task", () => {
 
   afterAll(() => jest.restoreAllMocks());
 
-  it("does nothing when the task reports an error", async () => {
-    await locationTaskCallback({ data: { locations: [] }, error: { message: "GPS failure" } });
+  it("logs a task error and leaves the stored hike alone", async () => {
+    const error = jest.spyOn(logger, "error").mockImplementation(() => undefined);
 
+    await runTask({ data: { locations: [] }, error: { message: "GPS failure" } });
+
+    expect(error).toHaveBeenCalledWith("Background location task error", { errorMessage: "GPS failure" });
+    error.mockRestore();
     expect(mockGetItem).not.toHaveBeenCalled();
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
   it("does nothing when the locations array is empty", async () => {
-    await locationTaskCallback({ data: { locations: [] }, error: null });
+    await runTask({ data: { locations: [] }, error: null });
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
   it("skips a native wake-up that carries no locations at all", async () => {
-    await expect(locationTaskCallback({ data: {}, error: null })).resolves.toBeUndefined();
-    await expect(locationTaskCallback({ data: undefined, error: null })).resolves.toBeUndefined();
+    await expect(runTask({ data: {}, error: null })).resolves.toBeUndefined();
+    await expect(runTask({ data: undefined, error: null })).resolves.toBeUndefined();
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
@@ -177,7 +185,7 @@ describe("location background task", () => {
     const pausedState: StoredHikeState = { ...activeState, isTracking: false };
     mockGetItem.mockResolvedValue(JSON.stringify(pausedState));
 
-    await locationTaskCallback({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
+    await runTask({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
@@ -186,13 +194,13 @@ describe("location background task", () => {
     const noSegmentState: StoredHikeState = { ...activeState, currentSegment: null };
     mockGetItem.mockResolvedValue(JSON.stringify(noSegmentState));
 
-    await locationTaskCallback({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
+    await runTask({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
 
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
   it("discards a location whose accuracy is worse than 40m", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, 45)] },
       error: null,
     });
@@ -203,7 +211,7 @@ describe("location background task", () => {
   });
 
   it("discards a location with null accuracy", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, null)] },
       error: null,
     });
@@ -213,7 +221,7 @@ describe("location background task", () => {
   });
 
   it("accepts the first point in a segment (no previous point) with 0 distance added", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, 10)] },
       error: null,
     });
@@ -234,7 +242,7 @@ describe("location background task", () => {
     mockGetItem.mockResolvedValue(JSON.stringify(stateWithPoint));
     mockGetDistance.mockReturnValue(2); // 2m — below MIN_DISTANCE of 3m
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.70001, 11.97, 10, NOW + 3000)] },
       error: null,
     });
@@ -258,7 +266,7 @@ describe("location background task", () => {
     // while the user kept walking, so this is legitimate travel, not a teleport.
     mockGetDistance.mockReturnValue(170);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.702, 11.97, 10, NOW)] },
       error: null,
     });
@@ -280,7 +288,7 @@ describe("location background task", () => {
     mockGetDistance.mockReturnValue(150); // 150m — above MAX_DISTANCE of 100m
 
     // Same timestamp ⇒ dt = 0, so the speed check cannot apply and the absolute distance cap catches it.
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.702, 11.97, 10, NOW)] },
       error: null,
     });
@@ -302,7 +310,7 @@ describe("location background task", () => {
     // 80m (< 100m cap) but only 1s elapsed ⇒ 80 m/s: a GPS teleport, not travel.
     mockGetDistance.mockReturnValue(80);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7007, 11.97, 10, NOW)] },
       error: null,
     });
@@ -324,7 +332,7 @@ describe("location background task", () => {
     // An 8 m hop at 20 m accuracy is inside the iOS noise envelope (half the radius), so it is rejected.
     mockGetDistance.mockReturnValue(8);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.70007, 11.97, 20, NOW + 3000)] },
       error: null,
     });
@@ -346,7 +354,7 @@ describe("location background task", () => {
     mockGetDistance.mockReturnValue(50); // valid: between 3m and 100m
 
     // 50m over 6s = ~8 m/s — under the speed cap.
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7005, 11.97, 10, NOW + 6000)] },
       error: null,
     });
@@ -371,7 +379,7 @@ describe("location background task", () => {
     mockGetItem.mockResolvedValue(JSON.stringify(stateWithPoint));
 
     // Gaps large enough to keep the accepted hops under the speed cap: 50 m/~8 s and 30 m/5 s.
-    await locationTaskCallback({
+    await runTask({
       data: {
         locations: [
           makeLocation(57.7005, 11.97, 10, NOW + 8000),
@@ -389,7 +397,7 @@ describe("location background task", () => {
   });
 
   it("writes to AsyncStorage only once per batch regardless of how many locations are processed", async () => {
-    await locationTaskCallback({
+    await runTask({
       data: {
         locations: [
           makeLocation(57.7, 11.97, 10, NOW + 1),
@@ -418,7 +426,7 @@ describe("location background task", () => {
     // Jump the clock past the inactivity window with no new accepted point.
     jest.mocked(Date.now).mockReturnValue(NOW + INACTIVITY_TIMEOUT + 5000);
 
-    await locationTaskCallback({
+    await runTask({
       data: { locations: [makeLocation(57.7, 11.97, 45)] }, // bad accuracy → no new movement
       error: null,
     });

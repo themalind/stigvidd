@@ -76,6 +76,8 @@ export default function TabsLayout() {
           name="(home)"
           options={{
             title: t("tabs.home"),
+            tabBarAccessibilityLabel: t("tabs.home"),
+            tabBarButtonTestID: "tab-home",
             tabBarIcon: ({ focused }) =>
               focused ? (
                 <Ionicons name="home" size={30} color={theme.colors.onTertiaryContainer} />
@@ -88,6 +90,8 @@ export default function TabsLayout() {
           name="(map)"
           options={{
             title: t("tabs.map"),
+            tabBarAccessibilityLabel: t("tabs.map"),
+            tabBarButtonTestID: "tab-map",
             tabBarIcon: ({ focused }) =>
               focused ? (
                 <FontAwesome name="map" size={28} color={theme.colors.onTertiaryContainer} />
@@ -100,6 +104,8 @@ export default function TabsLayout() {
           name="trails"
           options={{
             title: t("tabs.trails"),
+            tabBarAccessibilityLabel: t("tabs.trails"),
+            tabBarButtonTestID: "tab-trails",
             tabBarIcon: ({ focused }) =>
               focused ? (
                 <Ionicons name="trail-sign-sharp" size={30} color={theme.colors.onTertiaryContainer} />
@@ -112,6 +118,8 @@ export default function TabsLayout() {
           name="events"
           options={{
             title: t("tabs.events"),
+            tabBarAccessibilityLabel: t("tabs.events"),
+            tabBarButtonTestID: "tab-events",
             tabBarIcon: ({ focused }) =>
               focused ? (
                 <MaterialCommunityIcons name="calendar-month" size={29} color={theme.colors.onTertiaryContainer} />
@@ -126,6 +134,8 @@ export default function TabsLayout() {
           name="(profile-stack)"
           options={{
             title: t("tabs.profile"),
+            tabBarAccessibilityLabel: t("tabs.profile"),
+            tabBarButtonTestID: "tab-profile",
             tabBarIcon: ({ focused }) =>
               focused ? (
                 <MaterialCommunityIcons name="account-box" size={30} color={theme.colors.onTertiaryContainer} />

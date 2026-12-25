@@ -20,7 +20,6 @@ export default function FriendReviewRow({ review }: { review: FriendReview }) {
     <Pressable
       testID="friend-review-row"
       accessibilityRole="button"
-      accessibilityLabel={review.trailName}
       style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}
       onPress={() =>
         guardedNavigate(() =>

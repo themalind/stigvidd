@@ -73,17 +73,17 @@ export default function ErrorView({ error, onRetry, crashed = false, onBackToSta
       <Text style={[s.title, { color: theme.colors.onBackground }]}>{title}</Text>
       <Text style={[s.message, { color: theme.colors.onSurfaceVariant }]}>{message}</Text>
       {isAuthenticated && isUnauthorized(error) && (
-        <Button mode="contained" onPress={() => void logout()} style={s.button}>
+        <Button testID="error-relogin" mode="contained" onPress={() => void logout()} style={s.button}>
           {t("error.401.relogin")}
         </Button>
       )}
       {onRetry && (
-        <Button mode="outlined" onPress={onRetry} style={s.button}>
+        <Button testID="error-retry" mode="outlined" onPress={onRetry} style={s.button}>
           {t("error.retry")}
         </Button>
       )}
       {onBackToStart && (
-        <Button mode="text" onPress={onBackToStart}>
+        <Button testID="error-back-to-start" mode="text" onPress={onBackToStart}>
           {t("error.backToStart")}
         </Button>
       )}

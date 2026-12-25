@@ -18,7 +18,6 @@ import {
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import CenterOnUserButton from "@/components/map/center-on-user-button";
 import { AppDefaultTheme } from "@/constants/theme";
-import { USER_LOCATION_KEY } from "@/hooks/location/useUserLocation";
 import sv from "@/i18n/locales/sv.json";
 import { loadConsent, resetConsent, setConsent } from "@/services/consent";
 import { renderWithProviders } from "@/test/render";
@@ -60,7 +59,7 @@ afterEach(() => {
 async function mount() {
   const rendered = await renderWithProviders(<CenterOnUserButton cameraRef={cameraRef} />);
   await expect(screen.findByTestId("center-on-user")).resolves.toBeOnTheScreen();
-  await waitFor(() => expect(rendered.queryClient.getQueryData(USER_LOCATION_KEY)).toBeDefined());
+  await waitFor(() => expect(rendered.queryClient.getQueryData(["userLocation"])).toBeDefined());
   return rendered;
 }
 
@@ -90,7 +89,7 @@ it("refetches the position once the permission is granted", async () => {
 
   await user.press(screen.getByRole("button", { name: "Visa min position" }));
 
-  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: USER_LOCATION_KEY }));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userLocation"] }));
 });
 
 // A permanent refusal leaves only the settings app, so the button opens it.
@@ -115,7 +114,7 @@ it("only refetches when the permission is already there", async () => {
 
   await user.press(screen.getByRole("button", { name: "Visa min position" }));
 
-  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: USER_LOCATION_KEY }));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["userLocation"] }));
   expect(mockRequestPermissions).not.toHaveBeenCalled();
   expect(Linking.openSettings).not.toHaveBeenCalled();
 });

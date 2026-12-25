@@ -23,7 +23,7 @@ export default function InlineError({ message, onRetry, testID }: Props) {
   return (
     <View testID={testID} style={[s.card, { backgroundColor: theme.colors.background }]}>
       <Text style={[s.message, { color: theme.colors.onSurfaceVariant }]}>{message}</Text>
-      <Button mode="text" onPress={onRetry}>
+      <Button testID="inline-error-retry" mode="text" onPress={onRetry}>
         {t("common.retry")}
       </Button>
     </View>

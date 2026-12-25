@@ -4,6 +4,7 @@
 using Core.Telemetry;
 using Infrastructure.Data.Entities;
 using Microsoft.Extensions.Logging;
+using System.Linq.Expressions;
 using WebDataContracts.ResponseModels.Friend;
 using WebDataContracts.ResponseModels.Review;
 using WebDataContracts.ResponseModels.Trail;
@@ -51,9 +52,6 @@ public class UserService : IUserService
             u => UserResponse.Create(u.Identifier, u.NickName, u.Email, null, null, u.Bans.Where(b => b.LiftedAt == null).Select(b => (DateTime?)b.BannedAt).FirstOrDefault()),
             ctoken);
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<UserResponse?>(new Message(500, "An error occurred while fetching the user."));
-
         if (!result.IsSuccess)
             return Result.Fail<UserResponse?>(new Message(404, $"User with subject id {subjectId} not found."));
 
@@ -64,122 +62,81 @@ public class UserService : IUserService
     {
         var result = await _userRepository.GetUserIdByIdentifierAsync(identifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<int>(new Message(500, "An error occurred while fetching the user."));
-
         if (!result.IsSuccess)
             return Result.Fail<int>(new Message(404, $"User with identifier {identifier} not found."));
 
         return Result.Ok(result.Value);
     }
 
-    public async Task<Result<UserResponse?>> GetUserByIdentifierAsync(string identifier, CancellationToken ctoken)
+    private Expression<Func<Trail, UserFavoritesTrailResponse>> ToFavorite()
     {
-        var result = await _userRepository.GetUserByIdentifierAsync(
-            identifier,
-            u => UserResponse.Create(u.Identifier, u.NickName, u.Email, null, null),
-            ctoken);
+        return t => UserFavoritesTrailResponse.Create(
+            t.Identifier,
+            t.Name ?? string.Empty,
+            t.TrailLength,
+            t.City,
+            t.Classification,
+            t.Accessibility,
+            (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
+            (decimal?)t.GeoPath.StartPoint.Coordinate.X,
+            t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
+            t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList());
+    }
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<UserResponse?>(new Message(500, "An error occurred while fetching the user."));
-
-        if (!result.IsSuccess)
-            return Result.Fail<UserResponse?>(new Message(404, $"User with identifier {identifier} not found."));
-
-        return Result.Ok<UserResponse?>(result.Value);
+    private Expression<Func<Trail, UserWishlistTrailResponse>> ToWish()
+    {
+        return t => UserWishlistTrailResponse.Create(
+            t.Identifier,
+            t.Name ?? string.Empty,
+            t.TrailLength,
+            t.City,
+            t.Classification,
+            t.Accessibility,
+            (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
+            (decimal?)t.GeoPath.StartPoint.Coordinate.X,
+            t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
+            t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList());
     }
 
     public async Task<Result<IReadOnlyCollection<UserFavoritesTrailResponse?>>> GetFavoritesByUserIdentifierAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var result = await _userRepository.GetFavoritesByUserIdentifierAsync(
-            userIdentifier,
-            t => UserFavoritesTrailResponse.Create(
-                t.Identifier,
-                t.Name ?? string.Empty,
-                t.TrailLength,
-                t.City,
-                t.Classification,
-                t.Accessibility,
-                (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
+        var favorites = await _userRepository.GetFavoritesByUserIdentifierAsync(userIdentifier, ToFavorite(), ctoken);
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<IReadOnlyCollection<UserFavoritesTrailResponse?>>(new Message(500, "An error occurred while fetching favorites."));
-
-        return Result.Ok<IReadOnlyCollection<UserFavoritesTrailResponse?>>(result.Value ?? []);
+        return Result.Ok<IReadOnlyCollection<UserFavoritesTrailResponse?>>(favorites);
     }
 
     public async Task<Result<IReadOnlyCollection<UserWishlistTrailResponse?>>> GetWishListByUserIdentifierAsync(string userIdentifier, CancellationToken ctoken)
     {
-        var result = await _userRepository.GetWishListByUserIdentifierAsync(
-            userIdentifier,
-            t => UserWishlistTrailResponse.Create(
-                 t.Identifier,
-                 t.Name ?? string.Empty,
-                 t.TrailLength,
-                 t.City,
-                 t.Classification,
-                 t.Accessibility,
-                 (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                 (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                 t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                 t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
+        var wishList = await _userRepository.GetWishListByUserIdentifierAsync(userIdentifier, ToWish(), ctoken);
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<IReadOnlyCollection<UserWishlistTrailResponse?>>(new Message(500, "An error occurred while fetching wishlist."));
-
-        return Result.Ok<IReadOnlyCollection<UserWishlistTrailResponse?>>(result.Value ?? []);
+        return Result.Ok<IReadOnlyCollection<UserWishlistTrailResponse?>>(wishList);
     }
 
     public async Task<Result<IReadOnlyCollection<SearchFriendResultResponse>>> FindUsersByNickNameAsync(string username, string currentUserIdentifier, CancellationToken ctoken)
     {
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(currentUserIdentifier, ctoken);
 
-        var result = await _userRepository.FindUsersByNickNameAsync(
+        var users = await _userRepository.FindUsersByNickNameAsync(
             username,
             currentUserIdentifier,
             hiddenUserIds,
             u => SearchFriendResultResponse.Create(u.Identifier, u.NickName),
             ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Ok<IReadOnlyCollection<SearchFriendResultResponse>>([]);
-
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<SearchFriendResultResponse>>(new Message(500, "An error occurred while searching for the user."));
-
-        return Result.Ok(result.Value);
+        return Result.Ok(users);
     }
 
-    public async Task<Result<UserNameResponse>> CheckForUsername(string username, CancellationToken ctoken)
+    public async Task<Result<UserNameResponse>> CheckForUsernameAsync(string username, CancellationToken ctoken)
     {
-        var result = await _userRepository.CheckForUsername(username, ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<UserNameResponse>(new Message(500, "An error occurred while checking username."));
-
-        return Result.Ok(UserNameResponse.Create(username, result.Value));
+        return Result.Ok(UserNameResponse.Create(username, await _userRepository.NickNameExistsAsync(username, ctoken)));
     }
 
     public async Task<Result<UserResponse?>> CreateUserAsync(string email, string nickName, string subjectId, CancellationToken ctoken)
     {
-        var nicknameCheck = await _userRepository.CheckUserNicknameAvaliability(nickName, ctoken);
-        if (!nicknameCheck.IsSuccess)
-        {
-            if (nicknameCheck.Status == RepositoryResultStatus.Conflict)
-                return Result.Fail<UserResponse?>(new Message(409, $"Nickname {nickName} is already taken."));
-
-            return Result.Fail<UserResponse?>(new Message(500, "An error occurred while creating the user."));
-        }
+        if (await _userRepository.NickNameExistsAsync(nickName, ctoken))
+            return Result.Fail<UserResponse?>(new Message(409, $"Nickname {nickName} is already taken."));
 
         var existing = await _userRepository.GetUserBySubjectAsync(subjectId, u => u.Identifier, ctoken);
-
-        if (existing.Status == RepositoryResultStatus.Error)
-            return Result.Fail<UserResponse?>(new Message(500, "An error occurred while creating the user."));
 
         if (existing.IsSuccess)
             return Result.Fail<UserResponse?>(new Message(409, $"User with identifier {subjectId} already exists."));
@@ -196,37 +153,31 @@ public class UserService : IUserService
         var createResult = await _userRepository.CreateUserAsync(newUser, ctoken);
 
         if (!createResult.IsSuccess)
-            return Result.Fail<UserResponse?>(new Message(500, "An error occurred while creating the user."));
+            return Result.Fail<UserResponse?>(new Message(409, $"Nickname {nickName} is already taken."));
 
         var userResponse = _userResponseFactory.Create(newUser);
         return Result.Ok<UserResponse?>(userResponse);
     }
 
-    public async Task<Result<UserFavoritesTrailResponse?>> AddTrailToUserFavoritesListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    // keep-comment: counted here, so a call that throws is still counted
+    private Task<TResult> RecordCollectionChangeAsync<TResult>(string list, string operation, Func<Task<TResult>> change, CancellationToken ctoken)
+        where TResult : Result
     {
-        var result = await _userRepository.AddTrailToUserFavoritesListAsync(
-            userIdentifier,
-            trailIdentifier,
-            t => UserFavoritesTrailResponse.Create(
-                t.Identifier,
-                t.Name ?? string.Empty,
-                t.TrailLength,
-                t.City,
-                t.Classification,
-                t.Accessibility,
-                (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
+        return MetricOutcome.RecordAsync(change, outcome => _metrics.RecordCollectionChange(list, operation, outcome), ctoken);
+    }
 
-        _metrics.RecordCollectionChange(
+    public Task<Result<UserFavoritesTrailResponse?>> AddTrailToUserFavoritesListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    {
+        return RecordCollectionChangeAsync(
             MetricTags.Values.ListFavorites,
             MetricTags.Values.OperationAdd,
-            MetricOutcome.From(result.Status));
+            () => AddToFavoritesCoreAsync(userIdentifier, trailIdentifier, ctoken),
+            ctoken);
+    }
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<UserFavoritesTrailResponse?>(new Message(500, "An error occurred while adding trail to favorites."));
+    private async Task<Result<UserFavoritesTrailResponse?>> AddToFavoritesCoreAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    {
+        var result = await _userRepository.AddTrailToUserFavoritesListAsync(userIdentifier, trailIdentifier, ToFavorite(), ctoken);
 
         if (result.Status == RepositoryResultStatus.NotFound)
             return Result.Fail<UserFavoritesTrailResponse?>(new Message(404, $"Failed to add trail {trailIdentifier} to favorites for user {userIdentifier}."));
@@ -237,31 +188,18 @@ public class UserService : IUserService
         return Result.Ok(result.Value);
     }
 
-    public async Task<Result<UserWishlistTrailResponse?>> AddTrailToUserWishListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    public Task<Result<UserWishlistTrailResponse?>> AddTrailToUserWishListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        var result = await _userRepository.AddTrailToUserWishListAsync(
-            userIdentifier,
-            trailIdentifier,
-            t => UserWishlistTrailResponse.Create(
-                 t.Identifier,
-                 t.Name ?? string.Empty,
-                 t.TrailLength,
-                 t.City,
-                 t.Classification,
-                 t.Accessibility,
-                 (decimal?)t.GeoPath!.StartPoint.Coordinate.Y,
-                 (decimal?)t.GeoPath.StartPoint.Coordinate.X,
-                 t.Reviews!.Select(r => RatingResponse.Create(r.Identifier, r.Rating)).ToList(),
-                 t.TrailImages!.Select(ti => TrailImageResponse.Create(_userResponseFactory.PresentableBaseUrl, ti.Identifier, ti.ImageUrl)).Take(1).ToList()
-            ), ctoken);
-
-        _metrics.RecordCollectionChange(
+        return RecordCollectionChangeAsync(
             MetricTags.Values.ListWishlist,
             MetricTags.Values.OperationAdd,
-            MetricOutcome.From(result.Status));
+            () => AddToWishListCoreAsync(userIdentifier, trailIdentifier, ctoken),
+            ctoken);
+    }
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<UserWishlistTrailResponse?>(new Message(500, "An error occurred while adding trail to wishlist."));
+    private async Task<Result<UserWishlistTrailResponse?>> AddToWishListCoreAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    {
+        var result = await _userRepository.AddTrailToUserWishListAsync(userIdentifier, trailIdentifier, ToWish(), ctoken);
 
         if (result.Status == RepositoryResultStatus.NotFound)
             return Result.Fail<UserWishlistTrailResponse?>(new Message(404, $"Failed to add trail {trailIdentifier} to wishlist for user {userIdentifier}."));
@@ -272,17 +210,18 @@ public class UserService : IUserService
         return Result.Ok(result.Value);
     }
 
-    public async Task<Result> RemoveTrailFromUserFavoritesListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    public Task<Result> RemoveTrailFromUserFavoritesListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        var result = await _userRepository.RemoveTrailFromUserFavoritesListAsync(userIdentifier, trailIdentifier, ctoken);
-
-        _metrics.RecordCollectionChange(
+        return RecordCollectionChangeAsync(
             MetricTags.Values.ListFavorites,
             MetricTags.Values.OperationRemove,
-            MetricOutcome.From(result.Status));
+            () => RemoveFromFavoritesCoreAsync(userIdentifier, trailIdentifier, ctoken),
+            ctoken);
+    }
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while removing trail from favorites."));
+    private async Task<Result> RemoveFromFavoritesCoreAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    {
+        var result = await _userRepository.RemoveTrailFromUserFavoritesListAsync(userIdentifier, trailIdentifier, ctoken);
 
         if (!result.IsSuccess)
             return Result.Fail(new Message(404, $"Failed to remove trail {trailIdentifier} from favorites for user {userIdentifier}."));
@@ -290,17 +229,18 @@ public class UserService : IUserService
         return Result.Ok();
     }
 
-    public async Task<Result> RemoveTrailFromUserWishListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    public Task<Result> RemoveTrailFromUserWishListAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
     {
-        var result = await _userRepository.RemoveTrailFromUserWishListAsync(userIdentifier, trailIdentifier, ctoken);
-
-        _metrics.RecordCollectionChange(
+        return RecordCollectionChangeAsync(
             MetricTags.Values.ListWishlist,
             MetricTags.Values.OperationRemove,
-            MetricOutcome.From(result.Status));
+            () => RemoveFromWishListCoreAsync(userIdentifier, trailIdentifier, ctoken),
+            ctoken);
+    }
 
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while removing trail from wishlist."));
+    private async Task<Result> RemoveFromWishListCoreAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
+    {
+        var result = await _userRepository.RemoveTrailFromUserWishListAsync(userIdentifier, trailIdentifier, ctoken);
 
         if (!result.IsSuccess)
             return Result.Fail(new Message(404, $"Failed to remove trail {trailIdentifier} from wishlist for user {userIdentifier}."));
@@ -312,39 +252,17 @@ public class UserService : IUserService
     {
         var result = await _accountDeletionRepository.DeleteAccountAsync(identifier, ctoken);
 
-        if (result.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(new Message(404, $"User with identifier {identifier} not found."));
-
         if (!result.IsSuccess)
-            return Result.Fail(new Message(500, $"Error deleting user with identifier {identifier}"));
+            return Result.Fail(new Message(404, $"User with identifier {identifier} not found."));
 
         _logger.LogInformation("UserService: DeleteUserAsync -> deleted user {UserIdentifier}.", identifier);
 
         foreach (var push in result.Value.Pushes)
             _pushQueue.Enqueue(push);
 
-        await DeleteFilesAsync(result.Value.FileUrls, $"Account deletion. UserId: {result.Value.UserId}");
+        await MediaFiles.DeleteAsync(_webDavService, _logger, result.Value.FileUrls, $"Account deletion. UserId: {result.Value.UserId}");
         await _hikeService.CleanUpOrphanedHikesAsync(ctoken);
 
         return Result.Ok();
-    }
-
-    // keep-comment: best-effort; the account is already gone, and a leftover file is only findable through this log.
-    private async Task DeleteFilesAsync(IEnumerable<string> urls, string context)
-    {
-        foreach (var url in urls)
-        {
-            try
-            {
-                var result = await _webDavService.DeleteFileAsync(url);
-
-                if (result.IsFailure)
-                    _logger.LogError("UserService: DeleteUserAsync -> WebDAV refused to delete file {Url}. {Context}", url, context);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "UserService: DeleteUserAsync -> Failed to delete file {Url}. {Context}", url, context);
-            }
-        }
     }
 }

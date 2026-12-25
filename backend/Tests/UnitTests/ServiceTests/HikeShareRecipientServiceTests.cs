@@ -75,7 +75,7 @@ public class HikeShareRecipientServiceTests
         IReadOnlyCollection<HikeShare>? saved = null;
         shareRepoMock.Setup(r => r.ShareHikesAsync(It.IsAny<IReadOnlyCollection<HikeShare>>(), It.IsAny<CancellationToken>()))
             .Callback<IReadOnlyCollection<HikeShare>, CancellationToken>((hs, _) => saved = hs)
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         var service = Build(recipientRepoMock, userRepoMock, hikeRepoMock,
             friendRepositoryMock: HikeShareDistributorTests.Friends(), hikeShareRepositoryMock: shareRepoMock);
@@ -162,29 +162,7 @@ public class HikeShareRecipientServiceTests
     private static void AllowReshare(Mock<IHikeShareRecipientRepository> repoMock, bool allowed = true)
     {
         repoMock.Setup(r => r.IsAllowedToReshareHikeAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(allowed));
-    }
-
-    [Fact]
-    public async Task GetAllHikesSharedWithUserAsync_WhenRepositoryError_ReturnsServerError()
-    {
-        // Arrange
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.GetAllHikesSharedWithUserAsync(
-                It.IsAny<string>(),
-                It.IsAny<int[]>(), It.IsAny<Expression<Func<HikeShare, HikeShareRecipientResponse>>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<HikeShareRecipientResponse>>.Error());
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock);
-
-        // Act
-        var result = await service.GetAllHikesSharedWithUserAsync("user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+            .ReturnsAsync(allowed);
     }
 
     [Fact]
@@ -202,7 +180,7 @@ public class HikeShareRecipientServiceTests
                 It.IsAny<string>(),
                 It.IsAny<int[]>(), It.IsAny<Expression<Func<HikeShare, HikeShareRecipientResponse>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<HikeShareRecipientResponse>>.Success(hikes));
+            .ReturnsAsync(hikes);
 
         var service = Build(hikeShareRecipientRepositoryMock: repoMock);
 
@@ -237,7 +215,7 @@ public class HikeShareRecipientServiceTests
                 It.IsAny<string>(),
                 It.IsAny<int[]>(), It.IsAny<Expression<Func<HikeShare, HikeShareRecipientResponse>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<HikeShareRecipientResponse>>.Success(hikes));
+            .ReturnsAsync(hikes);
 
         var service = Build(hikeShareRecipientRepositoryMock: repoMock);
 
@@ -269,7 +247,7 @@ public class HikeShareRecipientServiceTests
                 It.IsAny<int[]>(), It.IsAny<Expression<Func<HikeShare, HikeShareRecipientResponse>>>(),
                 It.IsAny<CancellationToken>()))
             .Callback<string, int[], Expression<Func<HikeShare, HikeShareRecipientResponse>>, CancellationToken>((_, _, selector, _) => projection = selector)
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<HikeShareRecipientResponse>>.Success([]));
+            .ReturnsAsync([]);
 
         var service = Build(hikeShareRecipientRepositoryMock: repoMock);
 
@@ -321,25 +299,6 @@ public class HikeShareRecipientServiceTests
     }
 
     [Fact]
-    public async Task ReshareSharedHikeAsync_WhenCurrentUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, SenderProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<SenderProjection>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.ReshareSharedHikeAsync("hike-identifier", "user-identifier", ["reshareToName"], TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task ReshareSharedHikeAsync_WhenHikeNotFound_ReturnsNotFound()
     {
         // Arrange
@@ -364,26 +323,25 @@ public class HikeShareRecipientServiceTests
     }
 
     [Fact]
-    public async Task ReshareSharedHikeAsync_WhenHikeRepositoryErrors_ReturnsServerError()
+    public async Task ReshareSharedHikeAsync_WhenTheDatabaseFails_PassesTheErrorOnAndCountsIt()
     {
         // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, SenderProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<SenderProjection>.Success(Sender(1)));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
+        using var metrics = new StigviddMetrics();
+        using var recorded = new RecordedMetrics(metrics);
+        var broken = new InvalidOperationException("the database is gone");
+        var (userRepoMock, hikeRepoMock, recipientRepoMock) = AllowedResharer();
         hikeRepoMock.Setup(r => r.GetHikeByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Error());
+            .ThrowsAsync(broken);
 
-        var service = Build(userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
+        var service = Build(recipientRepoMock, userRepoMock, hikeRepoMock, metrics: metrics);
 
         // Act
-        var result = await service.ReshareSharedHikeAsync("hike-identifier", "user-identifier", ["reshareToName"], TestContext.Current.CancellationToken);
+        var reshare = () => service.ReshareSharedHikeAsync("hike-identifier", "user-identifier", ["reshareToName"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        (await reshare.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
+        recorded.For(MetricNames.HikeShareCreated).Should().ContainSingle()
+            .Which.Tags.Should().Contain("outcome", "error");
     }
 
     [Fact]
@@ -409,7 +367,7 @@ public class HikeShareRecipientServiceTests
 
         var friendRepoMock = new Mock<IFriendRepository>();
         friendRepoMock.Setup(r => r.FriendshipExistsAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(true));
+            .ReturnsAsync(true);
 
         var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock, friendRepositoryMock: friendRepoMock);
 
@@ -422,34 +380,6 @@ public class HikeShareRecipientServiceTests
         result.Message.StatusCode.Should().Be(403);
         result.Message.ResultMessage.Should().Be("You do not have permission to reshare this hike.");
         userRepoMock.Verify(r => r.GetUserByNickNameAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, ReceiverProjection>>>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task ReshareSharedHikeAsync_WhenResharePermissionCheckFails_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, SenderProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<SenderProjection>.Success(Sender(1)));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<Hike>.Success(HikeOwnedByOther()));
-
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.IsAllowedToReshareHikeAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Error());
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
-
-        // Act
-        var result = await service.ReshareSharedHikeAsync("hike-identifier", "user-identifier", ["reshareToName"], TestContext.Current.CancellationToken);
-
-        // Assert — a failed lookup must not be read as "allowed"
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        result.Message.ResultMessage.Should().Be("Something went wrong when checking reshare permissions.");
     }
 
     [Fact]
@@ -470,25 +400,6 @@ public class HikeShareRecipientServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
         result.Message.ResultMessage.Should().Be("User not found with the given identifier.");
-    }
-
-    [Fact]
-    public async Task RemoveSharedHikeAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.RemoveSharedHikeAsync("hike-identifier", "user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -516,56 +427,6 @@ public class HikeShareRecipientServiceTests
     }
 
     [Fact]
-    public async Task RemoveSharedHikeAsync_WhenHikeRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
-
-        // Act
-        var result = await service.RemoveSharedHikeAsync("hike-identifier", "user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task RemoveSharedHikeAsync_WhenDeleteRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(10));
-
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.DeleteHikeShareAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
-
-        // Act
-        var result = await service.RemoveSharedHikeAsync("hike-identifier", "user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task RemoveSharedHikeAsync_WhenSuccessful_ReturnsOk()
     {
         // Arrange
@@ -579,7 +440,7 @@ public class HikeShareRecipientServiceTests
 
         var repoMock = new Mock<IHikeShareRecipientRepository>();
         repoMock.Setup(r => r.DeleteHikeShareAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
 
@@ -605,7 +466,7 @@ public class HikeShareRecipientServiceTests
 
         var repoMock = new Mock<IHikeShareRecipientRepository>();
         repoMock.Setup(r => r.DeleteHikeShareAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         var hikeServiceMock = new Mock<IHikeService>();
         hikeServiceMock.Setup(h => h.CleanUpOrphanedHikesAsync(It.IsAny<CancellationToken>()))
@@ -620,35 +481,6 @@ public class HikeShareRecipientServiceTests
         // Assert
         result.Success.Should().BeTrue();
         hikeServiceMock.Verify(h => h.CleanUpOrphanedHikesAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task RemoveSharedHikeAsync_WhenDeleteFails_DoesNotSweep()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(10));
-
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.DeleteHikeShareAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        var hikeServiceMock = new Mock<IHikeService>();
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock,
-            hikeRepositoryMock: hikeRepoMock, hikeServiceMock: hikeServiceMock);
-
-        // Act
-        var result = await service.RemoveSharedHikeAsync("hike-identifier", "user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert — nothing was removed, so nothing can have been orphaned
-        result.Success.Should().BeFalse();
-        hikeServiceMock.Verify(h => h.CleanUpOrphanedHikesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -705,51 +537,6 @@ public class HikeShareRecipientServiceTests
     }
 
     [Fact]
-    public async Task GetIncomingPendingSharesAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.GetIncomingPendingSharesAsync("user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task GetIncomingPendingSharesAsync_WhenRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.GetPendingSharesForUserAsync(
-                It.IsAny<int>(),
-                It.IsAny<int[]>(), It.IsAny<Expression<Func<HikeShare, IncomingHikeShareResponse>>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<IncomingHikeShareResponse>>.Error());
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.GetIncomingPendingSharesAsync("user-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task GetIncomingPendingSharesAsync_WhenSuccessful_ReturnsPendingShares()
     {
         // Arrange
@@ -768,7 +555,7 @@ public class HikeShareRecipientServiceTests
                 It.IsAny<int>(),
                 It.IsAny<int[]>(), It.IsAny<Expression<Func<HikeShare, IncomingHikeShareResponse>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<IncomingHikeShareResponse>>.Success(shares));
+            .ReturnsAsync(shares);
 
         var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock);
 
@@ -804,25 +591,6 @@ public class HikeShareRecipientServiceTests
     }
 
     [Fact]
-    public async Task GetIncomingPendingShareAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.GetIncomingPendingShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task GetIncomingPendingShareAsync_WhenShareNotFound_ReturnsNotFound()
     {
         // Arrange
@@ -847,32 +615,6 @@ public class HikeShareRecipientServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
         result.Message.ResultMessage.Should().Be("Pending share not found.");
-    }
-
-    [Fact]
-    public async Task GetIncomingPendingShareAsync_WhenRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.GetPendingShareByIdentifierAsync(
-                It.IsAny<int>(), It.IsAny<string>(),
-                It.IsAny<int[]>(), It.IsAny<Expression<Func<HikeShare, HikeShareRecipientResponse>>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<HikeShareRecipientResponse>.Error());
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.GetIncomingPendingShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -931,25 +673,6 @@ public class HikeShareRecipientServiceTests
     }
 
     [Fact]
-    public async Task AcceptHikeShareAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.AcceptHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task AcceptHikeShareAsync_WhenHikeNotFound_ReturnsNotFound()
     {
         // Arrange
@@ -971,56 +694,6 @@ public class HikeShareRecipientServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
         result.Message.ResultMessage.Should().Be("Hike not found with the given identifier.");
-    }
-
-    [Fact]
-    public async Task AcceptHikeShareAsync_WhenHikeRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
-
-        // Act
-        var result = await service.AcceptHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
-    public async Task AcceptHikeShareAsync_WhenRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(10));
-
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.AcceptHikeShareAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
-
-        // Act
-        var result = await service.AcceptHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -1100,25 +773,6 @@ public class HikeShareRecipientServiceTests
     }
 
     [Fact]
-    public async Task RejectHikeShareAsync_WhenUserRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock);
-
-        // Act
-        var result = await service.RejectHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task RejectHikeShareAsync_WhenHikeNotFound_ReturnsNotFound()
     {
         // Arrange
@@ -1140,29 +794,6 @@ public class HikeShareRecipientServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
         result.Message.ResultMessage.Should().Be("Hike not found with the given identifier.");
-    }
-
-    [Fact]
-    public async Task RejectHikeShareAsync_WhenHikeRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Error());
-
-        var service = Build(userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
-
-        // Act
-        var result = await service.RejectHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -1191,33 +822,6 @@ public class HikeShareRecipientServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(404);
         result.Message.ResultMessage.Should().Be("Hike share not found.");
-    }
-
-    [Fact]
-    public async Task RejectHikeShareAsync_WhenRepositoryErrors_ReturnsServerError()
-    {
-        // Arrange
-        var userRepoMock = new Mock<IUserRepository>();
-        userRepoMock.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
-
-        var hikeRepoMock = new Mock<IHikeRepository>();
-        hikeRepoMock.Setup(r => r.GetHikeIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(10));
-
-        var repoMock = new Mock<IHikeShareRecipientRepository>();
-        repoMock.Setup(r => r.RejectHikeShareAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        var service = Build(hikeShareRecipientRepositoryMock: repoMock, userRepositoryMock: userRepoMock, hikeRepositoryMock: hikeRepoMock);
-
-        // Act
-        var result = await service.RejectHikeShareAsync("user-identifier", "hike-identifier", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]

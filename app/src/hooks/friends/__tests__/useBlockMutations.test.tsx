@@ -21,6 +21,7 @@ const BLOCKS = ["blocks"];
 const REVIEWS = ["reviews", "trail-1"];
 const OBSTACLES = ["obstacles", "trail-1"];
 const SHARED_HIKES = ["shared-hikes", "u1"];
+const EVENTS = ["events", "feed", "u1"];
 const SEARCH = ["users", "search", "u1", "grima"];
 
 type Mutations = ReturnType<typeof useBlockMutations>;
@@ -40,7 +41,7 @@ async function render() {
 
   const rendered = await renderWithProviders(<Probe />);
   // The lists are seeded without an observer, and renderWithProviders sets gcTime 0.
-  for (const key of [FRIENDS, BLOCKS, REVIEWS, OBSTACLES, SHARED_HIKES, SEARCH]) {
+  for (const key of [FRIENDS, BLOCKS, REVIEWS, OBSTACLES, SHARED_HIKES, SEARCH, EVENTS]) {
     rendered.queryClient.setQueryDefaults(key, { gcTime: Infinity });
     rendered.queryClient.setQueryData(key, []);
   }
@@ -79,6 +80,7 @@ describe("blocking", () => {
     expect(invalidated(OBSTACLES)).toBe(true);
     expect(invalidated(SHARED_HIKES)).toBe(true);
     expect(invalidated(SEARCH)).toBe(true);
+    expect(invalidated(EVENTS)).toBe(true);
   });
 
   it("confirms the block", async () => {
@@ -122,6 +124,7 @@ describe("unblocking", () => {
     expect(invalidated(OBSTACLES)).toBe(true);
     expect(invalidated(SHARED_HIKES)).toBe(true);
     expect(invalidated(SEARCH)).toBe(true);
+    expect(invalidated(EVENTS)).toBe(true);
   });
 
   it("says so when the unblock fails", async () => {

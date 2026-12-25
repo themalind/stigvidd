@@ -23,10 +23,7 @@ public class MediaService : IMediaService
     {
         var result = await _mediaRepository.GetMediaPagedAsync(query, ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<MediaLibraryPageResponse>(new Message(500, "An error occurred while fetching media."));
-
-        var page = result.Value;
+        var page = result;
 
         IReadOnlyCollection<MediaItemResponse> items = page.Items
             .Select(m => MediaItemResponse.Create(
@@ -48,9 +45,6 @@ public class MediaService : IMediaService
     public async Task<Result> UpdateImageMetadataAsync(string imageIdentifier, string? altText, string? caption, CancellationToken ctoken)
     {
         var result = await _mediaRepository.UpdateImageMetadataAsync(imageIdentifier, altText, caption, ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while updating image metadata."));
 
         if (!result.IsSuccess)
             return Result.Fail(new Message(404, $"Image with identifier {imageIdentifier} not found."));

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Interfaces.Services;
+using Core.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -37,9 +38,9 @@ public class DomainEventDispatchLoop
         _logger = logger;
 
         _pollInterval = TimeSpan.FromSeconds(
-            DomainEventConfig.ReadPositive(configuration, "DomainEvents:PollIntervalSeconds", DefaultPollIntervalSeconds));
-        _batchSize = DomainEventConfig.ReadPositive(configuration, "DomainEvents:BatchSize", DefaultBatchSize);
-        _maxAttempts = DomainEventConfig.ReadPositive(configuration, "DomainEvents:MaxAttempts", DefaultMaxAttempts);
+            configuration.ReadPositive("DomainEvents:PollIntervalSeconds", DefaultPollIntervalSeconds));
+        _batchSize = configuration.ReadPositive("DomainEvents:BatchSize", DefaultBatchSize);
+        _maxAttempts = configuration.ReadPositive("DomainEvents:MaxAttempts", DefaultMaxAttempts);
     }
 
     public async Task RecoverAsync(CancellationToken ctoken)
@@ -53,17 +54,10 @@ public class DomainEventDispatchLoop
 
             var reset = await repository.ResetInterruptedAsync(_maxAttempts, ctoken);
 
-            if (reset.IsSuccess)
-            {
-                _recovered = true;
+            _recovered = true;
 
-                if (reset.Value > 0)
-                    _logger.LogInformation("DomainEventDispatchLoop: Reset {count} event(s) interrupted by a restart.", reset.Value);
-            }
-            else
-            {
-                _logger.LogError("DomainEventDispatchLoop: Startup recovery did not complete ({status}); it is retried on the next pass.", reset.Status);
-            }
+            if (reset > 0)
+                _logger.LogInformation("DomainEventDispatchLoop: Reset {count} event(s) interrupted by a restart.", reset);
         }
         catch (OperationCanceledException) when (ctoken.IsCancellationRequested)
         {

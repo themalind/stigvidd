@@ -166,7 +166,7 @@ describe("EventFormScreen", () => {
 
     expect(screen.getByText("Ge evenemanget en titel.")).toBeOnTheScreen();
     expect(screen.getByText("Välj när evenemanget börjar.")).toBeOnTheScreen();
-    expect(screen.getByText("Välj en led, en hike eller en samlingsplats.")).toBeOnTheScreen();
+    expect(screen.getByText("Välj en led, en promenad eller en samlingsplats.")).toBeOnTheScreen();
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -221,7 +221,7 @@ describe("EventFormScreen", () => {
     await user.type(screen.getByLabelText("Titel"), "Kvällsvandring");
     await pickStart();
 
-    await user.press(screen.getByRole("button", { name: "Välj led eller hike" }));
+    await user.press(screen.getByRole("button", { name: "Välj led eller promenad" }));
     await screen.findByTestId("event-route-trail-t1");
     await user.press(screen.getByRole("button", { name: "Rya åsar Borås · 4,5 km" }));
     await screen.findByTestId("event-form-route");

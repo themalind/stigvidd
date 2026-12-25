@@ -4,7 +4,6 @@
 using System.Linq.Expressions;
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -66,15 +65,13 @@ public class CityAreaRepositoryTests : TestBase
                 GeoPath = Utilities.GeoPath((12.94, 57.72), (12.95, 57.73)),
                 Contribution = new TrailContribution { SubmittedByUserId = 2, ShowSubmitterName = true },
             });
-        }), NullLogger<CityAreaRepository>.Instance);
+        }));
 
         // Act
         var result = await repo.GetLinkSuggestionSourcesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        var sources = result.Value;
+        var sources = result;
         sources.Facilities.Select(f => f.Name).Should().Contain("Vindskydd Gesebol").And.NotContain("Grillplats Tiveden");
         sources.Trails.Select(t => t.Name).Should().NotContain(["Tiveden", "En användarpromenad"]).And.NotBeEmpty();
         sources.Trails.Should().OnlyContain(t => t.Latitude.HasValue && t.Longitude.HasValue);
@@ -86,21 +83,20 @@ public class CityAreaRepositoryTests : TestBase
     public async Task GetAllAsync_WhenCityAreasExist_ReturnsAll()
     {
         // Arrange
-        var repo = new CityAreaRepository(CreateSeededFactory(SeedLinkedArea), NullLogger<CityAreaRepository>.Instance);
+        var repo = new CityAreaRepository(CreateSeededFactory(SeedLinkedArea));
 
         // Act
         var result = await repo.GetAllAsync(Selector, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(1);
+        result.Should().HaveCount(1);
     }
 
     [Fact]
     public async Task GetByIdentifierAsync_WhenFound_ProjectsFacilitiesAndTrails()
     {
         // Arrange
-        var repo = new CityAreaRepository(CreateSeededFactory(SeedLinkedArea), NullLogger<CityAreaRepository>.Instance);
+        var repo = new CityAreaRepository(CreateSeededFactory(SeedLinkedArea));
 
         // Act
         var result = await repo.GetByIdentifierAsync(LinkedAreaIdentifier, Selector, TestContext.Current.CancellationToken);
@@ -117,7 +113,7 @@ public class CityAreaRepositoryTests : TestBase
     public async Task GetByIdentifierAsync_WhenNotFound_ReturnsNotFound()
     {
         // Arrange
-        var repo = new CityAreaRepository(CreateSeededFactory(SeedLinkedArea), NullLogger<CityAreaRepository>.Instance);
+        var repo = new CityAreaRepository(CreateSeededFactory(SeedLinkedArea));
 
         // Act
         var result = await repo.GetByIdentifierAsync("no-such-area", Selector, TestContext.Current.CancellationToken);

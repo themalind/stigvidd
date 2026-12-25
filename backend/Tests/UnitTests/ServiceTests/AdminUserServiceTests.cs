@@ -27,8 +27,7 @@ public class AdminUserServiceTests
         {
             RepositoryResultStatus.Success => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Success(handOvers),
             RepositoryResultStatus.NotFound => RepositoryResult<IReadOnlyList<HandOverOutcome>>.NotFound(),
-            RepositoryResultStatus.Conflict => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict(),
-            _ => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Error(),
+            _ => RepositoryResult<IReadOnlyList<HandOverOutcome>>.Conflict(),
         };
     }
 
@@ -167,20 +166,5 @@ public class AdminUserServiceTests
             It.IsAny<It.IsAnyType>(),
             It.IsAny<Exception?>(),
             It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task BanAsync_WhenTheWriteFails_ReportsTheFailure()
-    {
-        // Arrange
-        var userRepo = UserRepo(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(userRepo).BanAsync(Identifier, "moderator", "spam", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

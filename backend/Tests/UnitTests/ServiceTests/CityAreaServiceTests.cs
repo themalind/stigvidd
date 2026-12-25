@@ -38,7 +38,7 @@ public class CityAreaServiceTests
         IReadOnlyCollection<CityAreaProjection> cityAreas = [MakeCityArea()];
         var repo = new Mock<ICityAreaRepository>();
         repo.Setup(r => r.GetAllAsync(It.IsAny<Expression<Func<CityArea, CityAreaProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<CityAreaProjection>>.Success(cityAreas));
+            .ReturnsAsync(cityAreas);
 
         // Act
         var result = await Build(repo).GetAllAsync(null, null, TestContext.Current.CancellationToken);
@@ -58,7 +58,7 @@ public class CityAreaServiceTests
         var repo = new Mock<ICityAreaRepository>();
         repo.Setup(r => r.GetAllAsync(It.IsAny<Expression<Func<CityArea, CityAreaProjection>>>(), It.IsAny<CancellationToken>()))
             .Callback((Expression<Func<CityArea, CityAreaProjection>> s, CancellationToken _) => selector = s)
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<CityAreaProjection>>.Success([]));
+            .ReturnsAsync([]);
         var area = new CityArea
         {
             Name = "Kypesjön",
@@ -84,7 +84,7 @@ public class CityAreaServiceTests
         // Arrange
         var repo = new Mock<ICityAreaRepository>();
         repo.Setup(r => r.GetAllAsync(It.IsAny<Expression<Func<CityArea, CityAreaProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<CityAreaProjection>>.Success([]));
+            .ReturnsAsync([]);
 
         // Act
         var result = await Build(repo).GetAllAsync(null, null, TestContext.Current.CancellationToken);
@@ -92,23 +92,6 @@ public class CityAreaServiceTests
         // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GetAllAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<ICityAreaRepository>();
-        repo.Setup(r => r.GetAllAsync(It.IsAny<Expression<Func<CityArea, CityAreaProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<CityAreaProjection>>.Error());
-
-        // Act
-        var result = await Build(repo).GetAllAsync(null, null, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -146,23 +129,6 @@ public class CityAreaServiceTests
     }
 
     [Fact]
-    public async Task GetByIdentifierAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<ICityAreaRepository>();
-        repo.Setup(r => r.GetByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<CityArea, CityAreaProjection>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<CityAreaProjection>.Error());
-
-        // Act
-        var result = await Build(repo).GetByIdentifierAsync("some-id", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task GetLinkSuggestionsAsync_SuggestsAnAreaForEachUnlinkedItem()
     {
         // Arrange
@@ -175,7 +141,7 @@ public class CityAreaServiceTests
             [new UnlinkedTrailProjection("trail-rya", "Rya åsar runt", "Borås", true, null, null)]);
         var repo = new Mock<ICityAreaRepository>();
         repo.Setup(r => r.GetLinkSuggestionSourcesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<LinkSuggestionSourcesProjection>.Success(sources));
+            .ReturnsAsync(sources);
 
         // Act
         var result = await Build(repo).GetLinkSuggestionsAsync(TestContext.Current.CancellationToken);
@@ -188,22 +154,5 @@ public class CityAreaServiceTests
         result.Value.Facilities.Single(f => f.Identifier == "fac-far").Suggestions.Should().BeEmpty();
         result.Value.Trails.Should().ContainSingle().Which.Suggestions
             .Should().ContainSingle().Which.AreaName.Should().Be("Rya åsar");
-    }
-
-    [Fact]
-    public async Task GetLinkSuggestionsAsync_WhenRepositoryFails_Returns500()
-    {
-        // Arrange
-        var repo = new Mock<ICityAreaRepository>();
-        repo.Setup(r => r.GetLinkSuggestionSourcesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<LinkSuggestionSourcesProjection>.Error());
-
-        // Act
-        var result = await Build(repo).GetLinkSuggestionsAsync(TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 }

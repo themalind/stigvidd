@@ -6,9 +6,10 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import BackButton from "@/components/layout/back-button";
+import { ScreenTitleContext } from "@/components/layout/screen-title-context";
 import { SCREEN_PADDING } from "@/constants/constants";
-import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { type ReactNode, use } from "react";
+import { StyleSheet, Text as TitleText, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
 
 type Props = {
@@ -34,6 +35,7 @@ export default function ScreenHeader({
   testID = "screen-header",
 }: Props) {
   const theme = useTheme();
+  const titleRef = use(ScreenTitleContext);
 
   return (
     <View testID={testID} style={s.header} pointerEvents="box-none">
@@ -42,13 +44,15 @@ export default function ScreenHeader({
         {icon}
         <View style={s.titleBlock}>
           {!!title && (
-            <Text
+            // keep-comment: React Native's Text, since Paper's ref is not the view a screen reader can focus
+            <TitleText
+              ref={titleRef}
               accessibilityRole="header"
               numberOfLines={titleLines}
               style={[s.title, { color: theme.colors.onBackground }]}
             >
               {title}
-            </Text>
+            </TitleText>
           )}
           {!!title && !!subtitle && (
             <View testID={`${testID}-subtitle`} style={s.subtitleRow}>

@@ -182,7 +182,6 @@ public class MailOutboxIntegrationTests : IClassFixture<StigViddWebApplicationFa
         var pending = await repository.GetPendingIdsAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        pending.IsSuccess.Should().BeTrue();
-        pending.Value.Should().Contain(id);
+        pending.Should().Contain(id);
     }
 }

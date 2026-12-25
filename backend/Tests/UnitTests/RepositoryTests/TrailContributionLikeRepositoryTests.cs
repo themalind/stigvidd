@@ -3,7 +3,6 @@
 
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -39,8 +38,7 @@ public class TrailContributionLikeRepositoryTests : TestBase
                     IsVerified = true,
                     GeoPath = Utilities.GeoPath((12.94, 57.72), (12.95, 57.73)),
                 });
-            }),
-            NullLogger<TrailRepository>.Instance);
+            }));
     }
 
     [Fact]
@@ -77,10 +75,8 @@ public class TrailContributionLikeRepositoryTests : TestBase
 
         var result = await repository.GetContributionRankingInputsAsync(TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Select(i => i.Identifier).Should().Equal(ContributedIdentifier);
-        result.Value.Single().LikedAt.Should().HaveCount(1);
+        result.Select(i => i.Identifier).Should().Equal(ContributedIdentifier);
+        result.Single().LikedAt.Should().HaveCount(1);
     }
 
     [Fact]
@@ -88,9 +84,7 @@ public class TrailContributionLikeRepositoryTests : TestBase
     {
         var result = await Build().GetContributionRankingInputsAsync(TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        var input = result.Value.Single();
+        var input = result.Single();
         input.StartLatitude.Should().BeApproximately(57.72, 1e-9);
         input.StartLongitude.Should().BeApproximately(12.94, 1e-9);
     }
@@ -100,9 +94,7 @@ public class TrailContributionLikeRepositoryTests : TestBase
     {
         var result = await Build().GetContributionRankingInputsAsync(TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Single().Reviews.Should().Equal(new RankedReview(5m, ReviewCreatedAt));
+        result.Single().Reviews.Should().Equal(new RankedReview(5m, ReviewCreatedAt));
     }
 
     [Fact]
@@ -110,7 +102,6 @@ public class TrailContributionLikeRepositoryTests : TestBase
     {
         var result = await Build().GetPopularTrailOverviewsAsync(null, null, t => t.Identifier, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotContain(ContributedIdentifier);
+        result.Should().NotContain(ContributedIdentifier);
     }
 }

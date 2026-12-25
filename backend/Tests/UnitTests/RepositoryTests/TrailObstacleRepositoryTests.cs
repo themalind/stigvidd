@@ -6,9 +6,10 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Npgsql;
 
 namespace UnitTests.RepositoryTests;
 
@@ -33,13 +34,14 @@ public class TrailObstacleRepositoryTests : TestBase
     // Empty configuration: the tests assert on the retention defaults, 30 days and 3 votes.
     private static TrailObstacleRepository BuildRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<TrailObstacleRepository>.Instance, new ConfigurationBuilder().Build());
+        return new(factory, new ConfigurationBuilder().Build());
     }
 
     private static IDbContextFactory<StigViddDbContext> CreateFactoryWithObstacleAt(DateTime createdAt)
     {
         var options = new DbContextOptionsBuilder<StigViddDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
             .Options;
 
         using var ctx = new StigViddDbContext(options);
@@ -74,8 +76,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.GetTrailObstaclesByTrailIdentifierAsync(TivedenIdentifier, [], to => to.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(1); // Obstacle4 (40 days old) is filtered out
+        result.Should().HaveCount(1); // Obstacle4 (40 days old) is filtered out
     }
 
     [Fact]
@@ -88,8 +89,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.GetTrailObstaclesByTrailIdentifierAsync(GesebolIdentifier, [], to => to.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.GetTrailObstaclesByTrailIdentifierAsync(TivedenIdentifier, [], to => to.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotContain(Obstacle4Identifier);
+        result.Should().NotContain(Obstacle4Identifier);
     }
 
     [Fact]
@@ -116,8 +116,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.GetTrailObstaclesByTrailIdentifierAsync(TangaledenIdentifier, [], to => to.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -130,8 +129,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.GetTrailObstaclesByTrailIdentifierAsync(TivedenIdentifier, [], to => to.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -144,8 +142,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.GetTrailObstaclesByTrailIdentifierAsync(TivedenIdentifier, [], to => to.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().HaveCount(1);
+        result.Should().HaveCount(1);
     }
 
     [Fact]
@@ -223,9 +220,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.AddTrailObstacleAsync(obstacle, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Description.Should().Be("New obstacle");
+        result.Description.Should().Be("New obstacle");
 
         var verify = await repo.GetTrailObstacleByIdentifierAsync(obstacle.Identifier, TestContext.Current.CancellationToken);
         verify.IsSuccess.Should().BeTrue();
@@ -375,6 +370,35 @@ public class TrailObstacleRepositoryTests : TestBase
     }
 
     [Fact]
+    public async Task AddSolvedVote_WhenTheDatabaseRefusesASecondVote_ReturnsConflict()
+    {
+        // Arrange
+        var uniqueViolation = new DbUpdateException("save failed", new PostgresException(
+            "duplicate key", "ERROR", "ERROR", "23505", constraintName: "IX_TrailObstacleSolvedVotes_TrailObstacleId_UserId"));
+        var repo = BuildRepo(CreateSeededFactory(interceptor: new FailingSave(uniqueViolation)));
+
+        // Act
+        var result = await repo.AddSolvedVoteAsync(new TrailObstacleSolvedVote { TrailObstacleId = 1, UserId = 2 }, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Status.Should().Be(RepositoryResultStatus.Conflict);
+    }
+
+    [Fact]
+    public async Task AddSolvedVote_WhenTheSaveFailsForAnotherReason_PassesTheErrorOn()
+    {
+        // Arrange
+        var foreignKeyViolation = new DbUpdateException("save failed", new FakeDbException("23503"));
+        var repo = BuildRepo(CreateSeededFactory(interceptor: new FailingSave(foreignKeyViolation)));
+
+        // Act
+        var add = () => repo.AddSolvedVoteAsync(new TrailObstacleSolvedVote { TrailObstacleId = 1, UserId = 2 }, TestContext.Current.CancellationToken);
+
+        // Assert
+        (await add.Should().ThrowAsync<DbUpdateException>()).Which.Should().BeSameAs(foreignKeyViolation);
+    }
+
+    [Fact]
     public async Task DeleteSolvedVote_ShouldRemove()
     {
         // Arrange
@@ -403,9 +427,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Count.Should().Be(2);
+        result.Count.Should().Be(2);
 
         var expiredByAge = await repo.GetTrailObstacleByIdentifierAsync(Obstacle4Identifier, TestContext.Current.CancellationToken);
         expiredByAge.IsSuccess.Should().BeFalse();
@@ -425,11 +447,9 @@ public class TrailObstacleRepositoryTests : TestBase
         var repo = BuildRepo(factory);
 
         // Act
-        var result = await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
+        await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         context.TrailObstacleSolvedVotes.Should().NotContain(sv => sv.TrailObstacleId == ObstacleId3);
 
@@ -447,9 +467,26 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Count.Should().Be(0);
+        result.Count.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("ObstacleRetention:Days", "0")]
+    [InlineData("ObstacleRetention:Days", "-1")]
+    [InlineData("ObstacleRetention:SolvedVotesToHide", "0")]
+    public async Task DeleteExpiredObstacles_WithALimitThatIsNotPositive_KeepsActiveObstacles(string key, string value)
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })
+            .Build();
+        var repo = new TrailObstacleRepository(CreateFactoryWithObstacleAt(DateTime.UtcNow.AddDays(-5)), configuration);
+
+        // Act
+        var result = await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Count.Should().Be(0);
     }
 
     [Fact]
@@ -459,14 +496,13 @@ public class TrailObstacleRepositoryTests : TestBase
         var factory = CreateFactoryWithObstacleAt(DateTime.UtcNow.AddDays(-30));
         var repo = BuildRepo(factory);
         var shown = await repo.GetTrailObstaclesByTrailIdentifierAsync(TivedenIdentifier, [], to => to.Identifier, TestContext.Current.CancellationToken);
-        shown.Value.Should().BeEmpty();
+        shown.Should().BeEmpty();
 
         // Act
         var result = await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().NotBeNull();
-        result.Value.Count.Should().Be(1);
+        result.Count.Should().Be(1);
     }
 
     [Fact]
@@ -527,9 +563,7 @@ public class TrailObstacleRepositoryTests : TestBase
         var result = await BuildRepo(factory).DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.ImageUrls.Should().Equal("obstacles/expired.jpg");
+        result.ImageUrls.Should().Equal("obstacles/expired.jpg");
 
         using var context = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
         context.TrailObstacleImages.Select(i => i.ImageUrl).Should().Equal("obstacles/active.jpg");

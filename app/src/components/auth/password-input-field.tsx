@@ -69,6 +69,7 @@ export default function PasswordInputField({
       }}
       right={
         <TextInput.Icon
+          testID={testID && `${testID}-visibility`}
           icon={showPassword ? "eye-off" : "eye"}
           accessibilityLabel={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
           onPress={toggleShowPassword}

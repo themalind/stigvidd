@@ -8,7 +8,7 @@ namespace Core.Interfaces.Repositories.Mail;
 
 public interface IMailOutboxRepository
 {
-    Task<RepositoryResult<OutboxEmail>> AddAsync(OutboxEmail email, CancellationToken ctoken);
+    Task AddAsync(OutboxEmail email, CancellationToken ctoken);
 
     /// <summary>
     /// Takes ownership of a row by moving it Pending -> Sending, or reports Conflict when it
@@ -41,13 +41,13 @@ public interface IMailOutboxRepository
     /// Moves rows left in Sending by a restart back to Pending. They have no worker holding
     /// them — the queue that referenced them died with the process.
     /// </summary>
-    Task<RepositoryResult<int>> ResetInterruptedAsync(CancellationToken ctoken);
+    Task<int> ResetInterruptedAsync(CancellationToken ctoken);
 
     /// <summary>
     /// Every Pending id, oldest first, including rows whose backoff has not yet expired: the
     /// dispatcher re-checks NextAttemptAt and reschedules those rather than sending them.
     /// </summary>
-    Task<RepositoryResult<IReadOnlyCollection<int>>> GetPendingIdsAsync(CancellationToken ctoken);
+    Task<IReadOnlyCollection<int>> GetPendingIdsAsync(CancellationToken ctoken);
 
     // ---- The admin surface. Everything above is the dispatcher's and keys on Id; everything
     // ---- below is an operator's and keys on Identifier, like every other admin surface.
@@ -59,7 +59,7 @@ public interface IMailOutboxRepository
     /// Newest-first on purpose, unlike the moderation queue: a queue is worked oldest-first, but
     /// an outbox is a log an operator reads backwards from the incident they are chasing.
     /// </remarks>
-    Task<RepositoryResult<PagedResult<OutboxEmailSummary>>> GetPagedAsync(
+    Task<PagedResult<OutboxEmailSummary>> GetPagedAsync(
         OutboxEmailStatus? status,
         string? templateKey,
         string? recipient,
@@ -69,7 +69,7 @@ public interface IMailOutboxRepository
 
     Task<RepositoryResult<OutboxEmail>> GetByIdentifierAsync(string identifier, CancellationToken ctoken);
 
-    Task<RepositoryResult<IReadOnlyDictionary<OutboxEmailStatus, int>>> GetCountsByStatusAsync(
+    Task<IReadOnlyDictionary<OutboxEmailStatus, int>> GetCountsByStatusAsync(
         CancellationToken ctoken);
 
     /// <summary>
@@ -96,7 +96,7 @@ public interface IMailOutboxRepository
     /// <summary>
     /// Deletes Sent rows whose SentAt is strictly older than the cutoff. Returns the row count.
     /// </summary>
-    Task<RepositoryResult<int>> PurgeSentBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
+    Task<int> PurgeSentBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
 
     // ---- Retention. Driven by MailOutboxRetentionService, on a timer rather than by an
     // operator, because storage limitation is not something anyone should have to remember.
@@ -105,7 +105,7 @@ public interface IMailOutboxRepository
     /// Deletes Failed and Cancelled rows that settled strictly before the cutoff, dated by
     /// SettledAt. Returns the row count.
     /// </summary>
-    Task<RepositoryResult<int>> PurgeSettledBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
+    Task<int> PurgeSettledBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
 
     /// <summary>
     /// Clears the rendered bodies of Failed and Cancelled rows that settled before the cutoff
@@ -116,5 +116,5 @@ public interface IMailOutboxRepository
     /// never be retried. These can, which is the whole reason their bodies get a window at all
     /// -- and why RequeueAsync refuses once the window has closed.
     /// </remarks>
-    Task<RepositoryResult<int>> RedactBodiesBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
+    Task<int> RedactBodiesBeforeAsync(DateTime cutoffUtc, CancellationToken ctoken);
 }

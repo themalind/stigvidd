@@ -23,11 +23,10 @@ import { guardedNavigate } from "@/utils/navigation";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAtomValue } from "jotai";
-import { type ComponentRef, useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { useState } from "react";
+import TabScreen from "@/components/layout/tab-screen";
 import { useTranslation } from "react-i18next";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import EventActionBar from "./event-action-bar";
 import EventFactRow from "./event-fact-row";
@@ -67,12 +66,6 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
   const participants = useEventParticipants(event.identifier);
   const manage = useEventManageMutations(event.identifier);
   const [inviting, setInviting] = useState(false);
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
 
   const excluded = [
     ...(participants.data?.participants ?? []).map((p) => p.nickName),
@@ -80,33 +73,34 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
   ];
 
   return (
-    <View style={s.scrollArea}>
-      <ScrollView
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+    <>
+      <TabScreen
         contentContainerStyle={s.content}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={onRefresh} />}
+        header={
+          <ScreenHeader
+            testID="event-top-bar"
+            title={event.title}
+            titleLines={1}
+            actions={
+              <>
+                <EventShareButton event={event} />
+                <EventManageMenu
+                  event={event}
+                  onEdit={() =>
+                    guardedNavigate(() =>
+                      router.navigate({ pathname: routes.edit, params: { identifier: event.identifier } }),
+                    )
+                  }
+                  onInvite={() => setInviting(true)}
+                  onCancel={() => manage.cancelMutation.mutate()}
+                  onDelete={() => manage.deleteMutation.mutateAsync()}
+                />
+              </>
+            }
+          />
+        }
       >
-        <ScreenHeader
-          testID="event-top-bar"
-          actions={
-            <>
-              <EventShareButton event={event} />
-              <EventManageMenu
-                event={event}
-                onEdit={() =>
-                  guardedNavigate(() =>
-                    router.navigate({ pathname: routes.edit, params: { identifier: event.identifier } }),
-                  )
-                }
-                onInvite={() => setInviting(true)}
-                onCancel={() => manage.cancelMutation.mutate()}
-                onDelete={() => manage.deleteMutation.mutateAsync()}
-              />
-            </>
-          }
-        />
         <EventBody event={event} routes={routes} />
         {participants.data?.participants ? (
           <View style={s.participants}>
@@ -122,8 +116,7 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
             />
           </View>
         ) : null}
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
+      </TabScreen>
       <EventInviteModal
         visible={inviting}
         onDismiss={() => setInviting(false)}
@@ -132,7 +125,7 @@ function LoadedEvent({ event, routes, isRefetching, onRefresh }: LoadedProps) {
         excludeNickNames={excluded}
         dropNickNames={manage.unknownNickNames}
       />
-    </View>
+    </>
   );
 }
 
@@ -319,9 +312,6 @@ function EventFooter({ event }: { event: HikingEvent }) {
 
 const s = StyleSheet.create({
   screen: {
-    flex: 1,
-  },
-  scrollArea: {
     flex: 1,
   },
   content: {

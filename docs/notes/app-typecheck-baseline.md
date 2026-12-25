@@ -1,15 +1,11 @@
 # `npx tsc --noEmit` in app/ has no fixed baseline — the count depends on a gitignored generated file
 
-Nothing type-checks `app/`. [.github/workflows/ci.yml](../../.github/workflows/ci.yml)'s
-`app` job runs `prettier --check`, `expo lint` and `jest`, and the Jenkinsfile does not touch
-`app/` at all. `jest-expo` transpiles via Babel and does not type-check either, so a type
-error in app **production** code is currently caught by nothing — which is the reason to run
+CI type-checks the app (`npm run typecheck` in [ci.yml](../../.github/workflows/ci.yml)), and
+`eslint` and `jest` do not. Locally, run
 
 ```sh
 cd app && npx tsc --noEmit
 ```
-
-deliberately, and the reason this note exists.
 
 ## The count is not a property of the repo
 

@@ -47,7 +47,7 @@ public static class MetricTags
         /// <summary>Whether the owner shared a hike or a recipient passed it on: share or reshare.</summary>
         public const string Kind = "kind";
 
-        /// <summary>What was reported: review, trail_obstacle or hike_image.</summary>
+        /// <summary>What was reported. See <see cref="Values.ContentTypeReview"/> and friends.</summary>
         public const string ContentType = "content_type";
     }
 
@@ -63,6 +63,7 @@ public static class MetricTags
         public const string OutcomeForbidden = "forbidden";
         public const string OutcomeRejected = "rejected";
         public const string OutcomeError = "error";
+        public const string OutcomeCancelled = "cancelled";
 
         public const string OperationAdd = "add";
         public const string OperationRemove = "remove";

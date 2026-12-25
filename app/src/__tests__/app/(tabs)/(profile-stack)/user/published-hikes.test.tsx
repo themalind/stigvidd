@@ -113,10 +113,25 @@ it("falls back to an icon when the walk behind the submission is gone", async ()
   expect(screen.getByTestId("route-thumbnail-fallback", { includeHiddenElements: true })).toBeOnTheScreen();
 });
 
+it("offers a way back and a retry when the published walks fail to load", async () => {
+  mockGetSubmissions.mockRejectedValue(new Error("nätverket"));
+  await renderWithProviders(<PublishedHikesScreen />);
+  await screen.findByText("Försök igen");
+
+  expect(screen.getByTestId("back-button")).toBeOnTheScreen();
+
+  mockGetSubmissions.mockResolvedValue([hikeSubmission({ identifier: "b" })]);
+  await user.press(screen.getByText("Försök igen"));
+  await screen.findByTestId("submission-b");
+
+  expect(screen.getByTestId("submission-b")).toBeOnTheScreen();
+});
+
 it("explains how to publish when there is nothing yet", async () => {
   await show([]);
 
-  expect(
-    screen.getByText("Du har inte publicerat några promenader än. Öppna en av dina promenader och tryck på Publicera."),
-  ).toBeOnTheScreen();
+  expect(screen.getByText("Dela en promenad med alla")).toBeOnTheScreen();
+
+  await user.press(screen.getByRole("button", { name: "Mina egna promenader" }));
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/user/my-hikes");
 });

@@ -40,5 +40,29 @@
     "name": "Microsoft.OpenApi",
     "major": 3,
     "reason": "ASP.NET Core 10 is built on Microsoft.OpenApi 2"
+  },
+  {
+    "area": "sdk",
+    "name": ".NET",
+    "major": 11,
+    "reason": "the backend stays on .NET 10 for now"
+  },
+  {
+    "area": "backend",
+    "name": "Microsoft.*",
+    "major": 11,
+    "reason": "follows .NET 11"
+  },
+  {
+    "area": "backend",
+    "name": "System.*",
+    "major": 11,
+    "reason": "follows .NET 11"
+  },
+  {
+    "area": "backend",
+    "name": "Npgsql.*",
+    "major": 11,
+    "reason": "follows .NET 11"
   }
 ]

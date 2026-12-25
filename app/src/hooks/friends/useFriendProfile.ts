@@ -9,6 +9,7 @@ import { getFriendProfile } from "@/api/friends";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { useAuth } from "@/components/auth/auth-provider";
 import { FRIENDS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
@@ -18,7 +19,7 @@ export function useFriendProfile(friendIdentifier: string | undefined) {
   const userIdentifier = user.data?.identifier;
 
   return useQuery({
-    queryKey: ["friends", "profile", userIdentifier, friendIdentifier],
+    queryKey: queryKeys.friends.profile(userIdentifier, friendIdentifier),
     queryFn:
       isAuthenticated && userIdentifier && friendIdentifier ? () => getFriendProfile(friendIdentifier) : skipToken,
     staleTime: FRIENDS_STALE_TIME,

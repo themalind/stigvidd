@@ -40,9 +40,7 @@ public class AdminMailOutboxController : StigViddController
     {
         var result = await _outbox.GetPagedAsync(status, templateKey, recipient, page, pageSize, ctoken);
 
-        return result.IsFailure && result.Message is not null
-            ? ToActionResult(result.Message)
-            : Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>One count per status, so the page can show what is outstanding.</summary>
@@ -51,9 +49,7 @@ public class AdminMailOutboxController : StigViddController
     {
         var result = await _outbox.GetCountsAsync(ctoken);
 
-        return result.IsFailure && result.Message is not null
-            ? ToActionResult(result.Message)
-            : Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -65,9 +61,7 @@ public class AdminMailOutboxController : StigViddController
     {
         var result = await _outbox.GetDetailAsync(identifier, ctoken);
 
-        return result.IsFailure && result.Message is not null
-            ? ToActionResult(result.Message)
-            : Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -92,9 +86,7 @@ public class AdminMailOutboxController : StigViddController
 
         var result = await _outbox.GetBodyAsync(identifier, ctoken);
 
-        return result.IsFailure && result.Message is not null
-            ? ToActionResult(result.Message)
-            : Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -113,9 +105,7 @@ public class AdminMailOutboxController : StigViddController
 
         var result = await _outbox.RetryAsync(identifier, ctoken);
 
-        return result.IsFailure && result.Message is not null
-            ? ToActionResult(result.Message)
-            : Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -134,9 +124,7 @@ public class AdminMailOutboxController : StigViddController
 
         var result = await _outbox.CancelAsync(identifier, ctoken);
 
-        return result.IsFailure && result.Message is not null
-            ? ToActionResult(result.Message)
-            : Ok(result.Value);
+        return OkOr(result);
     }
 
     /// <summary>
@@ -156,8 +144,6 @@ public class AdminMailOutboxController : StigViddController
 
         var result = await _outbox.PurgeAsync(request, ctoken);
 
-        return result.IsFailure && result.Message is not null
-            ? ToActionResult(result.Message)
-            : Ok(result.Value);
+        return OkOr(result);
     }
 }

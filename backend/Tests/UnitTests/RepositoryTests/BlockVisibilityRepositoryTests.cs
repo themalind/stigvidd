@@ -9,7 +9,6 @@ using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -39,12 +38,12 @@ public class BlockVisibilityRepositoryTests : TestBase
 
     private static ReviewRepository BuildReviewRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<ReviewRepository>.Instance);
+        return new(factory);
     }
 
     private static TrailObstacleRepository BuildObstacleRepo(IDbContextFactory<StigViddDbContext> factory)
     {
-        return new(factory, NullLogger<TrailObstacleRepository>.Instance, new ConfigurationBuilder().Build());
+        return new(factory, new ConfigurationBuilder().Build());
     }
 
     [Fact]
@@ -58,10 +57,8 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, 0, 20, [], r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().Contain([Review1Identifier, Review8Identifier]);
-        result.Value.TotalCount.Should().Be(2);
+        result.Items.Should().Contain([Review1Identifier, Review8Identifier]);
+        result.TotalCount.Should().Be(2);
     }
 
     [Fact]
@@ -75,11 +72,9 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, 0, 20, [ReviewAuthorUserId], r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert — both, or the paging offers a page of nothing
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.Items.Should().NotContain(Review1Identifier);
-        result.Value.Items.Should().Contain(Review8Identifier);
-        result.Value.TotalCount.Should().Be(1);
+        result.Items.Should().NotContain(Review1Identifier);
+        result.Items.Should().Contain(Review8Identifier);
+        result.TotalCount.Should().Be(1);
     }
 
     [Fact]
@@ -93,8 +88,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, [ObstacleReporterUserId], o => o.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotContain(Obstacle1Identifier);
+        result.Should().NotContain(Obstacle1Identifier);
     }
 
     [Fact]
@@ -108,8 +102,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             TivedenIdentifier, [], o => o.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain(Obstacle1Identifier);
+        result.Should().Contain(Obstacle1Identifier);
     }
 
     // Three votes close a report for everyone, a blocked person's vote included.
@@ -124,8 +117,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             TangaledenIdentifier, [1, 2, 3], o => o.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotContain(Obstacle3Identifier);
+        result.Should().NotContain(Obstacle3Identifier);
     }
 
     [Fact]
@@ -139,8 +131,7 @@ public class BlockVisibilityRepositoryTests : TestBase
             StorsjoledenIdentifier, [SolvedVoterUserId], o => o, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        var obstacle = result.Value.Should().ContainSingle().Subject;
+        var obstacle = result.Should().ContainSingle().Subject;
         obstacle.Identifier.Should().Be(Obstacle2Identifier);
         obstacle.SolvedVotes.Should().ContainSingle(v => v.UserId == SolvedVoterUserId);
     }
@@ -149,15 +140,14 @@ public class BlockVisibilityRepositoryTests : TestBase
     public async Task Friends_LeaveOutSomeoneBlocked()
     {
         // Arrange
-        var repo = new FriendRepository(CreateSeededFactory(), NullLogger<FriendRepository>.Instance);
+        var repo = new FriendRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetFriendsAsync(
             UserWithAFriend, [FriendUserId], u => u.Id, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     // The friendship row is untouched by a block, so only this filter keeps them out of sight.
@@ -165,44 +155,42 @@ public class BlockVisibilityRepositoryTests : TestBase
     public async Task Friends_KeepSomeoneNotBlocked()
     {
         // Arrange
-        var repo = new FriendRepository(CreateSeededFactory(), NullLogger<FriendRepository>.Instance);
+        var repo = new FriendRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetFriendsAsync(
             UserWithAFriend, [], u => u.Id, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().ContainSingle().Which.Should().Be(FriendUserId);
+        result.Should().ContainSingle().Which.Should().Be(FriendUserId);
     }
 
     [Fact]
     public async Task IncomingRequests_LeaveOutOneFromSomeoneBlocked()
     {
         // Arrange
-        var repo = new FriendRepository(CreateSeededFactory(), NullLogger<FriendRepository>.Instance);
+        var repo = new FriendRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetIncomingRequestsAsync(
             UserWithTwoIncomingRequests, [RequesterOneUserId], fr => fr.RequesterId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().ContainSingle().Which.Should().Be(RequesterTwoUserId);
+        result.Should().ContainSingle().Which.Should().Be(RequesterTwoUserId);
     }
 
     [Fact]
     public async Task SharedWalks_LeaveOutOneSharedBySomeoneBlocked()
     {
         // Arrange
-        var repo = new HikeShareRecipientRepository(CreateSeededFactory(), NullLogger<HikeShareRecipientRepository>.Instance);
+        var repo = new HikeShareRecipientRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetAllHikesSharedWithUserAsync(
             UserOneIdentifier, [SharerUserId], hs => hs.HikeId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BeEmpty();
+        result.Should().BeEmpty();
     }
 
     [Fact]
@@ -219,28 +207,27 @@ public class BlockVisibilityRepositoryTests : TestBase
                 Status = HikeShareStatus.Accepted
             });
         });
-        var repo = new HikeShareRecipientRepository(factory, NullLogger<HikeShareRecipientRepository>.Instance);
+        var repo = new HikeShareRecipientRepository(factory);
 
         // Act
         var result = await repo.GetAllHikesSharedWithUserAsync(
             UserOneIdentifier, [OwnerOfTheResharedHikeUserId], hs => hs.HikeId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Contain(HikeOwnedByUserThree);
+        result.Should().Contain(HikeOwnedByUserThree);
     }
 
     [Fact]
     public async Task SharedWalks_WithNothingBlocked_AreAllThere()
     {
         // Arrange
-        var repo = new HikeShareRecipientRepository(CreateSeededFactory(), NullLogger<HikeShareRecipientRepository>.Instance);
+        var repo = new HikeShareRecipientRepository(CreateSeededFactory());
 
         // Act
         var result = await repo.GetAllHikesSharedWithUserAsync(
             UserOneIdentifier, [], hs => hs.HikeId, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().ContainSingle();
+        result.Should().ContainSingle();
     }
 }

@@ -6,7 +6,6 @@ using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using System.Runtime.CompilerServices;
 using WebDataContracts.RequestModels.Hike;
 using WebDataContracts.ResponseModels.Hike;
 
@@ -14,10 +13,6 @@ namespace Core.Services.Hikes;
 
 public class HikeService : IHikeService
 {
-    // Upper bound on recorded points per hike. The app caps a recording at 12 h and
-    // samples every ~3 s (~14,400 points); this leaves generous headroom while
-    // rejecting oversized payloads. Mirror the raw-string cap in CreateHikeRequestValidator.
-    private const int MaxCoordinates = 20_000;
     public const int MaxHikeImages = 10;
 
     private readonly HikeResponseFactory _hikeResponseFactory;
@@ -53,47 +48,14 @@ public class HikeService : IHikeService
         var userResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => new UserProjection(u.Id, u.NickName), ctoken);
 
         if (!userResult.IsSuccess)
-        {
-            if (userResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the user."));
-
             return Result.Fail<HikeResponse>(new Message(404, "User not found"));
-        }
 
         // Name/HikeLength/Duration/Coordinates are validated by CreateHikeRequestValidator,
         // which SharpGrip auto-validation runs before this service is reached.
 
-        // Parse the JSON coordinate blob into a NetTopologySuite Coordinate array.
-        // A malformed blob is expected client input, so map the parse failure to a
-        // 400 rather than letting it bubble up as an unhandled 500.
-        WebDataContracts.Coordinate[]? parsedCoordinates;
-        try
-        {
-            parsedCoordinates = Newtonsoft.Json.JsonConvert.DeserializeObject<WebDataContracts.Coordinate[]>(request.Coordinates);
-        }
-        catch (Newtonsoft.Json.JsonException)
-        {
+        var coords = CoordinatePathParser.TryParse(request.Coordinates);
+        if (coords is null)
             return Result.Fail<HikeResponse>(new Message(400, "Hike coordinates are invalid."));
-        }
-
-        if (parsedCoordinates is null || parsedCoordinates.Length < 2 || parsedCoordinates.Length > MaxCoordinates)
-        {
-            return Result.Fail<HikeResponse>(new Message(400, "Hike coordinates are invalid."));
-        }
-
-        // Neither the geometry column nor NetTopologySuite enforces geographic ranges,
-        // so guard here: any point outside WGS84 bounds (lat ±90, lng ±180) or non-finite
-        // is a bad payload that would otherwise persist and corrupt the rendered route.
-        if (parsedCoordinates.Any(c =>
-                !double.IsFinite(c.Latitude) || !double.IsFinite(c.Longitude) ||
-                c.Latitude < -90 || c.Latitude > 90 ||
-                c.Longitude < -180 || c.Longitude > 180))
-        {
-            return Result.Fail<HikeResponse>(new Message(400, "Hike coordinates are invalid."));
-        }
-
-        var coords = GeoPointFactory.FromLonLatPath(
-            parsedCoordinates.Select(c => new NetTopologySuite.Geometries.Coordinate(c.Longitude, c.Latitude)));
 
         var hike = new Hike
         {
@@ -110,20 +72,12 @@ public class HikeService : IHikeService
             ClientRequestId = request?.ClientRequestId,
         };
 
-        var result = await _hikeRepository.CreateHikeAsync(hike, ctoken);
-
-        if (!result.IsSuccess)
-            return Result.Fail<HikeResponse>(new Message(500, "An error occurred while adding the hike."));
-
-        return Result.Ok(_hikeResponseFactory.Create(result.Value));
+        return Result.Ok(_hikeResponseFactory.Create(await _hikeRepository.CreateHikeAsync(hike, ctoken)));
     }
 
     public async Task<Result<HikeResponse>> GetHikeByIdentifierAsync(string identifier, string userIdentifier, CancellationToken ctoken)
     {
         var result = await _hikeRepository.GetHikeByIdentifierAsync(identifier, ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
 
         if (!result.IsSuccess)
             return Result.Fail<HikeResponse>(new Message(404, "Hike not found"));
@@ -134,20 +88,11 @@ public class HikeService : IHikeService
         {
             var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
 
-            if (userIdResult.Status == RepositoryResultStatus.Error)
-                return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
-
             // No user row: authenticated, but unknown here, so no share can point at them.
             if (!userIdResult.IsSuccess)
                 return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
 
-            var shareResult = await _hikeShareRecipientRepository.HasHikeSharedWithUserAsync(userIdResult.Value, result.Value.Id, ctoken);
-
-            // Success or Error only — this one never reports NotFound.
-            if (!shareResult.IsSuccess)
-                return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
-
-            if (!shareResult.Value)
+            if (!await _hikeShareRecipientRepository.HasHikeSharedWithUserAsync(userIdResult.Value, result.Value.Id, ctoken))
                 return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
         }
 
@@ -156,20 +101,17 @@ public class HikeService : IHikeService
 
     public async Task<Result<IReadOnlyCollection<HikeOverviewResponse>>> GetHikesAsync(string createdBy, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(createdBy, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(createdBy, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<IReadOnlyCollection<HikeOverviewResponse>>(new Message(500, "An error occurred while fetching the user."));
-
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<HikeOverviewResponse>>(new Message(404, "User not found"));
+        if (userIdResult.Message is not null)
+            return Result.Fail<IReadOnlyCollection<HikeOverviewResponse>>(userIdResult.Message);
 
         int userId = userIdResult.Value;
         var baseUrl = _hikeResponseFactory.PresentableBaseUrl;
 
         // GeoPathSerializer runs in the top-level projection, which EF Core evaluates
         // client-side after materializing the geometry column.
-        var result = await _hikeRepository.GetHikesAsync(
+        var hikes = await _hikeRepository.GetHikesAsync(
             userId,
             h => HikeOverviewResponse.Create(
                 h.Identifier,
@@ -185,10 +127,7 @@ public class HikeService : IHikeService
                 HikeResponseFactory.CreateImages(baseUrl, h.Images)),
             ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<HikeOverviewResponse>>(new Message(500, "An error occurred while fetching hikes."));
-
-        return Result.Ok(result.Value);
+        return Result.Ok(hikes);
     }
 
     public async Task<Result<HikeResponse>> UpdateHikeAsync(
@@ -200,104 +139,55 @@ public class HikeService : IHikeService
         string? parkingInfo,
         CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
+        var ownedResult = await GetOwnedHikeAsync(hikeIdentifier, userIdentifier, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the user."));
+        if (!ownedResult.Success || ownedResult.Value is null)
+            return Result.Fail<HikeResponse>(ownedResult.Message ?? new Message(500, "An error occurred while fetching the hike."));
 
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<HikeResponse>(new Message(404, "User not found"));
-
-        var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
-
-        if (hikeResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<HikeResponse>(new Message(500, "An error occurred while fetching the hike."));
-
-        // Any other unsuccessful status ends here too: falling through would dereference Value.
-        if (!hikeResult.IsSuccess || hikeResult.Value is null)
-            return Result.Fail<HikeResponse>(new Message(404, "Hike not found"));
-
-        if (hikeResult.Value.UserId != userIdResult.Value)
-            return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
-
+        var hike = ownedResult.Value;
 
         // A missing name keeps the current one; the optional fields are replaced, so null clears them.
         if (!string.IsNullOrEmpty(name))
         {
-            hikeResult.Value.Name = name;
+            hike.Name = name;
         }
 
-        hikeResult.Value.Description = string.IsNullOrWhiteSpace(description) ? null : description;
-        hikeResult.Value.GettingThere = string.IsNullOrWhiteSpace(gettingThere) ? null : gettingThere;
-        hikeResult.Value.ParkingInfo = string.IsNullOrWhiteSpace(parkingInfo) ? null : parkingInfo;
+        hike.Description = string.IsNullOrWhiteSpace(description) ? null : description;
+        hike.GettingThere = string.IsNullOrWhiteSpace(gettingThere) ? null : gettingThere;
+        hike.ParkingInfo = string.IsNullOrWhiteSpace(parkingInfo) ? null : parkingInfo;
 
-        await _hikeRepository.UpdateHikeAsync(hikeResult.Value, ctoken);
+        await _hikeRepository.UpdateHikeAsync(hike, ctoken);
 
-        return Result.Ok(_hikeResponseFactory.Create(hikeResult.Value));
+        return Result.Ok(_hikeResponseFactory.Create(hike));
     }
 
     public async Task<Result> DeleteHikeAsync(string hikeIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        var userResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u, ctoken);
+        var ownedResult = await GetOwnedHikeAsync(hikeIdentifier, userIdentifier, ctoken);
 
-        if (userResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting the hike."));
+        if (!ownedResult.Success || ownedResult.Value is null)
+            return Result.Fail(ownedResult.Message ?? new Message(500, "An error occurred while fetching the hike."));
 
-        if (!userResult.IsSuccess || userResult.Value is null)
-            return Result.Fail<HikeResponse>(new Message(404, "User not found"));
-
-        var result = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
-
-        if (result.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while deleting the hike."));
-
-        if (!result.IsSuccess)
-            return Result.Fail(new Message(404, $"Could not remove hike with id {hikeIdentifier}."));
-
-        if (result.Value.UserId != userResult.Value.Id)
-            return Result.Fail(new Message(403, $"Hike {hikeIdentifier} does not belong to {userResult.Value.Id}"));
-
-        var isSharedResult = await _hikeRepository.HikeHasSharesAsync(result.Value.Id, ctoken);
-
-        if (!isSharedResult.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while deleting the hike."));
-
-        // A shared hike is not removed, only detached from its owner: it stays with the
-        // recipients, images and all, so there is nothing to collect and nothing to delete.
-        IEnumerable<string> imageUrls = [];
-
-        if (!isSharedResult.Value)
-        {
-            var imageUrlsResult = await _hikeRepository.GetHikeImageUrlsByHikeIdAsync(result.Value.Id, ctoken);
-
-            if (!imageUrlsResult.IsSuccess)
-                return Result.Fail(new Message(500, "An error occurred while fetching the hike image URLs."));
-
-            imageUrls = imageUrlsResult.Value;
-        }
-
-        var deleteResult = await _hikeRepository.DeleteHikeAsync(result.Value, ctoken);
-
-        if (!deleteResult.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while deleting the hike."));
-
-        await DeleteImageFilesAsync(imageUrls, $"HikeIdentifier: {hikeIdentifier}, UserIdentifier: {userIdentifier}");
+        var imageUrls = await _hikeRepository.DeleteHikeAsync(ownedResult.Value, ctoken);
+        await MediaFiles.DeleteAsync(_webDavService, _logger, imageUrls, $"HikeIdentifier: {hikeIdentifier}, UserIdentifier: {userIdentifier}");
 
         return Result.Ok();
     }
 
     public async Task<Result<HikeImageResponse>> AddHikeImageAsync(string hikeIdentifier, string userIdentifier, IFormFile image, CancellationToken ctoken)
     {
-        var result = await AddHikeImageCoreAsync(hikeIdentifier, userIdentifier, image, ctoken);
-        _metrics.RecordHikeImageChange(MetricTags.Values.OperationAdd, MetricOutcome.From(result));
-        return result;
+        return await MetricOutcome.RecordAsync(
+            () => AddHikeImageCoreAsync(hikeIdentifier, userIdentifier, image, ctoken),
+            outcome => _metrics.RecordHikeImageChange(MetricTags.Values.OperationAdd, outcome),
+            ctoken);
     }
 
     public async Task<Result> DeleteHikeImageAsync(string hikeIdentifier, string imageIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        var result = await DeleteHikeImageCoreAsync(hikeIdentifier, imageIdentifier, userIdentifier, ctoken);
-        _metrics.RecordHikeImageChange(MetricTags.Values.OperationRemove, MetricOutcome.From(result));
-        return result;
+        return await MetricOutcome.RecordAsync(
+            () => DeleteHikeImageCoreAsync(hikeIdentifier, imageIdentifier, userIdentifier, ctoken),
+            outcome => _metrics.RecordHikeImageChange(MetricTags.Values.OperationRemove, outcome),
+            ctoken);
     }
 
     private async Task<Result<HikeImageResponse>> AddHikeImageCoreAsync(string hikeIdentifier, string userIdentifier, IFormFile image, CancellationToken ctoken)
@@ -315,22 +205,17 @@ public class HikeService : IHikeService
         if (visibleCount >= MaxHikeImages)
             return Result.Fail<HikeImageResponse>(new Message(409, $"A hike can have at most {MaxHikeImages} images."));
 
-        // Uploaded via the media upload service, which strips EXIF/GPS.
-        await using var stream = image.OpenReadStream();
-        var uploadResult = await _mediaUploadService.ProcessAndUploadAsync(stream, "hikes", ImageProcessingOptions.StripMetadataOnly);
+        await using var uploads = new PendingUploads(_mediaUploadService, _webDavService, _logger, $"HikeIdentifier: {hikeIdentifier}, UserIdentifier: {userIdentifier}");
+        var uploaded = await uploads.AddAsync([image], "hikes");
 
-        if (uploadResult.IsFailure || uploadResult.Value is null)
+        if (uploaded is null)
             return Result.Fail<HikeImageResponse>(new Message(500, "Could not upload the image. Try again later."));
 
-        var addResult = await _hikeRepository.AddHikeImageAsync(new HikeImage { HikeId = hike.Id, ImageUrl = uploadResult.Value.Path }, ctoken);
+        var hikeImage = new HikeImage { HikeId = hike.Id, ImageUrl = uploaded.Single().Path };
+        await _hikeRepository.AddHikeImageAsync(hikeImage, ctoken);
+        uploads.Keep();
 
-        if (!addResult.IsSuccess)
-        {
-            await DeleteImageFilesAsync([uploadResult.Value.Path], $"Rollback of a hike image that could not be saved. HikeIdentifier: {hikeIdentifier}, UserIdentifier: {userIdentifier}");
-            return Result.Fail<HikeImageResponse>(new Message(500, "An error occurred while adding the image."));
-        }
-
-        return Result.Ok(HikeImageResponse.Create(_hikeResponseFactory.PresentableBaseUrl, addResult.Value.Identifier, addResult.Value.ImageUrl));
+        return Result.Ok(HikeImageResponse.Create(_hikeResponseFactory.PresentableBaseUrl, hikeImage.Identifier, hikeImage.ImageUrl));
     }
 
     private async Task<Result> DeleteHikeImageCoreAsync(string hikeIdentifier, string imageIdentifier, string userIdentifier, CancellationToken ctoken)
@@ -345,32 +230,22 @@ public class HikeService : IHikeService
         if (image is null)
             return Result.Fail(new Message(404, "Image not found"));
 
-        var deleteResult = await _hikeRepository.DeleteHikeImageAsync(image, ctoken);
-
-        if (!deleteResult.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while deleting the image."));
-
-        await DeleteImageFilesAsync([image.ImageUrl], $"HikeIdentifier: {hikeIdentifier}, ImageIdentifier: {imageIdentifier}");
+        await _hikeRepository.DeleteHikeImageAsync(image, ctoken);
+        await MediaFiles.DeleteAsync(_webDavService, _logger, [image.ImageUrl], $"HikeIdentifier: {hikeIdentifier}, ImageIdentifier: {imageIdentifier}");
 
         return Result.Ok();
     }
 
     private async Task<Result<Hike>> GetOwnedHikeAsync(string hikeIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
 
-        if (userIdResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<Hike>(new Message(500, "An error occurred while fetching the user."));
-
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<Hike>(new Message(404, "User not found"));
+        if (userIdResult.Message is not null)
+            return Result.Fail<Hike>(userIdResult.Message);
 
         var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
 
-        if (hikeResult.Status == RepositoryResultStatus.Error)
-            return Result.Fail<Hike>(new Message(500, "An error occurred while fetching the hike."));
-
-        if (!hikeResult.IsSuccess || hikeResult.Value is null)
+        if (!hikeResult.IsSuccess)
             return Result.Fail<Hike>(new Message(404, "Hike not found"));
 
         if (hikeResult.Value.UserId != userIdResult.Value)
@@ -379,56 +254,22 @@ public class HikeService : IHikeService
         return Result.Ok(hikeResult.Value);
     }
 
-    // Call after any path that removes HikeShare rows. A hike that has lost both its owner and
-    // its last recipient is kept for nobody, so it is removed here together with its image files.
-    //
-    // Housekeeping, not part of what the caller asked for: the share is already gone and their
-    // request succeeded, so a failed sweep is logged and leaves a row behind for the next sweep
-    // to catch rather than reporting an error for something the caller neither did nor can fix.
+    // Call after any path that removes HikeShare rows.
+    // keep-comment: the caller's own change is already saved, so a failed sweep is logged and left to the next one
     public async Task CleanUpOrphanedHikesAsync(CancellationToken ctoken)
     {
-        var imageUrlsResult = await _hikeRepository.GetOrphanedHikeImageUrlsAsync(ctoken);
+        IReadOnlyCollection<string> imageUrls;
 
-        if (!imageUrlsResult.IsSuccess)
+        try
         {
-            _logger.LogWarning("HikeService: CleanUpOrphanedHikesAsync -> Could not read the image URLs of orphaned hikes; leaving them for the next sweep.");
+            imageUrls = await _hikeRepository.DeleteOrphanedHikesAsync(ctoken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "HikeService: CleanUpOrphanedHikesAsync -> Could not delete orphaned hikes; leaving them for the next sweep.");
             return;
         }
 
-        var result = await _hikeRepository.DeleteOrphanedHikesAsync(ctoken);
-
-        if (!result.IsSuccess)
-        {
-            _logger.LogWarning("HikeService: CleanUpOrphanedHikesAsync -> Could not delete orphaned hikes; leaving them for the next sweep.");
-            return;
-        }
-
-        await DeleteImageFilesAsync(imageUrlsResult.Value, "Orphaned hike cleanup: no owner and no shares left.");
-    }
-
-    // Best-effort file removal: a leftover file is recoverable, so a WebDAV failure is logged
-    // rather than surfaced. A leftover file is only findable again through the log line, so the
-    // caller passes the identifiers that make it traceable; the calling method's name comes along
-    // on its own.
-    private async Task DeleteImageFilesAsync(
-        IEnumerable<string> urls,
-        string context,
-        [CallerMemberName] string operation = "")
-    {
-        foreach (var url in urls)
-        {
-            try
-            {
-                var result = await _webDavService.DeleteFileAsync(url);
-
-                // WebDAV answered, but refused: no exception to catch, so it is reported here
-                if (result.IsFailure)
-                    _logger.LogError("{Operation}: WebDAV refused to delete hike image {Url}. {Context}", operation, url, context);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "{Operation}: Failed to delete hike image {Url}. {Context}", operation, url, context);
-            }
-        }
+        await MediaFiles.DeleteAsync(_webDavService, _logger, imageUrls, "Orphaned hike cleanup: no owner and no shares left.");
     }
 }

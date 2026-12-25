@@ -13,12 +13,12 @@ jest.mock("@/api/core/api-config", () => ({
   BASE_URL: "http://test/api/v1",
 }));
 
-jest.mock("@/api/users");
+jest.mock("@/services/keycloak-auth");
 
 jest.mock("@/services/logger");
 
 import { mockFetch } from "@/test/fetch";
-import { getUserToken } from "@/api/users";
+import { getValidAccessToken } from "@/services/keycloak-auth";
 import { IncomingSharedHike, SharedHike } from "@/data/types";
 import {
   acceptSharedHike,
@@ -30,13 +30,13 @@ import {
   reshareHike,
 } from "../shared-hikes";
 
-const mockGetUserToken = jest.mocked(getUserToken);
+const mockGetAccessToken = jest.mocked(getValidAccessToken);
 
 const shared = { hikeIdentifier: "h1", hikeName: "Testpromenad" } as SharedHike;
 const incoming = { hikeIdentifier: "h1", hikeName: "Testpromenad", sharedByName: "Anna" } as IncomingSharedHike;
 
 beforeEach(() => {
-  mockGetUserToken.mockResolvedValue("bearer-token");
+  mockGetAccessToken.mockResolvedValue("bearer-token");
 });
 
 describe("what each call returns", () => {

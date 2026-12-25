@@ -5,13 +5,12 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { queryKeys } from "@/constants/query-keys";
 import { QueryClient } from "@tanstack/react-query";
-
-export const hasReviewedTrailPrefix = (trailIdentifier: string) => ["review-exists", trailIdentifier];
 
 // keep-comment: the trail carries the average rating, so it changes with any review
 export function invalidateTrailReviews(queryClient: QueryClient, trailIdentifier: string) {
-  void queryClient.invalidateQueries({ queryKey: ["trail", trailIdentifier] });
-  void queryClient.invalidateQueries({ queryKey: ["reviews", trailIdentifier] });
-  void queryClient.invalidateQueries({ queryKey: hasReviewedTrailPrefix(trailIdentifier) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.trails.detail(trailIdentifier) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.ofTrail(trailIdentifier) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.reviews.writtenByAnyone(trailIdentifier) });
 }

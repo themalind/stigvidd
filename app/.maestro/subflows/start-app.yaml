@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+---
+# Only the test runner sets MAESTRO_CLEAN_APP, so the app on a real phone is never cleared.
+- assertTrue:
+    condition: ${MAESTRO_CLEAN_APP == "true"}
+    label: "The app may be cleared on this device"
+# On iOS the login is kept in the keychain, which clearState leaves alone.
+# The permissions are named, since Maestro says nothing when it fails to look up the ones the app asks for.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    permissions:
+      location: allow
+      android.permission.ACCESS_BACKGROUND_LOCATION: allow
+      notifications: allow
+- tapOn:
+    id: "consent-decline"

@@ -68,6 +68,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
               <View style={s.section}>
                 <Text style={s.sectionTitle}>{t("filter.sharedBy")}</Text>
                 <SelectInput
+                  testID="filter-shared-by"
                   title={t("filter.sharedBy")}
                   selectedValue={filters.sharedBy ?? ""}
                   onValueChange={(value) => onUpdateFilter("sharedBy", value === "" ? undefined : value)}

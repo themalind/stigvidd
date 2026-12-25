@@ -7,8 +7,10 @@ namespace Core.Spatial;
 
 public static class CoordinatePathParser
 {
-    // keep-comment: the app caps a recording at 12 h sampled every ~3 s (~14,400 points)
-    public const int MaxCoordinates = 20_000;
+    // keep-comment: the app caps a recording at 12 h with a fix a second, 43,200 points
+    public const int MaxCoordinates = 50_000;
+    // keep-comment: about 65 characters a point
+    public const int MaxJsonLength = 4_000_000;
 
     public static LineString? TryParse(string json)
     {

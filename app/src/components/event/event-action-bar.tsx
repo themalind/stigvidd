@@ -66,12 +66,12 @@ export default function EventActionBar({ event, busy, onJoin, onLeave, onInteres
         </SlimButton>
       ) : null}
       {actions.leave ? (
-        <SlimButton mode="outlined" disabled={busy} onPress={onLeave} style={s.button}>
+        <SlimButton testID="event-leave" mode="outlined" disabled={busy} onPress={onLeave} style={s.button}>
           {t("events.leave")}
         </SlimButton>
       ) : null}
       {actions.join ? (
-        <SlimButton mode="contained" disabled={busy} onPress={onJoin} style={s.button}>
+        <SlimButton testID="event-join" mode="contained" disabled={busy} onPress={onJoin} style={s.button}>
           {t("events.join")}
         </SlimButton>
       ) : null}

@@ -36,7 +36,7 @@ public class TrailImportAnalysisService : ITrailImportAnalysisService
 
         if (!found.IsSuccess)
         {
-            _logger.LogWarning("TrailImportAnalysisService: Session {sessionId} could not be read; nothing analysed.", sessionId);
+            _logger.LogWarning("TrailImportAnalysisService: Session {sessionId} was not found; nothing analysed.", sessionId);
             return;
         }
 
@@ -49,13 +49,7 @@ public class TrailImportAnalysisService : ITrailImportAnalysisService
 
             var proposals = await BuildProposalsAsync(session, ctoken);
 
-            var saved = await _repository.ReplaceProposalsAsync(session.Id, proposals, ctoken);
-
-            if (!saved.IsSuccess)
-            {
-                await FailAsync(session, "The proposals could not be saved.", ctoken);
-                return;
-            }
+            await _repository.ReplaceProposalsAsync(session.Id, proposals, ctoken);
 
             session.FeatureCount = proposals.Count;
             session.AnalyzedAt = DateTime.UtcNow;
@@ -84,19 +78,21 @@ public class TrailImportAnalysisService : ITrailImportAnalysisService
     }
 
     // Clears sessions the previous run left mid-analysis. They are marked, not retried, so
-    // the review view stops waiting on a run that no longer exists.
+    // the review view stops waiting on a run that no longer exists. A failure is only logged:
+    // passed on from the worker's start, it would stop the whole API.
     public async Task FailInterruptedSessionsAsync(CancellationToken ctoken)
     {
-        var result = await _repository.FailInterruptedSessionsAsync(InterruptedMessage, ctoken);
-
-        if (!result.IsSuccess)
+        try
         {
-            _logger.LogWarning("TrailImportAnalysisService: Interrupted sessions could not be marked.");
-            return;
-        }
+            var failed = await _repository.FailInterruptedSessionsAsync(InterruptedMessage, ctoken);
 
-        if (result.Value > 0)
-            _logger.LogInformation("TrailImportAnalysisService: {count} interrupted session(s) marked as failed.", result.Value);
+            if (failed > 0)
+                _logger.LogInformation("TrailImportAnalysisService: {count} interrupted session(s) marked as failed.", failed);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "TrailImportAnalysisService: Interrupted sessions could not be marked.");
+        }
     }
 
     private async Task<IReadOnlyCollection<TrailImportProposal>> BuildProposalsAsync(TrailImportSession session, CancellationToken ctoken)
@@ -106,18 +102,12 @@ public class TrailImportAnalysisService : ITrailImportAnalysisService
 
         var geometries = await _repository.GetTrailGeometriesAsync(ctoken);
 
-        if (!geometries.IsSuccess)
-            throw new InvalidOperationException("The trail geometries could not be read.");
-
         var excluded = await _repository.GetExcludedFingerprintsAsync(session.Source, ctoken);
 
-        if (!excluded.IsSuccess)
-            throw new InvalidOperationException("The excluded source links could not be read.");
-
-        var excludedFingerprints = excluded.Value.ToHashSet(StringComparer.Ordinal);
+        var excludedFingerprints = excluded.ToHashSet(StringComparer.Ordinal);
 
         // Fingerprints are computed once for the whole run, not once per feature.
-        var candidates = geometries.Value
+        var candidates = geometries
             .Select(t => new TrailCandidate(t.TrailId, GeometryFingerprint.Compute(t.Geometry), t.Geometry))
             .ToList();
 

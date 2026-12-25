@@ -7,25 +7,21 @@
 
 import { getPopularContributedTrails } from "@/api/trails";
 import { POPULAR_TRAILS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { useQuery } from "@tanstack/react-query";
-
-export const POPULAR_CONTRIBUTIONS_QUERY_ROOT = ["trails", "popular-contributions"] as const;
-
-export const popularContributionsQueryKey = (latitude?: number, longitude?: number) =>
-  [...POPULAR_CONTRIBUTIONS_QUERY_ROOT, latitude, longitude] as const;
 
 // keep-comment: nearby walks when there are any, otherwise the nationwide list
 export function usePopularContributions(latitude?: number, longitude?: number, enabled = true) {
   const hasPosition = latitude !== undefined && longitude !== undefined;
   const nearby = useQuery({
-    queryKey: popularContributionsQueryKey(latitude, longitude),
+    queryKey: queryKeys.trails.popularContributions(latitude, longitude),
     queryFn: () => getPopularContributedTrails(latitude, longitude),
     enabled: enabled && hasPosition,
     staleTime: POPULAR_TRAILS_STALE_TIME,
   });
   const showNearby = hasPosition && (nearby.data?.length ?? 0) > 0;
   const nationwide = useQuery({
-    queryKey: popularContributionsQueryKey(),
+    queryKey: queryKeys.trails.popularContributions(),
     queryFn: () => getPopularContributedTrails(),
     enabled: enabled && (!hasPosition || nearby.data?.length === 0),
     staleTime: POPULAR_TRAILS_STALE_TIME,

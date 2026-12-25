@@ -20,6 +20,7 @@ separately in [`record-hike.md`](./record-hike.md).
 | Trailhead "start" marker (GeoJSON layers)                          | `src/components/map/start-marker.tsx`                           |
 | Live user puck with heading arrow                                  | `src/components/map/user-location-marker.tsx`                   |
 | Recenter-on-user button                                            | `src/components/map/center-on-user-button.tsx`                  |
+| One clustered marker category                                      | `src/components/map/cluster-source.tsx`                         |
 | Marker/route/ring colours (fixed light palette)                    | `src/components/map/marker-styles.ts`                           |
 | DTO → GeoJSON builders                                             | `src/utils/geo/geojson.ts`                                      |
 | **Fullscreen browse map** (clusters, facilities, filter, carousel) | `src/components/map/trail-markers-map.tsx`                      |
@@ -28,6 +29,11 @@ separately in [`record-hike.md`](./record-hike.md).
 | **Fullscreen follow view** (one route + live puck, shared)         | `src/components/map/route-follow-view.tsx`                      |
 | Follow view data path for a trail                                  | `src/components/map/trail-follow-screen.tsx`                    |
 | Follow view data path for a recorded / shared hike                 | `src/components/map/hike-follow-screen.tsx`                     |
+| Follow view data path for an event                                 | `src/components/event/event-route-follow-screen.tsx`            |
+| Area maps (polygon, trails, facilities)                            | `src/components/area/area-map.tsx`, `area-map-screen.tsx`, `area-map-layers.tsx` |
+| Obstacles along a followed trail                                   | `src/components/map/obstacle-markers.tsx`                       |
+| Pick a meeting point / trim a route                                | `src/components/map/point-picker-map.tsx`, `route-trimmer.tsx`  |
+| Opening view, so a map starts on its content                       | `src/utils/map/initial-view.ts`                                 |
 | Live puck data source                                              | `src/hooks/location/useLiveUserLocation.ts`                     |
 | One-shot user location (open-on-user, recenter)                    | `src/hooks/location/useUserLocation.tsx`                        |
 | **Embedded** trail-detail preview                                  | `src/components/trail/trail-map.tsx`                            |
@@ -183,7 +189,8 @@ one fix and stops). So the follow puck is driven by an `expo-location`
   superseded arm can't install its watcher or write a stale fix (prevents leaked
   native watchers and out-of-order updates).
 - **Heading speed-gate.** Course-over-ground is only trusted once the user is
-  actually walking (`speed ≥ HEADING_MIN_SPEED`, ~0.6 m/s). Below that iOS returns
+  actually walking: on at `HEADING_ON_SPEED` (0.8 m/s), off again below `HEADING_OFF_SPEED`
+  (0.4 m/s), so noise around one limit cannot make the arrow flicker. When still, iOS returns
   −1 and Android can report a bogus 0 (due north), so gating on speed — not on the
   presence of a heading — stops the arrow spinning while you stand still.
 - Accuracy is `BestForNavigation` to match the hike recorder; coarser accuracies
@@ -197,20 +204,20 @@ owns the surrounding chrome and camera memory.
 
 ### Data & clustering
 
-- Three clustered `<GeoJSONSource cluster>` sources: **trails**, **fire pits**,
-  **shelters**. Trails come from `getTrailMarkers`, facilities from
+- Five clustered sources, one `ClusterSource` each: **trails**, **contributions** (users' published
+  walks), **swimming**, **fire pits** and **shelters**. Trails and contributions come from `getTrailMarkers`, facilities from
   `getFacilityMarkers` (both React Query, 5-min `staleTime`, fetched only when their
   filter is on). Load errors surface via the global snackbar **without blanking the
   map** — whatever tiles/markers are already shown stay.
-- Facilities cluster identically to trails (same `FacilityClusterSource`, radii and
-  step thresholds) so every category groups and breaks apart at the same zooms.
+- Every category uses the same `ClusterSource`, with the same radii and step thresholds, so they
+  all group and break apart at the same zooms.
 - `clusterMaxZoom = 16` keeps overlapping trailheads a single tappable cluster up to
   a high zoom, instead of un-tappable stacked pins.
 - Cluster circle radius steps by `point_count` (16 / 20 / 26 px at ≥10 / ≥50).
 
 ### Filters (`MapFilterMenu`)
 
-`filter: { trails, shelters, firePits, accessibility }`. `accessibility` is a
+`filter: { trails, contributions, swimming, shelters, firePits, accessibility }`. `accessibility` is a
 cross-cutting modifier, not a category — it filters _every_ visible category to
 accessible items (`isAccessible`). Toggling a filter off also dismisses any facility
 name bubble whose marker just stopped rendering, so a label never lingers over an
@@ -221,7 +228,7 @@ empty spot.
 On a **trail** feature tap:
 
 - **Cluster** → resolve `getClusterExpansionZoom`, then `decideClusterAction`:
-  - **Small cluster** (`≤ CAROUSEL_MAX_COUNT = 10`) → open the **carousel** directly
+  - **Small cluster** (`≤ carouselMaxCount`, 10) → open the **carousel** directly
     with its member identifiers (co-located trailheads that wouldn't separate
     usefully by zooming).
   - **Larger, genuinely separable cluster** → `flyTo` its expansion zoom so it breaks
@@ -281,7 +288,7 @@ data-path screens, so the trail and hike variants cannot drift apart visually:
   profile stacks.
 - **`HikeFollowScreen`** — a recorded hike, your own or one a friend shared with you
   (the API authorises both through the same endpoint), which is what makes a shared hike
-  walkable. The coordinates are fetched by identifier under `hikeRouteQueryKey`, so the
+  walkable. The coordinates are fetched by identifier under `queryKeys.hikes.route`, so the
   screen survives a deep link or cold start; in practice the detail modal that opens it
   has already primed that cache. A failed fetch, or coordinates that parse to nothing,
   shows a centred message rather than a blank map. Route file
@@ -431,13 +438,13 @@ theme.
 
 | Constant                      | Value           | Where                     | Meaning                                                      |
 | ----------------------------- | --------------- | ------------------------- | ------------------------------------------------------------ |
-| `CLUSTER_MAX_ZOOM`            | 16              | `trail-markers-map.tsx`   | Points stay clustered up to this zoom.                       |
-| `CAROUSEL_MAX_COUNT`          | 10              | `trail-markers-map.tsx`   | Clusters at/below this open the carousel instead of zooming. |
-| `clusterRadius`               | 60              | `trail-markers-map.tsx`   | Pixel radius within which points merge into a cluster.       |
-| Cluster radii                 | 16 / 20 / 26 px | `trail-markers-map.tsx`   | Circle size at ≥ 10 / ≥ 50 members.                          |
+| `CLUSTER_MAX_ZOOM`            | 16              | `cluster-source.tsx`      | Points stay clustered up to this zoom.                       |
+| `carouselMaxCount`            | 10              | `cluster-source.tsx`      | Clusters at/below this open the carousel instead of zooming. |
+| `clusterRadius`               | 60              | `cluster-source.tsx`      | Pixel radius within which points merge into a cluster.       |
+| Cluster radii                 | 16 / 20 / 26 px | `cluster-source.tsx`      | Circle size at ≥ 10 / ≥ 50 members.                          |
 | `RING_GAP`                    | 5 px            | `trail-markers-map.tsx`   | Gap between a marker edge and its selection ring.            |
-| `HEADING_MIN_SPEED`           | ~0.6 m/s        | `useLiveUserLocation.ts`  | Below this, course-over-ground is treated as noise.          |
+| `HEADING_ON_SPEED` / `HEADING_OFF_SPEED` | 0.8 / 0.4 m/s | `useLiveUserLocation.ts` | Where the heading arrow appears and disappears. |
 | `MAP_AMBIENT_CACHE_MAX_BYTES` | 100 MB          | `constants/cache.ts`      | Ambient tile-cache cap.                                      |
 | `MAP_USER_AGENT`              | `"stigvidd"`    | `map-style.ts`            | Must match the MapTiler key's allowed User-Agent.            |
 | `FIT_PADDING`                 | 100/60/120/60   | `route-follow-view.tsx`   | Fit padding leaving room for chrome.                         |
-| `SINGLE_POINT_ZOOM`           | 15              | `route-follow-view.tsx`, `route-preview-map.tsx` | Zoom for a one-point route (zero-area bounds). |
+| `SINGLE_POINT_ZOOM`           | 15              | `utils/map/initial-view.ts` | Zoom for a one-point route (zero-area bounds). |

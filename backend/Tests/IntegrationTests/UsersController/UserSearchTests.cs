@@ -34,11 +34,6 @@ public class UserSearchTests : IClassFixture<StigViddWebApplicationFactory<Progr
         var response = await client.GetAsync(
             $"/api/v1/users/search?username={Uri.EscapeDataString(text)}", TestContext.Current.CancellationToken);
 
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return [];
-        }
-
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var found = await response.Content.ReadFromJsonAsync<List<SearchFriendResultResponse>>(TestContext.Current.CancellationToken);
         found.Should().NotBeNull();

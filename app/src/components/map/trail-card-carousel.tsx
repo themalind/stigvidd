@@ -123,6 +123,7 @@ const CarouselCard = memo(function CarouselCard({
             {t("map.cardError")}
           </Text>
           <Pressable
+            testID="trail-card-retry"
             style={({ pressed }) => [
               s.button,
               s.retryButton,
@@ -176,6 +177,7 @@ const CarouselCard = memo(function CarouselCard({
           </View>
           <View style={s.buttonRow}>
             <Pressable
+              testID="trail-card-read-more"
               style={({ pressed }) => [
                 s.button,
                 { backgroundColor: theme.colors.surfaceVariant },
@@ -187,6 +189,7 @@ const CarouselCard = memo(function CarouselCard({
               <Text style={[s.buttonText, { color: theme.colors.onSurfaceVariant }]}>{t("map.readMore")}</Text>
             </Pressable>
             <Pressable
+              testID="trail-card-show-on-map"
               style={({ pressed }) => [
                 s.button,
                 { backgroundColor: theme.colors.primaryContainer },

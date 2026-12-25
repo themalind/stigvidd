@@ -55,7 +55,9 @@ public class TrailImportFileStore : ITrailImportFileStore
             size = file.Length;
         }
 
-        return new StoredImportFile(storedPath, Convert.ToHexStringLower(sha.Hash!), size);
+        var hash = sha.Hash ?? throw new InvalidOperationException("The uploaded file was never hashed.");
+
+        return new StoredImportFile(storedPath, Convert.ToHexStringLower(hash), size);
     }
 
     public void Delete(string storedPath)

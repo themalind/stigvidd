@@ -60,11 +60,11 @@ public class TrailImportRepositoryTests
             new IOException("transport", new SocketException(10054))));
 
         // Act
-        var result = await new ImmediateRetry(factory.Object)
+        var replace = () => new ImmediateRetry(factory.Object)
             .ReplaceProposalsAsync(12, [Proposal()], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeFalse();
+        await replace.Should().ThrowAsync<Exception>();
         factory.Verify(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()), Times.Exactly(Attempts));
     }
 
@@ -75,11 +75,11 @@ public class TrailImportRepositoryTests
         var factory = FailingWith(new TimeoutException("Timeout during reading attempt"));
 
         // Act
-        var result = await new ImmediateRetry(factory.Object)
+        var replace = () => new ImmediateRetry(factory.Object)
             .ReplaceProposalsAsync(12, [Proposal()], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeFalse();
+        await replace.Should().ThrowAsync<Exception>();
         factory.Verify(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()), Times.Exactly(Attempts));
     }
 
@@ -91,11 +91,11 @@ public class TrailImportRepositoryTests
         var factory = FailingWith(new InvalidOperationException("the model is wrong"));
 
         // Act
-        var result = await new ImmediateRetry(factory.Object)
+        var replace = () => new ImmediateRetry(factory.Object)
             .ReplaceProposalsAsync(12, [Proposal()], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeFalse();
+        await replace.Should().ThrowAsync<Exception>();
         factory.Verify(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }

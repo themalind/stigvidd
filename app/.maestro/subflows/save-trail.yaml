@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# Saves the open trail with BUTTON and finds it in the profile's LIST.
+appId: com.stigvidd.app
+---
+- tapOn:
+    id: ${BUTTON}
+- assertVisible:
+    id: ${BUTTON}
+    selected: true
+- tapOn:
+    id: "tab-profile"
+- tapOn:
+    id: ${LIST}
+# The name comes from the server, so it only shows once the trail is saved.
+- assertVisible: ${output.trail.name}

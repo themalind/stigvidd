@@ -30,17 +30,15 @@ public class FriendProfileServiceTests
 
         var friends = new Mock<IFriendRepository>();
         friends.Setup(r => r.FriendshipExistsAsync(MeId, FriendId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<bool>.Success(areFriends));
+            .ReturnsAsync(areFriends);
 
         _reviews.Setup(r => r.GetReviewsByUserIdAsync(FriendId, It.IsAny<Expression<Func<Review, FriendReviewResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<FriendReviewResponse>>.Success(
-                [new FriendReviewResponse { Identifier = "r1", TrailIdentifier = "t1", TrailName = "Rya åsar", Rating = 4 }]));
+            .ReturnsAsync([new FriendReviewResponse { Identifier = "r1", TrailIdentifier = "t1", TrailName = "Rya åsar", Rating = 4 }]);
         _trails.Setup(r => r.GetTrailsCreditedToUserAsync(FriendId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<ContributedTrailProjection>>.Success(
-            [
+            .ReturnsAsync([
                 new ContributedTrailProjection("t2", "Hålsjöleden", 7.8m, "Borås", "trails/a.jpg", DateTime.UtcNow),
                 new ContributedTrailProjection("t3", "Utan bild", 2m, "Borås", null, DateTime.UtcNow),
-            ]));
+            ]);
 
         var cfg = new Mock<IConfiguration>();
         cfg.Setup(c => c["PresentableBaseUrl"]).Returns("https://media.example/");

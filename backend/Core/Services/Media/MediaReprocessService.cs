@@ -60,14 +60,8 @@ public class MediaReprocessService : IMediaReprocessService
         var optionsJson = JsonSerializer.Serialize(processingOptions);
 
         var created = await _reprocessRepository.CreateJobAsync(optionsJson, targets, ctoken);
-        if (!created.IsSuccess)
-        {
-            _logger.LogError("MediaReprocessService: EnqueueBatchAsync -> Failed to create a batch reprocess job.");
-            return Result.Fail<MediaReprocessJobSummaryResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while creating the batch."));
-        }
 
-        var job = created.Value;
+        var job = created;
 
         foreach (var item in job.Items)
             _queue.Enqueue(item.Id);
@@ -82,14 +76,8 @@ public class MediaReprocessService : IMediaReprocessService
         var requested = mediaIdentifiers.Distinct().ToList();
 
         var lookup = await _mediaRepository.GetByIdentifiersAsync(requested, ctoken);
-        if (!lookup.IsSuccess)
-        {
-            _logger.LogError("MediaReprocessService: ResolveByIdentifiersAsync -> Failed to resolve the requested media identifiers.");
-            return Result.Fail<IReadOnlyCollection<(string, string)>>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while validating the batch."));
-        }
 
-        var resolved = lookup.Value.ToDictionary(m => m.Identifier, m => m.OwnerType);
+        var resolved = lookup.ToDictionary(m => m.Identifier, m => m.OwnerType);
         var unresolved = requested.Where(id => !resolved.ContainsKey(id)).ToList();
 
         if (unresolved.Count > 0)
@@ -114,21 +102,14 @@ public class MediaReprocessService : IMediaReprocessService
         var matching = await _mediaRepository.GetMatchingAsync(
             filter, MediaReprocessLimits.MaxFilterBatchSize + 1, ctoken);
 
-        if (!matching.IsSuccess)
-        {
-            _logger.LogError("MediaReprocessService: ResolveByFilterAsync -> Failed to expand the filter.");
-            return Result.Fail<IReadOnlyCollection<(string, string)>>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while validating the batch."));
-        }
-
-        if (matching.Value.Count == 0)
+        if (matching.Count == 0)
         {
             return Result.Fail<IReadOnlyCollection<(string, string)>>(new Message(
                 (int)HttpStatusCode.BadRequest, "No images match that filter."));
         }
 
         // keep-comment: refused rather than truncated - a silently shortened batch leaves the operator believing the library is done, and no record of which images were left out
-        if (matching.Value.Count > MediaReprocessLimits.MaxFilterBatchSize)
+        if (matching.Count > MediaReprocessLimits.MaxFilterBatchSize)
         {
             _logger.LogWarning(
                 "MediaReprocessService: ResolveByFilterAsync -> Refused a filter matching more than {cap} images.",
@@ -138,7 +119,7 @@ public class MediaReprocessService : IMediaReprocessService
                 $"That filter matches more than {MediaReprocessLimits.MaxFilterBatchSize} images. Narrow it - the browse page shows the count before you submit."));
         }
 
-        IReadOnlyCollection<(string, string)> targets = matching.Value
+        IReadOnlyCollection<(string, string)> targets = matching
             .Select(m => (MediaIdentifier: m.Identifier, OwnerType: m.OwnerType))
             .ToList();
 
@@ -148,37 +129,26 @@ public class MediaReprocessService : IMediaReprocessService
     public async Task<Result<PagedResult<MediaReprocessJobSummaryResponse>>> GetJobsPagedAsync(
         int page, int pageSize, CancellationToken ctoken)
     {
-        // keep-comment: the query string is unchecked, and page=0 would reach Skip as a negative offset (500); same bounds as the media library listing
-        page = Math.Clamp(page, 1, MediaLibraryQuery.MaxPage);
+        page = Paging.ClampPage(page);
         pageSize = pageSize is < 1 or > MaxJobsPageSize ? DefaultJobsPageSize : pageSize;
 
         var result = await _reprocessRepository.GetJobsPagedAsync(page, pageSize, ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<PagedResult<MediaReprocessJobSummaryResponse>>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while listing batch reprocess jobs."));
-
-        var items = result.Value.Items.Select(ToSummary).ToList();
+        var items = result.Items.Select(ToSummary).ToList();
 
         return Result.Ok(new PagedResult<MediaReprocessJobSummaryResponse>(
-            items, result.Value.Page, result.Value.HasMore, result.Value.TotalCount));
+            items, result.Page, result.HasMore, result.TotalCount));
     }
 
     public async Task<Result<MediaReprocessJobDetailResponse>> GetJobDetailAsync(string identifier, CancellationToken ctoken)
     {
         var counts = await _reprocessRepository.GetJobCountsAsync(identifier, ctoken);
-        if (counts.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<MediaReprocessJobDetailResponse>(
-                new Message((int)HttpStatusCode.NotFound, $"Batch reprocess job {identifier} not found."));
-
         if (!counts.IsSuccess)
-            return Result.Fail<MediaReprocessJobDetailResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while reading the batch."));
+            return JobNotFound<MediaReprocessJobDetailResponse>(identifier);
 
         var items = await _reprocessRepository.GetJobItemsAsync(identifier, ctoken);
         if (!items.IsSuccess)
-            return Result.Fail<MediaReprocessJobDetailResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while reading the batch's items."));
+            return JobNotFound<MediaReprocessJobDetailResponse>(identifier);
 
         var itemResponses = items.Value
             .Select(i => MediaReprocessItemResponse.Create(
@@ -191,18 +161,12 @@ public class MediaReprocessService : IMediaReprocessService
     public async Task<Result<MediaReprocessJobSummaryResponse>> CancelJobAsync(string identifier, CancellationToken ctoken)
     {
         var cancelled = await _reprocessRepository.CancelPendingItemsAsync(identifier, ctoken);
-        if (cancelled.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<MediaReprocessJobSummaryResponse>(
-                new Message((int)HttpStatusCode.NotFound, $"Batch reprocess job {identifier} not found."));
-
         if (!cancelled.IsSuccess)
-            return Result.Fail<MediaReprocessJobSummaryResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while cancelling the batch."));
+            return JobNotFound<MediaReprocessJobSummaryResponse>(identifier);
 
         var counts = await _reprocessRepository.GetJobCountsAsync(identifier, ctoken);
         if (!counts.IsSuccess)
-            return Result.Fail<MediaReprocessJobSummaryResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while reading the batch after cancelling it."));
+            return JobNotFound<MediaReprocessJobSummaryResponse>(identifier);
 
         return Result.Ok(ToSummary(counts.Value));
     }
@@ -210,23 +174,22 @@ public class MediaReprocessService : IMediaReprocessService
     public async Task<Result<MediaReprocessJobSummaryResponse>> RetryFailedAsync(string identifier, CancellationToken ctoken)
     {
         var retried = await _reprocessRepository.RetryFailedItemsAsync(identifier, ctoken);
-        if (retried.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail<MediaReprocessJobSummaryResponse>(
-                new Message((int)HttpStatusCode.NotFound, $"Batch reprocess job {identifier} not found."));
-
         if (!retried.IsSuccess)
-            return Result.Fail<MediaReprocessJobSummaryResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while retrying the batch."));
+            return JobNotFound<MediaReprocessJobSummaryResponse>(identifier);
 
         foreach (var itemId in retried.Value)
             _queue.Enqueue(itemId);
 
         var counts = await _reprocessRepository.GetJobCountsAsync(identifier, ctoken);
         if (!counts.IsSuccess)
-            return Result.Fail<MediaReprocessJobSummaryResponse>(
-                new Message((int)HttpStatusCode.InternalServerError, "An error occurred while reading the batch after retrying it."));
+            return JobNotFound<MediaReprocessJobSummaryResponse>(identifier);
 
         return Result.Ok(ToSummary(counts.Value));
+    }
+
+    private static Result<T> JobNotFound<T>(string identifier)
+    {
+        return Result.Fail<T>(new Message((int)HttpStatusCode.NotFound, $"Batch reprocess job {identifier} not found."));
     }
 
     private static MediaReprocessJobSummaryResponse ToSummary(MediaReprocessJobCounts counts)

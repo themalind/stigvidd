@@ -13,6 +13,7 @@ import SeeAllLink from "@/components/layout/see-all-link";
 import InlineError from "@/components/status/inline-error";
 import { NEARBY_RADIUS_KM } from "@/constants/constants";
 import { useAreas, usePopularAreas } from "@/hooks/area/useAreas";
+import { useOpenTabStart } from "@/hooks/useOpenTabStart";
 import { guardedNavigate } from "@/utils/navigation";
 import { router } from "expo-router";
 import { useSetAtom } from "jotai";
@@ -23,6 +24,7 @@ export const HOME_AREA_LIMIT = 3;
 
 export default function NearbyAreas() {
   const { t } = useTranslation();
+  const openTabStart = useOpenTabStart();
   const setTrailListSource = useSetAtom(trailListSourceAtom);
   const nearest = useAreas();
   const near = nearest.hasPosition
@@ -43,7 +45,7 @@ export default function NearbyAreas() {
   const showAll = () =>
     guardedNavigate(() => {
       setTrailListSource("areas");
-      router.navigate("/(tabs)/trails");
+      openTabStart("/(tabs)/trails");
     });
 
   return (

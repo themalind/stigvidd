@@ -47,6 +47,8 @@ jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: mockIsAuthenticated }),
 }));
 
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => jest.fn() }));
+
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
 }));
@@ -162,7 +164,7 @@ it("shows a spinner rather than an empty review list while the first page is in 
   await settle();
 
   expect(queryByType(ActivityIndicator)).not.toBeNull();
-  expect(screen.queryByText("Det finns inga recensioner här ännu.")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("empty-state-hint")).not.toBeOnTheScreen();
 
   response.resolve(page());
   await screen.findByText("Recensioner");
@@ -177,14 +179,28 @@ it("counts every review on the trail, not the ones loaded", async () => {
   expect(screen.getByText("(17)")).toBeOnTheScreen();
 });
 
-it("says so when the trail has no reviews yet", async () => {
+it("invites to the first review, from one button only", async () => {
+  mockGetReviews.mockResolvedValue(page({ reviews: [], hasMore: false, total: 0 }));
+
+  await show();
+
+  expect(screen.getByText("Bli först med att recensera")).toBeOnTheScreen();
+  expect(screen.getByText("(0)")).toBeOnTheScreen();
+  expect(screen.queryByTestId("review-section")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("add-review-button")).not.toBeOnTheScreen();
+
+  await user.press(screen.getByRole("button", { name: "Skriv en recension" }));
+  expect(screen.getByTestId("add-review-modal")).toBeOnTheScreen();
+});
+
+it("does not invite someone who has reviewed the trail, though the list is empty", async () => {
+  mockHasReviewed = true;
   mockGetReviews.mockResolvedValue(page({ reviews: [], hasMore: false, total: 0 }));
 
   await show();
 
   expect(screen.getByText("Det finns inga recensioner här ännu.")).toBeOnTheScreen();
-  expect(screen.getByText("(0)")).toBeOnTheScreen();
-  expect(screen.queryByTestId("review-section")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("empty-state-hint")).not.toBeOnTheScreen();
 });
 
 it("hands the loaded reviews and the total up to the screen", async () => {

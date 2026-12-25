@@ -18,11 +18,10 @@ import { Fontisto, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-ic
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
-import React, { useState } from "react";
+import TabScreen, { type TabScreenHandle } from "@/components/layout/tab-screen";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { logger } from "../../../services/logger";
 
@@ -30,13 +29,7 @@ export default function ProfilePageScreen() {
   const { t } = useTranslation();
   const [{ data: user, isLoading, isError, error, refetch }] = useAtom(stigviddUserAtom);
   const setError = useSetAtom(showErrorAtom);
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-    hide,
-  } = useBackToTop<React.ComponentRef<typeof ScrollView>>();
+  const screenRef = useRef<TabScreenHandle>(null);
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
   const { data: incomingFriendRequests } = useAtomValue(incomingRequestsAtom);
@@ -46,10 +39,9 @@ export default function ProfilePageScreen() {
   const { logout } = useAuth();
 
   useFocusEffect(
-    React.useCallback(() => {
-      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
-      hide();
-    }, [scrollViewRef, hide]),
+    useCallback(() => {
+      screenRef.current?.scrollToTop(false);
+    }, []),
   );
 
   if (isLoading) {
@@ -73,14 +65,8 @@ export default function ProfilePageScreen() {
   }
 
   return (
-    <View style={s.screen}>
-      <ScrollView
-        testID="profile-scroll"
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={[s.container, { backgroundColor: theme.colors.background }]}
-      >
+    <>
+      <TabScreen ref={screenRef} testID="profile-scroll" contentContainerStyle={s.container}>
         <Text style={s.topTitle}>{t("profile.title")}</Text>
         <View style={s.userInfoContainer}>
           <Image
@@ -100,67 +86,76 @@ export default function ProfilePageScreen() {
         {user?.bannedAt && <AccountBannedNotice bannedAt={user.bannedAt} />}
         <View style={s.pressableChoicesContainer}>
           <ProfileMenuItem
+            testID="profile-friends"
             text={t("profile.friends")}
             route="/(tabs)/(profile-stack)/user/friends"
             icon={<MaterialCommunityIcons name="account-group" size={30} color={theme.colors.onSurfaceVariant} />}
             badge={incomingFriendRequestCount}
           />
           <ProfileMenuItem
+            testID="profile-favorites"
             text={t("profile.favorites")}
             route="/(tabs)/(profile-stack)/user/favorites"
             icon={<MaterialCommunityIcons name="cards-heart" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-wishlist"
             text={t("profile.wishlist")}
             route="/(tabs)/(profile-stack)/user/wishlist"
             icon={<MaterialIcons name="star" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-create-hike"
             text={t("profile.createHike")}
             route="/(tabs)/(profile-stack)/user/create-hike"
             icon={<MaterialIcons name="hiking" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-my-hikes"
             text={t("profile.myHikes")}
             route="/(tabs)/(profile-stack)/user/my-hikes"
             icon={<MaterialCommunityIcons name="map-legend" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-published-hikes"
             text={t("profile.myPublishedHikes")}
             route="/(tabs)/(profile-stack)/user/published-hikes"
             icon={<MaterialCommunityIcons name="upload" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-shared-hikes"
             text={t("profile.sharedHikes")}
             route="/(tabs)/(profile-stack)/user/shared-hikes"
             icon={<Fontisto name="map" size={26} color={theme.colors.onSurfaceVariant} />}
             badge={incomingSharedHikeRequestCount}
           />
           <ProfileMenuItem
+            testID="profile-about"
             text={t("profile.about")}
             route="/(tabs)/(profile-stack)/about"
             icon={<MaterialIcons name="perm-device-info" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <View testID="profile-account-actions" style={s.accountActionsContainer}>
-            <Pressable accessibilityRole="button" hitSlop={24} onPress={handleSignOut}>
+            <Pressable testID="profile-logout" accessibilityRole="button" hitSlop={24} onPress={handleSignOut}>
               <Text style={s.actionText}>{t("auth.logout")}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" hitSlop={24} onPress={() => setVisible(true)}>
+            <Pressable
+              testID="profile-delete-account"
+              accessibilityRole="button"
+              hitSlop={24}
+              onPress={() => setVisible(true)}
+            >
               <Text style={s.actionText}>{t("profile.deleteAccount")}</Text>
             </Pressable>
           </View>
         </View>
-        <DeleteAccountModal visible={visible} onDismiss={() => setVisible(false)} />
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
-    </View>
+      </TabScreen>
+      <DeleteAccountModal visible={visible} onDismiss={() => setVisible(false)} />
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   container: {
     flexGrow: 1,
     padding: 10,

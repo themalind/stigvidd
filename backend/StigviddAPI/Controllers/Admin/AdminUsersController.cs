@@ -3,7 +3,6 @@
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 using WebDataContracts.RequestModels.User;
 
 namespace StigviddAPI.Controllers.Admin;
@@ -30,30 +29,16 @@ public class AdminUsersController : StigViddController
         [FromBody] BanUserRequest request,
         CancellationToken ctoken)
     {
-        var result = await _adminUserService.BanAsync(identifier, CurrentModerator(), request.Reason, ctoken);
+        var result = await _adminUserService.BanAsync(identifier, User.AdminName(), request.Reason, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
+        return NoContentOr(result);
     }
 
     [HttpDelete("{identifier}/ban")]
     public async Task<ActionResult> UnbanUser([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var result = await _adminUserService.UnbanAsync(identifier, CurrentModerator(), ctoken);
+        var result = await _adminUserService.UnbanAsync(identifier, User.AdminName(), ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return NoContent();
-    }
-
-    // Identity.Name needs a "name" claim Keycloak only issues when the profile carries one.
-    private string CurrentModerator()
-    {
-        return User.FindFirst("preferred_username")?.Value
-        ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        ?? "unknown";
+        return NoContentOr(result);
     }
 }

@@ -25,12 +25,7 @@ public class CityAreasController : StigViddController
     {
         var result = await _cityAreaService.GetAllAsync(latitude, longitude, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -39,11 +34,6 @@ public class CityAreasController : StigViddController
     {
         var result = await _cityAreaService.GetByIdentifierAsync(identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 }

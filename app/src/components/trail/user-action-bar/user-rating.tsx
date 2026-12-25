@@ -31,7 +31,13 @@ export default function UserRating({ trail }: UserRatingProps) {
 
   return (
     <View style={s.container}>
-      <Pressable accessibilityRole="button" onPress={onPress} disabled={editor.isLoading} style={s.pressable}>
+      <Pressable
+        testID="rating-button"
+        accessibilityRole="button"
+        onPress={onPress}
+        disabled={editor.isLoading}
+        style={s.pressable}
+      >
         <MaterialIcons
           name={hasReviewed ? "thumb-up-alt" : "thumb-up-off-alt"}
           size={30}

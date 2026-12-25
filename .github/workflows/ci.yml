@@ -21,9 +21,9 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: 24
     # Runs every hook's --self-test, asserts each registration resolves to a file and each
@@ -40,9 +40,9 @@ jobs:
       run:
         working-directory: ./backend
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
     - name: Install SpatiaLite
@@ -66,9 +66,9 @@ jobs:
       run:
         working-directory: ./app
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: 24
         cache: 'npm'
@@ -108,9 +108,9 @@ jobs:
       # is the same thing it has always built.
       STIGVIDD_SKIP_API_CODEGEN: "true"
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         # Keep in step with web/Dockerfile's build stage and with the app job.
         node-version: 24
@@ -145,9 +145,9 @@ jobs:
       run:
         working-directory: ./site
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         # Keep in step with site/Dockerfile's build stage and with the web job.
         node-version: 24
@@ -174,6 +174,6 @@ jobs:
   licensing:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Check REUSE compliance
       uses: fsfe/reuse-action@v5

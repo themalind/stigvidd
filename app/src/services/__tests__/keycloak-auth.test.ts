@@ -25,7 +25,6 @@ import { logger } from "../logger";
 import {
   decodeUser,
   passwordGrant,
-  refreshGrant,
   logoutKeycloak,
   getValidAccessToken,
   restoreSession,
@@ -300,18 +299,25 @@ describe("passwordGrant failure logging", () => {
   });
 });
 
-describe("refreshGrant", () => {
-  it("persists fresh tokens and returns the user on success", async () => {
+describe("refreshing an expired access token", () => {
+  // Resolves to null when the refresh failed, whether the session ended or Keycloak was out of reach.
+  async function refreshExpired() {
+    jest.spyOn(Date, "now").mockReturnValue(NOW_MS);
+    await seedTokens((NOW_S - 10) * 1000);
+    return getValidAccessToken().catch(() => null);
+  }
+
+  it("persists and returns the fresh token on success", async () => {
     mockFetch(200, tokenResponse);
-    const user = await refreshGrant("refresh-1");
-    expect(user).toEqual({ id: "user-1", email: "alice@example.com", username: "alice" });
+    const token = await refreshExpired();
+    expect(token).toBe("access-1");
     expect(mockSetItem).toHaveBeenCalledWith(STORAGE_KEYS.accessToken, "access-1");
   });
 
   it("clears tokens and returns null when the refresh token is rejected (invalid_grant)", async () => {
     mockFetch(400);
-    const user = await refreshGrant("expired-refresh");
-    expect(user).toBeNull();
+    const token = await refreshExpired();
+    expect(token).toBeNull();
     expect(mockDeleteItem).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
   });
 
@@ -319,7 +325,7 @@ describe("refreshGrant", () => {
     const handler = jest.fn();
     setSessionExpiredHandler(handler);
     mockFetch(400);
-    await refreshGrant("expired-refresh");
+    await refreshExpired();
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
@@ -327,8 +333,8 @@ describe("refreshGrant", () => {
     const handler = jest.fn();
     setSessionExpiredHandler(handler);
     mockFetch(503);
-    const user = await refreshGrant("refresh-1");
-    expect(user).toBeNull();
+    const token = await refreshExpired();
+    expect(token).toBeNull();
     expect(handler).not.toHaveBeenCalled();
     expect(mockDeleteItem).not.toHaveBeenCalled();
   });
@@ -337,25 +343,25 @@ describe("refreshGrant", () => {
     const handler = jest.fn();
     setSessionExpiredHandler(handler);
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
-    const user = await refreshGrant("refresh-1");
-    expect(user).toBeNull();
+    const token = await refreshExpired();
+    expect(token).toBeNull();
     expect(handler).not.toHaveBeenCalled();
     expect(mockDeleteItem).not.toHaveBeenCalled();
   });
 
   it("logs a transient failure as unavailable, with the cause but no token", async () => {
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
-    await refreshGrant("refresh-secret");
+    await refreshExpired();
     expect(mockWarn).toHaveBeenCalledWith("Token refresh failed", {
       outcome: "unavailable",
       reason: "Error: network down",
     });
-    expect(JSON.stringify(mockWarn.mock.calls)).not.toContain("refresh-secret");
+    expect(JSON.stringify(mockWarn.mock.calls)).not.toContain("refresh-1");
   });
 
   it("logs a rejected refresh token as expired", async () => {
     mockFetch(400);
-    await refreshGrant("expired-refresh");
+    await refreshExpired();
     expect(mockWarn).toHaveBeenCalledWith("Token refresh failed", {
       outcome: "expired",
       reason: "InvalidCredentialsError",
@@ -364,7 +370,7 @@ describe("refreshGrant", () => {
 
   it("logs a disabled account apart from a dead refresh token", async () => {
     mockFetch(400, { error: "invalid_grant", error_description: "Account disabled" });
-    await refreshGrant("refresh-1");
+    await refreshExpired();
     expect(mockWarn).toHaveBeenCalledWith("Token refresh failed", {
       outcome: "expired",
       reason: "AccountNotVerifiedError",
@@ -374,25 +380,25 @@ describe("refreshGrant", () => {
   // The refresh path has its own line; a dead refresh token is not a failed sign-in.
   it("does not count a failed refresh as a failed login", async () => {
     mockFetch(400);
-    await refreshGrant("expired-refresh");
+    await refreshExpired();
     expect(mockWarn).toHaveBeenCalledTimes(1);
     expect(mockWarn).not.toHaveBeenCalledWith("Login failed", expect.anything());
   });
 
   it("logs a repeated identical failure once", async () => {
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
-    await refreshGrant("refresh-1");
-    await refreshGrant("refresh-1");
+    await refreshExpired();
+    await refreshExpired();
     expect(mockWarn).toHaveBeenCalledTimes(1);
   });
 
   it("logs the same failure again once a refresh has succeeded in between", async () => {
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
-    await refreshGrant("refresh-1");
+    await refreshExpired();
     mockFetch(200, tokenResponse);
-    await refreshGrant("refresh-1");
+    await refreshExpired();
     jest.spyOn(global, "fetch").mockRejectedValue(new Error("network down"));
-    await refreshGrant("refresh-1");
+    await refreshExpired();
     expect(mockWarn).toHaveBeenCalledTimes(2);
   });
 
@@ -401,7 +407,7 @@ describe("refreshGrant", () => {
     setSessionExpiredHandler(handler);
     setSessionExpiredHandler(null);
     mockFetch(400);
-    await refreshGrant("expired-refresh");
+    await refreshExpired();
     expect(handler).not.toHaveBeenCalled();
   });
 });

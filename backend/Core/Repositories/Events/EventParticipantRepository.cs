@@ -9,14 +9,15 @@ using Microsoft.Extensions.Logging;
 
 namespace Core.Repositories.Events;
 
+// Returns the outcomes a caller can act on; any other exception goes on to the caller.
 public class EventParticipantRepository : IEventParticipantRepository
 {
-    private readonly IDbContextFactory<StigViddDbContext> _context;
+    private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
     private readonly ILogger<EventParticipantRepository> _logger;
 
-    public EventParticipantRepository(IDbContextFactory<StigViddDbContext> context, ILogger<EventParticipantRepository> logger)
+    public EventParticipantRepository(IDbContextFactory<StigViddDbContext> contextFactory, ILogger<EventParticipantRepository> logger)
     {
-        _context = context;
+        _contextFactory = contextFactory;
         _logger = logger;
     }
 
@@ -35,9 +36,10 @@ public class EventParticipantRepository : IEventParticipantRepository
     // A pending invitation becomes Accepted either way, so joining an open event you were invited to clears the badge. keep-comment: why join touches invitations
     private async Task<RepositoryResult> TakeSpotAsync(int eventId, int userId, DateTime now, bool viaInvitation, CancellationToken ctoken)
     {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
         try
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
             await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
 
             var taken = await context.Events
@@ -96,271 +98,187 @@ public class EventParticipantRepository : IEventParticipantRepository
         }
         catch (DbUpdateException ex)
         {
-            if (!await HasStatusAsync(eventId, userId, EventParticipantStatus.Joined, ctoken))
-            {
-                _logger.LogError(ex, "EventParticipantRepository: JoinAsync -> Saving failed when user {UserId} joined event {EventId}.", userId, eventId);
-                return RepositoryResult.Error();
-            }
+            if (!await HasStatusAsync(context, eventId, userId, EventParticipantStatus.Joined, ctoken))
+                throw;
 
             _logger.LogInformation(ex, "EventParticipantRepository: JoinAsync -> User {UserId} joined event {EventId} twice at once.", userId, eventId);
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: JoinAsync -> Something went wrong when user {UserId} joined event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
         }
     }
 
     public async Task<RepositoryResult> MarkInterestedAsync(int eventId, int userId, CancellationToken ctoken)
     {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
+
+        if (existing is not null)
+        {
+            return existing.Status == EventParticipantStatus.Interested
+                ? RepositoryResult.Success()
+                : RepositoryResult.Conflict();
+        }
+
+        context.EventParticipants.Add(new EventParticipant { EventId = eventId, UserId = userId, Status = EventParticipantStatus.Interested });
+
         try
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-
-            var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
-
-            if (existing is not null)
-            {
-                return existing.Status == EventParticipantStatus.Interested
-                    ? RepositoryResult.Success()
-                    : RepositoryResult.Conflict();
-            }
-
-            context.EventParticipants.Add(new EventParticipant { EventId = eventId, UserId = userId, Status = EventParticipantStatus.Interested });
             await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
         }
         catch (DbUpdateException ex)
         {
-            if (!await HasStatusAsync(eventId, userId, EventParticipantStatus.Interested, ctoken))
-            {
-                _logger.LogError(ex, "EventParticipantRepository: MarkInterestedAsync -> Saving failed for user {UserId} and event {EventId}.", userId, eventId);
-                return RepositoryResult.Error();
-            }
+            if (!await HasStatusAsync(context, eventId, userId, EventParticipantStatus.Interested, ctoken))
+                throw;
 
             _logger.LogInformation(ex, "EventParticipantRepository: MarkInterestedAsync -> User {UserId} marked event {EventId} twice at once.", userId, eventId);
-            return RepositoryResult.Success();
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: MarkInterestedAsync -> Something went wrong for user {UserId} and event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
-        }
+
+        return RepositoryResult.Success();
     }
 
-    public async Task<RepositoryResult> UnmarkInterestedAsync(int eventId, int userId, CancellationToken ctoken)
+    public async Task UnmarkInterestedAsync(int eventId, int userId, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var existing = await context.EventParticipants
-                .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Interested, ctoken);
+        var existing = await context.EventParticipants
+            .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Interested, ctoken);
 
-            if (existing is null)
-                return RepositoryResult.Success();
+        if (existing is null)
+            return;
 
-            context.EventParticipants.Remove(existing);
-            await context.SaveChangesAsync(ctoken);
-
-            return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: UnmarkInterestedAsync -> Something went wrong for user {UserId} and event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
-        }
+        context.EventParticipants.Remove(existing);
+        await context.SaveChangesAsync(ctoken);
     }
 
     // A removed row stays, so leaving cannot be used to rejoin. keep-comment: Removed blocks rejoining
-    public async Task<RepositoryResult<LeftEvent>> LeaveAsync(int eventId, int userId, CancellationToken ctoken)
+    public async Task<LeftEvent> LeaveAsync(int eventId, int userId, CancellationToken ctoken)
     {
-        try
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await EventCounts.LockAsync(context, eventId, ctoken);
+
+        var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
+
+        if (existing is null || existing.Status == EventParticipantStatus.Removed)
+            return new LeftEvent(null);
+
+        HandOverOutcome? handOver = null;
+
+        if (existing.Role == EventParticipantRole.Organizer)
         {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-            await EventCounts.LockAsync(context, eventId, ctoken);
-
-            var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
-
-            if (existing is null || existing.Status == EventParticipantStatus.Removed)
-                return RepositoryResult<LeftEvent>.Success(new LeftEvent(null));
-
-            HandOverOutcome? handOver = null;
-
-            if (existing.Role == EventParticipantRole.Organizer)
-            {
-                handOver = await EventHandOver.RunAsync(context, eventId, userId, ctoken);
-            }
-            else
-            {
-                context.EventParticipants.Remove(existing);
-                await context.SaveChangesAsync(ctoken);
-                await EventCounts.RecountAsync(context, eventId, ctoken);
-                await context.SaveChangesAsync(ctoken);
-            }
-
-            await transaction.CommitAsync(ctoken);
-
-            return RepositoryResult<LeftEvent>.Success(new LeftEvent(handOver));
+            handOver = await EventHandOver.RunAsync(context, eventId, userId, ctoken);
         }
-        catch (Exception ex)
+        else
         {
-            _logger.LogError(ex, "EventParticipantRepository: LeaveAsync -> Something went wrong when user {UserId} left event {EventId}.", userId, eventId);
-            return RepositoryResult<LeftEvent>.Error();
+            context.EventParticipants.Remove(existing);
+            await context.SaveChangesAsync(ctoken);
+            await EventCounts.RecountAsync(context, eventId, ctoken);
+            await context.SaveChangesAsync(ctoken);
         }
+
+        await transaction.CommitAsync(ctoken);
+
+        return new LeftEvent(handOver);
     }
 
     public async Task<RepositoryResult<EventParticipantRow>> GetAsync(int eventId, string userIdentifier, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var row = await context.EventParticipants
-                .AsNoTracking()
-                .Where(p => p.EventId == eventId && p.User != null && p.User.Identifier == userIdentifier)
-                .Select(Row())
-                .FirstOrDefaultAsync(ctoken);
+        var row = await context.EventParticipants
+            .AsNoTracking()
+            .Where(p => p.EventId == eventId && p.User != null && p.User.Identifier == userIdentifier)
+            .Select(Row())
+            .FirstOrDefaultAsync(ctoken);
 
-            return row is null
-                ? RepositoryResult<EventParticipantRow>.NotFound()
-                : RepositoryResult<EventParticipantRow>.Success(row);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: GetAsync -> Something went wrong when reading user {UserIdentifier} in event {EventId}.", userIdentifier, eventId);
-            return RepositoryResult<EventParticipantRow>.Error();
-        }
+        return row is null
+            ? RepositoryResult<EventParticipantRow>.NotFound()
+            : RepositoryResult<EventParticipantRow>.Success(row);
     }
 
-    public async Task<RepositoryResult<IReadOnlyList<EventParticipantRow>>> GetJoinedAsync(int eventId, CancellationToken ctoken)
+    public async Task<IReadOnlyList<EventParticipantRow>> GetJoinedAsync(int eventId, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var rows = await context.EventParticipants
-                .AsNoTracking()
-                .Where(p => p.EventId == eventId && p.Status == EventParticipantStatus.Joined && p.User != null)
-                .OrderBy(p => p.Role)
-                .ThenBy(p => p.JoinedAt)
-                .ThenBy(p => p.UserId)
-                .Select(Row())
-                .ToListAsync(ctoken);
-
-            return RepositoryResult<IReadOnlyList<EventParticipantRow>>.Success(rows);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: GetJoinedAsync -> Something went wrong when reading the participants of event {EventId}.", eventId);
-            return RepositoryResult<IReadOnlyList<EventParticipantRow>>.Error();
-        }
+        return await context.EventParticipants
+            .AsNoTracking()
+            .Where(p => p.EventId == eventId && p.Status == EventParticipantStatus.Joined && p.User != null)
+            .OrderBy(p => p.Role)
+            .ThenBy(p => p.JoinedAt)
+            .ThenBy(p => p.UserId)
+            .Select(Row())
+            .ToListAsync(ctoken);
     }
 
     public async Task<RepositoryResult> RemoveAsync(int eventId, int userId, IReadOnlyCollection<EventParticipantRole> removableRoles, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-            await EventCounts.LockAsync(context, eventId, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await EventCounts.LockAsync(context, eventId, ctoken);
 
-            var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
+        var existing = await context.EventParticipants.FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId, ctoken);
 
-            if (existing is null)
-                return RepositoryResult.NotFound();
+        if (existing is null)
+            return RepositoryResult.NotFound();
 
-            if (existing.Status == EventParticipantStatus.Removed)
-                return RepositoryResult.Success();
-
-            if (!removableRoles.Contains(existing.Role))
-                return RepositoryResult.Conflict();
-
-            existing.Status = EventParticipantStatus.Removed;
-            existing.Role = EventParticipantRole.Participant;
-            await context.SaveChangesAsync(ctoken);
-            await EventCounts.RecountAsync(context, eventId, ctoken);
-            await context.SaveChangesAsync(ctoken);
-            await transaction.CommitAsync(ctoken);
-
+        if (existing.Status == EventParticipantStatus.Removed)
             return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: RemoveAsync -> Something went wrong when removing user {UserId} from event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
-        }
+
+        if (!removableRoles.Contains(existing.Role))
+            return RepositoryResult.Conflict();
+
+        existing.Status = EventParticipantStatus.Removed;
+        existing.Role = EventParticipantRole.Participant;
+        await context.SaveChangesAsync(ctoken);
+        await EventCounts.RecountAsync(context, eventId, ctoken);
+        await context.SaveChangesAsync(ctoken);
+        await transaction.CommitAsync(ctoken);
+
+        return RepositoryResult.Success();
     }
 
     public async Task<RepositoryResult> SetRoleAsync(int eventId, int userId, EventParticipantRole role, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-            await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
-            await EventCounts.LockAsync(context, eventId, ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+        await using var transaction = await context.Database.BeginTransactionAsync(ctoken);
+        await EventCounts.LockAsync(context, eventId, ctoken);
 
-            var existing = await context.EventParticipants
-                .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
+        var existing = await context.EventParticipants
+            .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
 
-            if (existing is null)
-                return RepositoryResult.NotFound();
+        if (existing is null)
+            return RepositoryResult.NotFound();
 
-            if (existing.Role == EventParticipantRole.Organizer)
-                return RepositoryResult.Conflict();
+        if (existing.Role == EventParticipantRole.Organizer)
+            return RepositoryResult.Conflict();
 
-            existing.Role = role;
-            await context.SaveChangesAsync(ctoken);
-            await transaction.CommitAsync(ctoken);
+        existing.Role = role;
+        await context.SaveChangesAsync(ctoken);
+        await transaction.CommitAsync(ctoken);
 
-            return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: SetRoleAsync -> Something went wrong when changing the role of user {UserId} in event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
-        }
+        return RepositoryResult.Success();
     }
 
     public async Task<RepositoryResult> SetMutedAsync(int eventId, int userId, bool muted, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-            var existing = await context.EventParticipants
-                .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
+        var existing = await context.EventParticipants
+            .FirstOrDefaultAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == EventParticipantStatus.Joined, ctoken);
 
-            if (existing is null)
-                return RepositoryResult.NotFound();
+        if (existing is null)
+            return RepositoryResult.NotFound();
 
-            existing.MutePosts = muted;
-            await context.SaveChangesAsync(ctoken);
+        existing.MutePosts = muted;
+        await context.SaveChangesAsync(ctoken);
 
-            return RepositoryResult.Success();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "EventParticipantRepository: SetMutedAsync -> Something went wrong for user {UserId} and event {EventId}.", userId, eventId);
-            return RepositoryResult.Error();
-        }
+        return RepositoryResult.Success();
     }
 
     // A failed insert is a lost race only if the row it lost to is there; anything else (a deleted event or user) is an error. keep-comment: why the catch re-reads
-    private async Task<bool> HasStatusAsync(int eventId, int userId, EventParticipantStatus status, CancellationToken ctoken)
+    private static Task<bool> HasStatusAsync(StigViddDbContext context, int eventId, int userId, EventParticipantStatus status, CancellationToken ctoken)
     {
-        try
-        {
-            using var context = await _context.CreateDbContextAsync(ctoken);
-            return await context.EventParticipants.AnyAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == status, ctoken);
-        }
-        catch (Exception)
-        {
-            return false;
-        }
+        return context.EventParticipants.AnyAsync(p => p.EventId == eventId && p.UserId == userId && p.Status == status, ctoken);
     }
 
     private static System.Linq.Expressions.Expression<Func<EventParticipant, EventParticipantRow>> Row()

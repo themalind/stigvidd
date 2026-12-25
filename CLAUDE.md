@@ -14,9 +14,9 @@ site: eslint import boundaries. Change a wrong rule and its enforcer together; n
 ```text
 backend  cd backend && dotnet build && ConnectionStrings__StigVidd="DataSource=:memory:" dotnet test --no-build
 web      cd web && npm run lint && npm run generate:api && git diff --exit-code -- src/api/generated && npm test && npm run build
-site     cd site && npm run lint && npm run build
+site     cd site && npm run lint && npm test && npm run build
 app      cd app && npm run format:check && npm run lint && npm test -- --watchAll=false --silent && npx tsc --noEmit
-harness  node scripts/check-hooks.mjs && cd app && npm run format:check   # after touching .claude/ or scripts/
+harness  node scripts/check-hooks.mjs && cd app && npm run format:check   # after touching .claude/, scripts/ or docs/
 updates  node --test scripts/update-checks.test.mjs   # report: node scripts/check-updates.mjs [--verbose|--strict]
 licence  reuse lint                            # container form + trap: docs/notes/reuse-lint-*.md
 stack    docker compose up -d, then /healthz and /readyz (checks the DB)
@@ -61,14 +61,15 @@ StigviddAPI/Controllers/  thin; admin ones in Admin/ with [Authorize(Policy = "A
 WebDataContracts/         DTOs = the contract
 Core/Interfaces/          {Repositories,Services}/<Domain>/ interfaces only; their records, enums and filters in Models/ below
 Core/Services/            logic, returns Result / RepositoryResult
-Core/Repositories/        EF queries, incl. ordering/scoring (take a `selector`)
+Core/Repositories/        EF queries, incl. ordering/scoring (take a `selector`); unexpected errors go on to the global handler
 Core/Factories/           entity -> response
 Core/Validators/          auto-registered by assembly scan
 Core/TrailImport/         own namespaces, NOT global using (Core/Results, Core/Spatial are)
 ```
 
 - `"AdminOnly"` is an unchecked string; `EndpointAuthorizationTests` pins it and every route behind it.
-- Nullable warnings are errors. **Never use the null-forgiving `!`** in C# or TS, tests included. C# tests:
+- Nullable warnings are errors. **Never use the null-forgiving `!`** in C# or TS, tests included
+  (only exception: a navigation inside an EF projection, `t.TrailImages!.Select(…)`). C# tests:
   `x.Should().NotBeNull();` then use `x`. TS tests: `if (!x) throw new Error("expected x");`, or in app
   `defined(x, "x")` from `@/test/defined`. Lint enforces the TS half (`no-non-null-assertion`); lint fails on any warning.
   App and web have `noUncheckedIndexedAccess`: read a GeoJSON position with `lngLat()` (web: `toLngLat()`), walk
@@ -128,7 +129,7 @@ Core/TrailImport/         own namespaces, NOT global using (Core/Results, Core/S
 - **Edit with Edit/Write**, not a python/sed/heredoc rewrite through Bash: that skips the generated-file, comment
   and token guards and the per-edit build and lint (~570 such edits across the first 27 sessions).
 - **Notes**: `docs/notes/` is project memory. Search it with
-  `node .claude/hooks/plan-eval.mjs --match "<task>"`, and do not Read `INDEX.md` whole (83 KB). Add to it with
+  `node .claude/hooks/plan-eval.mjs --match "<task>"`, and do not Read `INDEX.md` whole (96 KB). Add to it with
   `write-a-note`. The runbooks are `DEPLOYMENT.md` and `STAGING.md`; references are in `docs/*.md`.
 - **Retro**: notes are recalled on each prompt; at Stop, a session that shipped and made 15+ calls (or had a
   plan) gets its measured cost and four questions. Answer them where the fact is cheapest to find next time.

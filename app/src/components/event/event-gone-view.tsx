@@ -22,7 +22,7 @@ export default function EventGoneView() {
       <MaterialCommunityIcons name="calendar-remove-outline" size={56} color={theme.colors.onSurfaceVariant} />
       <Text style={[s.title, { color: theme.colors.onBackground }]}>{t("events.gone.title")}</Text>
       <Text style={[s.body, { color: theme.colors.onSurfaceVariant }]}>{t("events.gone.body")}</Text>
-      <Button mode="contained" onPress={leaveEventScreen} style={s.button}>
+      <Button testID="event-gone-back" mode="contained" onPress={leaveEventScreen} style={s.button}>
         {t("common.back")}
       </Button>
     </View>

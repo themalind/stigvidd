@@ -30,10 +30,10 @@ public class EventImageServiceTests : TestBase
 
         return new EventImageService(
             new EventLoader(
-                new EventRepository(factory, NullLogger<EventRepository>.Instance),
-                new UserRepository(factory, NullLogger<UserRepository>.Instance),
+                new EventRepository(factory),
+                new UserRepository(factory),
                 Utilities.MockFactory.UserBlockServiceHiding().Object),
-            imageRepository ?? new EventImageRepository(factory, NullLogger<EventImageRepository>.Instance),
+            imageRepository ?? new EventImageRepository(factory),
             _media.Object,
             _webDav.Object,
             new EventResponseFactory(configuration),
@@ -168,21 +168,48 @@ public class EventImageServiceTests : TestBase
         _media.Verify(m => m.ProcessAndUploadAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<ImageProcessingOptions>()), Times.Never);
     }
 
-    [Theory]
-    [InlineData(RepositoryResultStatus.NotFound, 404)]
-    [InlineData(RepositoryResultStatus.Error, 500)]
-    public async Task SetImageAsync_WhenTheRowIsNotSaved_DeletesTheUploadedFile(RepositoryResultStatus status, int statusCode)
+    [Fact]
+    public async Task SetImageAsync_WhenTheEventIsGoneAtTheSave_Is404AndDeletesTheUploadedFile()
     {
         var factory = CreateSeededFactory(db => db.Events.Add(Organized()));
         var images = new Mock<IEventImageRepository>();
         images.Setup(r => r.ReplaceAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(status == RepositoryResultStatus.NotFound ? RepositoryResult<ReplacedEventImage>.NotFound() : RepositoryResult<ReplacedEventImage>.Error());
+            .ReturnsAsync(RepositoryResult<ReplacedEventImage>.NotFound());
 
         var result = await Service(factory, images.Object).SetImageAsync(User1, "event-1", Utilities.Stubs.FakeFile(), null, TestContext.Current.CancellationToken);
 
         result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(statusCode);
+        result.Message.StatusCode.Should().Be(404);
         _webDav.Verify(w => w.DeleteFileAsync(Uploaded), Times.Once);
+    }
+
+    [Fact]
+    public async Task SetImageAsync_WhenTheSaveThrows_DeletesTheUploadedFileAndPassesTheErrorOn()
+    {
+        var factory = CreateSeededFactory(db => db.Events.Add(Organized("events/old.jpeg")));
+        var broken = new InvalidOperationException("the database is gone");
+        var images = new Mock<IEventImageRepository>();
+        images.Setup(r => r.ReplaceAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>())).ThrowsAsync(broken);
+
+        var set = () => Service(factory, images.Object).SetImageAsync(User1, "event-1", Utilities.Stubs.FakeFile(), null, TestContext.Current.CancellationToken);
+
+        (await set.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
+        _webDav.Verify(w => w.DeleteFileAsync(Uploaded), Times.Once);
+        _webDav.Verify(w => w.DeleteFileAsync("events/old.jpeg"), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteImageAsync_WhenTheDeleteThrows_PassesTheErrorOnAndKeepsTheFile()
+    {
+        var factory = CreateSeededFactory(db => db.Events.Add(Organized("events/old.jpeg")));
+        var broken = new InvalidOperationException("the database is gone");
+        var images = new Mock<IEventImageRepository>();
+        images.Setup(r => r.DeleteAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ThrowsAsync(broken);
+
+        var delete = () => Service(factory, images.Object).DeleteImageAsync(User1, "event-1", TestContext.Current.CancellationToken);
+
+        (await delete.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
+        _webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

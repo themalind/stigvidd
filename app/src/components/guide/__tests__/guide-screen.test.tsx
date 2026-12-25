@@ -45,13 +45,13 @@ it("folds and unfolds a section", async () => {
 
   // Closed: the summary is the only thing under the title.
   expect(screen.getByText("Läs mer")).toBeOnTheScreen();
-  expect(screen.queryByText("SMHI — väderprognos")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Väderprognos (SMHI)")).not.toBeOnTheScreen();
 
   await user.press(screen.getByText("Läs mer"));
-  expect(screen.getByText("SMHI — väderprognos")).toBeOnTheScreen();
+  expect(screen.getByText("Väderprognos (SMHI)")).toBeOnTheScreen();
 
   await user.press(screen.getByText("Läs mer"));
-  expect(screen.queryByText("SMHI — väderprognos")).not.toBeOnTheScreen();
+  expect(screen.queryByText("Väderprognos (SMHI)")).not.toBeOnTheScreen();
 });
 
 it("turns the chevron over with the section", async () => {
@@ -82,10 +82,10 @@ it("lists the reading links and opens the one that is pressed", async () => {
   await renderWithProviders(<GuideScreen />);
 
   await user.press(screen.getByText("Läs mer"));
-  expect(screen.getByText("Allemansrätten — Naturvårdsverket")).toBeOnTheScreen();
+  expect(screen.getByText("Allemansrätten (Naturvårdsverket)")).toBeOnTheScreen();
   expect(screen.queryByText("[object Object]")).not.toBeOnTheScreen();
 
-  await user.press(screen.getByText("SMHI — väderprognos"));
+  await user.press(screen.getByText("Väderprognos (SMHI)"));
 
   expect(Linking.openURL).toHaveBeenCalledWith("https://www.smhi.se/");
 });

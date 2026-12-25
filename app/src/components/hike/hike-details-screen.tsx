@@ -6,8 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { ApiError } from "@/api/core/api-error";
-import { deleteHike, hikeRouteQueryKey, shareHike, updateHike } from "@/api/hikes";
-import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
+import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import AccountBannedDialog from "@/components/auth/account-banned-dialog";
@@ -21,22 +20,23 @@ import ShareRecipientsDialog from "@/components/shared-hike/share-recipients-dia
 import ShareRecipientsRow from "@/components/shared-hike/share-recipients-row";
 import EditHikeModal, { EditHikeFormFields } from "@/components/hike/edit-hike-modal";
 import { BORDER_RADIUS, MAX_HIKE_IMAGES, MAX_PENDING_SUBMISSIONS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import PublishHikeCard from "@/components/hike/publish-hike-card";
 import PublishHikeModal from "@/components/hike/publish-hike-modal";
-import { Hike, HikeSubmission, OutgoingSharedHike, ShareHikeRequest, UpdateHikeRequest } from "@/data/types";
-import { outgoingSharesQueryKey, useOutgoingShares } from "@/hooks/shared-hikes/useOutgoingShares";
+import { Hike, HikeSubmission, OutgoingSharedHike } from "@/data/types";
+import { useOutgoingShares } from "@/hooks/shared-hikes/useOutgoingShares";
+import { useShareMutations } from "@/hooks/shared-hikes/useShareMutations";
 import { recipientsOf } from "@/utils/share/outgoing-shares";
 import { useHikeImageMutations } from "@/hooks/hike/useHikeImageMutations";
+import { useHikeMutations } from "@/hooks/hike/useHikeMutations";
 import { useMyHikeSubmissions } from "@/hooks/hike/useMyHikeSubmissions";
-import { myHikesQueryKey, useMyHikes } from "@/hooks/hike/useMyHikes";
+import { useMyHikes } from "@/hooks/hike/useMyHikes";
 import { useCanWrite } from "@/hooks/auth/useCanWrite";
 import { usePopToTopOnSignOut } from "@/hooks/auth/usePopToTopOnSignOut";
-import { track } from "@/services/analytics";
 import { formatDate } from "@/utils/format/format-date";
 import { guardedNavigate } from "@/utils/navigation";
 import { pickImages } from "@/utils/image/pick-images";
-import { ShareFailure, shareFailure } from "@/utils/share/share-failure";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useState } from "react";
@@ -48,13 +48,9 @@ import { Icon, useTheme } from "react-native-paper";
 export type HikeFollowRoute =
   "/(tabs)/(home)/hike-follow/[identifier]" | "/(tabs)/(profile-stack)/hike-follow/[identifier]";
 
-const trackShared = (outcome: "success" | ShareFailure, request: ShareHikeRequest) =>
-  track("hike.shared", {
-    kind: "share",
-    outcome,
-    recipientCount: request.sharedWithNames.length,
-    allowResharing: request.allowResharing,
-  });
+type HikeDialog =
+  | { name: "delete" | "share" | "edit" | "publish" | "banned" | "recipients" }
+  | { name: "deleteImage"; imageIdentifier: string };
 
 export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute: HikeFollowRoute }) {
   const theme = useTheme();
@@ -65,21 +61,18 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
   usePopToTopOnSignOut();
   const user = useAtomValue(stigviddUserAtom);
   const setErrorMsg = useSetAtom(showErrorAtom);
-  const setSuccessMsg = useSetAtom(showSuccessAtom);
   const { reason } = useCanWrite();
   const { identifier, shareWith } = useLocalSearchParams<{ identifier: string; shareWith?: string }>();
   const shareWithName = Array.isArray(shareWith) ? shareWith[0] : shareWith;
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [showShareModal, setShowShareModal] = useState(() => !!shareWithName && reason !== "banned");
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [showPublishModal, setShowPublishModal] = useState(false);
-  const [showBannedDialog, setShowBannedDialog] = useState(() => !!shareWithName && reason === "banned");
+  const [dialog, setDialog] = useState<HikeDialog | null>(() =>
+    shareWithName ? { name: reason === "banned" ? "banned" : "share" } : null,
+  );
+  const closeDialog = () => setDialog(null);
+  // keep-comment: for a late server reply, when the user may have opened another dialog
+  const closeIfOpen = (name: HikeDialog["name"]) => setDialog((open) => (open?.name === name ? null : open));
   const [deletedHike, setDeletedHike] = useState<Hike | null>(null);
-  const [imageToDelete, setImageToDelete] = useState<string | null>(null);
-  const [showRecipients, setShowRecipients] = useState(false);
 
   const hikeIdentifier: string = Array.isArray(identifier) ? identifier[0] : identifier;
-  const listKey = myHikesQueryKey(user.data?.identifier);
   const hikeImages = useHikeImageMutations(hikeIdentifier);
   const { data: hasPendingSubmission = false } = useMyHikeSubmissions(
     useCallback(
@@ -128,49 +121,8 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
   // keep-comment: the list drops a deleted hike before the pop animation ends, so keep drawing it until then
   const hike = found ?? deletedHike;
 
-  const updateHikeMutation = useMutation({
-    mutationFn: (request: UpdateHikeRequest) => updateHike(request),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<Hike[]>(listKey, (hikes) =>
-        hikes?.map((h) => (h.identifier === updated.identifier ? { ...h, ...updated } : h)),
-      );
-      void queryClient.invalidateQueries({ queryKey: listKey });
-    },
-    onError: () => setErrorMsg(t("hike.updateError")),
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (toDelete: Hike) => deleteHike(toDelete.identifier),
-    onSuccess: (_, deleted) => {
-      setDeletedHike(deleted);
-      setSuccessMsg(t("hike.deleted"));
-      router.back();
-      void queryClient.invalidateQueries({ queryKey: listKey });
-      void queryClient.invalidateQueries({ queryKey: outgoingSharesQueryKey });
-    },
-    onError: () => setErrorMsg(t("hike.genericError")),
-  });
-
-  const shareMutation = useMutation({
-    mutationFn: (request: ShareHikeRequest) => shareHike(request),
-    onSuccess: (_, request) => {
-      setShowShareModal(false);
-      setSuccessMsg(t("hike.shared"));
-      void queryClient.invalidateQueries({ queryKey: outgoingSharesQueryKey });
-      trackShared("success", request);
-    },
-    onError: (error, request) => {
-      setShowShareModal(false);
-      const failure = shareFailure(error);
-      if (failure === "recipient_unavailable") {
-        void queryClient.invalidateQueries({ queryKey: ["friends"] });
-        setErrorMsg(t("hike.recipientUnavailable"));
-      } else {
-        setErrorMsg(t("hike.genericError"));
-      }
-      trackShared(failure, request);
-    },
-  });
+  const { updateMutation, deleteMutation } = useHikeMutations();
+  const { shareMutation } = useShareMutations();
 
   if (!hike) {
     if (!isAuthenticated) return <HikeDetailFallback error={new ApiError("Not signed in", 401)} />;
@@ -179,11 +131,11 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
     return <HikeDetailFallback error={new ApiError("Hike not found", 404)} />;
   }
 
-  const unlessBanned = (open: () => void) => () => (reason === "banned" ? setShowBannedDialog(true) : open());
+  const unlessBanned = (open: () => void) => () => (reason === "banned" ? setDialog({ name: "banned" }) : open());
 
   const openFollowMap = () => {
     // keep-comment: the follow screen reads the route from this key, so it paints without a second request
-    queryClient.setQueryData(hikeRouteQueryKey(hike.identifier), hike.coordinates ?? "");
+    queryClient.setQueryData(queryKeys.hikes.route(hike.identifier), hike.coordinates ?? "");
     guardedNavigate(() =>
       router.navigate({ pathname: hikeFollowRoute, params: { identifier: hike.identifier, name: hike.name } }),
     );
@@ -202,8 +154,19 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
     }
   };
 
+  const handleDelete = () => {
+    // keep-comment: closed at once, since a second confirm would replace the first one's onSuccess
+    closeDialog();
+    deleteMutation.mutate(hike.identifier, {
+      onSuccess: () => {
+        setDeletedHike(hike);
+        router.back();
+      },
+    });
+  };
+
   const handleEdit = (data: EditHikeFormFields) => {
-    updateHikeMutation.mutate(
+    updateMutation.mutate(
       {
         hikeIdentifier: hike.identifier,
         name: data.name,
@@ -211,13 +174,13 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
         parkingInfo: data.parkingInfo || null,
         description: data.description || null,
       },
-      { onSuccess: () => setShowEditModal(false) },
+      { onSuccess: () => closeIfOpen("edit") },
     );
   };
 
   const handleShare = async (friendNickNames: string[], formData: ShareHikeFormFields) => {
     try {
-      await updateHikeMutation.mutateAsync({
+      await updateMutation.mutateAsync({
         hikeIdentifier: hike.identifier,
         parkingInfo: formData.parkingInfo || null,
         gettingThere: formData.gettingThere || null,
@@ -226,11 +189,14 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
     } catch {
       return;
     }
-    shareMutation.mutate({
-      hikeIdentifier: hike.identifier,
-      sharedWithNames: friendNickNames,
-      allowResharing: formData.allowResharing || false,
-    });
+    shareMutation.mutate(
+      {
+        hikeIdentifier: hike.identifier,
+        sharedWithNames: friendNickNames,
+        allowResharing: formData.allowResharing || false,
+      },
+      { onSettled: () => closeIfOpen("share") },
+    );
   };
 
   return (
@@ -240,7 +206,7 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
         <Pressable
           testID="hike-edit"
           hitSlop={12}
-          onPress={unlessBanned(() => setShowEditModal(true))}
+          onPress={unlessBanned(() => setDialog({ name: "edit" }))}
           accessibilityRole="button"
           accessibilityLabel={t("hike.edit")}
           style={s.headerAction}
@@ -265,20 +231,20 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
             emptyHint: t("hike.addImagesHint", { max: MAX_HIKE_IMAGES }),
             uploadingCount: hikeImages.uploadingCount,
             onAdd: unlessBanned(() => void addImages()),
-            onRemove: (image) => setImageToDelete(image.identifier),
+            onRemove: (image) => setDialog({ name: "deleteImage", imageIdentifier: image.identifier }),
           }}
         />
       }
       beforeActions={
         <>
           {recipients.length > 0 && (
-            <ShareRecipientsRow recipients={recipients} onPress={() => setShowRecipients(true)} />
+            <ShareRecipientsRow recipients={recipients} onPress={() => setDialog({ name: "recipients" })} />
           )}
           <PublishHikeCard
             isPending={hasPendingSubmission}
             published={published}
             atPendingLimit={atPendingLimit}
-            onPublish={unlessBanned(() => setShowPublishModal(true))}
+            onPublish={unlessBanned(() => setDialog({ name: "publish" }))}
           />
         </>
       }
@@ -289,7 +255,7 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
             style={s.button}
             mode="contained"
             icon="share"
-            onPress={unlessBanned(() => setShowShareModal(true))}
+            onPress={unlessBanned(() => setDialog({ name: "share" }))}
           >
             {t("hike.share")}
           </SlimButton>
@@ -298,7 +264,8 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
             style={s.button}
             mode="outlined"
             icon="delete"
-            onPress={() => setShowDeleteDialog(true)}
+            disabled={deleteMutation.isPending}
+            onPress={() => setDialog({ name: "delete" })}
           >
             {t("hike.delete")}
           </SlimButton>
@@ -306,8 +273,8 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
       }
     >
       <AlertDialog
-        visible={showDeleteDialog}
-        onDismiss={() => setShowDeleteDialog(false)}
+        visible={dialog?.name === "delete"}
+        onDismiss={closeDialog}
         title={t("hike.deleteTitle")}
         infoText={[
           t("hike.deleteConfirm"),
@@ -319,11 +286,11 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
         irreversible
         confirmText={t("hike.delete")}
         cancelText={t("common.cancel")}
-        onConfirm={() => deleteMutation.mutate(hike)}
+        onConfirm={handleDelete}
       />
       <AlertDialog
-        visible={imageToDelete !== null}
-        onDismiss={() => setImageToDelete(null)}
+        visible={dialog?.name === "deleteImage"}
+        onDismiss={closeDialog}
         title={t("hike.deleteImageTitle")}
         infoText={[
           t("hike.deleteImageConfirm"),
@@ -335,43 +302,34 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
         confirmText={t("common.delete")}
         cancelText={t("common.cancel")}
         onConfirm={() => {
-          if (imageToDelete) hikeImages.deleteImage(imageToDelete);
-          setImageToDelete(null);
+          if (dialog?.name === "deleteImage") hikeImages.deleteImage(dialog.imageIdentifier);
+          closeDialog();
         }}
       />
-      <AccountBannedDialog visible={showBannedDialog} onDismiss={() => setShowBannedDialog(false)} />
+      <AccountBannedDialog visible={dialog?.name === "banned"} onDismiss={closeDialog} />
       <ShareRecipientsDialog
-        visible={showRecipients}
+        visible={dialog?.name === "recipients"}
         recipients={recipients}
-        onDismiss={() => setShowRecipients(false)}
-        onShareMore={unlessBanned(() => setShowShareModal(true))}
+        onDismiss={closeDialog}
+        onShareMore={unlessBanned(() => setDialog({ name: "share" }))}
       />
       <ShareHikeModal
-        visible={showShareModal}
-        onDismiss={() => setShowShareModal(false)}
+        visible={dialog?.name === "share"}
+        onDismiss={closeDialog}
         defaultValues={{
           gettingThere: hike.gettingThere ?? undefined,
           parkingInfo: hike.parkingInfo ?? undefined,
           description: hike.description ?? undefined,
         }}
         onShare={handleShare}
-        isPending={shareMutation.isPending || updateHikeMutation.isPending}
+        isPending={shareMutation.isPending || updateMutation.isPending}
         preselectedNickNames={shareWithName ? [shareWithName] : undefined}
       />
-      {showPublishModal && (
-        <PublishHikeModal
-          hike={hike}
-          nickName={user.data?.nickName ?? ""}
-          onDismiss={() => setShowPublishModal(false)}
-        />
+      {dialog?.name === "publish" && (
+        <PublishHikeModal hike={hike} nickName={user.data?.nickName ?? ""} onDismiss={() => closeIfOpen("publish")} />
       )}
-      {showEditModal && (
-        <EditHikeModal
-          hike={hike}
-          onDismiss={() => setShowEditModal(false)}
-          onSave={handleEdit}
-          isPending={updateHikeMutation.isPending}
-        />
+      {dialog?.name === "edit" && (
+        <EditHikeModal hike={hike} onDismiss={closeDialog} onSave={handleEdit} isPending={updateMutation.isPending} />
       )}
     </HikeDetailLayout>
   );

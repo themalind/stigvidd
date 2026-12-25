@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Core.Logging;
+using Core.Services;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.Extensions.Configuration;
@@ -35,23 +36,17 @@ public class DomainEventProcessor : IDomainEventProcessor
         _scopes = scopes;
         _logger = logger;
 
-        _maxAttempts = DomainEventConfig.ReadPositive(configuration, "DomainEvents:MaxAttempts", DefaultMaxAttempts);
+        _maxAttempts = configuration.ReadPositive("DomainEvents:MaxAttempts", DefaultMaxAttempts);
         _handlerTimeout = TimeSpan.FromSeconds(
-            DomainEventConfig.ReadPositive(configuration, "DomainEvents:HandlerTimeoutSeconds", DefaultHandlerTimeoutSeconds));
+            configuration.ReadPositive("DomainEvents:HandlerTimeoutSeconds", DefaultHandlerTimeoutSeconds));
     }
 
     // Returns how many rows were due, not how many this call won, so a skipped row does not end a drain early. keep-comment: the dispatch loop keys on it
     public async Task<int> ProcessDueAsync(int batchSize, CancellationToken ctoken)
     {
-        var claim = await _repository.ClaimDueAsync(batchSize, ctoken);
+        var batch = await _repository.ClaimDueAsync(batchSize, ctoken);
 
-        if (!claim.IsSuccess)
-        {
-            _logger.LogError("DomainEventProcessor: Could not claim due events. Status: {status}", claim.Status);
-            return 0;
-        }
-
-        foreach (var record in claim.Value.Claimed)
+        foreach (var record in batch.Claimed)
         {
             ctoken.ThrowIfCancellationRequested();
 
@@ -69,20 +64,18 @@ public class DomainEventProcessor : IDomainEventProcessor
                 _logger.LogError(ex, "DomainEventProcessor: Event {identifier} failed unexpectedly.", record.Identifier);
 
                 var error = $"{ex.GetType().Name}: {LogRedaction.ScrubEmails(ex.Message)}";
-                var failed = await _repository.MarkFailedAsync(record.Id, error, [.. ParseCompleted(record.CompletedHandlers)], permanent: false, _maxAttempts, ctoken);
-
-                LogIfParked(record, failed);
+                await RecordFailureAsync(record, error, [.. ParseCompleted(record.CompletedHandlers)], permanent: false, ctoken);
             }
         }
 
-        return claim.Value.DueCount;
+        return batch.DueCount;
     }
 
     private async Task ProcessOneAsync(DomainEventRecord record, CancellationToken ctoken)
     {
         if (!_registry.TryGet(record.EventType, out var descriptor))
         {
-            await ParkAsync(record, $"Unknown event type '{record.EventType}'.", ctoken);
+            await RecordFailureAsync(record, $"Unknown event type '{record.EventType}'.", [], permanent: true, ctoken);
             return;
         }
 
@@ -90,7 +83,7 @@ public class DomainEventProcessor : IDomainEventProcessor
 
         if (@event is null)
         {
-            await ParkAsync(record, $"The payload could not be read as '{record.EventType}'.", ctoken);
+            await RecordFailureAsync(record, $"The payload could not be read as '{record.EventType}'.", [], permanent: true, ctoken);
             return;
         }
 
@@ -106,17 +99,29 @@ public class DomainEventProcessor : IDomainEventProcessor
 
         if (run.Errors.Count == 0)
         {
-            var handled = await _repository.MarkHandledAsync(record.Id, run.Completed, ctoken);
-
-            if (!handled.IsSuccess)
-                _logger.LogError("DomainEventProcessor: Event {identifier} was handled but could not be marked handled; a restart may run its handlers again. Status: {status}", record.Identifier, handled.Status);
-
+            await RecordHandledAsync(record, run.Completed, ctoken);
             return;
         }
 
-        var failed = await _repository.MarkFailedAsync(record.Id, string.Join(" | ", run.Errors), run.Completed, permanent: false, _maxAttempts, ctoken);
+        await RecordFailureAsync(record, string.Join(" | ", run.Errors), run.Completed, permanent: false, ctoken);
+    }
 
-        LogIfParked(record, failed);
+    // Only logged: passed on, it would count as a failed event and run the handlers again.
+    private async Task RecordHandledAsync(DomainEventRecord record, IReadOnlyList<string> completed, CancellationToken ctoken)
+    {
+        const string NotMarked = "DomainEventProcessor: Event {identifier} was handled but could not be marked handled; a restart may run its handlers again. Status: {status}";
+
+        try
+        {
+            var handled = await _repository.MarkHandledAsync(record.Id, completed, ctoken);
+
+            if (!handled.IsSuccess)
+                _logger.LogError(NotMarked, record.Identifier, handled.Status);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, NotMarked, record.Identifier, "Error");
+        }
     }
 
     // One scope per event, so a drain of many does not hold every transient disposable until the end. keep-comment: reviewed
@@ -173,11 +178,20 @@ public class DomainEventProcessor : IDomainEventProcessor
         }
     }
 
-    private async Task ParkAsync(DomainEventRecord record, string error, CancellationToken ctoken)
+    // Only logged, so one event that cannot be marked does not strand the rest of the batch.
+    private async Task RecordFailureAsync(
+        DomainEventRecord record, string error, IReadOnlyList<string> completed, bool permanent, CancellationToken ctoken)
     {
-        var failed = await _repository.MarkFailedAsync(record.Id, error, [], permanent: true, _maxAttempts, ctoken);
+        try
+        {
+            var failed = await _repository.MarkFailedAsync(record.Id, error, completed, permanent, _maxAttempts, ctoken);
 
-        LogIfParked(record, failed);
+            LogIfParked(record, failed);
+        }
+        catch (Exception ex) when (!ctoken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "DomainEventProcessor: Could not record the failure of event {identifier}.", record.Identifier);
+        }
     }
 
     private void LogIfParked(DomainEventRecord record, RepositoryResult<DomainEventRecord> failed)

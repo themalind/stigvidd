@@ -37,8 +37,13 @@ export default function LocationDisclosureDialog({ visible, onContinue, onDeclin
       title={t("createHike.disclosureTitle")}
       icon="map-marker-outline"
       actions={[
-        { label: t("createHike.disclosureContinue"), onPress: onContinue },
-        { label: t("createHike.disclosureDecline"), onPress: onDecline, variant: "text" },
+        { label: t("createHike.disclosureContinue"), onPress: onContinue, testID: "location-disclosure-continue" },
+        {
+          label: t("createHike.disclosureDecline"),
+          onPress: onDecline,
+          variant: "text",
+          testID: "location-disclosure-decline",
+        },
       ]}
     >
       <DialogText>{t("createHike.disclosureIntro")}</DialogText>

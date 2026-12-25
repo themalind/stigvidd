@@ -14,24 +14,16 @@ jest.mock("@/api/core/api-config", () => ({
   BASE_URL: "http://test/api/v1",
 }));
 
-jest.mock("@/api/users");
+jest.mock("@/services/keycloak-auth");
 
 jest.mock("@/services/logger");
 
 import { mockFetch, sentRequest } from "@/test/fetch";
-import { getUserToken } from "@/api/users";
+import { getValidAccessToken } from "@/services/keycloak-auth";
 import { CreateHikeRequest, Hike, ShareHikeRequest, UpdateHikeRequest } from "@/data/types";
-import {
-  createHike,
-  deleteHike,
-  getAllHikesByUserId,
-  getHikeByIdentifier,
-  hikeRouteQueryKey,
-  shareHike,
-  updateHike,
-} from "../hikes";
+import { createHike, deleteHike, getAllHikesByUserId, getHikeByIdentifier, shareHike, updateHike } from "../hikes";
 
-const mockGetUserToken = jest.mocked(getUserToken);
+const mockGetAccessToken = jest.mocked(getValidAccessToken);
 
 const hike: Hike = {
   identifier: "abc-123",
@@ -69,7 +61,7 @@ const shareRequest: ShareHikeRequest = {
 };
 
 beforeEach(() => {
-  mockGetUserToken.mockResolvedValue("bearer-token");
+  mockGetAccessToken.mockResolvedValue("bearer-token");
 });
 
 describe("what each call returns", () => {
@@ -110,12 +102,5 @@ describe("what each call returns", () => {
   it("deleteHike reports success", async () => {
     mockFetch(200);
     await expect(deleteHike("abc-123")).resolves.toEqual({ success: true });
-  });
-});
-
-describe("hikeRouteQueryKey", () => {
-  it("scopes the cached route to a single hike", () => {
-    expect(hikeRouteQueryKey("abc-123")).toEqual(["hike-route", "abc-123"]);
-    expect(hikeRouteQueryKey("abc-123")).not.toEqual(hikeRouteQueryKey("def-456"));
   });
 });

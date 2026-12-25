@@ -5,7 +5,6 @@ using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -33,7 +32,7 @@ public class AdminDashboardRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory(SeedDated);
-        var repo = new AdminDashboardRepository(factory, NullLogger<AdminDashboardRepository>.Instance);
+        var repo = new AdminDashboardRepository(factory);
         int seededUsers, seededReviews;
         using (var ctx = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken))
         {
@@ -45,12 +44,10 @@ public class AdminDashboardRepositoryTests : TestBase
         var result = await repo.GetCountsAsync(Since, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.UserCount.Should().Be(seededUsers);
-        result.Value.NewUsers.Should().Be(1);
-        result.Value.ReviewCount.Should().Be(seededReviews);
-        result.Value.NewReviews.Should().Be(2);
+        result.UserCount.Should().Be(seededUsers);
+        result.NewUsers.Should().Be(1);
+        result.ReviewCount.Should().Be(seededReviews);
+        result.NewReviews.Should().Be(2);
     }
 
     [Fact]
@@ -69,29 +66,26 @@ public class AdminDashboardRepositoryTests : TestBase
                 CreatedAt = Since.AddDays(3),
                 ModerationState = ModerationState.HiddenPendingReview,
             });
-        }), NullLogger<AdminDashboardRepository>.Instance);
+        }));
 
         // Act
         var result = await repo.GetCountsAsync(Since, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-        result.Value.NewReviews.Should().Be(3);
+        result.NewReviews.Should().Be(3);
     }
 
     [Fact]
     public async Task GetLatestReviews_ReturnsTheNewestFirstAndRespectsTake()
     {
         // Arrange
-        var repo = new AdminDashboardRepository(CreateSeededFactory(SeedDated), NullLogger<AdminDashboardRepository>.Instance);
+        var repo = new AdminDashboardRepository(CreateSeededFactory(SeedDated));
 
         // Act
         var result = await repo.GetLatestReviewsAsync(2, r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Equal("rev-newest", "rev-newer");
+        result.Should().Equal("rev-newest", "rev-newer");
     }
 
     [Fact]
@@ -110,14 +104,13 @@ public class AdminDashboardRepositoryTests : TestBase
                 CreatedAt = Since.AddDays(3),
                 ModerationState = ModerationState.HiddenPendingReview,
             });
-        }), NullLogger<AdminDashboardRepository>.Instance);
+        }));
 
         // Act
         var result = await repo.GetLatestReviewsAsync(1, r => r.Identifier, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Equal("rev-hidden");
+        result.Should().Equal("rev-hidden");
     }
 
     [Fact]
@@ -125,7 +118,7 @@ public class AdminDashboardRepositoryTests : TestBase
     {
         // Arrange
         var factory = CreateSeededFactory();
-        var repo = new AdminDashboardRepository(factory, NullLogger<AdminDashboardRepository>.Instance);
+        var repo = new AdminDashboardRepository(factory);
         var before = await repo.GetAttentionCountsAsync(TestContext.Current.CancellationToken);
         using (var ctx = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken))
         {
@@ -142,13 +135,11 @@ public class AdminDashboardRepositoryTests : TestBase
         var after = await repo.GetAttentionCountsAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        before.Value.Should().NotBeNull();
-        after.IsSuccess.Should().BeTrue();
-        after.Value.Should().Be(new AdminAttentionCounts(
-            before.Value.PendingHikeSubmissions + 1,
-            before.Value.PendingReports + 1,
-            before.Value.FailedMails + 1,
-            before.Value.ImportsAwaitingReview + 1));
+        after.Should().Be(new AdminAttentionCounts(
+            before.PendingHikeSubmissions + 1,
+            before.PendingReports + 1,
+            before.FailedMails + 1,
+            before.ImportsAwaitingReview + 1));
     }
 
     private static ContentReport Report(ReportStatus status)

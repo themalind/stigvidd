@@ -26,7 +26,6 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
     private const string UserWithWishlist = "firebase-uid-12345";  // User 1: NaturElskaren
     private const string UserWithFavorites = "firebase-uid-12346"; // User 2: VandrarVennen
     private const string SkogsGreven = "firebase-uid-12347";       // User 3: SkogsGreven
-    private const string NonExistingUser = "firebase-uid-99999";   // No matching user in DB
 
     // Trails
     private const string StorsjoledenIdentifier = "22b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";    // in VandrarVennen's favorites
@@ -153,26 +152,6 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
     }
 
     [Fact]
-    public async Task AddUserFavorite_WithNonExistingUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", NonExistingUser);
-
-        var userRequest = new AddToUserFavoritesRequest
-        {
-            TrailIdentifier = GesebolIdentifier
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/favorites", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
     public async Task AddUserFavorite_WithInvalidTrail_ReturnsNotFound()
     {
         // Arrange
@@ -243,22 +222,6 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public async Task RemoveFromUserFavorites_WithNonExistingUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", NonExistingUser);
-
-        // Act
-        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/users/favorites/{StorsjoledenIdentifier}");
-        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -334,26 +297,6 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-    }
-
-    [Fact]
-    public async Task AddUserWishlist_WithNonExistingUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", NonExistingUser);
-
-        var userRequest = new AddToUserWishlistRequest
-        {
-            TrailIdentifier = GesebolIdentifier
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/wishlist", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -449,85 +392,6 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    [Fact]
-    public async Task RemoveFromUserWishlist_WithNonExistingUser_ReturnsUnauthorized()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", NonExistingUser);
-
-        // Act
-        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/users/wishlist/{VildmarksledenArasIdentifier}");
-        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task CreateStigViddUser_WithValidRequest_ReturnsCreated()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", "firebase-uid-new-user-1");
-
-        var userRequest = new CreateUserRequest
-        {
-            NickName = "newuser",
-            Email = "newuser@test.local"
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-    }
-
-    [Fact]
-    public async Task CreateStigViddUser_WithInvalidEmail_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", "firebase-uid-new-user-2");
-
-        var userRequest = new CreateUserRequest
-        {
-            NickName = "invaliduser",
-            Email = "invalid.email.com"
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreateStigViddUser_WithNoName_ReturnsBadRequest()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-         new AuthenticationHeaderValue("Bearer", "firebase-uid-new-user-3");
-
-        var userRequest = new CreateUserRequest
-        {
-            NickName = "",
-            Email = "test@test.local"
-        };
-
-        // Act
-        var response = await client.PostAsJsonAsync("/api/v1/users/create", userRequest, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
     // VandrarVennen (firebase-uid-12346) is used as the deletion candidate because they own
     // the full set of user-generated data at seed time:
     //   - Review 1 (with review images) — anonymized: rating kept, text and images removed
@@ -557,22 +421,6 @@ public class UsersControllerIntegrationTests : IClassFixture<StigViddWebApplicat
     private StigViddDbContext Db()
     {
         return _factory.Services.GetRequiredService<IDbContextFactory<StigViddDbContext>>().CreateDbContext();
-    }
-
-    [Fact]
-    public async Task DeleteUser_ShouldReturnUnauthorized_WhenUserDoesNotExist()
-    {
-        // Arrange
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", NonExistingUser);
-
-        // Act
-        var request = new HttpRequestMessage(HttpMethod.Delete, "/api/v1/users/delete");
-        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

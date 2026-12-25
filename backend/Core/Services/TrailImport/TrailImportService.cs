@@ -82,8 +82,6 @@ public class TrailImportService : ITrailImportService
             return Result.Fail<TrailImportSessionResponse>(new Message((int)HttpStatusCode.BadRequest, "The file is empty."));
         }
 
-        var earlier = await _repository.GetSessionsByFileHashAsync(effectiveSource, stored.FileHash, ctoken);
-
         var session = new TrailImportSession
         {
             Source = effectiveSource,
@@ -95,25 +93,27 @@ public class TrailImportService : ITrailImportService
             UploadedBy = uploadedBy,
         };
 
-        var created = await _repository.AddSessionAsync(session, ctoken);
+        IReadOnlyCollection<TrailImportSession> earlier;
 
-        if (!created.IsSuccess)
+        try
+        {
+            earlier = await _repository.GetSessionsByFileHashAsync(effectiveSource, stored.FileHash, ctoken);
+            await _repository.AddSessionAsync(session, ctoken);
+        }
+        catch
         {
             // The row is what makes the file findable, so an orphan is deleted rather than left.
             _fileStore.Delete(stored.StoredPath);
-            return Result.Fail<TrailImportSessionResponse>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The session could not be created."));
+            throw;
         }
 
-        var response = _responseFactory.Create(created.Value, counts: null);
+        var response = _responseFactory.Create(session, counts: null);
 
-        response.DuplicateOf = earlier.IsSuccess
-            ? earlier.Value.Select(s => s.Identifier).ToList()
-            : [];
+        response.DuplicateOf = earlier.Select(s => s.Identifier).ToList();
 
         _logger.LogInformation(
             "TrailImportService: Session {sessionId} created from {fileName} ({bytes} bytes) by {user}.",
-            created.Value.Id, session.FileName, stored.SizeBytes, uploadedBy);
+            session.Id, session.FileName, stored.SizeBytes, uploadedBy);
 
         return Result.Ok(response);
     }
@@ -124,7 +124,7 @@ public class TrailImportService : ITrailImportService
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
         if (!found.IsSuccess)
-            return SessionFailure<TrailImportSessionResponse>(found.Status, sessionId);
+            return SessionNotFound<TrailImportSessionResponse>(sessionId);
 
         var session = found.Value;
 
@@ -147,10 +147,10 @@ public class TrailImportService : ITrailImportService
         {
             var decided = await _repository.GetDiscardableDecisionCountAsync(sessionId, session.Source, ctoken);
 
-            if (decided.IsSuccess && decided.Value > 0)
+            if (decided > 0)
                 return Result.Fail<TrailImportSessionResponse>(new Message(
                     (int)HttpStatusCode.Conflict,
-                    $"A new analysis would discard {decided.Value} decision(s). Analyse again with force to run it anyway."));
+                    $"A new analysis would discard {decided} decision(s). Analyse again with force to run it anyway."));
         }
 
         // Set here rather than in the worker so the queued session cannot be queued twice
@@ -158,11 +158,7 @@ public class TrailImportService : ITrailImportService
         session.Status = ImportSessionStatus.Analyzing;
         session.ErrorMessage = null;
 
-        var updated = await _repository.UpdateSessionAsync(session, ctoken);
-
-        if (!updated.IsSuccess)
-            return Result.Fail<TrailImportSessionResponse>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The session could not be queued."));
+        await _repository.UpdateSessionAsync(session, ctoken);
 
         _queue.Enqueue(session.Id);
 
@@ -175,14 +171,10 @@ public class TrailImportService : ITrailImportService
     {
         var sessions = await _repository.GetSessionsAsync(ctoken);
 
-        if (!sessions.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<TrailImportSessionResponse>>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The sessions could not be listed."));
-
         // No counts on the list: one grouped query per session would turn a page of ten
         // into twenty round trips for a number the list does not show.
         return Result.Ok<IReadOnlyCollection<TrailImportSessionResponse>>(
-            sessions.Value.Select(s => _responseFactory.Create(s, counts: null)).ToList());
+            sessions.Select(s => _responseFactory.Create(s, counts: null)).ToList());
     }
 
     public async Task<Result<TrailImportSessionResponse>> GetSessionAsync(int sessionId, CancellationToken ctoken)
@@ -190,40 +182,34 @@ public class TrailImportService : ITrailImportService
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
         if (!found.IsSuccess)
-            return SessionFailure<TrailImportSessionResponse>(found.Status, sessionId);
+            return SessionNotFound<TrailImportSessionResponse>(sessionId);
 
         var counts = await _repository.GetProposalCountsAsync(sessionId, ctoken);
 
-        return Result.Ok(_responseFactory.Create(found.Value, counts.IsSuccess ? counts.Value : null));
+        return Result.Ok(_responseFactory.Create(found.Value, counts));
     }
 
     public async Task<Result<PagedResult<TrailImportProposalResponse>>> GetProposalsAsync(
         int sessionId, string? confidence, string? decision, int page, int pageSize, CancellationToken ctoken)
     {
-        if (!TryParseFilter<MatchConfidence>(confidence, out var parsedConfidence))
-            return Result.Fail<PagedResult<TrailImportProposalResponse>>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown confidence. Use one of: {string.Join(", ", Enum.GetNames<MatchConfidence>())}."));
+        if (!EnumParser.TryParseOptional<MatchConfidence>(confidence, out var parsedConfidence))
+            return Result.Fail<PagedResult<TrailImportProposalResponse>>(EnumParser.Unknown<MatchConfidence>(nameof(confidence)));
 
-        if (!TryParseFilter<ProposalDecision>(decision, out var parsedDecision))
-            return Result.Fail<PagedResult<TrailImportProposalResponse>>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown decision. Use one of: {string.Join(", ", Enum.GetNames<ProposalDecision>())}."));
+        if (!EnumParser.TryParseOptional<ProposalDecision>(decision, out var parsedDecision))
+            return Result.Fail<PagedResult<TrailImportProposalResponse>>(EnumParser.Unknown<ProposalDecision>(nameof(decision)));
 
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
         if (!found.IsSuccess)
-            return SessionFailure<PagedResult<TrailImportProposalResponse>>(found.Status, sessionId);
+            return SessionNotFound<PagedResult<TrailImportProposalResponse>>(sessionId);
 
         var proposals = await _repository.GetProposalsAsync(
-            sessionId, parsedConfidence, parsedDecision, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            sessionId, parsedConfidence, parsedDecision, Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
-        if (!proposals.IsSuccess)
-            return Result.Fail<PagedResult<TrailImportProposalResponse>>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The proposals could not be listed."));
-
-        var items = proposals.Value.Items.Select(Response).ToList();
+        var items = proposals.Items.Select(Response).ToList();
 
         return Result.Ok(new PagedResult<TrailImportProposalResponse>(
-            items, proposals.Value.Page, proposals.Value.HasMore, proposals.Value.TotalCount));
+            items, proposals.Page, proposals.HasMore, proposals.TotalCount));
     }
 
     public async Task<Result<TrailImportPreviewResponse>> GetPreviewAsync(int sessionId, int proposalId, CancellationToken ctoken)
@@ -231,9 +217,7 @@ public class TrailImportService : ITrailImportService
         var found = await _repository.GetProposalAsync(sessionId, proposalId, ctoken);
 
         if (!found.IsSuccess)
-            return found.Status == RepositoryResultStatus.NotFound
-                ? Result.Fail<TrailImportPreviewResponse>(new Message((int)HttpStatusCode.NotFound, "The proposal was not found."))
-                : Result.Fail<TrailImportPreviewResponse>(new Message((int)HttpStatusCode.InternalServerError, "The proposal could not be read."));
+            return Result.Fail<TrailImportPreviewResponse>(new Message((int)HttpStatusCode.NotFound, "The proposal was not found."));
 
         var proposal = found.Value;
 
@@ -275,8 +259,7 @@ public class TrailImportService : ITrailImportService
                     p.DecidedRole.ToString()),
                 ctoken);
 
-            if (siblings.IsSuccess)
-                preview.SharingTheTrail = [.. siblings.Value];
+            preview.SharingTheTrail = [.. siblings];
         }
 
         preview.TrailId = trail.Value.TrailId;
@@ -302,17 +285,13 @@ public class TrailImportService : ITrailImportService
         if (proposalIds.Count == 0)
             return Result.Fail<int>(new Message((int)HttpStatusCode.BadRequest, "At least one proposal is required."));
 
-        if (!Enum.TryParse<ProposalDecision>(decision, ignoreCase: true, out var parsedDecision)
-            || !Enum.IsDefined(parsedDecision))
-            return Result.Fail<int>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown decision. Use one of: {string.Join(", ", Enum.GetNames<ProposalDecision>())}."));
+        if (!EnumParser.TryParseOptional<ProposalDecision>(decision, out var givenDecision) || givenDecision is not { } parsedDecision)
+            return Result.Fail<int>(EnumParser.Unknown<ProposalDecision>(nameof(decision)));
 
-        var parsedRole = TrailSourceLinkRole.Segment;
+        if (!EnumParser.TryParseOptional<TrailSourceLinkRole>(role, out var givenRole))
+            return Result.Fail<int>(EnumParser.Unknown<TrailSourceLinkRole>(nameof(role)));
 
-        if (!string.IsNullOrWhiteSpace(role)
-            && (!Enum.TryParse(role, ignoreCase: true, out parsedRole) || !Enum.IsDefined(parsedRole)))
-            return Result.Fail<int>(new Message(
-                (int)HttpStatusCode.BadRequest, $"Unknown role. Use one of: {string.Join(", ", Enum.GetNames<TrailSourceLinkRole>())}."));
+        var parsedRole = givenRole ?? TrailSourceLinkRole.Segment;
 
         // Exclude says the feature is never published, whatever the reviewer picked as role.
         if (parsedDecision == ProposalDecision.Exclude)
@@ -340,7 +319,7 @@ public class TrailImportService : ITrailImportService
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
         if (!found.IsSuccess)
-            return SessionFailure<int>(found.Status, sessionId);
+            return SessionNotFound<int>(sessionId);
 
         if (found.Value.Status != ImportSessionStatus.AwaitingReview)
             return Result.Fail<int>(new Message(
@@ -355,47 +334,38 @@ public class TrailImportService : ITrailImportService
 
             var trail = await _repository.GetTrailIdByIdentifierAsync(trailIdentifier, ctoken);
 
-            if (trail.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<int>(new Message((int)HttpStatusCode.BadRequest, $"Trail {trailIdentifier} does not exist."));
-
             if (!trail.IsSuccess)
-                return Result.Fail<int>(new Message((int)HttpStatusCode.InternalServerError, "The trail could not be looked up."));
+                return Result.Fail<int>(new Message((int)HttpStatusCode.BadRequest, $"Trail {trailIdentifier} does not exist."));
 
             decidedTrailId = trail.Value;
         }
 
         var check = await _repository.CheckProposalsAsync(sessionId, proposalIds, ctoken);
 
-        if (!check.IsSuccess)
-            return Result.Fail<int>(new Message((int)HttpStatusCode.InternalServerError, "The proposals could not be checked."));
-
         // Distinct, because a repeated id is one row and would otherwise fail the count.
         var requested = proposalIds.Distinct().Count();
 
-        if (check.Value.Found != requested)
+        if (check.Found != requested)
             return Result.Fail<int>(new Message(
                 (int)HttpStatusCode.BadRequest,
-                $"{requested - check.Value.Found} of the proposals do not belong to session {sessionId}."));
+                $"{requested - check.Found} of the proposals do not belong to session {sessionId}."));
 
         // Accepting a suggestion that was never made would leave the proposal approved and
         // pointing at nothing, which the apply phase could not act on.
-        if (parsedDecision == ProposalDecision.Accept && check.Value.WithoutSuggestion > 0)
+        if (parsedDecision == ProposalDecision.Accept && check.WithoutSuggestion > 0)
             return Result.Fail<int>(new Message(
                 (int)HttpStatusCode.BadRequest,
-                $"{check.Value.WithoutSuggestion} of the proposals have no suggested trail. Relink or create instead."));
+                $"{check.WithoutSuggestion} of the proposals have no suggested trail. Relink or create instead."));
 
         var decided = await _repository.SetDecisionAsync(
             sessionId, proposalIds, parsedDecision, decidedTrailId, parsedRole, note,
             new ProposalOverrides(name, lengthKm), decidedBy, ctoken);
 
-        if (!decided.IsSuccess)
-            return Result.Fail<int>(new Message((int)HttpStatusCode.InternalServerError, "The decision could not be saved."));
-
         _logger.LogInformation(
             "TrailImportService: {count} proposal(s) in session {sessionId} set to {decision} by {user}.",
-            decided.Value, sessionId, parsedDecision, decidedBy);
+            decided, sessionId, parsedDecision, decidedBy);
 
-        return Result.Ok(decided.Value);
+        return Result.Ok(decided);
     }
 
     public async Task<Result> DeleteSessionAsync(int sessionId, CancellationToken ctoken)
@@ -403,9 +373,7 @@ public class TrailImportService : ITrailImportService
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
         if (!found.IsSuccess)
-            return found.Status == RepositoryResultStatus.NotFound
-                ? Result.Fail(new Message((int)HttpStatusCode.NotFound, $"Session {sessionId} was not found."))
-                : Result.Fail(new Message((int)HttpStatusCode.InternalServerError, "The session could not be read."));
+            return Result.Fail(new Message((int)HttpStatusCode.NotFound, $"Session {sessionId} was not found."));
 
         // Deleting a session a worker is holding would leave it writing proposals to a row
         // that no longer exists.
@@ -415,9 +383,7 @@ public class TrailImportService : ITrailImportService
         var deleted = await _repository.DeleteSessionAsync(sessionId, ctoken);
 
         if (!deleted.IsSuccess)
-            return deleted.Status == RepositoryResultStatus.NotFound
-                ? Result.Fail(new Message((int)HttpStatusCode.NotFound, $"Session {sessionId} was not found."))
-                : Result.Fail(new Message((int)HttpStatusCode.InternalServerError, "The session could not be deleted."));
+            return Result.Fail(new Message((int)HttpStatusCode.NotFound, $"Session {sessionId} was not found."));
 
         _fileStore.Delete(found.Value.StoredPath);
 
@@ -426,41 +392,18 @@ public class TrailImportService : ITrailImportService
         return Result.Ok();
     }
 
-    private static int ClampPageSize(int pageSize)
-    {
-        return pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
-    }
-
-    private static bool TryParseFilter<T>(string? value, out T? parsed) where T : struct, Enum
-    {
-        parsed = null;
-
-        if (string.IsNullOrWhiteSpace(value))
-            return true;
-
-        if (!Enum.TryParse<T>(value, ignoreCase: true, out var result) || !Enum.IsDefined(result))
-            return false;
-
-        parsed = result;
-        return true;
-    }
-
     /// <summary>A dry run of the apply phase. Writes nothing.</summary>
     public async Task<Result<TrailImportDiffResponse>> GetDiffAsync(int sessionId, CancellationToken ctoken)
     {
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
         if (!found.IsSuccess)
-            return SessionFailure<TrailImportDiffResponse>(found.Status, sessionId);
+            return SessionNotFound<TrailImportDiffResponse>(sessionId);
 
         var session = found.Value;
         var plan = await _repository.GetApplyPlanAsync(sessionId, session.Source, ctoken);
 
-        if (!plan.IsSuccess)
-            return Result.Fail<TrailImportDiffResponse>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The apply plan could not be read."));
-
-        var rows = plan.Value.Rows;
+        var rows = plan.Rows;
 
         // The panel promises what applying would write, so the figures come from the
         // planner rather than from the decisions: a decided feature does not necessarily
@@ -468,11 +411,7 @@ public class TrailImportService : ITrailImportService
         // apply does, which is the price of the promise being true.
         var read = await _repository.GetApplyInputAsync(sessionId, session.Source, ctoken);
 
-        if (!read.IsSuccess)
-            return Result.Fail<TrailImportDiffResponse>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The apply plan could not be read."));
-
-        var writeSet = ApplyPlanner.Plan(read.Value);
+        var writeSet = ApplyPlanner.Plan(read);
 
         int Decided(ProposalDecision decision) => rows.Count(r => r.Decision == decision);
 
@@ -480,8 +419,9 @@ public class TrailImportService : ITrailImportService
         // several features, so it is counted once. These are the trails the apply LINKS —
         // how many it changes is writeSet.Updates.
         var linkedTrails = rows
-            .Where(r => r.Decision is ProposalDecision.Accept or ProposalDecision.Relink && r.TargetTrailId != null)
-            .Select(r => r.TargetTrailId!.Value)
+            .Where(r => r.Decision is ProposalDecision.Accept or ProposalDecision.Relink)
+            .Select(r => r.TargetTrailId)
+            .OfType<int>()
             .Distinct()
             .ToList();
 
@@ -500,7 +440,7 @@ public class TrailImportService : ITrailImportService
 
         // A trail whose links are all Duplicate has no Segment to merge geometry from.
         var withoutSegment = linkedTrails
-            .Where(id => !plan.Value.TrailsWithExistingSegment.Contains(id)
+            .Where(id => !plan.TrailsWithExistingSegment.Contains(id)
                 && !rows.Any(r => r.TargetTrailId == id && r.Role == TrailSourceLinkRole.Segment))
             .Select(id => TrailImportDiffTrailResponse.Create(
                 id,
@@ -532,7 +472,7 @@ public class TrailImportService : ITrailImportService
         var found = await _repository.GetSessionAsync(sessionId, ctoken);
 
         if (!found.IsSuccess)
-            return SessionFailure<TrailImportApplyResponse>(found.Status, sessionId);
+            return SessionNotFound<TrailImportApplyResponse>(sessionId);
 
         var session = found.Value;
 
@@ -543,11 +483,7 @@ public class TrailImportService : ITrailImportService
 
         var read = await _repository.GetApplyInputAsync(sessionId, session.Source, ctoken);
 
-        if (!read.IsSuccess)
-            return Result.Fail<TrailImportApplyResponse>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The session could not be read for apply."));
-
-        var input = read.Value;
+        var input = read;
 
         var decided = input.Features.Count(f => f.Decision
             is ProposalDecision.Accept or ProposalDecision.Relink
@@ -570,19 +506,15 @@ public class TrailImportService : ITrailImportService
 
         var applied = await _repository.ApplySessionAsync(sessionId, writes, JsonSerializer.Serialize(report), ctoken);
 
-        if (applied.Status == RepositoryResultStatus.Conflict)
-            return Result.Fail<TrailImportApplyResponse>(new Message(
-                (int)HttpStatusCode.Conflict, "The session changed while it was being applied. Read it again."));
-
         if (!applied.IsSuccess)
             return Result.Fail<TrailImportApplyResponse>(new Message(
-                (int)HttpStatusCode.InternalServerError, "The session could not be applied."));
+                (int)HttpStatusCode.Conflict, "The session changed while it was being applied. Read it again."));
 
         var movedTrails = applied.Value.Values
             .Concat(writes.Updates.Where(u => u.GeoPath is not null).Select(u => u.TrailId))
             .Distinct()
             .ToList();
-        await _cityAreaMembership.TrailsMovedAsync(movedTrails, ctoken);
+        await _cityAreaMembership.TrailsMovedAsync(movedTrails);
 
         _logger.LogInformation(
             "TrailImportService: Session {sessionId} applied. {created} trail(s) created, {updated} updated, {links} link(s) written, {conflicts} conflict(s).",
@@ -599,9 +531,9 @@ public class TrailImportService : ITrailImportService
     private static int LinkedTrails(ApplyInput input)
     {
         return input.Features
-        .Where(f => f.Decision is ProposalDecision.Accept or ProposalDecision.Relink
-            && f.TargetTrailId is not null)
-        .Select(f => f.TargetTrailId!.Value)
+        .Where(f => f.Decision is ProposalDecision.Accept or ProposalDecision.Relink)
+        .Select(f => f.TargetTrailId)
+        .OfType<int>()
         .Distinct()
         .Count();
     }
@@ -619,11 +551,9 @@ public class TrailImportService : ITrailImportService
         };
     }
 
-    private static Result<T> SessionFailure<T>(RepositoryResultStatus status, int sessionId)
+    private static Result<T> SessionNotFound<T>(int sessionId)
     {
-        return status == RepositoryResultStatus.NotFound
-            ? Result.Fail<T>(new Message((int)HttpStatusCode.NotFound, $"Session {sessionId} was not found."))
-            : Result.Fail<T>(new Message((int)HttpStatusCode.InternalServerError, "The session could not be read."));
+        return Result.Fail<T>(new Message((int)HttpStatusCode.NotFound, $"Session {sessionId} was not found."));
     }
 
     private static TrailImportProposalResponse Response(ProposalSummary summary)

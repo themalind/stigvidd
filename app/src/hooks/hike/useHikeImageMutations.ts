@@ -11,7 +11,7 @@ import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import { MAX_HIKE_IMAGES } from "@/constants/constants";
 import { Hike, HikeImage } from "@/data/types";
-import { myHikesQueryKey } from "@/hooks/hike/useMyHikes";
+import { queryKeys } from "@/constants/query-keys";
 import { track } from "@/services/analytics";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -24,7 +24,7 @@ export function useHikeImageMutations(hikeIdentifier: string) {
   const user = useAtomValue(stigviddUserAtom);
   const setErrorMsg = useSetAtom(showErrorAtom);
   const [uploadingCount, setUploadingCount] = useState(0);
-  const listKey = myHikesQueryKey(user.data?.identifier);
+  const listKey = queryKeys.hikes.list(user.data?.identifier);
 
   const patchImages = (update: (images: HikeImage[]) => HikeImage[]) =>
     queryClient.setQueryData<Hike[]>(listKey, (hikes) =>

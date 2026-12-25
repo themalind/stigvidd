@@ -10,56 +10,31 @@ namespace StigviddAPI.Controllers;
 [ApiController]
 [Route("api/v1/events")]
 [Authorize]
+[RequireUser]
 public class EventImageController : StigViddController
 {
     private readonly IEventImageService _imageService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public EventImageController(IEventImageService imageService, IUserService userService)
+    public EventImageController(IEventImageService imageService, ICurrentUser currentUser)
     {
         _imageService = imageService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpPost]
     [Route("{identifier}/image")]
     public async Task<ActionResult<EventImageResponse>> SetImage([FromRoute] string identifier, IFormFile image, [FromForm] double? focusY, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _imageService.SetImageAsync(_currentUser.Identifier, identifier, image, focusY, ctoken);
 
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _imageService.SetImageAsync(userResponse.Identifier, identifier, image, focusY, ctoken);
-
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return StatusCode(StatusCodes.Status201Created, result.Value);
+        return AnswerOr(result, eventImage => StatusCode(StatusCodes.Status201Created, eventImage));
     }
 
     [HttpDelete]
     [Route("{identifier}/image")]
     public async Task<ActionResult> DeleteImage([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _imageService.DeleteImageAsync(userResponse.Identifier, identifier, ctoken);
-
-        if (!result.Success)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return NoContent();
+        return NoContentOr(await _imageService.DeleteImageAsync(_currentUser.Identifier, identifier, ctoken));
     }
 }

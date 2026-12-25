@@ -2,38 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using System.Runtime.CompilerServices;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 namespace Core.Services.Media;
 
 public static class MediaFiles
 {
-    // keep-comment: the upload service strips EXIF/GPS; each path is added as it lands so the caller can roll back a partial upload
-    public static async Task<bool> UploadAsync(
-        IMediaUploadService mediaUploadService,
-        IFormFileCollection? images,
-        string subDirectory,
-        List<string> uploadedUrls)
-    {
-        if (images == null)
-            return true;
-
-        foreach (var image in images)
-        {
-            await using var stream = image.OpenReadStream();
-            var result = await mediaUploadService.ProcessAndUploadAsync(
-                stream, subDirectory, ImageProcessingOptions.StripMetadataOnly);
-
-            if (result.IsFailure || result.Value == null)
-                return false;
-
-            uploadedUrls.Add(result.Value.Path);
-        }
-
-        return true;
-    }
-
     // keep-comment: best effort; a leftover file is only findable through this log line, so the caller passes a traceable context
     public static async Task DeleteAsync(
         IWebDavService webDavService,

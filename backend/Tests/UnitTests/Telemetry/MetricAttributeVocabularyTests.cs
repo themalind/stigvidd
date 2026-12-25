@@ -39,13 +39,19 @@ public class MetricAttributeVocabularyTests
         "coords", "coordinate", "coordinates", "geo", "phone", "name",
     };
 
+    private static string ValueOf(FieldInfo field)
+    {
+        return field.GetRawConstantValue() as string
+            ?? throw new InvalidOperationException($"{field.Name} is not a string constant.");
+    }
+
     public static TheoryData<string, string> AttributeKeys()
     {
         var data = new TheoryData<string, string>();
 
         foreach (var field in ConstantsOf(typeof(MetricTags.Keys)))
         {
-            data.Add(field.Name, (string)field.GetRawConstantValue()!);
+            data.Add(field.Name, ValueOf(field));
         }
 
         return data;
@@ -70,7 +76,7 @@ public class MetricAttributeVocabularyTests
     public void AttributeKeysAreLowerSnakeCase_SoTheyTokeniseTheWayTheScriptExpects()
     {
         var keys = ConstantsOf(typeof(MetricTags.Keys))
-            .Select(f => (string)f.GetRawConstantValue()!);
+            .Select(ValueOf);
 
         keys.Should().AllSatisfy(key =>
             Regex.IsMatch(key, "^[a-z0-9]+(_[a-z0-9]+)*$").Should().BeTrue(

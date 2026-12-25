@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import ScreenHeader from "@/components/layout/screen-header";
+import TabScreen from "@/components/layout/tab-screen";
 import ErrorScreen from "@/components/status/error-screen";
 import { HikeFact, HikeFactsCard, HikeInfo, HikeInfoCard } from "@/components/hike/hike-detail-sections";
 import RoutePreviewMap from "@/components/map/route-preview-map";
@@ -13,12 +14,9 @@ import ShimmerBlock from "@/components/skeletons/shimmer-block";
 import { SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import FormattedTime from "@/utils/format/format-time-from-ms";
-import { type ComponentRef, ReactNode, startTransition, useEffect, useMemo, useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { ReactNode, startTransition, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Dimensions, ScrollView, StyleSheet, View } from "react-native";
-import { useTheme } from "react-native-paper";
+import { Dimensions, StyleSheet, View } from "react-native";
 
 const MAP_HEIGHT = Dimensions.get("screen").height * 0.3;
 
@@ -55,13 +53,6 @@ export default function HikeDetailLayout({
   beforeActions,
   children,
 }: Props) {
-  const theme = useTheme();
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const [mapReady, setMapReady] = useState(false);
 
@@ -76,12 +67,9 @@ export default function HikeDetailLayout({
   );
 
   return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScreenHeader testID="hike-detail-header" title={title} titleLines={1} actions={headerAction} />
-      <ScrollView
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+    <>
+      <TabScreen
+        header={<ScreenHeader testID="hike-detail-header" title={title} titleLines={1} actions={headerAction} />}
         contentContainerStyle={s.scrollContent}
       >
         {mapReady ? (
@@ -104,10 +92,9 @@ export default function HikeDetailLayout({
             {actions}
           </View>
         </View>
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
+      </TabScreen>
       {children}
-    </View>
+    </>
   );
 }
 
@@ -116,9 +103,6 @@ export function HikeDetailFallback({ error, onRetry }: { error: unknown; onRetry
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   // keep-comment: flexGrow plus the actions' marginTop auto pin the buttons to the bottom while content is short
   scrollContent: {
     flexGrow: 1,

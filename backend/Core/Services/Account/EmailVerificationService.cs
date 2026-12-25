@@ -76,10 +76,7 @@ public class EmailVerificationService : IEmailVerificationService
             LastUpdatedAt = now,
         };
 
-        var stored = await _tokenRepository.ReplaceOutstandingAsync(token, ctoken);
-
-        if (!stored.IsSuccess)
-            return Result.Fail(new Message(500, "An error occurred while issuing the verification."));
+        await _tokenRepository.ReplaceOutstandingAsync(token, ctoken);
 
         var baseUrl = (string.IsNullOrWhiteSpace(_configuredBaseUrl) ? requestBaseUrl : _configuredBaseUrl).TrimEnd('/');
         var verificationUrl = $"{baseUrl}/api/v1/account/verify-email?token={Uri.EscapeDataString(rawToken)}";
@@ -118,18 +115,15 @@ public class EmailVerificationService : IEmailVerificationService
         if (string.IsNullOrWhiteSpace(rawToken))
             return Result.Ok(EmailVerificationOutcome.Invalid);
 
-        var lookup = await _tokenRepository.GetByTokenHashAsync(Hash(rawToken), ctoken);
+        var token = await _tokenRepository.GetByTokenHashAsync(Hash(rawToken), ctoken);
 
-        if (lookup.Status == RepositoryResultStatus.Error)
-            return Result.Fail<EmailVerificationOutcome>(new Message(500, "An error occurred while verifying the email address."));
-
-        if (!lookup.IsSuccess)
+        if (token is null)
         {
             _logger.LogInformation("EmailVerificationService: VerifyByTokenAsync -> the link matches no verification token.");
             return Result.Ok(EmailVerificationOutcome.Invalid);
         }
 
-        return await SettleAsync(lookup.Value, ctoken);
+        return await SettleAsync(token, ctoken);
     }
 
     public async Task<Result<EmailVerificationOutcome>> VerifyByCodeAsync(string email, string code, CancellationToken ctoken)
@@ -137,36 +131,27 @@ public class EmailVerificationService : IEmailVerificationService
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code))
             return Result.Ok(EmailVerificationOutcome.Invalid);
 
-        var userLookup = await _tokenRepository.GetUserByEmailAsync(email, ctoken);
+        var user = await _tokenRepository.GetUserByEmailAsync(email, ctoken);
 
-        if (userLookup.Status == RepositoryResultStatus.Error)
-            return Result.Fail<EmailVerificationOutcome>(new Message(500, "An error occurred while verifying the email address."));
-
-        if (!userLookup.IsSuccess)
+        if (user is null)
         {
             _logger.LogInformation("EmailVerificationService: VerifyByCodeAsync -> no account for the given address.");
             return Result.Ok(EmailVerificationOutcome.Invalid);
         }
 
-        var user = userLookup.Value;
-
         if (user.EmailVerifiedAt is not null)
             return Result.Ok(EmailVerificationOutcome.AlreadyVerified);
 
-        var lookup = await _tokenRepository.GetLatestForUserAsync(user.Id, ctoken);
+        var token = await _tokenRepository.GetLatestForUserAsync(user.Id, ctoken);
 
-        if (lookup.Status == RepositoryResultStatus.Error)
-            return Result.Fail<EmailVerificationOutcome>(new Message(500, "An error occurred while verifying the email address."));
-
-        if (!lookup.IsSuccess)
+        if (token is null)
         {
             _logger.LogInformation("EmailVerificationService: VerifyByCodeAsync -> user {UserId} has no verification token.", user.Id);
             return Result.Ok(EmailVerificationOutcome.Invalid);
         }
 
-        var token = lookup.Value;
-
-        if (token.Attempts >= _maxCodeAttempts)
+        // Used before the code is compared. keep-comment: or parallel guesses would all be compared
+        if (!await _tokenRepository.TryUseAttemptAsync(token.Id, _maxCodeAttempts, ctoken))
         {
             _logger.LogWarning(
                 "EmailVerificationService: VerifyByCodeAsync -> user {UserId} has used all {MaxCodeAttempts} code attempts.",
@@ -179,23 +164,15 @@ public class EmailVerificationService : IEmailVerificationService
         // narrow a brute force, and the comparison costs nothing either way.
         if (!FixedTimeEquals(token.CodeHash, Hash(code.Trim())))
         {
-            var counted = await _tokenRepository.IncrementAttemptsAsync(token.Id, ctoken);
-
-            if (!counted.IsSuccess)
-            {
-                _logger.LogWarning(
-                    "EmailVerificationService: VerifyByCodeAsync -> wrong code for user {UserId}, and the attempt could not be counted.",
-                    user.Id);
-                return Result.Ok(EmailVerificationOutcome.Invalid);
-            }
+            var attempt = token.Attempts + 1;
 
             _logger.LogInformation(
                 "EmailVerificationService: VerifyByCodeAsync -> wrong code for user {UserId} (attempt {Attempt} of {MaxCodeAttempts}).",
                 user.Id,
-                counted.Value,
+                attempt,
                 _maxCodeAttempts);
 
-            if (counted.Value >= _maxCodeAttempts)
+            if (attempt >= _maxCodeAttempts)
                 return Result.Ok(EmailVerificationOutcome.TooManyAttempts);
 
             return Result.Ok(EmailVerificationOutcome.Invalid);
@@ -206,19 +183,14 @@ public class EmailVerificationService : IEmailVerificationService
 
     public async Task<Result> ResendAsync(string email, string requestBaseUrl, CancellationToken ctoken)
     {
-        var userLookup = await _tokenRepository.GetUserByEmailAsync(email, ctoken);
+        var user = await _tokenRepository.GetUserByEmailAsync(email, ctoken);
 
-        if (userLookup.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while resending the verification email."));
-
-        if (!userLookup.IsSuccess)
+        if (user is null)
         {
             // Don't reveal whether the email is registered -- same stance as ForgotPassword.
             _logger.LogInformation("Verification resend requested for an unknown email; ignoring.");
             return Result.Ok();
         }
-
-        var user = userLookup.Value;
 
         if (user.EmailVerifiedAt is not null)
         {
@@ -228,10 +200,7 @@ public class EmailVerificationService : IEmailVerificationService
 
         var latest = await _tokenRepository.GetLatestForUserAsync(user.Id, ctoken);
 
-        if (latest.Status == RepositoryResultStatus.Error)
-            return Result.Fail(new Message(500, "An error occurred while resending the verification email."));
-
-        if (latest.IsSuccess && latest.Value.CreatedAt.AddSeconds(_resendCooldownSeconds) > DateTime.UtcNow)
+        if (latest is not null && latest.CreatedAt.AddSeconds(_resendCooldownSeconds) > DateTime.UtcNow)
         {
             // Inside the cooldown. Reported as success: the caller is unauthenticated, so the
             // distinction would tell them the address exists.
@@ -279,10 +248,8 @@ public class EmailVerificationService : IEmailVerificationService
             return Result.Fail<EmailVerificationOutcome>(new Message(500, "An error occurred while verifying the email address."));
         }
 
-        var consumed = await _tokenRepository.ConsumeAsync(token.Id, DateTime.UtcNow, ctoken);
-
-        if (!consumed.IsSuccess)
-            return Result.Fail<EmailVerificationOutcome>(new Message(500, "An error occurred while verifying the email address."));
+        if (!await _tokenRepository.ConsumeAsync(token.Id, DateTime.UtcNow, ctoken))
+            return Result.Ok(EmailVerificationOutcome.Invalid);
 
         try
         {
@@ -290,7 +257,8 @@ public class EmailVerificationService : IEmailVerificationService
             // Consuming first means a failure here leaves them verified in our database but
             // still disabled -- visible, and fixable by an operator, which is the better half
             // of the two to be stuck on.
-            await _keycloakAdminRepository.ActivateVerifiedUserAsync(token.User.SubjectId, ctoken);
+            // keep-comment: not cancellable, since the spent link cannot be used to try again
+            await _keycloakAdminRepository.ActivateVerifiedUserAsync(token.User.SubjectId, CancellationToken.None);
         }
         catch (Exception ex)
         {

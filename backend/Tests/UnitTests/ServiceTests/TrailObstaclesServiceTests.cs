@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using System.Linq.Expressions;
+using WebDataContracts.RequestModels.TrailObstacle;
+
 namespace UnitTests.ServiceTests;
 
 public class TrailObstaclesServiceTests
@@ -18,7 +20,7 @@ public class TrailObstaclesServiceTests
 
     private TrailObstaclesService Build(
         Mock<ITrailObstacleRepository>? obstacleRepo = null,
-        Mock<IUserService>? userService = null,
+        Mock<IUserRepository>? userRepo = null,
         Mock<ITrailService>? trailService = null,
         Mock<IUserBlockService>? userBlockService = null,
         Mock<IMediaUploadService>? mediaUpload = null,
@@ -28,7 +30,7 @@ public class TrailObstaclesServiceTests
             (obstacleRepo ?? new Mock<ITrailObstacleRepository>()).Object,
             (userBlockService ?? Utilities.MockFactory.UserBlockServiceHiding()).Object,
             Utilities.Stubs.TrailObstaclesResponseFactory(),
-            (userService ?? Utilities.MockFactory.UserServiceFoundById(UserId)).Object,
+            (userRepo ?? Utilities.MockFactory.UserRepositoryFoundById(UserId)).Object,
             (trailService ?? Utilities.MockFactory.TrailServiceFound(TrailId)).Object,
             (mediaUpload ?? Utilities.MockFactory.MediaUploadService()).Object,
             (webDav ?? Utilities.MockFactory.WebDavService()).Object,
@@ -42,7 +44,7 @@ public class TrailObstaclesServiceTests
             .ReturnsAsync((TrailObstacle obstacle, CancellationToken _) =>
             {
                 obstacle.User = Utilities.Stubs.Obstacle().User;
-                return RepositoryResult<TrailObstacle>.Success(obstacle);
+                return obstacle;
             });
         return repo;
     }
@@ -55,10 +57,10 @@ public class TrailObstaclesServiceTests
         var repo = RepoSavingWhatItIsGiven();
         repo.Setup(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
             .Callback<TrailObstacle, CancellationToken>((obs, _) => captured = obs)
-            .ReturnsAsync((TrailObstacle obstacle, CancellationToken _) => RepositoryResult<TrailObstacle>.Success(obstacle));
+            .ReturnsAsync((TrailObstacle obstacle, CancellationToken _) => obstacle);
 
         // Act
-        var result = await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -77,10 +79,10 @@ public class TrailObstaclesServiceTests
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
             .Callback<TrailObstacle, CancellationToken>((obs, _) => captured = obs)
-            .ReturnsAsync((TrailObstacle obstacle, CancellationToken _) => RepositoryResult<TrailObstacle>.Success(obstacle));
+            .ReturnsAsync((TrailObstacle obstacle, CancellationToken _) => obstacle);
 
         // Act
-        await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   \n ", "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   \n ", "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         captured.Should().NotBeNull();
@@ -95,7 +97,7 @@ public class TrailObstaclesServiceTests
         var mediaUpload = Utilities.MockFactory.MediaUploadService();
 
         // Act
-        var result = await Build(repo, mediaUpload: mediaUpload).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   ", "FallenTree", null, null, null, new FormFileCollection(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, mediaUpload: mediaUpload).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "   ", "FallenTree", null, null, null, new FormFileCollection(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -115,7 +117,7 @@ public class TrailObstaclesServiceTests
         images.Add(Utilities.Stubs.FakeFile("img4.jpg"));
 
         // Act
-        var result = await Build(RepoSavingWhatItIsGiven(), mediaUpload: mediaUpload).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, images, TestContext.Current.CancellationToken);
+        var result = await Build(RepoSavingWhatItIsGiven(), mediaUpload: mediaUpload).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, images, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -125,19 +127,20 @@ public class TrailObstaclesServiceTests
     }
 
     [Fact]
-    public async Task AddTrailObstacle_WhenSaveFails_DeletesTheUploadedImages()
+    public async Task AddTrailObstacle_WhenTheSaveThrows_DeletesTheUploadsAndPassesTheErrorOn()
     {
         // Arrange
+        var broken = new InvalidOperationException("the database is gone");
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Error());
+            .ThrowsAsync(broken);
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo, webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var add = () => Build(repo, webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
+        (await add.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
         webDav.Verify(w => w.DeleteFileAsync("obstacles/test-image.jpg"), Times.Exactly(2));
     }
 
@@ -153,7 +156,7 @@ public class TrailObstaclesServiceTests
             .ReturnsAsync(Result.Fail<UploadedMedia>(new Message(500, "upload failed")));
 
         // Act
-        var result = await Build(repo, mediaUpload: mediaUpload, webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, mediaUpload: mediaUpload, webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -168,11 +171,11 @@ public class TrailObstaclesServiceTests
         var firstSave = Utilities.Stubs.Obstacle();
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(firstSave));
+            .ReturnsAsync(firstSave);
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo, webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, Guid.NewGuid(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(repo, webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, Guid.NewGuid(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -186,7 +189,7 @@ public class TrailObstaclesServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(RepoSavingWhatItIsGiven(), webDav: webDav).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+        var result = await Build(RepoSavingWhatItIsGiven(), webDav: webDav).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, null, "FallenTree", null, null, null, Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -203,7 +206,7 @@ public class TrailObstaclesServiceTests
         repo.Setup(r => r.GetTrailObstacleByIdentifierAndUserIdAsync(Utilities.Identifiers.Obstacle1, UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(obstacle));
         repo.Setup(r => r.DeleteTrailObstacleAsync(obstacle, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
@@ -224,14 +227,14 @@ public class TrailObstaclesServiceTests
         repo.Setup(r => r.GetTrailObstacleByIdentifierAndUserIdAsync(Utilities.Identifiers.Obstacle1, UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(obstacle));
         repo.Setup(r => r.DeleteTrailObstacleAsync(obstacle, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
+            .ThrowsAsync(new InvalidOperationException("the database is gone"));
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo, webDav: webDav).DeleteTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
+        var delete = () => Build(repo, webDav: webDav).DeleteTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
+        await delete.Should().ThrowAsync<InvalidOperationException>();
         webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
     }
 
@@ -242,7 +245,7 @@ public class TrailObstaclesServiceTests
         IReadOnlyCollection<TrailObstacle> obstacles = [Utilities.Stubs.Obstacle()];
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.GetTrailObstaclesByTrailIdentifierAsync(Utilities.Identifiers.Trail1, It.IsAny<int[]>(), It.IsAny<Expression<Func<TrailObstacle, TrailObstacle>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailObstacle>>.Success(obstacles));
+            .ReturnsAsync(obstacles);
 
         // Act
         var result = await Build(repo).GetTrailObstaclesByTrailIdentifierAsync(Utilities.Identifiers.Trail1, null, TestContext.Current.CancellationToken);
@@ -258,7 +261,7 @@ public class TrailObstaclesServiceTests
         // Arrange
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.GetTrailObstaclesByTrailIdentifierAsync(It.IsAny<string>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<TrailObstacle, TrailObstacle>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailObstacle>>.Success([]));
+            .ReturnsAsync(new List<TrailObstacle>());
 
         // Act
         var result = await Build(repo).GetTrailObstaclesByTrailIdentifierAsync(Utilities.Identifiers.Trail1, null, TestContext.Current.CancellationToken);
@@ -269,32 +272,15 @@ public class TrailObstaclesServiceTests
     }
 
     [Fact]
-    public async Task GetObstacles_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailObstacleRepository>();
-        repo.Setup(r => r.GetTrailObstaclesByTrailIdentifierAsync(It.IsAny<string>(), It.IsAny<int[]>(), It.IsAny<Expression<Func<TrailObstacle, TrailObstacle>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<TrailObstacle>>.Error());
-
-        // Act
-        var result = await Build(repo).GetTrailObstaclesByTrailIdentifierAsync(Utilities.Identifiers.Trail1, null, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task AddTrailObstacle_WithValidData_ReturnsSuccess()
     {
         // Arrange
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
+            .ReturnsAsync(Utilities.Stubs.Obstacle());
 
         // Act
-        var result = await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Big tree", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
+        var result = await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Big tree", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -305,10 +291,10 @@ public class TrailObstaclesServiceTests
     public async Task AddTrailObstacle_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
-        var result = await service.AddTrailObstacle("invalid", Utilities.Identifiers.Trail1, "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
+        var result = await service.AddTrailObstacleAsync("invalid", Utilities.Identifiers.Trail1, "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -323,7 +309,7 @@ public class TrailObstaclesServiceTests
         var service = Build(trailService: Utilities.MockFactory.TrailServiceNotFound());
 
         // Act
-        var result = await service.AddTrailObstacle(Utilities.Identifiers.User, "invalid", "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
+        var result = await service.AddTrailObstacleAsync(Utilities.Identifiers.User, "invalid", "Desc", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -339,31 +325,14 @@ public class TrailObstaclesServiceTests
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
             .Callback<TrailObstacle, CancellationToken>((obs, _) => captured = obs)
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
+            .ReturnsAsync(Utilities.Stubs.Obstacle());
 
         // Act
-        await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Desc", "TotallyUnknown", null, null, null, null, TestContext.Current.CancellationToken);
+        await Build(repo).AddTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Desc", "TotallyUnknown", null, null, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         captured.Should().NotBeNull();
         captured.IssueType.Should().Be(TrailIssueType.Other);
-    }
-
-    [Fact]
-    public async Task AddTrailObstacle_WhenRepositoryFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailObstacleRepository>();
-        repo.Setup(r => r.AddTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Error());
-
-        // Act
-        var result = await Build(repo).AddTrailObstacle(Utilities.Identifiers.User, Utilities.Identifiers.Trail1, "Big tree", "FallenTree", null, null, null, null, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     [Fact]
@@ -388,7 +357,7 @@ public class TrailObstaclesServiceTests
     public async Task AddSolvedVote_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.AddSolvedVoteAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
@@ -435,22 +404,21 @@ public class TrailObstaclesServiceTests
     }
 
     [Fact]
-    public async Task AddSolvedVote_WhenRepositoryThrows_ReturnsInternalServerError()
+    public async Task AddSolvedVote_WhenASecondVoteGetsInFirst_ReturnsConflict()
     {
         // Arrange
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.GetTrailObstacleByIdentifierAsync(Utilities.Identifiers.Obstacle1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle(votes: [])));
         repo.Setup(r => r.AddSolvedVoteAsync(It.IsAny<TrailObstacleSolvedVote>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
+            .ReturnsAsync(RepositoryResult.Conflict());
 
         // Act
         var result = await Build(repo).AddSolvedVoteAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        result.Message.StatusCode.Should().Be(409);
     }
 
     [Fact]
@@ -459,20 +427,16 @@ public class TrailObstaclesServiceTests
         // Arrange
         var vote = Utilities.Stubs.Vote();
 
-        var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Ok(UserId));
-
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.GetTrailObstacleByIdentifierAsync(Utilities.Identifiers.Obstacle1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
         repo.Setup(r => r.GetSolvedVoteByObstacleIdAndUserIdAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacleSolvedVote>.Success(vote));
         repo.Setup(r => r.DeleteSolvedVoteAsync(vote, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // Act
-        var result = await Build(repo, userService).DeleteSolvedVoteByUserIdentifierAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
+        var result = await Build(repo).DeleteSolvedVoteByUserIdentifierAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -482,7 +446,7 @@ public class TrailObstaclesServiceTests
     public async Task DeleteSolvedVote_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.DeleteSolvedVoteByUserIdentifierAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
@@ -530,28 +494,6 @@ public class TrailObstaclesServiceTests
     }
 
     [Fact]
-    public async Task DeleteSolvedVote_WhenRepositoryThrows_ReturnsInternalServerError()
-    {
-        // Arrange
-        var vote = Utilities.Stubs.Vote();
-        var repo = new Mock<ITrailObstacleRepository>();
-        repo.Setup(r => r.GetTrailObstacleByIdentifierAsync(Utilities.Identifiers.Obstacle1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
-        repo.Setup(r => r.GetSolvedVoteByObstacleIdAndUserIdAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacleSolvedVote>.Success(vote));
-        repo.Setup(r => r.DeleteSolvedVoteAsync(vote, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-
-        // Act
-        var result = await Build(repo).DeleteSolvedVoteByUserIdentifierAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task UpdateTrailObstacle_WhenValid_ReturnsSuccess()
     {
         // Arrange
@@ -559,7 +501,7 @@ public class TrailObstaclesServiceTests
         repo.Setup(r => r.GetTrailObstacleByIdentifierAndUserIdAsync(Utilities.Identifiers.Obstacle1, UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
         repo.Setup(r => r.UpdateTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).UpdateTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, "New description", "Mud", TestContext.Current.CancellationToken);
@@ -572,7 +514,7 @@ public class TrailObstaclesServiceTests
     public async Task UpdateTrailObstacle_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.UpdateTrailObstacleAsync("invalid", Utilities.Identifiers.Obstacle1, "desc", "Mud", TestContext.Current.CancellationToken);
@@ -620,25 +562,6 @@ public class TrailObstaclesServiceTests
     }
 
     [Fact]
-    public async Task UpdateTrailObstacle_WhenRepositoryThrows_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<ITrailObstacleRepository>();
-        repo.Setup(r => r.GetTrailObstacleByIdentifierAndUserIdAsync(Utilities.Identifiers.Obstacle1, UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
-        repo.Setup(r => r.UpdateTrailObstacleAsync(It.IsAny<TrailObstacle>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Error());
-
-        // Act
-        var result = await Build(repo).UpdateTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, "New desc", "Mud", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task DeleteTrailObstacle_WhenValid_ReturnsSuccess()
     {
         // Arrange
@@ -647,7 +570,7 @@ public class TrailObstaclesServiceTests
         repo.Setup(r => r.GetTrailObstacleByIdentifierAndUserIdAsync(Utilities.Identifiers.Obstacle1, UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(obstacle));
         repo.Setup(r => r.DeleteTrailObstacleAsync(obstacle, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
 
         // Act
         var result = await Build(repo).DeleteTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
@@ -660,7 +583,7 @@ public class TrailObstaclesServiceTests
     public async Task DeleteTrailObstacle_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var service = Build(userService: Utilities.MockFactory.UserServiceNotFoundById());
+        var service = Build(userRepo: Utilities.MockFactory.UserRepositoryNotFoundById());
 
         // Act
         var result = await service.DeleteTrailObstacleAsync("invalid", Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
@@ -688,23 +611,77 @@ public class TrailObstaclesServiceTests
         result.Message.StatusCode.Should().Be(404);
     }
 
-    [Fact]
-    public async Task DeleteTrailObstacle_WhenRepositoryThrows_ReturnsInternalServerError()
+    private static Mock<ITrailObstacleRepository> RepoWithAnEditableObstacle()
     {
-        // Arrange
-        var obstacle = Utilities.Stubs.Obstacle();
         var repo = new Mock<ITrailObstacleRepository>();
         repo.Setup(r => r.GetTrailObstacleByIdentifierAndUserIdAsync(Utilities.Identifiers.Obstacle1, UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(obstacle));
-        repo.Setup(r => r.DeleteTrailObstacleAsync(obstacle, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
+            .ReturnsAsync(RepositoryResult<TrailObstacle>.Success(Utilities.Stubs.Obstacle()));
+        return repo;
+    }
+
+    private static UpdateTrailObstacleRequest Edit()
+    {
+        return new UpdateTrailObstacleRequest { Description = "Ny text", IssueType = "Mud" };
+    }
+
+    [Theory]
+    [InlineData(RepositoryResultStatus.NotFound, 404)]
+    [InlineData(RepositoryResultStatus.Conflict, 409)]
+    public async Task UpdateWithImages_WhenTheSaveIsRefused_DeletesTheNewUploadsAndSaysWhy(RepositoryResultStatus refused, int expectedStatusCode)
+    {
+        // Arrange
+        var repo = RepoWithAnEditableObstacle();
+        repo.Setup(r => r.UpdateTrailObstacleWithImagesAsync(It.IsAny<TrailObstacleUpdate>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(refused == RepositoryResultStatus.NotFound
+                ? RepositoryResult<UpdatedTrailObstacle>.NotFound()
+                : RepositoryResult<UpdatedTrailObstacle>.Conflict());
+        var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(repo).DeleteTrailObstacleAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, TestContext.Current.CancellationToken);
+        var result = await Build(repo, webDav: webDav).UpdateTrailObstacleWithImagesAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, Edit(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
+        result.Message.StatusCode.Should().Be(expectedStatusCode);
+        webDav.Verify(w => w.DeleteFileAsync("obstacles/test-image.jpg"), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task UpdateWithImages_WhenTheSaveThrows_DeletesTheNewUploadsAndPassesTheErrorOn()
+    {
+        // Arrange
+        var broken = new InvalidOperationException("the database is gone");
+        var repo = RepoWithAnEditableObstacle();
+        repo.Setup(r => r.UpdateTrailObstacleWithImagesAsync(It.IsAny<TrailObstacleUpdate>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(broken);
+        var webDav = Utilities.MockFactory.WebDavService();
+
+        // Act
+        var update = () => Build(repo, webDav: webDav).UpdateTrailObstacleWithImagesAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, Edit(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+
+        // Assert
+        (await update.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(broken);
+        webDav.Verify(w => w.DeleteFileAsync("obstacles/test-image.jpg"), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task UpdateWithImages_WhenSomethingFailsAfterTheSave_KeepsTheNewFiles()
+    {
+        // Arrange
+        var repo = RepoWithAnEditableObstacle();
+        repo.Setup(r => r.UpdateTrailObstacleWithImagesAsync(It.IsAny<TrailObstacleUpdate>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<UpdatedTrailObstacle>.Success(new UpdatedTrailObstacle(Utilities.Stubs.Obstacle(), ["obstacles/removed.jpg"])));
+        var blocks = new Mock<IUserBlockService>();
+        blocks.Setup(b => b.GetHiddenUserIdsForReadAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("the database is gone"));
+        var webDav = Utilities.MockFactory.WebDavService();
+
+        // Act
+        var update = () => Build(repo, userBlockService: blocks, webDav: webDav).UpdateTrailObstacleWithImagesAsync(Utilities.Identifiers.User, Utilities.Identifiers.Obstacle1, Edit(), Utilities.Stubs.TwoImages(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await update.Should().ThrowAsync<InvalidOperationException>();
+        webDav.Verify(w => w.DeleteFileAsync("obstacles/removed.jpg"), Times.Once);
+        webDav.Verify(w => w.DeleteFileAsync("obstacles/test-image.jpg"), Times.Never);
     }
 }

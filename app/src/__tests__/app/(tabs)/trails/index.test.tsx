@@ -14,14 +14,14 @@ import { trailListSourceAtom } from "@/atoms/trail-list-atoms";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { TrailShortInfoResponse } from "@/data/types";
 import { UserLocation } from "@/hooks/location/useUserLocation";
-import { BACK_TO_TOP_OFFSET } from "@/hooks/useBackToTop";
 import { getAllByType, queryByType } from "@/test/composites";
 import { deferred } from "@/test/deferred";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { FAR_DOWN, scrollTo } from "@/test/scroll";
+import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
 import { Image } from "expo-image";
-import { ActivityIndicator, FlatList } from "react-native";
+import { ActivityIndicator } from "react-native";
 
 const user = userEvent.setup();
 
@@ -98,17 +98,6 @@ async function show(
 
 async function search(text: string) {
   await user.type(screen.getByPlaceholderText("Sök efter led eller ort..."), text);
-}
-
-// There is no layout to scroll, so the screen's scroll position arrives through onScroll.
-async function scrollTo(y: number) {
-  await fireEvent.scroll(screen.getByTestId("trail-list"), {
-    nativeEvent: {
-      contentOffset: { y },
-      contentSize: { height: 2000, width: 390 },
-      layoutMeasurement: { height: 800, width: 390 },
-    },
-  });
 }
 
 // A fetch the test lands itself: the promise for the API mock, and the resolver to call after
@@ -336,38 +325,6 @@ it("spins the pull-to-refresh control only while a fetch is in flight", async ()
   expect(refreshControl().props.refreshing).toBe(false);
 });
 
-it("keeps the back-to-top button away until the list has been scrolled well down", async () => {
-  await show();
-
-  expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
-
-  await act(() => scrollTo(BACK_TO_TOP_OFFSET));
-  expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
-
-  await act(() => scrollTo(BACK_TO_TOP_OFFSET + 1));
-  expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
-});
-
-it("takes the button away again on the way back up", async () => {
-  await show();
-  await act(() => scrollTo(800));
-  expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
-
-  await act(() => scrollTo(0));
-
-  expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
-});
-
-it("scrolls the list back to the top when the button is pressed", async () => {
-  const scrollToOffset = jest.spyOn(FlatList.prototype, "scrollToOffset").mockImplementation(() => {});
-  await show();
-  await act(() => scrollTo(800));
-
-  await user.press(screen.getByRole("button", { name: "Tillbaka till toppen" }));
-
-  expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: true });
-});
-
 it("clears the search from the box's own close button", async () => {
   await show();
   await search("kvarn");
@@ -464,6 +421,16 @@ describe("trails and walks from users", () => {
     expect(screen.getByText("Visar 1 av 1 led")).toBeOnTheScreen();
   });
 
+  it("starts the walks at the top, without the trails' back-to-top button", async () => {
+    await show([...TRAILS, WALK]);
+    await scrollTo("trail-list", FAR_DOWN);
+    expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
+
+    await user.press(screen.getByTestId("trails-source-contributions"));
+
+    expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
+  });
+
   it("opens on the walks when the home screen asked for them", async () => {
     mockGetAllTrails.mockResolvedValue([...TRAILS, WALK]);
     await renderWithProviders(<TrailsScreen />, { initialAtoms: [[trailListSourceAtom, "contributions"]] });
@@ -523,7 +490,7 @@ describe("destinations", () => {
   // keep-comment: the trail list remounts at the top, so a back-to-top button from before the switch would point nowhere
   it("drops the back-to-top button after a visit to the destinations", async () => {
     await show();
-    await act(() => scrollTo(800));
+    await scrollTo("trail-list", FAR_DOWN);
     expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
 
     await showAreas();

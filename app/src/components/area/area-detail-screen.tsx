@@ -16,13 +16,11 @@ import { guardedNavigate } from "@/utils/navigation";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { ScrollView, StyleSheet, View } from "react-native";
-import type { ComponentRef } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
 import ScreenHeader from "@/components/layout/screen-header";
-import ErrorView from "@/components/status/error-view";
+import TabScreen from "@/components/layout/tab-screen";
+import ErrorScreen from "@/components/status/error-screen";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import AreaImage from "./area-image";
 import AreaMap from "./area-map";
@@ -52,12 +50,6 @@ interface Props {
 
 export default function AreaDetailScreen({ routes }: Props) {
   const theme = useTheme();
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ identifier: string }>();
 
@@ -71,7 +63,7 @@ export default function AreaDetailScreen({ routes }: Props) {
 
   // A failed refetch keeps the cached data, so the error screen is only for having nothing to show. keep-comment: refetch-error semantics
   if (area === undefined) {
-    return <ErrorView error={error} onRetry={refetch} />;
+    return <ErrorScreen error={error} onRetry={refetch} />;
   }
 
   const trailCount = area.trails.length;
@@ -95,14 +87,8 @@ export default function AreaDetailScreen({ routes }: Props) {
     );
 
   return (
-    <View testID="area-screen" style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={s.container}
-        showsVerticalScrollIndicator={false}
-      >
+    <View style={s.screen}>
+      <TabScreen contentContainerStyle={s.container} showsVerticalScrollIndicator={false}>
         <View testID="area-hero" style={s.hero}>
           <AreaImage area={area} style={s.heroImage} />
           <LinearGradient
@@ -123,10 +109,6 @@ export default function AreaDetailScreen({ routes }: Props) {
               </View>
             )}
           </View>
-        </View>
-
-        <View style={s.headerOverlay} pointerEvents="box-none">
-          <ScreenHeader testID="area-header" />
         </View>
 
         {(trailCount > 0 || totalKm > 0) && (
@@ -194,8 +176,10 @@ export default function AreaDetailScreen({ routes }: Props) {
             </View>
           </View>
         )}
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
+      </TabScreen>
+      <View testID="area-header-overlay" style={s.headerOverlay} pointerEvents="box-none">
+        <ScreenHeader testID="area-header" />
+      </View>
     </View>
   );
 }

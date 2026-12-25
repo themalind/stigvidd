@@ -8,18 +8,19 @@ using WebDataContracts.RequestModels.PushToken;
 namespace StigviddAPI.Controllers;
 
 [Authorize]
+[RequireUser]
 [AllowWhenBanned]
 [ApiController]
 [Route("api/v1/[controller]")]
 public class NotificationsController : StigViddController
 {
     private readonly IPushNotificationService _pushNotificationService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public NotificationsController(IPushNotificationService pushNotificationService, IUserService userService)
+    public NotificationsController(IPushNotificationService pushNotificationService, ICurrentUser currentUser)
     {
         _pushNotificationService = pushNotificationService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpPost]
@@ -28,15 +29,9 @@ public class NotificationsController : StigViddController
         [FromBody] RegisterPushTokenRequest request,
         CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (user is null)     
-            return Unauthorized();
+        var result = await _pushNotificationService.RegisterTokenAsync(_currentUser.Identifier, request.ExpoToken, request.Platform, ctoken);
 
-        var result = await _pushNotificationService.RegisterTokenAsync(user.Identifier, request.ExpoToken, request.Platform, ctoken);
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 
     [HttpDelete]
@@ -45,14 +40,8 @@ public class NotificationsController : StigViddController
         [FromRoute] string expoToken,
         CancellationToken ctoken)
     {
-        var user = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (user is null)
-           return Unauthorized();        
+        var result = await _pushNotificationService.UnregisterTokenAsync(_currentUser.Identifier, expoToken, ctoken);
 
-        var result = await _pushNotificationService.UnregisterTokenAsync(user.Identifier, expoToken, ctoken);
-        if(!result.Success && result.Message != null)     
-            return ToActionResult(result.Message);   
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 }

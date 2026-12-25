@@ -6,12 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { User, UserFavoritesTrail, UserWishlistTrail } from "@/data/types";
-import { getValidAccessToken } from "@/services/keycloak-auth";
 import { send, sendForJson } from "./core/request";
-
-export async function getUserToken(): Promise<string | null> {
-  return getValidAccessToken();
-}
 
 export function getStigViddUser(): Promise<User> {
   return sendForJson({ name: "getStigViddUser", path: "/users", endpoint: "/users" });

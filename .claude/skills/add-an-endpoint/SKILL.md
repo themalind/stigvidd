@@ -28,10 +28,11 @@ One type per file, namespace = folder, block-bodied methods: the build refuses a
 reaching past its neighbour. See [docs/conventions/backend.md](../../../docs/conventions/backend.md).
 
 Conventions worth matching rather than reinventing: every async method takes
-`CancellationToken ctoken` as its last parameter; controllers stay thin and translate a
-failed `Result` with the inherited `ToActionResult(result.Message)`; an authenticated
-action gets the caller via `GetAuthenticatedUserAsync(_userService, ctoken)` from
-`StigViddController` and returns `Unauthorized(...)` on null.
+`CancellationToken ctoken` as its last parameter; controllers stay thin and map the
+`Result` with the inherited `OkOr(result)` or `NoContentOr(result)` (any other answer:
+`AnswerOr(result, value => Created(…, value))`); an action that
+needs the signed-in user has `[RequireUser]` and reads `_currentUser.Identifier` (`ICurrentUser`),
+and gets a row in `Tests/IntegrationTests/Authorization/UserWithoutAnAccountTests.cs`.
 
 ## Step 1 — the registration that fails at runtime
 

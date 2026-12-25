@@ -2,20 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using FluentValidation;
-using WebDataContracts.RequestModels.User;
+using WebDataContracts.RequestModels.Account;
 
 namespace Core.Validators.Account;
 
-public class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
+public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
 {
-    public CreateUserRequestValidator()
+    public RegisterRequestValidator()
     {
-        RuleFor(CreateUserRequest => CreateUserRequest.Email)
+        RuleFor(request => request.Email)
             .NotEmpty().WithMessage("Email is required.")
             .EmailAddress().WithMessage("Invalid email format.");
-        RuleFor(CreateUserRequest => CreateUserRequest.NickName)
+        RuleFor(request => request.NickName)
             .NotEmpty().WithMessage("NickName is required.")
             .MinimumLength(2).WithMessage("NickName must be at least 2 characters.")
-            .MaximumLength(20).WithMessage("NickName cannot exceed 20 characters.");
+            .MaximumLength(20).WithMessage("NickName cannot exceed 20 characters.")
+            .Matches(@"^[a-zA-Z0-9åäöÅÄÖ_-]+\z").WithMessage("NickName may only contain letters, digits, _ and -.");
     }
 }

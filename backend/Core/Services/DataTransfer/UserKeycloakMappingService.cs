@@ -42,14 +42,11 @@ public class UserKeycloakMappingService : IUserKeycloakMappingService
         var mappings = await _repository.ListMappingsAsync(ctoken);
         var users = await _repository.ListUsersAsync(ctoken);
 
-        if (!mappings.IsSuccess || !users.IsSuccess)
-            return Result.Fail<UserMappingsResponse>(new Message(500, "The user mappings could not be read."));
-
-        var mapped = mappings.Value.Select(m => m.PackageUserId).ToHashSet();
+        var mapped = mappings.Select(m => m.PackageUserId).ToHashSet();
 
         return Result.Ok(new UserMappingsResponse
         {
-            Users = users.Value
+            Users = users
                 .Select(u => new MappableUserResponse
                 {
                     Id = u.Id,
@@ -59,7 +56,7 @@ public class UserKeycloakMappingService : IUserKeycloakMappingService
                     IsMapped = mapped.Contains(u.Id),
                 })
                 .ToList(),
-            Mappings = mappings.Value
+            Mappings = mappings
                 .Select(m => new UserMappingResponse
                 {
                     PackageUserId = m.PackageUserId,
@@ -110,11 +107,8 @@ public class UserKeycloakMappingService : IUserKeycloakMappingService
             Email = request.Email,
         }, ctoken);
 
-        if (saved.Status == RepositoryResultStatus.Conflict)
-            return Result.Fail(new Message(409, "That Keycloak user or nickname already belongs to another mapping."));
-
         if (!saved.IsSuccess)
-            return Result.Fail(new Message(500, "The mapping could not be saved."));
+            return Result.Fail(new Message(409, "That Keycloak user or nickname already belongs to another mapping."));
 
         _logger.LogInformation("UserKeycloakMappingService: user {PackageUserId} mapped to Keycloak user {SubjectId}.", packageUserId, keycloakUser.Id);
 
@@ -128,9 +122,6 @@ public class UserKeycloakMappingService : IUserKeycloakMappingService
 
         var deleted = await _repository.DeleteAsync(packageUserId, ctoken);
 
-        if (deleted.Status == RepositoryResultStatus.NotFound)
-            return Result.Fail(new Message(404, "There is no mapping for that user."));
-
-        return deleted.IsSuccess ? Result.Ok() : Result.Fail(new Message(500, "The mapping could not be removed."));
+        return deleted.IsSuccess ? Result.Ok() : Result.Fail(new Message(404, "There is no mapping for that user."));
     }
 }

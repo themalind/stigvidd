@@ -110,27 +110,33 @@ export function parseHolds(text) {
   return holds;
 }
 
-// A hold covers one major of one package in one area, so the next major still needs action. keep-comment: holds must not hide later releases
+function nameMatches(pattern, name) {
+  return pattern.endsWith("*") ? name.startsWith(pattern.slice(0, -1)) : name === pattern;
+}
+
+// A hold covers one major in one area, of one package or a "Prefix.*" family, so the next major still needs action. keep-comment: holds must not hide later releases
 function holdFor(pkg, holds) {
   return holds.find(
-    (hold) => hold.area === pkg.area && hold.name === pkg.name && hold.major === parts(pkg.latest)?.[0],
+    (hold) => hold.area === pkg.area && nameMatches(hold.name, pkg.name) && hold.major === parts(pkg.latest)?.[0],
   );
 }
 
 export function assess({ sdks = [], packages = [], vulnerabilities = [], failures = [] }, holds = []) {
-  const behindSdks = sdks.filter((sdk) => sdk.behind > 0);
+  const allSdks = sdks.filter((sdk) => sdk.behind > 0).map((sdk) => ({ ...sdk, area: "sdk" }));
   const allMajors = packages.filter((pkg) => pkg.gap === "major");
-  const held = allMajors.flatMap((pkg) => {
-    const hold = holdFor(pkg, holds);
-    return hold ? [{ ...pkg, reason: hold.reason }] : [];
+  const holdable = [...allSdks, ...allMajors];
+  const held = holdable.flatMap((item) => {
+    const hold = holdFor(item, holds);
+    return hold ? [{ ...item, reason: hold.reason }] : [];
   });
+  const behindSdks = allSdks.filter((sdk) => !holdFor(sdk, holds));
   const majors = allMajors.filter((pkg) => !holdFor(pkg, holds));
   const smaller = packages.filter((pkg) => pkg.gap === "minor" || pkg.gap === "patch");
   const unreadable = packages
     .filter((pkg) => pkg.gap === "unknown")
     .map((pkg) => `${pkg.area}: ${pkg.name} has no readable version (${pkg.current} -> ${pkg.latest})`);
   const unused = holds
-    .filter((hold) => !allMajors.some((pkg) => holdFor(pkg, [hold])))
+    .filter((hold) => !holdable.some((item) => holdFor(item, [hold])))
     .map(
       (hold) =>
         `${hold.area}: the hold on ${hold.name} ${hold.major} matches nothing, remove it from update-holds.json`,

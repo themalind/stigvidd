@@ -63,12 +63,6 @@ public class MailOutboxService : IMailOutboxService
         if (templateResult.Status == RepositoryResultStatus.NotFound && wanted != _defaultLanguage)
             templateResult = await _templateRepository.GetByKeyAsync(templateKey, _defaultLanguage, ctoken);
 
-        if (templateResult.Status == RepositoryResultStatus.Error)
-        {
-            _logger.LogError("MailOutboxService: EnqueueAsync -> Failed to load mail template {key}/{language}.", templateKey, wanted);
-            return Result.Fail<string>(new Message((int)HttpStatusCode.InternalServerError, "An error occurred while loading the mail template."));
-        }
-
         if (!templateResult.IsSuccess)
         {
             _logger.LogError("MailOutboxService: EnqueueAsync -> No mail template {key} in {language} or {fallback}.", templateKey, wanted, _defaultLanguage);
@@ -78,10 +72,10 @@ public class MailOutboxService : IMailOutboxService
         // Step 3: render now, not at send time. A missing placeholder is a caller bug and
         // this is the last moment a caller is listening.
         var rendered = _renderer.Render(templateResult.Value, model);
-        if (rendered.IsFailure)
+        if (rendered.Message is not null || rendered.Value is null)
         {
             _logger.LogError("MailOutboxService: EnqueueAsync -> Template {key} could not be rendered: {reason}", templateKey, rendered.Message?.ResultMessage);
-            return Result.Fail<string>(rendered.Message!);
+            return Result.Fail<string>(rendered.Message ?? new Message(500, "The mail could not be rendered."));
         }
 
         // Step 4: journal it. Until this succeeds there is nothing to signal.
@@ -89,7 +83,7 @@ public class MailOutboxService : IMailOutboxService
         {
             ToAddress = toAddress,
             ToName = toName,
-            Subject = rendered.Value!.Subject,
+            Subject = rendered.Value.Subject,
             BodyHtml = rendered.Value.BodyHtml,
             BodyText = rendered.Value.BodyText,
             TemplateKey = templateKey,
@@ -97,19 +91,14 @@ public class MailOutboxService : IMailOutboxService
             NextAttemptAt = DateTime.UtcNow,
         };
 
-        var added = await _outboxRepository.AddAsync(email, ctoken);
-        if (!added.IsSuccess)
-        {
-            _logger.LogError("MailOutboxService: EnqueueAsync -> Failed to queue mail for template {key}.", templateKey);
-            return Result.Fail<string>(new Message((int)HttpStatusCode.InternalServerError, "An error occurred while queueing the mail."));
-        }
+        await _outboxRepository.AddAsync(email, ctoken);
 
         // Step 5: only now signal the dispatcher. Signalling first would hand it an id it
         // cannot read yet. If this process dies before the signal is picked up, the row is
         // still Pending and the next start re-queues it.
-        _queue.Enqueue(added.Value.Id);
+        _queue.Enqueue(email.Id);
 
-        return Result.Ok(added.Value.Identifier);
+        return Result.Ok(email.Identifier);
     }
 
     // MimeKit's parser is deliberately lenient: it accepts a bare local part ("vandrare") as a

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# Ends signed in on the page of output.trail, with nothing of KIND saved there by the test account.
+appId: com.stigvidd.app
+---
+- runScript: ../scripts/staging-api.js
+- runScript:
+    file: ../scripts/clean-trail.js
+    env:
+      KIND: ${KIND}
+- runFlow: start-signed-in.yaml
+- openLink: stigvidd://trail/${output.trail.identifier}
+- extendedWaitUntil:
+    visible: "Information"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "favorite-button"

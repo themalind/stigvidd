@@ -13,14 +13,13 @@ import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { TrailObstacle } from "@/data/types";
 import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 
 const user = userEvent.setup();
 
 const mockAddVote = jest.mocked(addSolvedVote);
 const mockDeleteVote = jest.mocked(deleteSolvedVote);
 const mockDeleteObstacle = jest.mocked(deleteTrailObstacle);
-const mockNavigate = jest.fn();
 
 jest.mock("@/api/trail-obstacles");
 
@@ -28,6 +27,9 @@ let mockIsAuthenticated = true;
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: mockIsAuthenticated }),
 }));
+
+let mockDismissReport: () => void = () => {};
+let mockDismissUpdate: () => void = () => {};
 
 // The report form is a modal with its own suite; what this item decides is what it opens.
 jest.mock("@/components/report/report-content-form", () => {
@@ -39,14 +41,18 @@ jest.mock("@/components/report/report-content-form", () => {
       visible,
       contentType,
       contentIdentifier,
+      onDismiss,
     }: {
       visible: boolean;
       contentType: string;
       contentIdentifier: string;
-    }) =>
-      visible
+      onDismiss: () => void;
+    }) => {
+      mockDismissReport = onDismiss;
+      return visible
         ? ReactActual.createElement(Text, { testID: "report-form" }, `${contentType}:${contentIdentifier}`)
-        : null,
+        : null;
+    },
   };
 });
 
@@ -55,9 +61,8 @@ jest.mock("@/atoms/user-atoms", () => {
   return { stigviddUserAtom: atom({ data: { identifier: "me" } }) };
 });
 
-jest.mock("expo-router", () => ({
-  router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
-}));
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
 
 let mockWriteBlocked: "banned" | null = null;
 jest.mock("@/hooks/auth/useCanWrite", () => ({
@@ -76,20 +81,24 @@ jest.mock("@/components/trail/obstacle/trail-obstacle-update-form", () => {
       trailIdentifier,
       initialDescription,
       initialIssueType,
+      onDismiss,
     }: {
       visible: boolean;
       obstacleIdentifier: string;
       trailIdentifier: string;
       initialDescription: string;
       initialIssueType: string;
-    }) =>
-      visible
+      onDismiss: () => void;
+    }) => {
+      mockDismissUpdate = onDismiss;
+      return visible
         ? ReactActual.createElement(
             Text,
             { testID: "update-form" },
             `${obstacleIdentifier}|${trailIdentifier}|${initialDescription}|${initialIssueType}`,
           )
-        : null,
+        : null;
+    },
   };
 });
 
@@ -277,7 +286,7 @@ it("closes the obstacle modal on the way to the login screen", async () => {
   await user.press(screen.getByText("Logga in"));
 
   expect(onCloseModal).toHaveBeenCalled();
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
 });
 
 it("confirms before marking an obstacle as solved", async () => {
@@ -418,6 +427,32 @@ it("opens the edit form on this report, filled in with what it says now", async 
   expect(screen.getByTestId("update-form")).toHaveTextContent(
     `${OBSTACLE_ID}|${TRAIL_ID}|Ett träd ligger över spången.|FallenTree`,
   );
+});
+
+it("closes the edit form when it is done, but not a dialog opened since", async () => {
+  await show(obstacle({ userIdentifier: "me" }));
+
+  await press("Redigera hinder");
+  await act(() => mockDismissUpdate());
+  expect(screen.queryByTestId("update-form")).not.toBeOnTheScreen();
+
+  await press("Ta bort hinder");
+  await act(() => mockDismissUpdate());
+  await user.press(screen.getByTestId("alert-dialog-confirm"));
+  expect(mockDeleteObstacle).toHaveBeenCalledTimes(1);
+});
+
+it("closes the report form when it is done, but not a dialog opened since", async () => {
+  await show();
+
+  await press("Rapportera hinder");
+  await act(() => mockDismissReport());
+  expect(screen.queryByTestId("report-form")).not.toBeOnTheScreen();
+
+  await press("Markera hindret som löst");
+  await act(() => mockDismissReport());
+  await user.press(screen.getByTestId("alert-dialog-confirm"));
+  expect(mockAddVote).toHaveBeenCalledTimes(1);
 });
 
 // A second press while the vote is in flight would send it twice.

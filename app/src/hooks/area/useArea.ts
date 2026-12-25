@@ -7,13 +7,12 @@
 
 import { getAreaByIdentifier } from "@/api/areas";
 import { CITY_AREAS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { useQuery } from "@tanstack/react-query";
-
-export const areaQueryKey = (identifier: string) => ["cityArea", identifier] as const;
 
 export function useArea(identifier: string) {
   return useQuery({
-    queryKey: areaQueryKey(identifier),
+    queryKey: queryKeys.areas.detail(identifier),
     queryFn: () => getAreaByIdentifier(identifier),
     staleTime: CITY_AREAS_STALE_TIME,
   });

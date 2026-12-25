@@ -221,7 +221,7 @@ warned on **114** fields across the backend's streams, every one a false positiv
 it owns, and `observability/otel-hostmetrics.yaml` can rename one the collector emits — but
 these come from upstream instrumentation packages, so there is nothing of ours to rename.
 `MetricAttributeVocabularyTests` is blind to them by construction: it tokenises the `const`
-fields of `MetricTags.Keys`, which are exactly `outcome`, `operation` and `list`.
+fields of `MetricTags.Keys`, which are `outcome`, `operation`, `list`, `kind` and `content_type`.
 
 ### What was done about it
 
@@ -491,10 +491,8 @@ OpenObserve runs on the same host, so a host or OpenObserve outage cannot alert 
 
 ## What the mobile app emits
 
-`app/src/services/logger.ts` replaces the ~70 scattered `console.*` calls in error
-paths. **Console output is unconditional and unchanged**, so a migrated call site
-behaves identically in Metro — which is what makes converting the remaining ones
-risk-free and incremental.
+`app/src/services/logger.ts` is the only place in the app that calls `console`; lint refuses it
+everywhere else. It always writes to the console too, so Metro shows every line.
 
 With no sink registered (the default, and the case in Jest and CI) it is a thin
 wrapper around console: nothing buffered, nothing scheduled, nothing sent. That is
@@ -687,7 +685,7 @@ part that catches people out:
 
 | | OpenObserve streams | Host container logs |
 | --- | --- | --- |
-| holds | logs, traces, RUM, metrics | stdout/stderr of the 8 compose services |
+| holds | logs, traces, RUM, metrics | stdout/stderr of every compose service |
 | bounded by | `ZO_COMPACT_DATA_RETENTION_DAYS` — genuinely **time**-based | `max-size`/`max-file` on the `x-logging` anchor — **size** only |
 | aged out by | OpenObserve's own compactor, continuously | `scripts/container-log-retention.sh`, from a daily systemd timer |
 | set by | `OBSERVATORY_RETENTION_DAYS` | `CONTAINER_LOG_RETENTION_DAYS` |

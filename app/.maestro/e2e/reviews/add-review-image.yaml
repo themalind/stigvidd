@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+appId: com.stigvidd.app
+name: Write a review with an image
+env:
+  KIND: "review"
+onFlowStart:
+  - runFlow:
+      file: ../../subflows/start-on-trail.yaml
+      env:
+        KIND: ${KIND}
+onFlowComplete:
+  - runScript:
+      file: ../../scripts/clean-trail.js
+      env:
+        KIND: ${KIND}
+---
+- tapOn:
+    id: "rating-button"
+- tapOn:
+    id: "review-rating"
+- runFlow: ../../subflows/pick-image.yaml
+- scrollUntilVisible:
+    element:
+      id: "review-submit"
+- tapOn:
+    id: "review-submit"
+- extendedWaitUntil:
+    visible: "Betygsatt"
+    timeout: 30000
+# The form is filled from the server when it opens again, so this shows that the image was saved.
+- tapOn:
+    id: "rating-button"
+- extendedWaitUntil:
+    visible:
+      id: "image-strip-count"
+      text: "1/3"
+    timeout: 10000
+- runScript:
+    file: ../../scripts/check-trail-image.js
+    env:
+      KIND: ${KIND}

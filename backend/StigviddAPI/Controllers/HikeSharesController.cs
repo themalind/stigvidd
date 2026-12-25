@@ -11,74 +11,42 @@ namespace StigviddAPI.Controllers;
 [ApiController]
 [Route("api/v1/[controller]")]
 [Authorize]
+[RequireUser]
 public class HikeSharesController : StigViddController
 {
     private readonly IHikeShareService _hikeShareService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public HikeSharesController(IHikeShareService hikeShareService, IUserService userService)
+    public HikeSharesController(IHikeShareService hikeShareService, ICurrentUser currentUser)
     {
         _hikeShareService = hikeShareService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
     [HttpGet]
     [Route("outgoing")]
     public async Task<ActionResult<IReadOnlyCollection<OutgoingHikeShareResponse>>> GetOutgoingShares(CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (userResponse == null)
-        {
-            return Unauthorized();
-        }
+        var result = await _hikeShareService.GetOutgoingSharesAsync(_currentUser.Identifier, ctoken);
 
-        var result = await _hikeShareService.GetOutgoingSharesAsync(userResponse.Identifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
     [Route("{hikeIdentifier}")]
     public async Task<ActionResult<int>> GetHikeSharedByUserCount([FromRoute] string hikeIdentifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (userResponse == null)
-        {
-            return Unauthorized();
-        }
+        var result = await _hikeShareService.GetHikeShareCountAsync(_currentUser.Identifier, hikeIdentifier, ctoken);
 
-        var result = await _hikeShareService.GetHikeShareCountAsync(userResponse.Identifier, hikeIdentifier, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpPost]
     [Route("share")]
     public async Task<ActionResult> ShareHike([FromBody] HikeShareRequest hikeShareRequest, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-        if (userResponse == null)
-        {
-            return Unauthorized();
-        }
+        var result = await _hikeShareService.ShareHikeAsync(_currentUser.Identifier, hikeShareRequest.HikeIdentifier, hikeShareRequest.SharedWithNames, hikeShareRequest.AllowResharing, ctoken);
 
-        var result = await _hikeShareService.ShareHikeAsync(userResponse.Identifier, hikeShareRequest.HikeIdentifier, hikeShareRequest.SharedWithNames, hikeShareRequest.AllowResharing, ctoken);
-
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 }

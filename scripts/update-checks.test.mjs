@@ -185,6 +185,28 @@ test("a hold covers only its own major, area and package", () => {
   assert.equal(assess({ packages: [{ ...TS7, name: "eslint" }] }, [HOLD_TS7]).majors.length, 1);
 });
 
+test("a hold on a family covers every package with that prefix, in that major only", () => {
+  const hold = { area: "backend", name: "Microsoft.*", major: 11, reason: "stays on .NET 10" };
+  const sqlite = {
+    area: "backend",
+    name: "Microsoft.EntityFrameworkCore.Sqlite.Core",
+    current: "10.0.14",
+    latest: "11.0.1",
+    gap: "major",
+  };
+  assert.equal(assess({ packages: [sqlite] }, [hold]).needsAction, false);
+  assert.equal(assess({ packages: [{ ...sqlite, latest: "12.0.0" }] }, [hold]).majors.length, 1);
+  assert.equal(assess({ packages: [{ ...sqlite, name: "MailKit" }] }, [hold]).majors.length, 1);
+});
+
+test("a held SDK is reported with its reason, the next one needs action", () => {
+  const hold = { area: "sdk", name: ".NET", major: 11, reason: "stays on .NET 10" };
+  const verdict = assess({ sdks: [{ name: ".NET", current: 10, latest: 11, behind: 1 }] }, [hold]);
+  assert.equal(verdict.needsAction, false);
+  assert.match(formatReport(verdict, "now"), /HELD {5}sdk: \.NET 10 -> 11 \(stays on \.NET 10\)/);
+  assert.equal(assess({ sdks: [{ name: ".NET", current: 10, latest: 12, behind: 2 }] }, [hold]).behindSdks.length, 1);
+});
+
 test("a hold that matches nothing needs action, so it gets removed", () => {
   const verdict = assess({}, [HOLD_TS7]);
   assert.equal(verdict.needsAction, true);

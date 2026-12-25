@@ -227,6 +227,28 @@ it("sends the review once a rating has been picked", async () => {
   expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ rating: 2 }));
 });
 
+it("reads the rating out and lets a screen reader step on from the stars picked by touch", async () => {
+  await show();
+  await setRating(3);
+  const stars = screen.getByRole("adjustable", { name: "Betyg" });
+  expect(stars).toHaveAccessibilityValue({ text: "3 av 5 stjärnor" });
+
+  await user.accessibilityAction(stars, "increment");
+  expect(stars).toHaveAccessibilityValue({ text: "4 av 5 stjärnor" });
+});
+
+it("keeps a screen reader within one to five stars", async () => {
+  await show();
+  const stars = screen.getByTestId("review-rating");
+
+  await user.accessibilityAction(stars, "decrement");
+  expect(currentRating()).toBe(1);
+
+  await setRating(5);
+  await user.accessibilityAction(stars, "increment");
+  expect(currentRating()).toBe(5);
+});
+
 // keep-comment: the widget rates in half stars, and CreateReviewRequestValidator requires rating >= 1
 it("only lets whole stars be picked, which is what the API accepts", async () => {
   await show();

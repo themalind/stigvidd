@@ -4,9 +4,11 @@
 using AwesomeAssertions;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StigviddAPI;
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -32,7 +34,7 @@ public class BannedUserWriteFilterTests : IClassFixture<StigViddWebApplicationFa
         _factory.SeedDatabase();
     }
 
-    private async Task BanAsync(string subjectId)
+    private async Task BanAsync(string subjectId, DateTime? liftedAt = null)
     {
         using var scope = _factory.Services.CreateScope();
         var contextFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<StigViddDbContext>>();
@@ -41,7 +43,7 @@ public class BannedUserWriteFilterTests : IClassFixture<StigViddWebApplicationFa
         var user = await context.Users.FirstOrDefaultAsync(u => u.SubjectId == subjectId, TestContext.Current.CancellationToken);
 
         user.Should().NotBeNull();
-        context.UserBans.Add(new UserBan { UserId = user.Id, BannedBy = "moderator" });
+        context.UserBans.Add(new UserBan { UserId = user.Id, BannedBy = "moderator", LiftedAt = liftedAt });
 
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
@@ -53,18 +55,22 @@ public class BannedUserWriteFilterTests : IClassFixture<StigViddWebApplicationFa
         return client;
     }
 
+    private async Task<HttpResponseMessage> SendFriendRequestAsync()
+    {
+        return await Client(AuthenticatedUser).PostAsJsonAsync(
+            "/api/v1/friends/requests",
+            new SendFriendRequestRequest { ReceiverNickName = NaturElskarenNickName },
+            TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task BannedUser_CannotSendAFriendRequest()
     {
         // Arrange
         await BanAsync(AuthenticatedUser);
-        var client = Client(AuthenticatedUser);
 
         // Act
-        var response = await client.PostAsJsonAsync(
-            "/api/v1/friends/requests",
-            new SendFriendRequestRequest { ReceiverNickName = NaturElskarenNickName },
-            TestContext.Current.CancellationToken);
+        var response = await SendFriendRequestAsync();
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -104,18 +110,44 @@ public class BannedUserWriteFilterTests : IClassFixture<StigViddWebApplicationFa
     }
 
     [Fact]
-    public async Task UnbannedUser_CanStillWrite()
+    public async Task UserWithALiftedBan_CanWriteAgain()
     {
         // Arrange
-        var client = Client(AuthenticatedUser);
+        await BanAsync(AuthenticatedUser, liftedAt: DateTime.UtcNow);
 
         // Act
-        var response = await client.PostAsJsonAsync(
-            "/api/v1/friends/requests",
-            new SendFriendRequestRequest { ReceiverNickName = NaturElskarenNickName },
-            TestContext.Current.CancellationToken);
+        var response = await SendFriendRequestAsync();
 
         // Assert
-        response.StatusCode.Should().NotBe(HttpStatusCode.Forbidden);
+        response.IsSuccessStatusCode.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task UnbannedUser_CanStillWrite()
+    {
+        // Act
+        var response = await SendFriendRequestAsync();
+
+        // Assert
+        response.IsSuccessStatusCode.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PublicRead_WorksWhenTheMediaStorageIsNotConfigured()
+    {
+        // Arrange
+        var seededDatabase = _factory.Services.GetRequiredService<DbConnection>();
+        using var factory = _factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(seededDatabase);
+                services.AddTransient<IWebDavService>(_ => throw new InvalidOperationException("WebDav:BaseUrl configuration is missing"));
+            }));
+
+        // Act
+        var response = await factory.CreateClient().GetAsync("/api/v1/cityareas", TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }

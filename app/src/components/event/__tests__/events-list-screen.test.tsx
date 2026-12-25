@@ -12,6 +12,7 @@ import EventsListScreen from "@/components/event/events-list-screen";
 import { EventSummary } from "@/data/types";
 import { drainTimers } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
+import { FAR_DOWN, scrollTo } from "@/test/scroll";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
 
@@ -30,6 +31,9 @@ const mockAccept = jest.mocked(acceptEventInvitation);
 const mockNavigate = jest.fn();
 
 jest.mock("@/api/events");
+
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
 
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn(), canGoBack: () => true },
@@ -97,6 +101,16 @@ describe("EventsListScreen", () => {
     expect(screen.getByText("Fikapromenad")).toBeOnTheScreen();
     expect(screen.queryByText("Min tur")).not.toBeOnTheScreen();
     expect(screen.queryByTestId("event-invitations")).not.toBeOnTheScreen();
+  });
+
+  it("starts the next tab at the top, without the last tab's back-to-top button", async () => {
+    await show();
+    await scrollTo("events-list", FAR_DOWN);
+    expect(screen.getByTestId("back-to-top")).toBeOnTheScreen();
+
+    await user.press(screen.getByTestId("events-tabs-mine"));
+
+    expect(screen.queryByTestId("back-to-top")).not.toBeOnTheScreen();
   });
 
   it("counts the invitations on the Mina tab", async () => {
@@ -215,9 +229,12 @@ describe("EventsListScreen", () => {
     await show();
 
     await user.press(screen.getByRole("tab", { name: "Tidigare" }));
-    expect(await screen.findByText("Du har inga tidigare evenemang.")).toBeOnTheScreen();
+    expect(await screen.findByText("Inga tidigare evenemang än")).toBeOnTheScreen();
     expect(screen.queryByTestId("events-empty-mine")).not.toBeOnTheScreen();
     expect(screen.queryByTestId("events-search")).not.toBeOnTheScreen();
+
+    await user.press(screen.getByRole("button", { name: "Utforska evenemang" }));
+    expect(screen.getByRole("tab", { name: "Utforska" })).toBeSelected();
   });
 
   describe("empty lists", () => {
@@ -317,7 +334,7 @@ describe("EventsListScreen", () => {
 
       await user.press(screen.getByText("Logga in"));
 
-      expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+      expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
       expect(store.get(loginReturnPathAtom)).toBe("/events");
     });
   });

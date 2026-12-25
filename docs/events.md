@@ -15,8 +15,8 @@ persists nothing. MassTransit with RabbitMQ is a broker for one API container. W
 its durable path on the in-memory SQLite the test suite uses, and deletes handled envelopes after
 minutes, so it is not a history.
 
-Nothing raises an event in production yet. The first consumers are expected to be the push
-notifications for friend requests and shared hikes, which today run inline and best-effort.
+Nothing raises an event in production yet. Push notifications do not use it: they go through an
+in-memory queue ([push-notifications](push-notifications.md)) and are lost if the API restarts.
 
 ## Raising one
 
@@ -211,8 +211,7 @@ service must be added to the exclusion list in `WebApplicationFactory.cs` in the
 
 ## Not built yet
 
-- **First consumers.** Push notifications for friend requests and shared hikes, raised atomically
-  from `FriendRepository` and `HikeShareRepository`.
+- **A first consumer.** No event type and no handler exists yet.
 - **An admin page.** List, filter, retry and cancel, mirroring the mail outbox. The `Cancelled`
   status exists for it and nothing writes it yet.
 - **Metrics.** A counter needs attribute names the retention guard accepts; see

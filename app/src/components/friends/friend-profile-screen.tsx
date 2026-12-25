@@ -11,8 +11,9 @@ import EventCard from "@/components/event/event-card";
 import { openEvent, PROFILE_STACK_EVENT_ROUTES } from "@/components/event/event-routes";
 import { useOrganizerEvents } from "@/hooks/events/useEventQueries";
 import ScreenHeader from "@/components/layout/screen-header";
-import ErrorView from "@/components/status/error-view";
-import BlockUserDialog, { UserRef } from "@/components/friends/block-user-dialog";
+import TabScreen from "@/components/layout/tab-screen";
+import ErrorScreen from "@/components/status/error-screen";
+import BlockUserDialog from "@/components/friends/block-user-dialog";
 import FriendNoteDialog from "@/components/friends/friend-note-dialog";
 import FriendNoteText from "@/components/friends/friend-note-text";
 import FriendReviewRow from "@/components/friends/friend-review-row";
@@ -38,16 +39,16 @@ import { sharesTo } from "@/utils/share/outgoing-shares";
 import { sharesFrom } from "@/utils/share/shares-by-sender";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAtomValue } from "jotai";
-import { type ComponentRef, useCallback, useMemo, useState } from "react";
-import BackToTopButton from "@/components/layout/back-to-top-button";
-import { useBackToTop } from "@/hooks/useBackToTop";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Button, Icon, Text, useTheme } from "react-native-paper";
 
 const PROFILE_AVATAR_SIZE = 88;
 
 type ShareDirection = "from" | "to";
+
+type FriendDialog = "note" | "pickHike" | "remove" | "block";
 
 const withCount = (label: string, items: readonly unknown[] | undefined) =>
   items ? `${label} · ${items.length}` : label;
@@ -59,12 +60,6 @@ const tally = (lengths: readonly number[]) => ({
 
 export default function FriendProfileScreen() {
   const theme = useTheme();
-  const {
-    ref: scrollViewRef,
-    visible: showBackToTop,
-    onScroll,
-    scrollToTop,
-  } = useBackToTop<ComponentRef<typeof ScrollView>>();
   const { t } = useTranslation();
   const { identifier } = useLocalSearchParams<{ identifier: string }>();
   const { data: friends, isPending, isError, error, refetch } = useAtomValue(friendsAtom);
@@ -75,31 +70,26 @@ export default function FriendProfileScreen() {
   const profile = useFriendProfile(friends?.some((f) => f.identifier === identifier) ? identifier : undefined);
   const organized = useOrganizerEvents(identifier);
   const [direction, setDirection] = useState<ShareDirection>("from");
-  const [pickingHike, setPickingHike] = useState(false);
+  const [dialog, setDialog] = useState<FriendDialog | null>(null);
+  const closeDialog = () => setDialog(null);
   const { removeFriendMutation, setNoteMutation } = useFriendMutations();
   const { blockMutation } = useBlockMutations();
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [editingNote, setEditingNote] = useState(false);
-  const [userToBlock, setUserToBlock] = useState<UserRef | null>(null);
 
   const friend = friends?.find((f) => f.identifier === identifier);
   const fromFriend = useMemo(() => tally((shares.data ?? []).map((h) => h.hikeLength)), [shares.data]);
   const fromYou = useMemo(() => tally((sent.data ?? []).map((share) => share.hike.hikeLength)), [sent.data]);
 
   if (isPending) return <LoadingIndicator />;
-  if (isError && !friends) return <ErrorView error={error} onRetry={refetch} />;
+  if (isError && !friends) return <ErrorScreen error={error} onRetry={refetch} />;
 
   const leave = { onSuccess: () => router.back() };
 
   return (
-    <View style={[s.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+    <>
+      <TabScreen
         contentContainerStyle={s.scrollContent}
+        header={<ScreenHeader testID="friend-profile-top-bar" title={friend?.nickName} titleLines={1} />}
       >
-        <ScreenHeader testID="friend-profile-top-bar" />
         {!friend ? (
           <Text variant="bodyMedium" style={s.notFriend}>
             {t("friends.notFriend")}
@@ -117,7 +107,7 @@ export default function FriendProfileScreen() {
                   testID="edit-note"
                   accessibilityRole="button"
                   accessibilityHint={t("friends.editNote")}
-                  onPress={() => setEditingNote(true)}
+                  onPress={() => setDialog("note")}
                   style={({ pressed }) => [
                     s.noteChip,
                     { borderColor: theme.colors.outlineVariant },
@@ -128,7 +118,7 @@ export default function FriendProfileScreen() {
                   <Icon source="pencil-outline" size={16} color={theme.colors.onSurfaceVariant} />
                 </Pressable>
               ) : (
-                <Button testID="add-note" mode="text" icon="note-plus-outline" onPress={() => setEditingNote(true)}>
+                <Button testID="add-note" mode="text" icon="note-plus-outline" onPress={() => setDialog("note")}>
                   {t("friends.addNote")}
                 </Button>
               )}
@@ -138,7 +128,7 @@ export default function FriendProfileScreen() {
               testID="share-hike-with"
               mode="contained"
               icon="share-variant-outline"
-              onPress={() => setPickingHike(true)}
+              onPress={() => setDialog("pickHike")}
               style={s.shareButton}
             >
               {t("friends.shareHikeWith", { name: friend.nickName })}
@@ -237,7 +227,7 @@ export default function FriendProfileScreen() {
                 mode="text"
                 icon="account-remove-outline"
                 textColor={theme.colors.error}
-                onPress={() => setConfirmRemove(true)}
+                onPress={() => setDialog("remove")}
                 disabled={removeFriendMutation.isPending}
               >
                 {t("friends.removeFriend")}
@@ -247,69 +237,68 @@ export default function FriendProfileScreen() {
                 mode="text"
                 icon="cancel"
                 textColor={theme.colors.error}
-                onPress={() => setUserToBlock(friend)}
+                onPress={() => setDialog("block")}
                 disabled={blockMutation.isPending}
               >
                 {t("friends.block")}
               </Button>
             </View>
-
-            <AlertDialog
-              visible={confirmRemove}
-              onDismiss={() => setConfirmRemove(false)}
-              onConfirm={() => {
-                removeFriendMutation.mutate(friend.identifier, leave);
-                setConfirmRemove(false);
-              }}
-              title={t("friends.removeTitle")}
-              infoText={[t("friends.removeInfo", { name: friend.nickName }), t("friends.removeContinue")]}
-              cancelText={t("common.cancel")}
-              confirmText={t("friends.remove")}
-              icon="account-remove-outline"
-              tone="danger"
-            />
-            <FriendNoteDialog
-              visible={editingNote}
-              nickName={friend.nickName}
-              note={friend.note}
-              onDismiss={() => setEditingNote(false)}
-              onSave={(note) => setNoteMutation.mutate({ identifier: friend.identifier, note })}
-            />
-            <PickHikeDialog
-              visible={pickingHike}
-              nickName={friend.nickName}
-              onDismiss={() => setPickingHike(false)}
-              onPick={(hike) => {
-                setPickingHike(false);
-                guardedNavigate(() =>
-                  router.navigate({
-                    pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
-                    params: { identifier: hike.identifier, shareWith: friend.nickName },
-                  }),
-                );
-              }}
-            />
-            <BlockUserDialog
-              user={userToBlock}
-              onDismiss={() => setUserToBlock(null)}
-              onConfirm={(user) => blockMutation.mutate(user.identifier, leave)}
-            />
           </View>
         )}
-      </ScrollView>
-      <BackToTopButton visible={showBackToTop} onPress={scrollToTop} />
-    </View>
+      </TabScreen>
+
+      {friend && (
+        <>
+          <AlertDialog
+            visible={dialog === "remove"}
+            onDismiss={closeDialog}
+            onConfirm={() => {
+              removeFriendMutation.mutate(friend.identifier, leave);
+              closeDialog();
+            }}
+            title={t("friends.removeTitle")}
+            infoText={[t("friends.removeInfo", { name: friend.nickName }), t("friends.removeContinue")]}
+            cancelText={t("common.cancel")}
+            confirmText={t("friends.remove")}
+            icon="account-remove-outline"
+            tone="danger"
+          />
+          <FriendNoteDialog
+            visible={dialog === "note"}
+            nickName={friend.nickName}
+            note={friend.note}
+            onDismiss={closeDialog}
+            onSave={(note) => setNoteMutation.mutate({ identifier: friend.identifier, note })}
+          />
+          <PickHikeDialog
+            visible={dialog === "pickHike"}
+            nickName={friend.nickName}
+            onDismiss={closeDialog}
+            onPick={(hike) => {
+              closeDialog();
+              guardedNavigate(() =>
+                router.navigate({
+                  pathname: "/(tabs)/(profile-stack)/hike/[identifier]",
+                  params: { identifier: hike.identifier, shareWith: friend.nickName },
+                }),
+              );
+            }}
+          />
+          <BlockUserDialog
+            user={dialog === "block" ? friend : null}
+            onDismiss={closeDialog}
+            onConfirm={(user) => blockMutation.mutate(user.identifier, leave)}
+          />
+        </>
+      )}
+    </>
   );
 }
 
 const s = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
   scrollContent: {
     paddingTop: 8,
     paddingBottom: 32,
-    gap: 8,
   },
   content: {
     paddingHorizontal: SCREEN_PADDING,

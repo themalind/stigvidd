@@ -21,6 +21,9 @@ const user = userEvent.setup();
 
 const mockNavigate = jest.fn();
 
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
 }));
@@ -58,7 +61,7 @@ it("asks a signed-in user with no walks to record one", async () => {
   expect(screen.getByText(SIGNED_IN_TITLE)).toBeOnTheScreen();
   expect(
     screen.getByText(
-      "Starta inspelningen när du går – Stigvidd ritar din väg på kartan, räknar sträckan och sparar turen åt dig.",
+      "Starta inspelningen när du går, så ritar Stigvidd din väg på kartan, räknar sträckan och sparar turen åt dig.",
     ),
   ).toBeOnTheScreen();
   expect(screen.getByText(SIGNED_IN_ACTION)).toBeOnTheScreen();
@@ -70,7 +73,7 @@ it("sends someone who is not signed in to the login screen", async () => {
 
   await press(SIGNED_OUT_ACTION);
 
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login", { withAnchor: true });
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
 });
 
 it("sends a signed-in user straight to recording", async () => {

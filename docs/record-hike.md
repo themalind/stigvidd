@@ -128,7 +128,7 @@ recorded track and the drawn live line always agree on what counts. A fix is
 | Rule                     | Threshold                                             | Why                                                                                                                 |
 | ------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Stale cached fix         | `trackStartedAt - timestamp > MAX_FIX_AGE` (15 s)     | Core Location answers a fresh subscription with its cached position, stamped before the recording began.            |
-| Bad accuracy             | missing, `< 0`, or `> MAX_ACCURACY`                   | iOS reports negative accuracy when it can't determine one (unusable). iOS gate 40 m, Android 15 m.                  |
+| Bad accuracy             | missing, `< 0`, or `> MAX_ACCURACY`                   | iOS reports negative accuracy when it can't determine one (unusable). iOS gate 40 m, Android 30 m.                  |
 | Unconverged anchor       | first point, `accuracy > ANCHOR_ACCURACY` (20 m)      | Only inside `WARMUP_MS` (15 s) of the segment start — see below.                                                    |
 | Impossible speed         | `distance / dt > 7 m/s` (`dt ≤ 5 s`), else `> 10 m/s` | Catches GPS teleport spikes and in-place drift while allowing hike/run/cycle.                                       |
 | Teleport (no time delta) | `distance > MAX_DISTANCE` (100 m)                     | Fallback when timestamps are missing/non-increasing.                                                                |
@@ -137,16 +137,17 @@ recorded track and the drawn live line always agree on what counts. A fix is
 **Why Android has two gates.** On Android `coords.accuracy` is expo-location's
 pass-through of `Location.getAccuracy()` — the fix's own horizontal error radius at
 68% confidence. A fix that reports 20 m can therefore sit a building's width off the
-road, which is what draws a walk through the house next to it. So the gate is 15 m
-while fixes are flowing, and widens to `MAX_ACCURACY_STALLED` once nothing has been
-accepted for `ACCURACY_STALL_MS`. iOS keeps 40 m at both ends — the split is
-Android's alone.
+road, which is what draws a walk through the house next to it. A rejected fix costs
+something too: it becomes a straight chord on the map, across a lake where the path
+bends round one (#239). So the gate is 30 m while fixes are flowing, and widens to
+`MAX_ACCURACY_STALLED` once nothing has been accepted for `ACCURACY_STALL_MS`. iOS keeps
+40 m at both ends — the split is Android's alone.
 
 Two properties bound what the split can do, and both are pinned by tests:
 
-- **20 m is the hard ceiling.** `MAX_ACCURACY_STALLED` is the widest the gate ever
-  opens, so no fix worse than 20 m joins a track however long the stall has run.
-- **Its cost is bounded by `ACCURACY_STALL_MS` (12 s, four sampling intervals).** That
+- **40 m is the hard ceiling.** `MAX_ACCURACY_STALLED` is the widest the gate ever
+  opens, so no fix worse than 40 m joins a track however long the stall has run.
+- **Its cost is bounded by `ACCURACY_STALL_MS` (12 s).** That
   is the most track detail the strict gate can withhold before stepping aside. Under
   canopy, where every fix can sit near the gate, the track thins for at most 12 s at
   a stretch — never a hole, and never a straight chord across a switchback.
@@ -166,20 +167,19 @@ receiver in motion.
 
 The catch is that it is _not_ the right envelope for a phone standing still, where
 drift within the radius would start counting as distance. So the halving is
-conditioned on the fix's own reported ground speed (`coords.speed`, which
-expo-location passes through on both platforms' recording paths):
+conditioned on the speed since the last accepted point, distance over time. The fix's own
+`coords.speed` is not used: Android reports 0 for much of a walk.
 
 | State                            | Android floor  | Effect                                                                                 |
 | -------------------------------- | -------------- | -------------------------------------------------------------------------------------- |
-| `speed > MOVING_SPEED` (0.5 m/s) | `accuracy / 2` | Curves keep their shape — a point every ~6 m at 12 m accuracy.                         |
-| Otherwise, or no speed given     | `accuracy`     | Drift at a rest stop still has to clear the full radius before it can become distance. |
+| faster than `MOVING_SPEED` (0.5 m/s) | `accuracy / 2` | Curves keep their shape — a point every ~6 m at 12 m accuracy.                         |
+| Otherwise                        | `accuracy`     | Drift at a rest stop still has to clear the full radius before it can become distance. |
 
-iOS halves throughout, as it always has. Android returns `0` when it has no speed to
-report, which reads as "standing still" — so a device that supplies none behaves
-exactly as it did before.
+iOS halves throughout. Drift over a pause stays under the limit, because the time since the
+last accepted point keeps growing while the distance does not.
 
 **What this does not do.** It removes a bad fix that arrives _among_ good ones. Where
-a whole stretch reads 15-20 m — dense canopy, a street canyon — the gate stalls,
+a whole stretch reads 30-40 m — dense canopy, a street canyon — the gate stalls,
 relaxes, and takes those fixes, because a sparse wrong line still beats no line.
 Straightening that case needs a filter that judges a fix against the recent norm
 rather than against a fixed threshold, which means storing each accepted point's
@@ -304,7 +304,10 @@ recording info dialog.
 ## Cold-launch recovery (killed mid-hike)
 
 If storage still says `isTracking: true` when a **fresh process** starts, the recording
-was killed mid-hike (force-quit or system termination) and the engine/task died with it.
+was interrupted. On **Android** the OS restarts the location task together with the process, so
+the recording may never have stopped: if the task is running and the last point is at most
+`RESTART_GRACE` (10 min) old, `survivedRestart()` lets it continue untouched. Otherwise, and
+always on iOS, the recording was killed mid-hike and the engine died with it.
 `recoverInterruptedHike()` (guarded by a module-scope `recoveryAttempted` flag so it runs
 once per process, distinguishing a killed recording from a mere component remount):
 
@@ -379,7 +382,7 @@ than a transient snackbar, while still letting the recording start provisionally
 | Foreground permission denied                | Cannot record; screen shows `locationRequired`.                                                              |
 | Background permission denied                | Records provisionally; alert offers Open Settings. Track survives foreground; may not survive OS suspension. |
 | App backgrounded / screen off               | Background engine keeps writing to storage; live tail resumes/stitches on return.                            |
-| App swiped away or OS-killed mid-hike       | Next launch recovers the hike as **PAUSED** (never auto-resumes).                                            |
+| App swiped away or OS-killed mid-hike       | Next launch recovers the hike as **PAUSED**, unless Android restarted the task within 10 min: then it goes on. |
 | iOS suspends JS in a pocket                 | Native engine (18+) buffers and is drained on resume; big-jump-over-long-gap fix accepted (plausible speed). |
 | User forgets to stop, stands still 60 min   | Auto-finalized (inactivity), time trimmed to last movement.                                                  |
 | Recording runs past 12 h                    | Auto-finalized at the hard cap.                                                                              |
@@ -391,17 +394,19 @@ than a transient snackbar, while still letting the recording start provisionally
 | iOS fractional-ms duration                  | Rounded before submit to avoid backend 400.                                                                  |
 | Save request fails                          | Error snack; recorded state preserved for retry.                                                             |
 
-## Tunable constants (`location-task.ts`)
+## Tunable constants
+
+The code is the source: `location-task.ts`, and `use-location-tracking.ts` for the two intervals.
 
 | Constant               | Value                   | Meaning                                                        |
 | ---------------------- | ----------------------- | -------------------------------------------------------------- |
 | `MIN_DISTANCE`         | 3 m                     | Min step between accepted points; also GPS `distanceInterval`. |
 | `MIN_SEGMENT_DISTANCE` | 10 m                    | Segments shorter than this are discarded on finalize.          |
 | `MAX_DISTANCE`         | 100 m                   | Teleport cap when there's no usable time delta.                |
-| `MAX_ACCURACY`         | 40 m iOS / 15 m Android | Worst accuracy still accepted.                                 |
-| `MAX_ACCURACY_STALLED` | 40 m iOS / 20 m Android | Gate after a stall; the widest it ever opens.                  |
+| `MAX_ACCURACY`         | 40 m iOS / 30 m Android | Worst accuracy still accepted.                                 |
+| `MAX_ACCURACY_STALLED` | 40 m                    | Gate after a stall; the widest it ever opens.                  |
 | `ACCURACY_STALL_MS`    | 12 s                    | No accepted point for this long ⇒ the relaxed gate applies.    |
-| `MOVING_SPEED`         | 0.5 m/s                 | Reported speed above which the halved noise floor applies.     |
+| `MOVING_SPEED`         | 0.5 m/s                 | Speed since the last point above which the floor is halved.    |
 | `MAX_SPEED`            | 10 m/s                  | Plausibility gate between two fixes.                           |
 | `MAX_SPEED_BURST`      | 7 m/s                   | Tighter speed cap for fixes within `BURST_WINDOW`.             |
 | `BURST_WINDOW`         | 5 s                     | Gap below which the burst cap applies instead of `MAX_SPEED`.  |
@@ -410,5 +415,6 @@ than a transient snackbar, while still letting the recording start provisionally
 | `WARMUP_MS`            | 15 s                    | How long a segment waits for a converged anchor.               |
 | `INACTIVITY_TIMEOUT`   | 60 min                  | Auto-finalize after no movement.                               |
 | `MAX_DURATION`         | 12 h                    | Absolute recording ceiling.                                    |
-| `SAMPLE_INTERVAL`      | 3 s                     | Android-only task cadence (iOS uses `distanceInterval`).       |
+| `SAMPLE_INTERVAL`      | 1 s                     | Android-only task cadence (iOS uses `distanceInterval`).       |
+| `RESTART_GRACE`        | 10 min                  | A restarted Android task with a point this fresh keeps going.  |
 | `POLL_INTERVAL`        | 2 s                     | How often the UI mirrors storage while tracking.               |

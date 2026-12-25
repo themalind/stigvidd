@@ -33,12 +33,10 @@ and the About screen describe the same product. Nothing checks that they still a
 The feature list is that file's `about.features`, one card per entry and in the same order.
 Three entries were added to it when this site was built — the areas browser, the trail
 randomiser and the nature guide — all real features the About screen had simply never
-listed. The app side guards the count (`about-screen.test.tsx` asserts ten bullets); this
+listed. The app side guards the count (`about-screen.test.tsx` asserts 13 bullets); this
 side has no such guard, so keep the two in step by hand.
 
-`phase` in that file is what turns this from a tester page into a launch page. In `"beta"`
-the install section recruits testers; set it to `"public"` and fill in `installLinks` and
-it shows store buttons instead. No component changes.
+`phase` in that file only decides whether the hero shows the beta badge.
 
 While `installLinks` is empty the install section shows only the mail invitation, and the
 store buttons appear by themselves once a link is filled in. The `.todo` class is still in
@@ -50,7 +48,7 @@ page is the only draft marker in this repo that has ever worked, and everything 
 ## One radius, and it comes from the app
 
 `app/src/constants/constants.ts` declares `BORDER_RADIUS = 5` — one small value, aliased to
-`SURFACE_BORDER_RADIUS` and `DIALOG_BORDER_RADIUS`, used in 261 places. It is not a scale,
+`SURFACE_BORDER_RADIUS` and `DIALOG_BORDER_RADIUS`, used throughout the app. It is not a scale,
 and the site follows it: `--radius-base: 5px` in
 [`src/index.css`](src/index.css), used as `rounded-base`.
 
@@ -72,7 +70,7 @@ bilingual, and served as **directories**. Three things follow:
    default builds that redirect from the scheme _inside_ the container and would bounce a
    TLS visitor back to plain http.
 3. **The paths are permanent.** `app/src/constants/constants.ts` hardcodes the absolute
-   URLs into the shipped app, and `web/src/pages/login/login-page.tsx` links them too.
+   URLs into the shipped app, and `web/src/app/routes/login.tsx` links them too.
 
 Everything under `public/` is published by the next merge to `main`, with no opt-in.
 

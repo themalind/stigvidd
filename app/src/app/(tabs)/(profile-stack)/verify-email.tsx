@@ -8,6 +8,7 @@
 import { ApiError } from "@/api/core/api-error";
 import { resendVerification, verifyEmailCode } from "@/api/auth";
 import { asTranslationKey } from "@/i18n";
+import FieldErrorBadge from "@/components/form/field-error-badge";
 import { showSuccessAtom } from "@/atoms/snackbar-atoms";
 import { ImageBackdrop } from "@/components/layout/image-backdrop";
 import ScreenHeader from "@/components/layout/screen-header";
@@ -170,17 +171,10 @@ export default function VerifyEmailScreen() {
                 name="code"
               />
               <View style={s.errorContainer}>
-                {errors.code && (
-                  <Text
-                    testID="verify-email-code-error"
-                    style={[
-                      s.errorBadge,
-                      { color: theme.colors.onErrorContainer, backgroundColor: theme.colors.errorContainer },
-                    ]}
-                  >
-                    {errors.code.message ? t(asTranslationKey(errors.code.message)) : ""}
-                  </Text>
-                )}
+                <FieldErrorBadge
+                  testID="verify-email-code-error"
+                  text={errors.code?.message && t(asTranslationKey(errors.code.message))}
+                />
               </View>
 
               <View style={s.actionContainer}>
@@ -205,7 +199,7 @@ export default function VerifyEmailScreen() {
 
                 {verifyError && <Text style={[s.errorText, { color: theme.colors.error }]}>{verifyError}</Text>}
 
-                <Link replace href="./login">
+                <Link testID="verify-email-to-login" replace href="./login">
                   <Text style={[s.linkText, { color: theme.colors.tertiary }]}>{t("auth.backToLogin")}</Text>
                 </Link>
               </View>
@@ -276,14 +270,6 @@ const s = StyleSheet.create({
     // keep-comment: doubles as the gap between fields, growing only when there is a message
     minHeight: 12,
     justifyContent: "center",
-  },
-  errorBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS,
-    fontSize: 13,
-    lineHeight: 17,
-    fontWeight: "600",
   },
   errorText: {
     fontSize: 15,

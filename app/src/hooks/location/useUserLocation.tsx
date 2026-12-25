@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { START_COORDINATE_BORAS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getConsentSync, isConsentHydrated, subscribeConsent } from "@/services/consent";
 import { useEffect } from "react";
@@ -16,9 +17,6 @@ export interface UserLocation {
   longitude: number;
   isFallback: boolean;
 }
-
-// keep-comment: an in-app grant must invalidate this; no focus event or remount happens then
-export const USER_LOCATION_KEY = ["userLocation"] as const;
 
 const BORAS_FALLBACK: UserLocation = {
   latitude: START_COORDINATE_BORAS.latitude,
@@ -33,7 +31,7 @@ function toUserLocation(pos: Location.LocationObject): UserLocation {
 async function refinePreciseLocation(queryClient: QueryClient): Promise<void> {
   try {
     const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-    queryClient.setQueryData<UserLocation>(USER_LOCATION_KEY, toUserLocation(pos));
+    queryClient.setQueryData<UserLocation>(queryKeys.location.user, toUserLocation(pos));
   } catch {
     // keep-comment: a failed refine keeps the last-known fix, never the fallback
   }
@@ -90,7 +88,7 @@ function useReleaseOnConsent(queryClient: QueryClient): void {
     const unsubscribe = subscribeConsent(() => {
       if (startupDialogIsUp()) return;
       unsubscribe();
-      void queryClient.invalidateQueries({ queryKey: USER_LOCATION_KEY });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.location.user });
     });
 
     return unsubscribe;
@@ -102,7 +100,7 @@ export function useUserLocation() {
   const queryClient = useQueryClient();
   useReleaseOnConsent(queryClient);
   return useQuery<UserLocation>({
-    queryKey: USER_LOCATION_KEY,
+    queryKey: queryKeys.location.user,
     queryFn: () => fetchUserLocation(queryClient),
     // keep-comment: the fallback is never fresh, so a foreground return notices a grant made in Settings
     staleTime: (query) => (query.state.data?.isFallback ? 0 : FRESH_FIX_MS),

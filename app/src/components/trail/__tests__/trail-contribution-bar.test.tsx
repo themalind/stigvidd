@@ -7,9 +7,7 @@
 
 import { getTrailLike, likeTrail, unlikeTrail } from "@/api/trails";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
-import { popularContributionsQueryKey } from "@/hooks/trail/usePopularContributions";
 import TrailContributionBar from "@/components/trail/trail-contribution-bar";
-import { myHikeSubmissionsQueryKey } from "@/hooks/hike/useMyHikeSubmissions";
 import { APP_THEMES } from "@/constants/theme";
 import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
@@ -192,14 +190,20 @@ it("carries the new count to the trail page, the home cards and the user's own s
   }
   queryClient.setQueryData(["trail", "t1"], { identifier: "t1", contribution });
   queryClient.setQueryData(["trail", "t2"], { identifier: "t2", contribution });
-  queryClient.setQueryData(popularContributionsQueryKey(57.7, 12.9), [
-    { identifier: "t1", contribution },
-    { identifier: "t2", contribution },
-  ]);
-  queryClient.setQueryData(myHikeSubmissionsQueryKey("me"), [
-    { identifier: "s1", publishedTrailIdentifier: "t1", likeCount: 234 },
-    { identifier: "s2", publishedTrailIdentifier: "t2", likeCount: 234 },
-  ]);
+  queryClient.setQueryData(
+    ["trails", "popular-contributions", 57.7, 12.9],
+    [
+      { identifier: "t1", contribution },
+      { identifier: "t2", contribution },
+    ],
+  );
+  queryClient.setQueryData(
+    ["hikeSubmissions", "me"],
+    [
+      { identifier: "s1", publishedTrailIdentifier: "t1", likeCount: 234 },
+      { identifier: "s2", publishedTrailIdentifier: "t2", likeCount: 234 },
+    ],
+  );
   await waitFor(() => expect(pressable()).toBe(true));
 
   await user.press(screen.getByRole("button", { name: "Gilla" }));
@@ -208,12 +212,9 @@ it("carries the new count to the trail page, the home cards and the user's own s
   );
 
   expect(queryClient.getQueryData(["trail", "t2"])).toMatchObject({ contribution: { likeCount: 234 } });
-  expect(queryClient.getQueryData(popularContributionsQueryKey(57.7, 12.9))).toMatchObject([
+  expect(queryClient.getQueryData(["trails", "popular-contributions", 57.7, 12.9])).toMatchObject([
     { contribution: { likeCount: 235 } },
     { contribution: { likeCount: 234 } },
   ]);
-  expect(queryClient.getQueryData(myHikeSubmissionsQueryKey("me"))).toMatchObject([
-    { likeCount: 235 },
-    { likeCount: 234 },
-  ]);
+  expect(queryClient.getQueryData(["hikeSubmissions", "me"])).toMatchObject([{ likeCount: 235 }, { likeCount: 234 }]);
 });

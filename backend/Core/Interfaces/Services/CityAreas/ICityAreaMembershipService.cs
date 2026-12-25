@@ -6,6 +6,6 @@ namespace Core.Interfaces.Services.CityAreas;
 // keep-comment: runs after the save; a failure is only logged and caught up by "Recalculate all" in admin
 public interface ICityAreaMembershipService
 {
-    Task TrailsMovedAsync(IReadOnlyCollection<int> trailIds, CancellationToken ctoken);
-    Task FacilitiesMovedAsync(IReadOnlyCollection<int> facilityIds, CancellationToken ctoken);
+    Task TrailsMovedAsync(IReadOnlyCollection<int> trailIds);
+    Task FacilitiesMovedAsync(IReadOnlyCollection<int> facilityIds);
 }

@@ -117,7 +117,6 @@ public class MailOutboxRetentionIntegrationTests : IClassFixture<StigViddWebAppl
         var result = await Repository(scope).PurgeSettledBeforeAsync(cutoff, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
         Find(oldFailed).Should().BeNull();
         Find(oldCancelled).Should().BeNull();
         Find(recentFailed).Should().NotBeNull("it settled inside the retention window");
@@ -141,8 +140,7 @@ public class MailOutboxRetentionIntegrationTests : IClassFixture<StigViddWebAppl
         var result = await Repository(scope).RedactBodiesBeforeAsync(cutoff, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(1);
+        result.Should().Be(1);
 
         var stored = Find(identifier);
         stored.Should().NotBeNull();
@@ -191,8 +189,7 @@ public class MailOutboxRetentionIntegrationTests : IClassFixture<StigViddWebAppl
         // Assert
         // A sweep that rewrote the same rows every hour would report work it did not do, and
         // churn the table for nothing.
-        second.IsSuccess.Should().BeTrue();
-        second.Value.Should().Be(0);
+        second.Should().Be(0);
     }
 
     [Fact]

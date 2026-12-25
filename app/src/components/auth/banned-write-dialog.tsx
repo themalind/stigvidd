@@ -8,6 +8,7 @@
 import { ApiError } from "@/api/core/api-error";
 import { getStigViddUser } from "@/api/users";
 import { userAtom } from "@/atoms/auth-atoms";
+import { queryKeys } from "@/constants/query-keys";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
@@ -24,7 +25,7 @@ export function BannedWriteDialog() {
     // keep-comment: 403 also means "not yours" on some routes, so only a re-read profile can say it is a ban.
     const confirmBan = () =>
       queryClient
-        .query({ queryKey: ["currentUser", subjectId], queryFn: getStigViddUser, staleTime: 0 })
+        .query({ queryKey: queryKeys.user.current(subjectId), queryFn: getStigViddUser, staleTime: 0 })
         .then((user) => {
           if (user.bannedAt) setVisible(true);
         })

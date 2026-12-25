@@ -14,32 +14,21 @@ namespace StigviddAPI.Controllers;
 public class EventsController : StigViddController
 {
     private readonly IEventService _eventService;
-    private readonly IUserService _userService;
+    private readonly ICurrentUser _currentUser;
 
-    public EventsController(IEventService eventService, IUserService userService)
+    public EventsController(IEventService eventService, ICurrentUser currentUser)
     {
         _eventService = eventService;
-        _userService = userService;
+        _currentUser = currentUser;
     }
 
+    [RequireUser]
     [HttpPost]
     public async Task<ActionResult<EventResponse>> CreateEvent([FromBody] CreateEventRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _eventService.CreateAsync(_currentUser.Identifier, request, ctoken);
 
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _eventService.CreateAsync(userResponse.Identifier, request, ctoken);
-
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return CreatedAtAction(nameof(GetEvent), new { identifier = result.Value.Identifier }, result.Value);
+        return AnswerOr(result, created => CreatedAtAction(nameof(GetEvent), new { identifier = created.Identifier }, created));
     }
 
     // Signed out sees the open feed; signed in also gets their blocks and own status. keep-comment: AllowAnonymous still authenticates a sent token
@@ -47,37 +36,21 @@ public class EventsController : StigViddController
     [AllowAnonymous]
     public async Task<ActionResult<EventPageResponse>> GetEvents([FromQuery] EventFeedQuery query, CancellationToken ctoken)
     {
-        var viewer = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var viewerIdentifier = await _currentUser.FindIdentifierAsync(ctoken);
 
-        var result = await _eventService.GetFeedAsync(viewer?.Identifier, query, ctoken);
+        var result = await _eventService.GetFeedAsync(viewerIdentifier, query, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
+    [RequireUser]
     [HttpGet]
     [Route("mine")]
     public async Task<ActionResult<EventPageResponse>> GetMyEvents([FromQuery] MyEventsQuery query, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _eventService.GetMineAsync(_currentUser.Identifier, query, ctoken);
 
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _eventService.GetMineAsync(userResponse.Identifier, query, ctoken);
-
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     // The link.stigvidd.se share page reads this without a token. keep-comment: why one event route is anonymous
@@ -88,12 +61,7 @@ public class EventsController : StigViddController
     {
         var result = await _eventService.GetPreviewAsync(identifier, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [HttpGet]
@@ -101,78 +69,36 @@ public class EventsController : StigViddController
     [Route("{identifier}")]
     public async Task<ActionResult<EventResponse>> GetEvent([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var viewer = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var viewerIdentifier = await _currentUser.FindIdentifierAsync(ctoken);
 
-        var result = await _eventService.GetAsync(viewer?.Identifier, identifier, ctoken);
+        var result = await _eventService.GetAsync(viewerIdentifier, identifier, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
+    [RequireUser]
     [HttpPut]
     [Route("{identifier}")]
     public async Task<ActionResult<EventResponse>> UpdateEvent([FromRoute] string identifier, [FromBody] UpdateEventRequest request, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
+        var result = await _eventService.UpdateAsync(_currentUser.Identifier, identifier, request, ctoken);
 
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _eventService.UpdateAsync(userResponse.Identifier, identifier, request, ctoken);
-
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
+    [RequireUser]
     [HttpPost]
     [Route("{identifier}/cancel")]
     public async Task<ActionResult> CancelEvent([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _eventService.CancelAsync(userResponse.Identifier, identifier, ctoken);
-
-        if (!result.Success)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return NoContent();
+        return NoContentOr(await _eventService.CancelAsync(_currentUser.Identifier, identifier, ctoken));
     }
 
+    [RequireUser]
     [HttpDelete]
     [Route("{identifier}")]
     public async Task<ActionResult> DeleteEvent([FromRoute] string identifier, CancellationToken ctoken)
     {
-        var userResponse = await GetAuthenticatedUserAsync(_userService, ctoken);
-
-        if (userResponse == null)
-        {
-            return Unauthorized("User not found");
-        }
-
-        var result = await _eventService.DeleteAsync(userResponse.Identifier, identifier, ctoken);
-
-        if (!result.Success)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return NoContent();
+        return NoContentOr(await _eventService.DeleteAsync(_currentUser.Identifier, identifier, ctoken));
     }
 }

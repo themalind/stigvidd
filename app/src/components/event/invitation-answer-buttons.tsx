@@ -21,10 +21,10 @@ export default function InvitationAnswerButtons({ busy, onAccept, onDecline }: P
 
   return (
     <View style={s.actions}>
-      <SlimButton mode="text" disabled={busy} onPress={onDecline}>
+      <SlimButton testID="invitation-decline" mode="text" disabled={busy} onPress={onDecline}>
         {t("events.decline")}
       </SlimButton>
-      <SlimButton mode="contained" disabled={busy} onPress={onAccept} style={s.accept}>
+      <SlimButton testID="invitation-accept" mode="contained" disabled={busy} onPress={onAccept} style={s.accept}>
         {t("events.accept")}
       </SlimButton>
     </View>

@@ -157,6 +157,26 @@ public class AccountControllerTests : IClassFixture<StigViddWebApplicationFactor
             Times.Once);
     }
 
+    [Theory]
+    [InlineData("not-an-email", "FreshNick")]
+    [InlineData("newbie@test.local", "a")]
+    [InlineData("newbie@test.local", "ANickNameOfTwentyOneX")]
+    public async Task Register_WithAnInvalidEmailOrNickName_ReturnsBadRequestAndProvisionsNobody(string email, string nickName)
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+        var request = new RegisterRequest { Email = email, NickName = nickName, Password = "Password123!" };
+
+        // Act
+        var response = await client.PostAsJsonAsync(RegisterUrl, request, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        _factory.KeycloakAdminMock.Verify(
+            k => k.CreateUserAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     [Fact]
     public async Task Register_WhenKeycloakReportsConflict_ReturnsTheEmailConflictCode()
     {
@@ -181,15 +201,17 @@ public class AccountControllerTests : IClassFixture<StigViddWebApplicationFactor
         body.Trim('"').Should().Be(StigviddAPI.Controllers.AccountController.EmailTakenCode);
     }
 
-    [Fact]
-    public async Task Register_WhenNickNameIsTaken_ReturnsTheNickNameConflictCode()
+    [Theory]
+    [InlineData(TakenNickName)]
+    [InlineData("naturELSKAREN")]
+    public async Task Register_WhenNickNameIsTakenWhateverTheCase_ReturnsTheNickNameConflictCode(string nickName)
     {
         // Arrange: only the nickname collides, and it is checked before provisioning.
         var client = _factory.CreateClient();
         var request = new RegisterRequest
         {
             Email = "nickclash@test.local",
-            NickName = TakenNickName,
+            NickName = nickName,
             Password = "Password123!",
         };
 
@@ -474,5 +496,26 @@ public class AccountControllerTests : IClassFixture<StigViddWebApplicationFactor
 
         using var db = Db();
         db.OutboxEmails.Any(e => e.ToAddress == "nobody@test.local").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task VerifyEmailByLink_WhenTheLookupThrows_ShowsTheErrorPage()
+    {
+        // Arrange
+        var broken = new Mock<IEmailVerificationService>();
+        broken.Setup(s => s.VerifyByTokenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The database is gone."));
+        var client = _factory
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddScoped(_ => broken.Object)))
+            .CreateClient();
+
+        // Act
+        var response = await client.GetAsync($"{VerifyEmailUrl}?token=abc", TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType.MediaType.Should().Be("text/html");
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().NotBeEmpty();
     }
 }

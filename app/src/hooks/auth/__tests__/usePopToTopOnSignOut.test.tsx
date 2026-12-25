@@ -8,6 +8,7 @@
 import { settle } from "@/test/flush";
 import * as auth from "@/components/auth/auth-provider";
 import { usePopToTopOnSignOut } from "@/hooks/auth/usePopToTopOnSignOut";
+import { screensInTab } from "@/utils/navigation";
 import { Stack, Tabs, router } from "expo-router";
 import { act, renderRouter, screen, type RenderRouterResult } from "expo-router/testing-library";
 import { useSyncExternalStore } from "react";
@@ -33,19 +34,9 @@ function setSignedIn(value: boolean) {
   listeners.forEach((listener) => listener());
 }
 
-type NavState = { routes: { name: string; state?: NavState }[] };
-
-// The screens in the events tab's stack, whether or not that tab is shown. keep-comment: the pathname only shows the focused tab
+// Whether or not the events tab is shown. keep-comment: the pathname only shows the focused tab
 function eventsStack(app: RenderRouterResult): string[] {
-  const find = (state: NavState | undefined): NavState | undefined => {
-    for (const route of state?.routes ?? []) {
-      if (route.name === "events") return route.state;
-      const found = find(route.state);
-      if (found) return found;
-    }
-    return undefined;
-  };
-  return find(app.getRouterState())?.routes.map((route) => route.name) ?? [];
+  return screensInTab(app.getRouterState(), "events") ?? [];
 }
 
 function GuardedPage() {

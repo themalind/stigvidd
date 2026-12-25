@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Cancel an event
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "create-own-event"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://event/${output.ownEventIdentifier}
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn:
+    id: "event-manage-menu"
+- tapOn:
+    id: "event-cancel"
+- tapOn:
+    id: "event-cancel-dialog-confirm"
+# The banner follows the status from the server.
+- extendedWaitUntil:
+    visible:
+      id: "event-cancelled-banner"
+    timeout: 20000
+- assertVisible: "Evenemanget är inställt."

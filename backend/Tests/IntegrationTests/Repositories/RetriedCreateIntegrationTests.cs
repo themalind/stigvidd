@@ -11,7 +11,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using NetTopologySuite.Geometries;
 using StigviddAPI;
 using System.Net;
@@ -154,17 +153,9 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         }
     }
 
-    private sealed class RacingFactory(DbContextOptions<StigViddDbContext> options, params IInterceptor[] interceptors) : IDbContextFactory<StigViddDbContext>
+    private InterceptedContextFactory Racing(object competitor)
     {
-        public StigViddDbContext CreateDbContext()
-        {
-            return new StigViddDbContext(new DbContextOptionsBuilder<StigViddDbContext>(options).AddInterceptors(interceptors).Options);
-        }
-    }
-
-    private RacingFactory Racing(object competitor)
-    {
-        return new RacingFactory(
+        return new InterceptedContextFactory(
             _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>(),
             new CompeteOnFirstSave(() => AddAsync(competitor)));
     }
@@ -219,24 +210,24 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     public async Task Hike_WhoseFirstAttemptIsStillInFlight_AnswersWithTheWinner()
     {
         var key = Guid.NewGuid();
-        var repo = new HikeRepository(Racing(NewHike(key)), NullLogger<HikeRepository>.Instance);
+        var winner = NewHike(key);
+        var repo = new HikeRepository(Racing(winner));
 
-        var result = await repo.CreateHikeAsync(NewHike(key), Token);
+        var created = await repo.CreateHikeAsync(NewHike(key), Token);
 
-        result.IsSuccess.Should().BeTrue();
+        created.Identifier.Should().Be(winner.Identifier);
         (await CountAsync(db => db.Hikes.Where(h => h.ClientRequestId == key))).Should().Be(1);
     }
 
     [Fact]
-    public async Task Hike_FailingForAnotherReason_IsStillAnError()
+    public async Task Hike_FailingForAnotherReason_StillThrows()
     {
         var hike = NewHike(Guid.NewGuid());
         hike.UserId = 999_999;
-        var repo = new HikeRepository(Db, NullLogger<HikeRepository>.Instance);
 
-        var result = await repo.CreateHikeAsync(hike, Token);
+        var create = () => new HikeRepository(Db).CreateHikeAsync(hike, Token);
 
-        result.Status.Should().Be(RepositoryResultStatus.Error);
+        await create.Should().ThrowAsync<DbUpdateException>();
     }
 
     [Fact]
@@ -263,17 +254,14 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     public async Task Obstacle_WithAnotherUsersKey_IsSavedAsTheirOwn()
     {
         var key = Guid.NewGuid();
-        var repo = new TrailObstacleRepository(Db, NullLogger<TrailObstacleRepository>.Instance, _factory.Services.GetRequiredService<IConfiguration>());
+        var repo = new TrailObstacleRepository(Db, _factory.Services.GetRequiredService<IConfiguration>());
         var theirs = NewObstacle(key);
         theirs.UserId = VandrarVennen;
 
-        var first = await repo.AddTrailObstacleAsync(NewObstacle(key), Token);
+        await repo.AddTrailObstacleAsync(NewObstacle(key), Token);
         var second = await repo.AddTrailObstacleAsync(theirs, Token);
 
-        first.IsSuccess.Should().BeTrue();
-        second.IsSuccess.Should().BeTrue();
-        second.Value.Should().NotBeNull();
-        second.Value.UserId.Should().Be(VandrarVennen);
+        second.UserId.Should().Be(VandrarVennen);
         (await CountAsync(db => db.TrailObstacles.Where(o => o.ClientRequestId == key))).Should().Be(2);
     }
 
@@ -281,11 +269,13 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
     public async Task Obstacle_WhoseFirstAttemptIsStillInFlight_AnswersWithTheWinner()
     {
         var key = Guid.NewGuid();
-        var repo = new TrailObstacleRepository(Racing(NewObstacle(key)), NullLogger<TrailObstacleRepository>.Instance, _factory.Services.GetRequiredService<IConfiguration>());
+        var repo = new TrailObstacleRepository(Racing(NewObstacle(key)), _factory.Services.GetRequiredService<IConfiguration>());
 
-        var result = await repo.AddTrailObstacleAsync(NewObstacle(key), Token);
+        var ours = NewObstacle(key);
+        var result = await repo.AddTrailObstacleAsync(ours, Token);
 
-        result.IsSuccess.Should().BeTrue();
+        result.Should().NotBeSameAs(ours);
+        result.ClientRequestId.Should().Be(key);
         (await CountAsync(db => db.TrailObstacles.Where(o => o.ClientRequestId == key))).Should().Be(1);
     }
 
@@ -314,12 +304,11 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         var key = Guid.NewGuid();
         var winner = NewEvent(key);
         winner.Participants.Add(new EventParticipant { UserId = NaturElskaren, Role = EventParticipantRole.Organizer, Status = EventParticipantStatus.Joined });
-        var repo = new EventRepository(Racing(winner), NullLogger<EventRepository>.Instance);
+        var repo = new EventRepository(Racing(winner));
 
-        var result = await repo.CreateAsync(NewEvent(key), NaturElskaren, TimeSpan.FromDays(1), Token);
+        var identifier = await repo.CreateAsync(NewEvent(key), NaturElskaren, TimeSpan.FromDays(1), Token);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(winner.Identifier);
+        identifier.Should().Be(winner.Identifier);
         (await CountAsync(db => db.Events.Where(e => e.ClientRequestId == key))).Should().Be(1);
     }
 
@@ -371,11 +360,11 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         var eventId = await db.Events.Where(e => e.Identifier == identifier).Select(e => e.Id).SingleAsync(Token);
         var key = Guid.NewGuid();
         var winner = new EventPost { EventId = eventId, UserId = NaturElskaren, Body = "Vi ses", ClientRequestId = key };
-        var racing = new RacingFactory(
+        var racing = new InterceptedContextFactory(
             _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>(),
             new CompeteOnFirstSave(() => AddAsync(new EventPost { EventId = eventId, UserId = NaturElskaren, Body = "Vi ses", ClientRequestId = key })),
             new RestoreAfterRollback(() => AddAsync(winner)));
-        var repo = new EventPostRepository(racing, NullLogger<EventPostRepository>.Instance);
+        var repo = new EventPostRepository(racing);
 
         var result = await repo.CreateAsync(eventId, NaturElskaren, "Vi ses", key, DateTime.UtcNow, TimeSpan.Zero, Token);
 

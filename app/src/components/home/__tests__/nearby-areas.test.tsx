@@ -24,6 +24,9 @@ let mockLocation: { data?: { latitude: number; longitude: number; isFallback: bo
 jest.mock("@/hooks/location/useUserLocation", () => ({ useUserLocation: () => mockLocation }));
 
 const mockNavigate = jest.fn();
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({ router: { navigate: (...args: unknown[]) => mockNavigate(...args) } }));
 
 function area(identifier: string, name: string, distanceKm: number | null) {
@@ -102,11 +105,11 @@ it("opens a destination at home and the whole list in the trails tab", async () 
   resetNavigationGuard();
   await user.press(screen.getByRole("link", { name: "Visa alla" }));
 
-  expect(mockNavigate).toHaveBeenNthCalledWith(1, {
+  expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(home)/area/[identifier]",
     params: { identifier: "rya" },
   });
-  expect(mockNavigate).toHaveBeenNthCalledWith(2, "/(tabs)/trails");
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/trails");
   expect(store.get(trailListSourceAtom)).toBe("areas");
 });
 

@@ -81,7 +81,8 @@ public class CityAreaResponseFactoryTests
             t.Description == "En vandringsled genom skogen." &&
             t.AverageRating == 4.5M &&
             t.IsAccessible &&
-            t.Image!.Identifier == "img-tiveden" &&
+            t.Image != null &&
+            t.Image.Identifier == "img-tiveden" &&
             t.Image.ImageUrl == "http://stigvidd.se/testing/tiveden.jpg");
     }
 

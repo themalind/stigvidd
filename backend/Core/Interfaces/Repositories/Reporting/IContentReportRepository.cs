@@ -11,13 +11,13 @@ public interface IContentReportRepository
     Task<RepositoryResult<ReportableContent>> GetReportableContentAsync(
         ReportedContentType contentType, string contentIdentifier, int reporterUserId, CancellationToken ctoken);
 
-    Task<RepositoryResult<int>> CountReportsByReporterSinceAsync(
+    Task<int> CountReportsByReporterSinceAsync(
         int reporterUserId, DateTime since, CancellationToken ctoken);
 
-    Task<RepositoryResult<int>> CountDismissedReportsByReporterAsync(
+    Task<int> CountDismissedReportsByReporterAsync(
         int reporterUserId, CancellationToken ctoken);
 
-    Task<RepositoryResult<bool>> HasReporterAlreadyReportedAsync(
+    Task<bool> HasReporterAlreadyReportedAsync(
         int reporterUserId, ReportedContentType contentType, int contentId, CancellationToken ctoken);
 
     Task<RepositoryResult<ContentReport>> AddReportAsync(
@@ -25,7 +25,7 @@ public interface IContentReportRepository
 
     // --- The admin queue ---
 
-    Task<RepositoryResult<PagedResult<ContentReportSummary>>> GetPagedAsync(
+    Task<PagedResult<ContentReportSummary>> GetPagedAsync(
         ReportStatus? status,
         ReportedContentType? contentType,
         ReportHideOutcome? hideOutcome,
@@ -40,28 +40,28 @@ public interface IContentReportRepository
     // fields the queue never shows.
     Task<RepositoryResult<ContentReport>> GetByIdentifierAsync(string identifier, CancellationToken ctoken);
 
-    Task<RepositoryResult<IReadOnlyDictionary<ReportStatus, int>>> GetCountsByStatusAsync(CancellationToken ctoken);
+    Task<IReadOnlyDictionary<ReportStatus, int>> GetCountsByStatusAsync(CancellationToken ctoken);
 
     // Strikes, counted on DISTINCT content rather than on rows. One decision settles every
     // pending report on the same content, so counting rows would turn a review three people
     // reported into three strikes.
-    Task<RepositoryResult<int>> CountUpheldContentByAuthorAsync(int authorUserId, CancellationToken ctoken);
+    Task<int> CountUpheldContentByAuthorAsync(int authorUserId, CancellationToken ctoken);
 
-    Task<RepositoryResult<ReporterRecord>> GetReporterRecordAsync(int reporterUserId, CancellationToken ctoken);
+    Task<ReporterRecord> GetReporterRecordAsync(int reporterUserId, CancellationToken ctoken);
 
     // --- The statistics tabs ---
 
     // Reports whose reporter deleted their account have ReporterUserId nulled, so they are
     // left out: nobody is behind them any more and the tab exists to name an account.
-    Task<RepositoryResult<PagedResult<ReporterStatistic>>> GetReporterStatisticsAsync(
+    Task<PagedResult<ReporterStatistic>> GetReporterStatisticsAsync(
         int page, int pageSize, CancellationToken ctoken);
 
-    Task<RepositoryResult<PagedResult<AuthorStatistic>>> GetAuthorStatisticsAsync(
+    Task<PagedResult<AuthorStatistic>> GetAuthorStatisticsAsync(
         int page, int pageSize, CancellationToken ctoken);
 
     // One save: the content is deleted or restored and every pending report on it is settled
     // together, so the queue can never hold a stale row for content that has been decided.
-    Task<RepositoryResult<DecisionOutcome>> ApplyDecisionAsync(
+    Task<DecisionOutcome> ApplyDecisionAsync(
         ReportedContentType contentType,
         int contentId,
         ReportStatus decision,

@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# The server refuses the address before it creates an account or sends a mail, so there is nothing to clean.
+appId: com.stigvidd.app
+name: Register with an email that is taken
+onFlowStart:
+  - runFlow: ../../subflows/start-app.yaml
+  - openLink: stigvidd://register
+---
+- tapOn:
+    id: "register-nickname"
+- inputText: "Maestro-ledigt-namn"
+- tapOn:
+    id: "register-email"
+- inputText:
+    text: ${MAESTRO_EMAIL}
+    label: "Type the email"
+- hideKeyboard
+- tapOn:
+    id: "register-password"
+- inputText: "not-the-password"
+- hideKeyboard
+- tapOn:
+    id: "register-confirm-password"
+- inputText: "not-the-password"
+- hideKeyboard
+- tapOn:
+    id: "register-submit"
+- extendedWaitUntil:
+    visible: "E-postadressen är redan registrerad!"
+    timeout: 20000
+- assertVisible:
+    id: "register-submit"

@@ -6,7 +6,6 @@ using Infrastructure.Data.Entities;
 using Moq;
 using System.Linq.Expressions;
 using WebDataContracts.ResponseModels.Friend;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.ServiceTests;
 
@@ -34,13 +33,13 @@ public class UserBlockServiceTests
                 .ReturnsAsync(RepositoryResult<int>.Success(TargetUserId));
         }
 
-        return new UserBlockService(blockRepo.Object, userRepo.Object, NullLogger<UserBlockService>.Instance);
+        return new UserBlockService(blockRepo.Object, userRepo.Object);
     }
 
     private static void Healthy(Mock<IUserBlockRepository> mock)
     {
         mock.Setup(r => r.BlockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+            .Returns(Task.CompletedTask);
     }
 
     // Recording the block is the only write.
@@ -103,24 +102,6 @@ public class UserBlockServiceTests
     }
 
     [Fact]
-    public async Task BlockUserAsync_WhenRecordingTheBlockFails_ReturnsInternalServerError()
-    {
-        // Arrange
-        var blockRepo = new Mock<IUserBlockRepository>();
-        blockRepo.Setup(r => r.BlockAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Error());
-        var service = Build(blockRepo);
-
-        // Act
-        var result = await service.BlockUserAsync("current", "target", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-    }
-
-    [Fact]
     public async Task UnblockUserAsync_WhenThereIsNoBlock_ReturnsNotFound()
     {
         // Arrange
@@ -171,7 +152,7 @@ public class UserBlockServiceTests
                 It.IsAny<int>(),
                 It.IsAny<Expression<Func<UserBlock, User, BlockedUserResponse>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<BlockedUserResponse>>.Success(blocked));
+            .ReturnsAsync(blocked);
 
         var userRepo = new Mock<IUserRepository>();
         userRepo.Setup(r => r.GetUserIdByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))

@@ -45,7 +45,7 @@ public class HikeShareRecipientService : IHikeShareRecipientService
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(identifier, ctoken);
         var baseUrl = _hikeResponseFactory.PresentableBaseUrl;
 
-        var result = await _hikeShareRecipientRepository.GetAllHikesSharedWithUserAsync(identifier, hiddenUserIds, hs => new HikeShareRecipientResponse
+        var sharedHikes = await _hikeShareRecipientRepository.GetAllHikesSharedWithUserAsync(identifier, hiddenUserIds, hs => new HikeShareRecipientResponse
         {
             HikeIdentifier = hs.Hike!.Identifier,
             HikeName = hs.Hike.Name,
@@ -63,17 +63,16 @@ public class HikeShareRecipientService : IHikeShareRecipientService
             Images = HikeResponseFactory.CreateImages(baseUrl, hs.Hike.Images)
         }, ctoken);
 
-        if (!result.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<HikeShareRecipientResponse>>(new Message(500, "Something went wrong while fetching shared hikes"));
-
-        return Result.Ok(result.Value);
+        return Result.Ok(sharedHikes);
     }
 
     public async Task<Result> ReshareSharedHikeAsync(string hikeIdentifier, string userIdentifier, IReadOnlyCollection<string> reShareToNames, CancellationToken ctoken)
     {
-        var result = await ReshareSharedHikeCoreAsync(hikeIdentifier, userIdentifier, reShareToNames, ctoken);
+        var result = await MetricOutcome.RecordAsync(
+            () => ReshareSharedHikeCoreAsync(hikeIdentifier, userIdentifier, reShareToNames, ctoken),
+            outcome => _metrics.RecordHikeShare(MetricTags.Values.KindReshare, outcome),
+            ctoken);
 
-        _metrics.RecordHikeShare(MetricTags.Values.KindReshare, MetricOutcome.From(result));
         if (result.Success)
             _metrics.RecordHikeShareRecipients(MetricTags.Values.KindReshare, result.Value);
 
@@ -83,31 +82,17 @@ public class HikeShareRecipientService : IHikeShareRecipientService
     private async Task<Result<int>> ReshareSharedHikeCoreAsync(string hikeIdentifier, string userIdentifier, IReadOnlyCollection<string> reShareToNames, CancellationToken ctoken)
     {
         var senderResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => new SenderProjection(u.Id, u.NickName), ctoken);
-        if (!senderResult.IsSuccess || senderResult.Value is null)
-        {
-            if (senderResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<int>(new Message(404, "User not found with the given identifier."));
-
-            return Result.Fail<int>(new Message(500, "Something went wrong when fetching user ID."));
-        }
+        if (!senderResult.IsSuccess)
+            return Result.Fail<int>(new Message(404, "User not found with the given identifier."));
 
         var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
-        if (!hikeResult.IsSuccess || hikeResult.Value is null)
-        {
-            if (hikeResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<int>(new Message(404, "Hike not found with the given identifier."));
-
-            return Result.Fail<int>(new Message(500, "Something went wrong when fetching hike."));
-        }
+        if (!hikeResult.IsSuccess)
+            return Result.Fail<int>(new Message(404, "Hike not found with the given identifier."));
 
         // Must have it shared with them, accepted, and with the owner's permission to pass
         // it on. HikeShare is keyed on (HikeId, SharedWithId), so there is at most one row
         // per recipient and hike — a true here means that one row is accepted and allows it.
-        var isAllowedToReshare = await _hikeShareRecipientRepository.IsAllowedToReshareHikeAsync(senderResult.Value.Id, hikeResult.Value.Id, ctoken);
-        if (!isAllowedToReshare.IsSuccess)
-            return Result.Fail<int>(new Message(500, "Something went wrong when checking reshare permissions."));
-
-        if (!isAllowedToReshare.Value)
+        if (!await _hikeShareRecipientRepository.IsAllowedToReshareHikeAsync(senderResult.Value.Id, hikeResult.Value.Id, ctoken))
             return Result.Fail<int>(new Message(403, "You do not have permission to reshare this hike."));
 
         return await _distributor.DistributeAsync(
@@ -116,28 +101,16 @@ public class HikeShareRecipientService : IHikeShareRecipientService
 
     public async Task<Result> RemoveSharedHikeAsync(string hikeIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "User not found with the given identifier."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found with the given identifier.");
 
-            return Result.Fail(new Message(500, "Something went wrong when fetching user ID."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var hikeIdResult = await _hikeRepository.GetHikeIdByIdentifierAsync(hikeIdentifier, ctoken);
         if (!hikeIdResult.IsSuccess)
-        {
-            if (hikeIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Hike not found with the given identifier."));
+            return Result.Fail(new Message(404, "Hike not found with the given identifier."));
 
-            return Result.Fail(new Message(500, "Something went wrong when fetching hike."));
-        }
-
-        var result = await _hikeShareRecipientRepository.DeleteHikeShareAsync(hikeIdResult.Value, userIdResult.Value, ctoken);
-
-        if (!result.IsSuccess)
-            return Result.Fail(new Message(500, "Something went wrong while removing the shared hike."));
+        await _hikeShareRecipientRepository.DeleteHikeShareAsync(hikeIdResult.Value, userIdResult.Value, ctoken);
 
         // This may have been the last recipient of an ownerless hike
         await _hikeService.CleanUpOrphanedHikesAsync(ctoken);
@@ -147,18 +120,14 @@ public class HikeShareRecipientService : IHikeShareRecipientService
 
     public async Task<Result<IReadOnlyCollection<IncomingHikeShareResponse>>> GetIncomingPendingSharesAsync(string identifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(identifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<IReadOnlyCollection<IncomingHikeShareResponse>>(new Message(404, "User not found with the given identifier."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(identifier, ctoken, "User not found with the given identifier.");
 
-            return Result.Fail<IReadOnlyCollection<IncomingHikeShareResponse>>(new Message(500, "Something went wrong when fetching user ID."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail<IReadOnlyCollection<IncomingHikeShareResponse>>(userIdResult.Message);
 
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(identifier, ctoken);
 
-        var pendingSharesResult = await _hikeShareRecipientRepository.GetPendingSharesForUserAsync(userIdResult.Value,
+        var pendingShares = await _hikeShareRecipientRepository.GetPendingSharesForUserAsync(userIdResult.Value,
             hiddenUserIds,
             hs => IncomingHikeShareResponse.Create(
                 hs.Hike!.Identifier,
@@ -171,22 +140,15 @@ public class HikeShareRecipientService : IHikeShareRecipientService
                 hs.CreatedAt),
             ctoken);
 
-        if (!pendingSharesResult.IsSuccess)
-            return Result.Fail<IReadOnlyCollection<IncomingHikeShareResponse>>(new Message(500, "Something went wrong when fetching pending shares."));
-
-        return Result.Ok(pendingSharesResult.Value);
+        return Result.Ok(pendingShares);
     }
 
     public async Task<Result<HikeShareRecipientResponse>> GetIncomingPendingShareAsync(string userIdentifier, string hikeIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<HikeShareRecipientResponse>(new Message(404, "User not found with the given identifier."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found with the given identifier.");
 
-            return Result.Fail<HikeShareRecipientResponse>(new Message(500, "Something went wrong when fetching user ID."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail<HikeShareRecipientResponse>(userIdResult.Message);
 
         var hiddenUserIds = await _userBlockService.GetHiddenUserIdsForReadAsync(userIdentifier, ctoken);
         var baseUrl = _hikeResponseFactory.PresentableBaseUrl;
@@ -207,77 +169,43 @@ public class HikeShareRecipientService : IHikeShareRecipientService
             hs.AllowResharing,
             HikeResponseFactory.CreateImages(baseUrl, hs.Hike.Images)), ctoken);
 
-        if (!result.IsSuccess)
-        {
-            if (result.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail<HikeShareRecipientResponse>(new Message(404, "Pending share not found."));
-
-            return Result.Fail<HikeShareRecipientResponse>(new Message(500, "Something went wrong while fetching the pending share."));
-        }
-
-        return Result.Ok(result.Value);
+        return result.IsSuccess
+            ? Result.Ok(result.Value)
+            : Result.Fail<HikeShareRecipientResponse>(new Message(404, "Pending share not found."));
     }
 
     public async Task<Result> AcceptHikeShareAsync(string userIdentifier, string hikeIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "User not found with the given identifier."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found with the given identifier.");
 
-            return Result.Fail(new Message(500, "Something went wrong when fetching user ID."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var hikeIdResult = await _hikeRepository.GetHikeIdByIdentifierAsync(hikeIdentifier, ctoken);
         if (!hikeIdResult.IsSuccess)
-        {
-            if (hikeIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Hike not found with the given identifier."));
-
-            return Result.Fail(new Message(500, "Something went wrong when fetching hike."));
-        }
+            return Result.Fail(new Message(404, "Hike not found with the given identifier."));
 
         var result = await _hikeShareRecipientRepository.AcceptHikeShareAsync(hikeIdResult.Value, userIdResult.Value, ctoken);
-        if (!result.IsSuccess)
-        {
-            if (result.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Pending share not found."));
 
-            return Result.Fail(new Message(500, "Something went wrong while accepting the hike share."));
-        }
-
-        return Result.Ok();
+        return result.IsSuccess
+            ? Result.Ok()
+            : Result.Fail(new Message(404, "Pending share not found."));
     }
 
     public async Task<Result> RejectHikeShareAsync(string userIdentifier, string hikeIdentifier, CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserIdByIdentifierAsync(userIdentifier, ctoken);
-        if (!userIdResult.IsSuccess)
-        {
-            if (userIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "User not found with the given identifier."));
+        var userIdResult = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken, "User not found with the given identifier.");
 
-            return Result.Fail(new Message(500, "Something went wrong when fetching user ID."));
-        }
+        if (userIdResult.Message is not null)
+            return Result.Fail(userIdResult.Message);
 
         var hikeIdResult = await _hikeRepository.GetHikeIdByIdentifierAsync(hikeIdentifier, ctoken);
         if (!hikeIdResult.IsSuccess)
-        {
-            if (hikeIdResult.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Hike not found with the given identifier."));
-
-            return Result.Fail(new Message(500, "Something went wrong when fetching hike."));
-        }
+            return Result.Fail(new Message(404, "Hike not found with the given identifier."));
 
         var result = await _hikeShareRecipientRepository.RejectHikeShareAsync(hikeIdResult.Value, userIdResult.Value, ctoken);
         if (!result.IsSuccess)
-        {
-            if (result.Status == RepositoryResultStatus.NotFound)
-                return Result.Fail(new Message(404, "Hike share not found."));
-
-            return Result.Fail(new Message(500, "An error occurred while rejecting the hike share."));
-        }
+            return Result.Fail(new Message(404, "Hike share not found."));
 
         // A rejected share can have been the last one holding an ownerless hike alive
         await _hikeService.CleanUpOrphanedHikesAsync(ctoken);

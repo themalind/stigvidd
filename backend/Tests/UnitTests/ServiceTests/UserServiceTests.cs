@@ -135,39 +135,6 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task GetUserByIdentifier_WhenFound_ReturnsSuccess()
-    {
-        // Arrange
-        var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.GetUserByIdentifierAsync(Utilities.Identifiers.User, It.IsAny<Expression<Func<User, UserResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserResponse>.Success(Utilities.Stubs.UserResponse()));
-
-        // Act
-        var result = await Build(repo).GetUserByIdentifierAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task GetUserByIdentifier_WhenNotFound_ReturnsNotFound()
-    {
-        // Arrange
-        var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, UserResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserResponse>.NotFound());
-
-        // Act
-        var result = await Build(repo).GetUserByIdentifierAsync("no-user", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
     public async Task GetFavoritesByUserIdentifier_WhenHasFavorites_ReturnsList()
     {
         // Arrange
@@ -177,7 +144,7 @@ public class UserServiceTests
         ];
         var repo = new Mock<IUserRepository>();
         repo.Setup(r => r.GetFavoritesByUserIdentifierAsync(Utilities.Identifiers.User, It.IsAny<Expression<Func<Trail, UserFavoritesTrailResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<UserFavoritesTrailResponse>>.Success(list));
+            .ReturnsAsync(list);
 
         // Act
         var result = await Build(repo).GetFavoritesByUserIdentifierAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -197,7 +164,7 @@ public class UserServiceTests
             It.IsAny<Expression<Func<Trail,
             UserFavoritesTrailResponse>>>(),
             It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<UserFavoritesTrailResponse>>.Success([]));
+            .ReturnsAsync([]);
 
         // Act
         var result = await Build(repo).GetFavoritesByUserIdentifierAsync(Utilities.Identifiers.UserWithNoFavorites, TestContext.Current.CancellationToken);
@@ -217,7 +184,7 @@ public class UserServiceTests
         ];
         var repo = new Mock<IUserRepository>();
         repo.Setup(r => r.GetWishListByUserIdentifierAsync(Utilities.Identifiers.User, It.IsAny<Expression<Func<Trail, UserWishlistTrailResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<UserWishlistTrailResponse>>.Success(list));
+            .ReturnsAsync(list);
 
         // Act
         var result = await Build(repo).GetWishListByUserIdentifierAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -233,7 +200,7 @@ public class UserServiceTests
         // Arrange
         var repo = new Mock<IUserRepository>();
         repo.Setup(r => r.GetWishListByUserIdentifierAsync(Utilities.Identifiers.UserWithNoWishlist, It.IsAny<Expression<Func<Trail, UserWishlistTrailResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<UserWishlistTrailResponse>>.Success([]));
+            .ReturnsAsync([]);
 
         // Act
         var result = await Build(repo).GetWishListByUserIdentifierAsync(Utilities.Identifiers.UserWithNoWishlist, TestContext.Current.CancellationToken);
@@ -248,12 +215,12 @@ public class UserServiceTests
     {
         // Arrange
         var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.CheckUserNicknameAvaliability(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+        repo.Setup(r => r.NickNameExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
         repo.Setup(r => r.GetUserBySubjectAsync("new-uid", It.IsAny<Expression<Func<User, string>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<string>.NotFound());
         repo.Setup(r => r.CreateUserAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((User u, CancellationToken _) => RepositoryResult<User>.Success(u));
+            .ReturnsAsync(RepositoryResult.Success());
 
         // Act
         var result = await Build(repo).CreateUserAsync("new@test.com", "NewUser", "new-uid", TestContext.Current.CancellationToken);
@@ -270,8 +237,8 @@ public class UserServiceTests
     {
         // Arrange
         var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.CheckUserNicknameAvaliability(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Conflict());
+        repo.Setup(r => r.NickNameExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         // Act
         var result = await Build(repo).CreateUserAsync("new@test.com", "TakenNickname", "new-uid", TestContext.Current.CancellationToken);
@@ -283,12 +250,30 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task CreateUser_WhenNicknameIsTakenWhileSaving_ReturnsConflict()
+    {
+        // Arrange
+        var repo = new Mock<IUserRepository>();
+        repo.Setup(r => r.GetUserBySubjectAsync("new-uid", It.IsAny<Expression<Func<User, string>>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult<string>.NotFound());
+        repo.Setup(r => r.CreateUserAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(RepositoryResult.Conflict());
+
+        // Act
+        var result = await Build(repo).CreateUserAsync("new@test.com", "NewUser", "new-uid", TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(409);
+    }
+
+    [Fact]
     public async Task CreateUser_WhenSubjectIdAlreadyExists_ReturnsConflict()
     {
         // Arrange
         var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.CheckUserNicknameAvaliability(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult.Success());
+        repo.Setup(r => r.NickNameExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
         repo.Setup(r => r.GetUserBySubjectAsync(Utilities.Identifiers.UserSubjectId, It.IsAny<Expression<Func<User, string>>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<string>.Success(Utilities.Identifiers.User));
 
@@ -495,28 +480,6 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task DeleteUser_WhenTheDeletionRollsBack_ReturnsInternalServerErrorAndTouchesNoFile()
-    {
-        // Arrange
-        var accountDeletionRepo = new Mock<IAccountDeletionRepository>();
-        accountDeletionRepo.Setup(r => r.DeleteAccountAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<DeletedAccount>.Error());
-        var webDav = Utilities.MockFactory.WebDavService();
-        var hikeService = new Mock<IHikeService>();
-
-        // Act
-        var result = await Build(accountDeletionRepo: accountDeletionRepo, hikeService: hikeService, webDav: webDav)
-            .DeleteUserAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
-        webDav.Verify(w => w.DeleteFileAsync(It.IsAny<string>()), Times.Never);
-        hikeService.Verify(s => s.CleanUpOrphanedHikesAsync(It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
     public async Task DeleteUser_DeletesTheFilesAfterTheRowsAndThenSweepsOrphanedHikes()
     {
         // Arrange
@@ -592,7 +555,7 @@ public class UserServiceTests
                 It.IsAny<int[]>(),
                 It.IsAny<Expression<Func<User, SearchFriendResultResponse>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<SearchFriendResultResponse>>.Success(matches));
+            .ReturnsAsync(matches);
 
         // Act
         var result = await Build(repo).FindUsersByNickNameAsync("ali", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -613,7 +576,7 @@ public class UserServiceTests
                 It.IsAny<int[]>(),
                 It.IsAny<Expression<Func<User, SearchFriendResultResponse>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<SearchFriendResultResponse>>.NotFound());
+            .ReturnsAsync([]);
 
         // Act
         var result = await Build(repo).FindUsersByNickNameAsync("ghost", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
@@ -622,28 +585,6 @@ public class UserServiceTests
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
         result.Value.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task FindUsersByNickName_WhenRepositoryErrors_ReturnsInternalServerError()
-    {
-        // Arrange
-        var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.FindUsersByNickNameAsync(
-                It.IsAny<string>(),
-                It.IsAny<string>(),
-                It.IsAny<int[]>(),
-                It.IsAny<Expression<Func<User, SearchFriendResultResponse>>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<SearchFriendResultResponse>>.Error());
-
-        // Act
-        var result = await Build(repo).FindUsersByNickNameAsync("ali", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(500);
     }
 
     // The block hides the person from search too, so the only way back to them is unblocking.
@@ -658,7 +599,7 @@ public class UserServiceTests
                 It.IsAny<int[]>(),
                 It.IsAny<Expression<Func<User, SearchFriendResultResponse>>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<IReadOnlyCollection<SearchFriendResultResponse>>.Success([]));
+            .ReturnsAsync([]);
 
         var blocks = Utilities.MockFactory.UserBlockServiceHiding(7, 9);
 

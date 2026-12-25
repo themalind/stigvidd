@@ -167,7 +167,8 @@ public class PasswordResetIntegrationTests : IClassFixture<StigViddWebApplicatio
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType.MediaType.Should().Be("text/html");
 
         var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         html.Should().Contain("name=\"newPassword\"");
@@ -191,7 +192,8 @@ public class PasswordResetIntegrationTests : IClassFixture<StigViddWebApplicatio
             TestContext.Current.CancellationToken);
 
         // Assert
-        response.Headers.CacheControl!.NoStore.Should().BeTrue();
+        response.Headers.CacheControl.Should().NotBeNull();
+        response.Headers.CacheControl.NoStore.Should().BeTrue();
         response.Headers.GetValues("Referrer-Policy").Should().ContainSingle().Which.Should().Be("no-referrer");
         response.Headers.GetValues("Content-Security-Policy").Should().ContainSingle()
             .Which.Should().Contain("form-action 'self'").And.Contain("frame-ancestors 'none'");
@@ -210,7 +212,8 @@ public class PasswordResetIntegrationTests : IClassFixture<StigViddWebApplicatio
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType.MediaType.Should().Be("text/html");
     }
 
     [Fact]
@@ -276,7 +279,8 @@ public class PasswordResetIntegrationTests : IClassFixture<StigViddWebApplicatio
         // Assert — HTML, not a JSON ProblemDetails: this is a browser, and [ApiController]'s
         // automatic 400 would hand it a JSON blob.
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        response.Content.Headers.ContentType!.MediaType.Should().Be("text/html");
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType.MediaType.Should().Be("text/html");
 
         var html = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         html.Should().Contain("name=\"newPassword\"", "the user must get the form back, not a dead end");

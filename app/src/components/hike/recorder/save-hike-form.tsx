@@ -13,6 +13,7 @@ import Map from "@/components/map/map";
 import { routeCasingPaint } from "@/components/map/marker-styles";
 import { toRange } from "@/components/map/route-trimmer";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { queryKeys } from "@/constants/query-keys";
 import { ActiveHike, CreateHikeRequest } from "@/data/types";
 import { asTranslationKey } from "@/i18n";
 import FormattedTime from "@/utils/format/format-time-from-ms";
@@ -25,7 +26,7 @@ import { Slider } from "@miblanchard/react-native-slider";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Camera, type CameraRef, GeoJSONSource, Layer } from "@maplibre/maplibre-react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useNavigationContainerRef } from "expo-router";
 import { useSetAtom } from "jotai";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
@@ -45,6 +46,15 @@ const saveHikeFields = z.object({
   hikeName: z.string().min(3, "hike.nameTooShort").max(40, "hike.nameTooLong"),
 });
 
+const MY_HIKES = "/(tabs)/(profile-stack)/user/my-hikes";
+
+type NavState = { index?: number; routes: readonly { name: string; state?: NavState }[] };
+
+const focusedRouteName = (state: NavState | undefined): string | undefined => {
+  const route = state?.routes[state.index ?? 0];
+  return route?.state ? focusedRouteName(route.state) : route?.name;
+};
+
 type SaveHikeFormData = z.infer<typeof saveHikeFields>;
 
 export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) {
@@ -53,14 +63,20 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
   const setErrorMsg = useSetAtom(showErrorAtom);
   const cameraRef = useRef<CameraRef>(null);
   const queryClient = useQueryClient();
+  const navigation = useNavigationContainerRef();
 
   const { mutate, isPending } = useMutation({
     mutationFn: (newHike: CreateHikeRequest) => withUnauthorizedRetry(() => createHike(newHike)),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["hikes"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.hikes.all });
       onSaveSuccess();
       onDismiss();
-      router.replace("/(tabs)/(profile-stack)/user/my-hikes");
+      // keep-comment: dismissTo is dropped from another tab (docs/notes/router-push-into-unmounted-tab-has-no-back.md), and the dialog can be closed while it saves
+      if (focusedRouteName(navigation.getRootState()) === "user/create-hike") {
+        router.dismissTo(MY_HIKES);
+      } else {
+        router.replace(MY_HIKES);
+      }
     },
     onError: (error) => {
       setErrorMsg(t(isUnauthorized(error) ? "hike.errorSavingSignedOut" : "hike.errorSaving"));
@@ -230,6 +246,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
 
       <View style={s.actions}>
         <Pressable
+          testID="save-hike-back"
           accessibilityRole="button"
           style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
           disabled={isPending}
@@ -239,6 +256,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
           <Text style={s.buttonText}>{t("hike.goBack")}</Text>
         </Pressable>
         <Pressable
+          testID="save-hike-submit"
           accessibilityRole="button"
           style={[
             s.actionButton,

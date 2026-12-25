@@ -10,6 +10,7 @@ import { retryUnlessAuthFailure } from "@/api/core/unauthorized";
 import { getEvent, getEvents, getMyEvents } from "@/api/events";
 import { userAtom } from "@/atoms/auth-atoms";
 import { EVENTS_STALE_TIME } from "@/constants/cache";
+import { queryKeys } from "@/constants/query-keys";
 import { EventPage, EventSearchParams } from "@/data/types";
 import { Query, QueryKey, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -27,7 +28,7 @@ function keepWhileSearching(userId: string | undefined) {
 export function useEventFeed(search: EventSearchParams = {}) {
   const user = useAtomValue(userAtom);
   return useInfiniteQuery({
-    queryKey: ["events", "feed", user?.id, search],
+    queryKey: queryKeys.events.feed(user?.id, search),
     queryFn: ({ pageParam }) => getEvents({ ...search, cursor: pageParam, excludeMine: true }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursor,
@@ -40,7 +41,7 @@ export function useEventFeed(search: EventSearchParams = {}) {
 export function useOrganizerEvents(organizerIdentifier: string | undefined) {
   const user = useAtomValue(userAtom);
   return useQuery({
-    queryKey: ["events", "organizer", organizerIdentifier, user?.id],
+    queryKey: queryKeys.events.organizer(organizerIdentifier, user?.id),
     queryFn: () => getEvents({ organizer: organizerIdentifier }),
     select: (page) => page.items,
     enabled: !!user?.id && !!organizerIdentifier,
@@ -51,7 +52,7 @@ export function useOrganizerEvents(organizerIdentifier: string | undefined) {
 export function useMyEvents(past: boolean, enabled = true, search: EventSearchParams = {}) {
   const user = useAtomValue(userAtom);
   return useInfiniteQuery({
-    queryKey: ["events", "mine", user?.id, past, search],
+    queryKey: queryKeys.events.mine(user?.id, past, search),
     queryFn: ({ pageParam }) => getMyEvents({ ...search, past, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: nextCursor,
@@ -64,7 +65,7 @@ export function useMyEvents(past: boolean, enabled = true, search: EventSearchPa
 export function useEvent(identifier: string | undefined) {
   const user = useAtomValue(userAtom);
   return useQuery({
-    queryKey: ["events", "detail", identifier, user?.id],
+    queryKey: queryKeys.events.detail(identifier, user?.id),
     queryFn: () => {
       if (!identifier) throw new Error("expected an event identifier");
       return getEvent(identifier);

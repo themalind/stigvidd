@@ -238,6 +238,7 @@ export default function HikeRecorder() {
       <View style={s.actions}>
         {isTracking ? (
           <Pressable
+            testID="recorder-pause"
             accessibilityRole="button"
             style={[s.actionButton, { backgroundColor: theme.colors.surface }]}
             onPress={() => stopTracking()}
@@ -247,6 +248,7 @@ export default function HikeRecorder() {
           </Pressable>
         ) : !hasData ? (
           <Pressable
+            testID="recorder-start"
             accessibilityRole="button"
             style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
             onPress={handleStartPress}
@@ -257,6 +259,7 @@ export default function HikeRecorder() {
         ) : (
           <>
             <Pressable
+              testID="recorder-reset"
               accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => setShowDeleteDialog(true)}
@@ -265,6 +268,7 @@ export default function HikeRecorder() {
               <Text style={s.buttonText}>{t("createHike.reset")}</Text>
             </Pressable>
             <Pressable
+              testID="recorder-save"
               accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
               onPress={() => setShowSaveModal(true)}
@@ -273,6 +277,7 @@ export default function HikeRecorder() {
               <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("common.save")}</Text>
             </Pressable>
             <Pressable
+              testID="recorder-resume"
               accessibilityRole="button"
               style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => startTracking()}

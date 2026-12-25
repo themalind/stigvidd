@@ -191,7 +191,7 @@ function HikeTrim({
       <Text style={s.hint}>{t("events.form.trimHint")}</Text>
       <RouteTrimmer idPrefix="event-trim" path={path} trim={trim} onTrimChange={setTrim} />
       <View style={s.actions}>
-        <Button mode="text" onPress={onBack}>
+        <Button testID="event-trim-back" mode="text" onPress={onBack}>
           {t("common.back")}
         </Button>
         <Button

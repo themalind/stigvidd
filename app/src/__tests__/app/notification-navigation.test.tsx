@@ -7,6 +7,7 @@
 
 import { settle } from "@/test/flush";
 import { page } from "@/test/page";
+import { PROFILE_SCREENS } from "@/test/profile-screens";
 import { NOTIFICATION_HANDLERS, type PushType } from "@/services/notifications";
 import { openPushRoute } from "@/services/open-push-route";
 import { Stack, Tabs, router } from "expo-router";
@@ -20,32 +21,6 @@ jest.mock("@/components/auth/auth-provider", () => ({
 }));
 
 jest.mock("expo-notifications", () => ({ setNotificationHandler: jest.fn() }));
-
-const PROFILE_SCREENS = [
-  "login",
-  "register",
-  "verify-email",
-  "profile-page",
-  "about",
-  "trail/[identifier]",
-  "follow/[identifier]",
-  "guide",
-  "hike/[identifier]",
-  "shared-hike/[identifier]",
-  "hike-follow/[identifier]",
-  "event/[identifier]",
-  "board/[identifier]",
-  "event-route/[identifier]",
-  "event-edit/[identifier]",
-  "user/favorites",
-  "user/wishlist",
-  "user/my-hikes",
-  "user/published-hikes",
-  "user/create-hike",
-  "user/shared-hikes",
-  "user/friends",
-  "user/friend/[identifier]",
-];
 
 const EVENT_SCREENS = [
   "index",

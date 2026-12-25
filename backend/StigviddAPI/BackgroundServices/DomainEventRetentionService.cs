@@ -2,18 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Interfaces.Services;
+using Core.Services;
 
 namespace StigviddAPI.BackgroundServices;
 
-public class DomainEventRetentionService : BackgroundService
+public class DomainEventRetentionService : PeriodicJob
 {
     private const int DefaultIntervalHours = 24;
     private const int DefaultRetentionDays = 90;
 
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IMaintenanceGate _maintenance;
-    private readonly ILogger<DomainEventRetentionService> _logger;
-    private readonly TimeSpan _interval;
     private readonly int _retentionDays;
 
     public DomainEventRetentionService(
@@ -21,53 +18,18 @@ public class DomainEventRetentionService : BackgroundService
         IMaintenanceGate maintenance,
         ILogger<DomainEventRetentionService> logger,
         IConfiguration configuration)
+        : base(scopeFactory, maintenance, logger, TimeSpan.FromHours(configuration.ReadPositive("DomainEvents:RetentionIntervalHours", DefaultIntervalHours)))
     {
-        _scopeFactory = scopeFactory;
-        _maintenance = maintenance;
-        _logger = logger;
-
-        _interval = TimeSpan.FromHours(ReadPositive(configuration, "DomainEvents:RetentionIntervalHours", DefaultIntervalHours));
-        _retentionDays = ReadPositive(configuration, "DomainEvents:RetentionDays", DefaultRetentionDays);
+        _retentionDays = configuration.ReadPositive("DomainEvents:RetentionDays", DefaultRetentionDays);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunAsync(IServiceProvider services, CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_interval);
+        var repository = services.GetRequiredService<IDomainEventRepository>();
 
-        do
-        {
-            await RunRetentionAsync(stoppingToken);
-        }
-        while (await timer.WaitForNextTickOrStopAsync(stoppingToken));
+        var purged = await repository.PurgeSettledBeforeAsync(DateTime.UtcNow.AddDays(-_retentionDays), stoppingToken);
+
+        if (purged > 0)
+            Logger.LogInformation("DomainEventRetentionService: Deleted {count} settled events past the retention period.", purged);
     }
-
-    private async Task RunRetentionAsync(CancellationToken stoppingToken)
-    {
-        try
-        {
-            await _maintenance.WaitWhilePausedAsync(stoppingToken);
-
-            using var scope = _scopeFactory.CreateScope();
-            var repository = scope.ServiceProvider.GetRequiredService<IDomainEventRepository>();
-
-            var purged = await repository.PurgeSettledBeforeAsync(DateTime.UtcNow.AddDays(-_retentionDays), stoppingToken);
-
-            if (!purged.IsSuccess)
-                _logger.LogWarning("DomainEventRetentionService: Purging settled events failed. Retrying at the next interval.");
-            else if (purged.Value > 0)
-                _logger.LogInformation("DomainEventRetentionService: Deleted {count} settled events past the retention period.", purged.Value);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "DomainEventRetentionService: Unexpected error during the retention run.");
-        }
-    }
-
-    private static int ReadPositive(IConfiguration configuration, string key, int fallback)
-    {
-        return int.TryParse(configuration[key], out var configured) && configured > 0 ? configured : fallback;
-    }}
+}

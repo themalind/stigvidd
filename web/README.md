@@ -49,11 +49,14 @@ switch the automatic step off; set `ORVAL_API_URL` to generate from a running AP
 
 ## Layout
 
-|                   |                                                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/pages/`      | One folder per sidebar section; admin tools under `pages/admin/`                                                                                       |
-| `src/components/` | UI, including the shared `ui/` primitives                                                                                                              |
-| `src/lib/`        | Logic extracted from large components so it can be tested (`trail-import-review.ts`, `moderation-review.ts`, `mail-template.ts`, `media-upload.ts`, …) |
-| `src/api/`        | The generated client plus the hand-written `mutator.ts` and `admin.ts`                                                                                 |
-| `src/services/`   | Keycloak sign-in and telemetry                                                                                                                         |
-| `src/router/`     | Routes                                                                                                                                                 |
+|                   |                                                                   |
+| ----------------- | ----------------------------------------------------------------- |
+| `src/app/`        | Routes, layout and providers. A new page is one row in `pages.ts` |
+| `src/features/`   | One folder per area: its `api/`, components and `utils/`          |
+| `src/components/` | Shared UI, including the `ui/` primitives                         |
+| `src/api/`        | The generated client and the hand-written `mutator.ts`            |
+| `src/config/`     | Paths and environment                                             |
+| `src/lib/`        | Keycloak sign-in, telemetry and other set-up libraries            |
+| `src/testing/`    | Shared test helpers                                               |
+
+What may import what is in [docs/conventions/web.md](../docs/conventions/web.md), and eslint enforces it.

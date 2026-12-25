@@ -7,7 +7,6 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace UnitTests.RepositoryTests;
 
@@ -41,7 +40,7 @@ public class HikeSubmissionRepositoryTests : TestBase
     private static (HikeSubmissionRepository Repository, Microsoft.EntityFrameworkCore.IDbContextFactory<StigViddDbContext> Factory) Build(HikeSubmission submission)
     {
         var factory = CreateSeededFactory(db => db.HikeSubmissions.Add(submission));
-        return (new HikeSubmissionRepository(factory, NullLogger<HikeSubmissionRepository>.Instance), factory);
+        return (new HikeSubmissionRepository(factory), factory);
     }
 
     [Fact]
@@ -86,20 +85,19 @@ public class HikeSubmissionRepositoryTests : TestBase
 
         var result = await repository.GetConsentTextIdAsync(HikeSubmissionConsent.CurrentVersion, locale, TestContext.Current.CancellationToken);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Be(expectedId);
+        result.Should().Be(expectedId);
     }
 
     [Theory]
     [InlineData("2026-01-01", "sv")]
     [InlineData(HikeSubmissionConsent.CurrentVersion, "de")]
-    public async Task GetConsentTextId_WithAnUnknownVersionOrLocale_IsNotFound(string version, string locale)
+    public async Task GetConsentTextId_WithAnUnknownVersionOrLocale_IsNull(string version, string locale)
     {
         var (repository, _) = Build(Submission());
 
         var result = await repository.GetConsentTextIdAsync(version, locale, TestContext.Current.CancellationToken);
 
-        result.Status.Should().Be(RepositoryResultStatus.NotFound);
+        result.Should().BeNull();
     }
 
     [Fact]

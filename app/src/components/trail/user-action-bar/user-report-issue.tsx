@@ -13,7 +13,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import TrailObstacleForm from "../obstacle/trail-obstacle-form";
 import AccountBannedDialog from "@/components/auth/account-banned-dialog";
-import { useCanWrite } from "@/hooks/auth/useCanWrite";
+import { useCanWrite, WriteBlockedReason } from "@/hooks/auth/useCanWrite";
 
 interface Props {
   trailIdentifier: string;
@@ -22,36 +22,26 @@ interface Props {
 export default function UserReportIssue({ trailIdentifier }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { canWrite, reason } = useCanWrite();
-  const [showForm, setShowForm] = useState(false);
-  const [showAuthDialog, setAuthDialog] = useState(false);
-  const [showBannedDialog, setBannedDialog] = useState(false);
-
-  function handlePress() {
-    if (!canWrite) {
-      if (reason === "banned") setBannedDialog(true);
-      else setAuthDialog(true);
-      return;
-    }
-    setShowForm(true);
-  }
-
-  // keep-comment: the form's mutation already invalidates ["obstacles", trailIdentifier]
-  function handleReportAdded() {
-    setShowForm(false);
-  }
+  const { reason } = useCanWrite();
+  const [dialog, setDialog] = useState<"form" | WriteBlockedReason>(null);
+  const closeDialog = () => setDialog(null);
 
   return (
     <View>
-      <Pressable accessibilityRole="button" onPress={handlePress} style={s.pressable}>
+      <Pressable
+        testID="obstacle-button"
+        accessibilityRole="button"
+        onPress={() => setDialog(reason ?? "form")}
+        style={s.pressable}
+      >
         <MaterialIcons name="warning-amber" size={30} color={theme.colors.onSurface} />
         <Text style={[s.text, { color: theme.colors.onSurface }]}>{t("obstacle.report")}</Text>
       </Pressable>
-      <TrailObstacleForm trailIdentifier={trailIdentifier} visible={showForm} onDismiss={handleReportAdded} />
-      <AccountBannedDialog visible={showBannedDialog} onDismiss={() => setBannedDialog(false)} />
+      <TrailObstacleForm trailIdentifier={trailIdentifier} visible={dialog === "form"} onDismiss={closeDialog} />
+      <AccountBannedDialog visible={dialog === "banned"} onDismiss={closeDialog} />
       <NotAuthenticatedDialog
-        visible={showAuthDialog}
-        onDissmiss={() => setAuthDialog(false)}
+        visible={dialog === "unauthenticated"}
+        onDissmiss={closeDialog}
         infoMessage={t("userActions.notAuthReport")}
       />
     </View>
