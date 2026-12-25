@@ -183,6 +183,7 @@ export default function UserPicker({
       <View style={s.buttonContainer}>
         {atLimit && <Text style={[s.limitHint, { color: theme.colors.onSurfaceVariant }]}>{limitText}</Text>}
         <Button
+          testID="user-picker-submit"
           mode="contained"
           icon={submitIcon}
           style={s.button}

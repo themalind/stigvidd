@@ -218,8 +218,10 @@ public class MailOutboxAdminServiceTests
         result.Message.ResultMessage.Should().Contain("Pending");
     }
 
-    [Fact]
-    public async Task GetPagedAsync_ClampsPageAndPageSize()
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(int.MaxValue, Paging.MaxPage)]
+    public async Task GetPagedAsync_ClampsPageAndPageSize(int page, int expectedPage)
     {
         // A missing page binds to 0, and Skip((0 - 1) * size) is a negative Skip.
         // Arrange
@@ -233,11 +235,11 @@ public class MailOutboxAdminServiceTests
         var service = Build(repository, new RecordingQueue());
 
         // Act
-        await service.GetPagedAsync(null, null, null, 0, 0, TestContext.Current.CancellationToken);
+        await service.GetPagedAsync(null, null, null, page, 0, TestContext.Current.CancellationToken);
 
         // Assert
         repository.Verify(
-            r => r.GetPagedAsync(null, null, null, 1, 25, It.IsAny<CancellationToken>()), Times.Once);
+            r => r.GetPagedAsync(null, null, null, expectedPage, 25, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

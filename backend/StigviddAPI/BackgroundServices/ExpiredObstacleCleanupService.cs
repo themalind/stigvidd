@@ -2,72 +2,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using Core.Interfaces.Services;
+using Core.Services;
 
 namespace StigviddAPI.BackgroundServices;
 
-public class ExpiredObstacleCleanupService : BackgroundService
+public class ExpiredObstacleCleanupService : PeriodicJob
 {
     private const int DefaultIntervalHours = 24;
-
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IMaintenanceGate _maintenance;
-    private readonly ILogger<ExpiredObstacleCleanupService> _logger;
-    private readonly TimeSpan _interval;
 
     public ExpiredObstacleCleanupService(
         IServiceScopeFactory scopeFactory,
         IMaintenanceGate maintenance,
         ILogger<ExpiredObstacleCleanupService> logger,
         IConfiguration configuration)
+        : base(scopeFactory, maintenance, logger, TimeSpan.FromHours(configuration.ReadPositive("ObstacleRetention:CleanupIntervalHours", DefaultIntervalHours)))
     {
-        _scopeFactory = scopeFactory;
-        _maintenance = maintenance;
-        _logger = logger;
-
-        var hours = int.TryParse(configuration["ObstacleRetention:CleanupIntervalHours"], out var configured)
-            ? configured
-            : DefaultIntervalHours;
-
-        _interval = TimeSpan.FromHours(hours);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunAsync(IServiceProvider services, CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_interval);
+        var repository = services.GetRequiredService<ITrailObstacleRepository>();
+        var webDavService = services.GetRequiredService<IWebDavService>();
 
-        do
-        {
-            await RunCleanupAsync(stoppingToken);
-        }
-        while (await timer.WaitForNextTickOrStopAsync(stoppingToken));
-    }
+        var deleted = await repository.DeleteExpiredObstaclesAsync(stoppingToken);
 
-    private async Task RunCleanupAsync(CancellationToken stoppingToken)
-    {
-        await _maintenance.WaitWhilePausedAsync(stoppingToken);
+        await MediaFiles.DeleteAsync(webDavService, Logger, deleted.ImageUrls, "Expired obstacle cleanup");
 
-        try
-        {
-            // keep-comment: a hosted service is a singleton, so scoped services are resolved per run
-            using var scope = _scopeFactory.CreateScope();
-            var repository = scope.ServiceProvider.GetRequiredService<ITrailObstacleRepository>();
-            var webDavService = scope.ServiceProvider.GetRequiredService<IWebDavService>();
-
-            var deleted = await repository.DeleteExpiredObstaclesAsync(stoppingToken);
-
-            await MediaFiles.DeleteAsync(webDavService, _logger, deleted.ImageUrls, "Expired obstacle cleanup");
-
-            if (deleted.Count > 0)
-                _logger.LogInformation("ExpiredObstacleCleanupService: Deleted {count} expired obstacle reports.", deleted.Count);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // keep-comment: shutting down
-        }
-        catch (Exception ex)
-        {
-            // keep-comment: swallowed so a failed run does not stop the host; the next tick retries
-            _logger.LogError(ex, "ExpiredObstacleCleanupService: Unexpected error during cleanup.");
-        }
+        if (deleted.Count > 0)
+            Logger.LogInformation("ExpiredObstacleCleanupService: Deleted {count} expired obstacle reports.", deleted.Count);
     }
 }

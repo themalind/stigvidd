@@ -59,13 +59,7 @@ public class AdminMediaController : StigViddController
     {
         var result = await _reprocessService.EnqueueBatchAsync(request, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        if (result.Value is null)
-            return ToActionResult(new Message(StatusCodes.Status500InternalServerError, "An error occurred while creating the batch."));
-
-        return CreatedAtAction(nameof(GetReprocessJob), new { identifier = result.Value.Identifier }, result.Value);
+        return AnswerOr(result, job => CreatedAtAction(nameof(GetReprocessJob), new { identifier = job.Identifier }, job));
     }
 
     [HttpGet("reprocess")]

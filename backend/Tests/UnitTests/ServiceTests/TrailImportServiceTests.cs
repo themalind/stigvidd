@@ -304,15 +304,17 @@ public class TrailImportServiceTests
         stored.LengthKm.Should().Be(12.74m);
     }
 
-    [Fact]
-    public async Task DecideAsync_ForADecisionThatDoesNotExist_ShouldListTheOnesThatDo()
+    [Theory]
+    [InlineData("Godkänn")]
+    [InlineData("")]
+    public async Task DecideAsync_ForADecisionThatDoesNotExist_ShouldListTheOnesThatDo(string decision)
     {
         // Arrange
         var service = CreateService();
 
         // Act
         var result = await service.DecideAsync(
-            SessionId, [1], "Godkänn", null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
+            SessionId, [1], decision, null, null, null, overrides: null, Reviewer, TestContext.Current.CancellationToken);
 
         // Assert
         result.Message.Should().NotBeNull();
@@ -514,6 +516,23 @@ public class TrailImportServiceTests
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be((int)HttpStatusCode.BadRequest);
         _repository.Verify(r => r.GetSessionAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(int.MaxValue, Paging.MaxPage)]
+    public async Task GetProposalsAsync_ClampsPageAndPageSize(int page, int expectedPage)
+    {
+        // Arrange
+        SessionIs(ImportSessionStatus.AwaitingReview);
+        _repository.Setup(r => r.GetProposalsAsync(SessionId, null, null, It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<ProposalSummary>([], 1, false, 0));
+
+        // Act
+        await CreateService().GetProposalsAsync(SessionId, null, null, page, 5000, TestContext.Current.CancellationToken);
+
+        // Assert
+        _repository.Verify(r => r.GetProposalsAsync(SessionId, null, null, expectedPage, 200, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

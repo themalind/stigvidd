@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+---
+- runFlow: start-app.yaml
+- runFlow:
+    file: submit-login.yaml
+    env:
+      EMAIL: ${MAESTRO_EMAIL}
+      PASSWORD: ${MAESTRO_PASSWORD}
+- extendedWaitUntil:
+    visible:
+      id: "profile-avatar"
+    timeout: 20000

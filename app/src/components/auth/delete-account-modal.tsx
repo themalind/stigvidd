@@ -110,6 +110,7 @@ export default function DeleteAccountModal({ visible, onDismiss }: Props) {
             )}
           </View>
           <Button
+            testID="delete-account-submit"
             mode="contained"
             style={s.button}
             disabled={isDeleting}

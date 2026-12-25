@@ -62,6 +62,28 @@ public abstract class StigViddController : Controller
         return Ok(result.Value);
     }
 
+    // keep-comment: for answers OkOr cannot give, such as 201 Created or a wrapped value
+    protected ActionResult AnswerOr<T>(Result<T> result, Func<T, ActionResult> answer)
+    {
+        if (!result.Success || result.Value is null)
+        {
+            return ToActionResult(result.Message ?? new Message(500));
+        }
+
+        return answer(result.Value);
+    }
+
+    // keep-comment: shipped apps get 200 without a body from these actions; new ones use NoContentOr
+    protected ActionResult EmptyOkOr(Result result)
+    {
+        if (!result.Success)
+        {
+            return ToActionResult(result.Message ?? new Message(500));
+        }
+
+        return Ok();
+    }
+
     protected ActionResult NoContentOr(Result result)
     {
         if (!result.Success)

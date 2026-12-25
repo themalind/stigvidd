@@ -10,6 +10,7 @@ import CloseButton from "@/components/display/close-button";
 import { useThemeChoice } from "@/hooks/theme/useThemeChoice";
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
+import { useOpenTabStart } from "@/hooks/useOpenTabStart";
 import { router } from "expo-router";
 import { useSetAtom } from "jotai";
 import * as React from "react";
@@ -32,6 +33,7 @@ export default function SettingsDrawer({ visible, onDismiss }: Props) {
   const { choice } = useThemeChoice();
   const theme = useTheme();
   const { t } = useTranslation();
+  const openTabStart = useOpenTabStart();
   const setError = useSetAtom(showErrorAtom);
   const [active, setActive] = React.useState("");
   const insets = useSafeAreaInsets();
@@ -64,7 +66,7 @@ export default function SettingsDrawer({ visible, onDismiss }: Props) {
     setActive("login");
     onDismiss();
     // keep-comment: the profile stack, since the (settings) stack has nowhere to land after login
-    router.navigate("/(tabs)/(profile-stack)/login");
+    openTabStart("/(tabs)/(profile-stack)/login");
   }
 
   function handlePrivacy() {

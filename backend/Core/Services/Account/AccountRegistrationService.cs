@@ -33,7 +33,7 @@ public class AccountRegistrationService : IAccountRegistrationService
         CancellationToken ctoken)
     {
         // Checked before provisioning. keep-comment: a taken nickname then leaves no Keycloak user to roll back
-        var nickNameCheck = await _userService.CheckForUsername(nickName, ctoken);
+        var nickNameCheck = await _userService.CheckForUsernameAsync(nickName, ctoken);
 
         if (!nickNameCheck.Success)
         {

@@ -16,6 +16,7 @@ import { classificationParser } from "@/utils/classification-parser";
 import { formatDistanceKm } from "@/utils/format/format-distance";
 import { getDifficultyIcon } from "@/components/display/difficulty-icon";
 import { countSet } from "@/utils/count-set";
+import { useOpenTabStart } from "@/hooks/useOpenTabStart";
 import { guardedNavigate } from "@/utils/navigation";
 import { Entypo } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -40,6 +41,7 @@ interface UserTrailCollectionProps {
 export default function UserTrailCollection({ title, trails, emptyState, onDelete, icon }: UserTrailCollectionProps) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const openTabStart = useOpenTabStart();
   // keep-comment: null without a real fix, which hides distances, the distance sort and "near me"
   const userLocation = useRealUserLocation();
 
@@ -175,6 +177,7 @@ export default function UserTrailCollection({ title, trails, emptyState, onDelet
                     </View>
                   </View>
                   <Pressable
+                    testID="collection-remove"
                     accessibilityRole="button"
                     accessibilityLabel={t("common.delete")}
                     onPress={() => onDelete(trail.identifier)}
@@ -192,7 +195,7 @@ export default function UserTrailCollection({ title, trails, emptyState, onDelet
             {...emptyState}
             action={{
               labelKey: "emptyState.findTrails",
-              onPress: () => guardedNavigate(() => router.navigate("/(tabs)/trails")),
+              onPress: () => guardedNavigate(() => openTabStart("/(tabs)/trails")),
             }}
           />
         ) : (

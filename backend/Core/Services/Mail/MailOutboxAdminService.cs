@@ -35,12 +35,11 @@ public class MailOutboxAdminService : IMailOutboxAdminService
     {
         // An unrecognised filter is a 400 rather than a silently ignored one: reading a full
         // outbox as an empty one is the worst answer this endpoint could give.
-        if (!TryParseStatus(status, out var parsedStatus))
-            return BadFilter<PagedResult<OutboxEmailSummaryResponse>>(
-                nameof(status), Enum.GetNames<OutboxEmailStatus>());
+        if (!EnumParser.TryParseOptional<OutboxEmailStatus>(status, out var parsedStatus))
+            return Result.Fail<PagedResult<OutboxEmailSummaryResponse>>(EnumParser.Unknown<OutboxEmailStatus>(nameof(status)));
 
         var result = await _repository.GetPagedAsync(
-            parsedStatus, templateKey, recipient, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            parsedStatus, templateKey, recipient, Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         var paged = result;
 
@@ -155,29 +154,5 @@ public class MailOutboxAdminService : IMailOutboxAdminService
     private static Result<T> NotFound<T>()
     {
         return Result.Fail<T>(new Message(404, "No such mail."));
-    }
-
-    private static Result<T> BadFilter<T>(string name, string[] allowed)
-    {
-        return Result.Fail<T>(new Message(400, $"Unknown {name}. Use one of: {string.Join(", ", allowed)}."));
-    }
-
-    private static int ClampPageSize(int pageSize)
-    {
-        return pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
-    }
-
-    private static bool TryParseStatus(string? value, out OutboxEmailStatus? parsed)
-    {
-        parsed = null;
-
-        if (string.IsNullOrWhiteSpace(value))
-            return true;
-
-        if (!Enum.TryParse<OutboxEmailStatus>(value, ignoreCase: true, out var result) || !Enum.IsDefined(result))
-            return false;
-
-        parsed = result;
-        return true;
     }
 }

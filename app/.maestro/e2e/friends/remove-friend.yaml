@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Remove a friend
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "become-friends"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/friends
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: ${output.friend}
+- scrollUntilVisible:
+    element:
+      id: "remove-friend"
+- tapOn:
+    id: "remove-friend"
+- tapOn:
+    id: "alert-dialog-confirm"
+# Only shown once the server has ended the friendship.
+- extendedWaitUntil:
+    visible: "Vän borttagen"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible:
+      id: "friend-row"
+    timeout: 10000

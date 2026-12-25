@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Find an area and open a trail in it
+env:
+  # The area that output.trail is in.
+  AREA: "Rångedala"
+onFlowStart:
+  - runScript: ../../scripts/staging-api.js
+  - runFlow: ../../subflows/start-app.yaml
+---
+- tapOn:
+    id: "tab-trails"
+- tapOn:
+    id: "trails-source-areas"
+- tapOn:
+    id: "area-search"
+- inputText: ${AREA}
+- hideKeyboard
+# The search leaves one area in the list.
+- tapOn:
+    id: "area-row-[0-9a-f-]+"
+- extendedWaitUntil:
+    visible:
+      id: "area-hero"
+    timeout: 20000
+- assertVisible: ${AREA}
+- scrollUntilVisible:
+    element:
+      id: ${"area-trail-" + output.trail.identifier}
+    centerElement: true
+- tapOn:
+    id: ${"area-trail-" + output.trail.identifier}
+- extendedWaitUntil:
+    visible: "Information"
+    timeout: 20000
+- assertVisible: ${output.trail.name}

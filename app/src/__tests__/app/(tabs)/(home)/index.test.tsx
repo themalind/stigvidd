@@ -73,6 +73,8 @@ jest.mock("@/components/home/nearby-areas", () => {
 jest.mock("@/hooks/location/useWeather", () => ({ useWeather: () => ({ data: undefined }) }));
 jest.mock("@/hooks/location/useCityName", () => ({ useCityName: () => ({ data: "Borås", isPending: false }) }));
 
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => jest.fn() }));
+
 jest.mock("expo-router", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { useEffect } = require("react");

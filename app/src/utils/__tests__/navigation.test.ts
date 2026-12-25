@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { guardedNavigate, resetNavigationGuard } from "@/utils/navigation";
+import { guardedNavigate, resetNavigationGuard, screensInTab } from "@/utils/navigation";
 
 const navigate = jest.fn();
 
@@ -35,4 +35,24 @@ it("navigates at once after a reset", () => {
   guardedNavigate(navigate);
 
   expect(navigate).toHaveBeenCalledTimes(2);
+});
+
+it("lists the screens open in the named tab, and nothing for a tab that has not been opened", () => {
+  const state = {
+    routes: [
+      {
+        name: "(tabs)",
+        state: {
+          routes: [
+            { name: "(home)", state: { routes: [{ name: "index" }] } },
+            { name: "trails", state: { routes: [{ name: "index" }, { name: "trail/[identifier]" }] } },
+            { name: "events" },
+          ],
+        },
+      },
+    ],
+  };
+
+  expect(screensInTab(state, "trails")).toEqual(["index", "trail/[identifier]"]);
+  expect(screensInTab(state, "events")).toBeUndefined();
 });

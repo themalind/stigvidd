@@ -61,20 +61,29 @@ function EventPostRow({ post, canModerate, showUnreadDivider, onEdit, onDelete, 
                 title: t("events.editPost"),
                 onPress: () => onEdit(post),
                 visible: post.canEdit,
+                testID: "event-post-edit",
               },
               {
                 icon: post.isPinned ? "pin-off-outline" : "pin-outline",
                 title: post.isPinned ? t("events.unpin") : t("events.pin"),
                 onPress: () => onPin(post, !post.isPinned),
                 visible: canModerate,
+                testID: "event-post-pin",
               },
               {
                 icon: "delete-outline",
                 title: t("common.delete"),
                 onPress: () => onDelete(post),
                 visible: post.canDelete,
+                testID: "event-post-delete",
               },
-              { icon: "flag-outline", title: t("events.report"), onPress: () => onReport(post), visible: canReport },
+              {
+                icon: "flag-outline",
+                title: t("events.report"),
+                onPress: () => onReport(post),
+                visible: canReport,
+                testID: "event-post-report",
+              },
             ]}
           />
         </View>

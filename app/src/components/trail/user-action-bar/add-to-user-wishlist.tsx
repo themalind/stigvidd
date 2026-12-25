@@ -23,6 +23,7 @@ export default function AddToUserWishlist({ trailIdentifier }: { trailIdentifier
       savedIcon="check"
       unsavedIcon="add"
       signInMessage={t("userActions.notAuthWishlist")}
+      testID="wishlist-button"
     />
   );
 }

@@ -51,31 +51,47 @@ export default function EventManageMenu({ event, onEdit, onInvite, onCancel, onD
         testID="event-manage-menu"
         accessibilityLabel={t("events.moreActions")}
         items={[
-          { icon: "pencil-outline", title: t("events.editEvent"), onPress: onEdit, visible: items.edit },
-          { icon: "account-plus-outline", title: t("events.invite"), onPress: onInvite, visible: items.invite },
+          {
+            icon: "pencil-outline",
+            title: t("events.editEvent"),
+            onPress: onEdit,
+            visible: items.edit,
+            testID: "event-edit",
+          },
+          {
+            icon: "account-plus-outline",
+            title: t("events.invite"),
+            onPress: onInvite,
+            visible: items.invite,
+            testID: "event-invite",
+          },
           {
             icon: "calendar-remove-outline",
             title: t("events.cancelEvent"),
             onPress: () => setDialog("cancel"),
             visible: items.cancel,
+            testID: "event-cancel",
           },
           {
             icon: "delete-outline",
             title: t("events.deleteEvent"),
             onPress: () => setDialog("delete"),
             visible: items.delete,
+            testID: "event-delete",
           },
           {
             icon: "flag-outline",
             title: t("events.reportEvent"),
             onPress: () => setDialog("reportEvent"),
             visible: items.reportEvent,
+            testID: "event-report",
           },
           {
             icon: "image-off-outline",
             title: t("events.reportImage"),
             onPress: () => setDialog("reportImage"),
             visible: items.reportImage,
+            testID: "event-report-image",
           },
         ]}
       />

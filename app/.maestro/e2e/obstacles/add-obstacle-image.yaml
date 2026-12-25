@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+appId: com.stigvidd.app
+name: Report an obstacle with an image
+env:
+  KIND: "obstacles"
+  # Maestro types ASCII one key at a time, but inserts a text with å, ä or ö all at once.
+  OBSTACLE: "Automatiskt test med bild, tas bort på en gång"
+onFlowStart:
+  - runFlow:
+      file: ../../subflows/start-on-trail.yaml
+      env:
+        KIND: ${KIND}
+onFlowComplete:
+  - runScript:
+      file: ../../scripts/clean-trail.js
+      env:
+        KIND: ${KIND}
+---
+- tapOn:
+    id: "obstacle-button"
+- tapOn:
+    id: "obstacle-description"
+- inputText: ${OBSTACLE}
+- hideKeyboard
+- runFlow: ../../subflows/pick-image.yaml
+- scrollUntilVisible:
+    element:
+      id: "obstacle-submit"
+- tapOn:
+    id: "obstacle-submit"
+# The form only closes once the obstacle is saved.
+- extendedWaitUntil:
+    notVisible:
+      id: "obstacle-submit"
+    timeout: 30000
+- tapOn:
+    id: "obstacle-warning"
+- scrollUntilVisible:
+    element: ${OBSTACLE}
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "image-strip-thumb"
+      below: ${OBSTACLE}
+    timeout: 10000
+- runScript:
+    file: ../../scripts/check-trail-image.js
+    env:
+      KIND: ${KIND}

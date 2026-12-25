@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# Adds one image with the form or page that is open, through Android's own image picker.
+appId: com.stigvidd.app
+---
+- addMedia:
+    - "../../src/assets/images/adventure_cover.jpg"
+- scrollUntilVisible:
+    element:
+      id: "image-strip-empty"
+    centerElement: true
+- tapOn:
+    id: "image-strip-empty"
+# The newest image comes first.
+- tapOn:
+    id: ".*:id/icon_thumbnail"
+    index: 0
+- tapOn:
+    id: ".*:id/button_add"
+# The app shrinks the image before it adds it, and a form can be saved without it until then.
+- extendedWaitUntil:
+    visible:
+      id: "image-strip-count"
+      text: "1/[0-9]+"
+    timeout: 30000

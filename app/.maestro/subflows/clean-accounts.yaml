@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# Leaves the two test accounts as strangers, without what the flows make. Sets output.friend, hike, event and ownEvent.
+appId: com.stigvidd.app
+---
+- runScript: ../scripts/staging-api.js
+- runScript: ../scripts/clean-accounts.js

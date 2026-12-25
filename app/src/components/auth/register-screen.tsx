@@ -259,7 +259,12 @@ export default function RegisterScreen() {
                   .
                 </Text>
                 {registerError && <Text style={[s.errorText, { color: theme.colors.error }]}>{registerError}</Text>}
-                <Link style={[s.linkText, { color: theme.colors.onSurface }]} replace href="./login">
+                <Link
+                  testID="register-to-login"
+                  style={[s.linkText, { color: theme.colors.onSurface }]}
+                  replace
+                  href="./login"
+                >
                   <Text>{t("auth.alreadyMember")} </Text>
                   <Text
                     style={{

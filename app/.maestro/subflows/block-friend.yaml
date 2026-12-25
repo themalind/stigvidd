@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# Blocks output.friend from the friends page, and ends there once the server has saved the block.
+appId: com.stigvidd.app
+---
+- openLink: stigvidd://user/friends
+- tapOn: ${output.friend}
+- scrollUntilVisible:
+    element:
+      id: "block-friend"
+- tapOn:
+    id: "block-friend"
+- tapOn:
+    id: "alert-dialog-confirm"
+# The count comes from the server, so it only shows once the block is saved.
+- extendedWaitUntil:
+    visible: "Blockerad (1)"
+    timeout: 20000

@@ -30,7 +30,7 @@ reaching past its neighbour. See [docs/conventions/backend.md](../../../docs/con
 Conventions worth matching rather than reinventing: every async method takes
 `CancellationToken ctoken` as its last parameter; controllers stay thin and map the
 `Result` with the inherited `OkOr(result)` or `NoContentOr(result)` (any other answer:
-`ToActionResult(result.Message)` on failure); an action that
+`AnswerOr(result, value => Created(…, value))`); an action that
 needs the signed-in user has `[RequireUser]` and reads `_currentUser.Identifier` (`ICurrentUser`),
 and gets a row in `Tests/IntegrationTests/Authorization/UserWithoutAnAccountTests.cs`.
 

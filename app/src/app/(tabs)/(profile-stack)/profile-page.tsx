@@ -88,52 +88,65 @@ export default function ProfilePageScreen() {
         <AchievementsCard />
         <View style={s.pressableChoicesContainer}>
           <ProfileMenuItem
+            testID="profile-friends"
             text={t("profile.friends")}
             route="/(tabs)/(profile-stack)/user/friends"
             icon={<MaterialCommunityIcons name="account-group" size={30} color={theme.colors.onSurfaceVariant} />}
             badge={incomingFriendRequestCount}
           />
           <ProfileMenuItem
+            testID="profile-favorites"
             text={t("profile.favorites")}
             route="/(tabs)/(profile-stack)/user/favorites"
             icon={<MaterialCommunityIcons name="cards-heart" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-wishlist"
             text={t("profile.wishlist")}
             route="/(tabs)/(profile-stack)/user/wishlist"
             icon={<MaterialIcons name="star" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-create-hike"
             text={t("profile.createHike")}
             route="/(tabs)/(profile-stack)/user/create-hike"
             icon={<MaterialIcons name="hiking" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-my-hikes"
             text={t("profile.myHikes")}
             route="/(tabs)/(profile-stack)/user/my-hikes"
             icon={<MaterialCommunityIcons name="map-legend" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-published-hikes"
             text={t("profile.myPublishedHikes")}
             route="/(tabs)/(profile-stack)/user/published-hikes"
             icon={<MaterialCommunityIcons name="upload" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <ProfileMenuItem
+            testID="profile-shared-hikes"
             text={t("profile.sharedHikes")}
             route="/(tabs)/(profile-stack)/user/shared-hikes"
             icon={<Fontisto name="map" size={26} color={theme.colors.onSurfaceVariant} />}
             badge={incomingSharedHikeRequestCount}
           />
           <ProfileMenuItem
+            testID="profile-about"
             text={t("profile.about")}
             route="/(tabs)/(profile-stack)/about"
             icon={<MaterialIcons name="perm-device-info" size={30} color={theme.colors.onSurfaceVariant} />}
           />
           <View testID="profile-account-actions" style={s.accountActionsContainer}>
-            <Pressable accessibilityRole="button" hitSlop={24} onPress={handleSignOut}>
+            <Pressable testID="profile-logout" accessibilityRole="button" hitSlop={24} onPress={handleSignOut}>
               <Text style={s.actionText}>{t("auth.logout")}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" hitSlop={24} onPress={() => setVisible(true)}>
+            <Pressable
+              testID="profile-delete-account"
+              accessibilityRole="button"
+              hitSlop={24}
+              onPress={() => setVisible(true)}
+            >
               <Text style={s.actionText}>{t("profile.deleteAccount")}</Text>
             </Pressable>
           </View>

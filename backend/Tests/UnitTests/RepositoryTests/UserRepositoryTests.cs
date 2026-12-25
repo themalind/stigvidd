@@ -255,32 +255,6 @@ public class UserRepositoryTests : TestBase
     }
 
     [Fact]
-    public async Task GetUserByIdentifier_WhenNotFound_ForAnIdSelector_ReturnsNotFound()
-    {
-        // Arrange
-        var repo = BuildRepo();
-
-        // Act
-        var result = await repo.GetUserByIdentifierAsync("no-such-user", u => u.Id, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Status.Should().Be(RepositoryResultStatus.NotFound);
-    }
-
-    [Fact]
-    public async Task GetUserBySubject_WhenNotFound_ForAnIdSelector_ReturnsNotFound()
-    {
-        // Arrange
-        var repo = BuildRepo();
-
-        // Act
-        var result = await repo.GetUserBySubjectAsync("no-such-uid", u => u.Id, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Status.Should().Be(RepositoryResultStatus.NotFound);
-    }
-
-    [Fact]
     public async Task GetFavoritesByUserIdentifier_WhenHasFavorites_ReturnsList()
     {
         // Arrange
@@ -536,17 +510,18 @@ public class UserRepositoryTests : TestBase
     }
 
     [Fact]
-    public async Task GetUserByNickName_WhenFound_ReturnsId()
+    public async Task GetUserByNickName_WhenFound_ReturnsTheUser()
     {
         // Arrange
         var repo = BuildRepo();
 
         // Act
-        var result = await repo.GetUserByNickNameAsync("NaturElskaren", u => u.Id, TestContext.Current.CancellationToken);
+        var result = await repo.GetUserByNickNameAsync("NaturElskaren", u => u, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().BePositive();
+        result.Value.Should().NotBeNull();
+        result.Value.NickName.Should().Be("NaturElskaren");
     }
 
     [Fact]
@@ -556,7 +531,7 @@ public class UserRepositoryTests : TestBase
         var repo = BuildRepo();
 
         // Act
-        var result = await repo.GetUserByNickNameAsync("NoSuchNickname", u => u.Id, TestContext.Current.CancellationToken);
+        var result = await repo.GetUserByNickNameAsync("NoSuchNickname", u => u, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeFalse();

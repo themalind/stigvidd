@@ -24,7 +24,7 @@ public class ContentReportService : IContentReportService
     private const int MaxPageSize = 100;
 
     private readonly IContentReportRepository _reportRepository;
-    private readonly IUserService _userService;
+    private readonly IUserRepository _userRepository;
     private readonly IWebDavService _webDavService;
     private readonly IPushQueue _pushQueue;
     private readonly ContentReportResponseFactory _responseFactory;
@@ -37,7 +37,7 @@ public class ContentReportService : IContentReportService
 
     public ContentReportService(
         IContentReportRepository reportRepository,
-        IUserService userService,
+        IUserRepository userRepository,
         IWebDavService webDavService,
         IPushQueue pushQueue,
         ContentReportResponseFactory responseFactory,
@@ -47,7 +47,7 @@ public class ContentReportService : IContentReportService
         IConfiguration configuration)
     {
         _reportRepository = reportRepository;
-        _userService = userService;
+        _userRepository = userRepository;
         _webDavService = webDavService;
         _pushQueue = pushQueue;
         _responseFactory = responseFactory;
@@ -58,8 +58,7 @@ public class ContentReportService : IContentReportService
             ? max : DefaultMaxReportsPerUserPerDay;
         _dismissedReportsBeforeHideIsWithheld = int.TryParse(configuration["ContentReports:DismissedReportsBeforeHideIsWithheld"], out var threshold)
             ? threshold : DefaultDismissedReportsBeforeHideIsWithheld;
-        _snapshotMaxLength = int.TryParse(configuration["ContentReports:SnapshotMaxLength"], out var length)
-            ? length : DefaultSnapshotMaxLength;
+        _snapshotMaxLength = configuration.ReadPositive("ContentReports:SnapshotMaxLength", DefaultSnapshotMaxLength);
     }
 
     public async Task<Result<ContentReportResponse?>> CreateAsync(
@@ -88,7 +87,7 @@ public class ContentReportService : IContentReportService
 
         var reason = Enum.TryParse<ReportReason>(request.Reason, out var parsedReason) ? parsedReason : ReportReason.Other;
 
-        var reporterIdResult = await _userService.GetUserIdByIdentifierAsync(reporterIdentifier, ctoken);
+        var reporterIdResult = await _userRepository.ResolveUserIdAsync(reporterIdentifier, ctoken);
 
         if (reporterIdResult.Message is not null)
             return Result.Fail<ContentReportResponse?>(reporterIdResult.Message);
@@ -152,17 +151,17 @@ public class ContentReportService : IContentReportService
         string? status, string? contentType, string? hideOutcome, int page, int pageSize, CancellationToken ctoken)
     {
         // keep-comment: an ignored unknown filter would show a full queue as empty, so it is a 400
-        if (!TryParseFilter<ReportStatus>(status, out var parsedStatus))
-            return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(status), Enum.GetNames<ReportStatus>());
+        if (!EnumParser.TryParseOptional<ReportStatus>(status, out var parsedStatus))
+            return Result.Fail<PagedResult<ContentReportSummaryResponse>>(EnumParser.Unknown<ReportStatus>(nameof(status)));
 
-        if (!TryParseFilter<ReportedContentType>(contentType, out var parsedContentType))
-            return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(contentType), Enum.GetNames<ReportedContentType>());
+        if (!EnumParser.TryParseOptional<ReportedContentType>(contentType, out var parsedContentType))
+            return Result.Fail<PagedResult<ContentReportSummaryResponse>>(EnumParser.Unknown<ReportedContentType>(nameof(contentType)));
 
-        if (!TryParseFilter<ReportHideOutcome>(hideOutcome, out var parsedHideOutcome))
-            return BadFilter<PagedResult<ContentReportSummaryResponse>>(nameof(hideOutcome), Enum.GetNames<ReportHideOutcome>());
+        if (!EnumParser.TryParseOptional<ReportHideOutcome>(hideOutcome, out var parsedHideOutcome))
+            return Result.Fail<PagedResult<ContentReportSummaryResponse>>(EnumParser.Unknown<ReportHideOutcome>(nameof(hideOutcome)));
 
         var result = await _reportRepository.GetPagedAsync(
-            parsedStatus, parsedContentType, parsedHideOutcome, Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            parsedStatus, parsedContentType, parsedHideOutcome, Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         return Result.Ok(new PagedResult<ContentReportSummaryResponse>(
             _responseFactory.Create(result.Items),
@@ -193,7 +192,7 @@ public class ContentReportService : IContentReportService
         int page, int pageSize, CancellationToken ctoken)
     {
         var result = await _reportRepository.GetReporterStatisticsAsync(
-            Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         var items = result.Items
             .Select(reporter => _responseFactory.Create(
@@ -209,7 +208,7 @@ public class ContentReportService : IContentReportService
         int page, int pageSize, CancellationToken ctoken)
     {
         var result = await _reportRepository.GetAuthorStatisticsAsync(
-            Math.Max(page, 1), ClampPageSize(pageSize), ctoken);
+            Paging.ClampPage(page), Paging.ClampPageSize(pageSize, DefaultPageSize, MaxPageSize), ctoken);
 
         return Result.Ok(new PagedResult<AuthorStatisticResponse>(
             _responseFactory.Create(result.Items),
@@ -309,30 +308,6 @@ public class ContentReportService : IContentReportService
         }
 
         return Result.Ok(_responseFactory.Create(summary, strikes, record));
-    }
-
-    private static Result<T> BadFilter<T>(string name, string[] allowed)
-    {
-        return Result.Fail<T>(new Message(400, $"Unknown {name}. Use one of: {string.Join(", ", allowed)}."));
-    }
-
-    private static int ClampPageSize(int pageSize)
-    {
-        return pageSize <= 0 ? DefaultPageSize : Math.Min(pageSize, MaxPageSize);
-    }
-
-    private static bool TryParseFilter<T>(string? value, out T? parsed) where T : struct, Enum
-    {
-        parsed = null;
-
-        if (string.IsNullOrWhiteSpace(value))
-            return true;
-
-        if (!Enum.TryParse<T>(value, ignoreCase: true, out var result) || !Enum.IsDefined(result))
-            return false;
-
-        parsed = result;
-        return true;
     }
 
     // keep-comment: zero means no cap

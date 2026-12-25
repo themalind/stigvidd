@@ -237,15 +237,8 @@ public class HikeSubmissionService : IHikeSubmissionService
 
     public async Task<Result<IReadOnlyCollection<AdminHikeSubmissionListItemResponse>>> ListForAdminAsync(string? status, CancellationToken ctoken)
     {
-        HikeSubmissionStatus? filter = null;
-
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            if (!Enum.TryParse<HikeSubmissionStatus>(status, ignoreCase: true, out var parsed))
-                return Result.Fail<IReadOnlyCollection<AdminHikeSubmissionListItemResponse>>(new Message(400, $"Unknown status {status}."));
-
-            filter = parsed;
-        }
+        if (!EnumParser.TryParseOptional<HikeSubmissionStatus>(status, out var filter))
+            return Result.Fail<IReadOnlyCollection<AdminHikeSubmissionListItemResponse>>(EnumParser.Unknown<HikeSubmissionStatus>(nameof(status)));
 
         var submissions = await _submissionRepository.GetByStatusAsync(
             filter,

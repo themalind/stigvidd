@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Share a hike with a friend
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "become-friends"
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "create-hike"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/my-hikes
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: ${output.hike}
+- scrollUntilVisible:
+    element:
+      id: "hike-share"
+- tapOn:
+    id: "hike-share"
+- tapOn:
+    id: "share-hike-next"
+- tapOn: ${output.friend}
+- tapOn:
+    id: "user-picker-submit"
+    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: "share-recipients-row"
+    timeout: 20000
+# Fails unless the hike has reached the second account.
+- runScript:
+    file: ../../scripts/friend-step.js
+    env:
+      STEP: "accept-hike"

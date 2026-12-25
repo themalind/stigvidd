@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Save a trail to walk later
+env:
+  KIND: "wishlist"
+onFlowStart:
+  - runFlow:
+      file: ../../subflows/start-on-trail.yaml
+      env:
+        KIND: ${KIND}
+onFlowComplete:
+  - runScript:
+      file: ../../scripts/clean-trail.js
+      env:
+        KIND: ${KIND}
+---
+- runFlow:
+    file: ../../subflows/save-trail.yaml
+    env:
+      BUTTON: "wishlist-button"
+      LIST: "profile-wishlist"

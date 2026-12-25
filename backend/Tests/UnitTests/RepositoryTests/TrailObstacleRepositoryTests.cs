@@ -470,6 +470,25 @@ public class TrailObstacleRepositoryTests : TestBase
         result.Count.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData("ObstacleRetention:Days", "0")]
+    [InlineData("ObstacleRetention:Days", "-1")]
+    [InlineData("ObstacleRetention:SolvedVotesToHide", "0")]
+    public async Task DeleteExpiredObstacles_WithALimitThatIsNotPositive_KeepsActiveObstacles(string key, string value)
+    {
+        // Arrange
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })
+            .Build();
+        var repo = new TrailObstacleRepository(CreateFactoryWithObstacleAt(DateTime.UtcNow.AddDays(-5)), configuration);
+
+        // Act
+        var result = await repo.DeleteExpiredObstaclesAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Count.Should().Be(0);
+    }
+
     [Fact]
     public async Task DeleteExpiredObstacles_DeletesExactlyWhatTheTrailViewStopsShowing()
     {

@@ -70,7 +70,7 @@ public class UsersController : StigViddController
     [Route("check-username")]
     public async Task<ActionResult<UserNameResponse>> CheckUsername([FromQuery] CheckUsernameRequest request, CancellationToken ctoken)
     {
-        var result = await _userService.CheckForUsername(request.Username, ctoken);
+        var result = await _userService.CheckForUsernameAsync(request.Username, ctoken);
 
         return OkOr(result);
     }
@@ -84,12 +84,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.AddTrailToUserFavoritesListAsync(_currentUser.Identifier, favoriteRequest.TrailIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Created($"{favoriteRequest.TrailIdentifier}", result.Value);
+        return AnswerOr(result, favorite => Created(favoriteRequest.TrailIdentifier, favorite));
     }
 
     [RequireUser]
@@ -101,12 +96,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.AddTrailToUserWishListAsync(_currentUser.Identifier, addToUserWishlistRequest.TrailIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Created($"{addToUserWishlistRequest.TrailIdentifier}", result.Value);
+        return AnswerOr(result, wish => Created(addToUserWishlistRequest.TrailIdentifier, wish));
     }
 
     [RequireUser]
@@ -116,15 +106,7 @@ public class UsersController : StigViddController
     {
         var result = await _userService.FindUsersByNickNameAsync(request.Username, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value is null)
-            return NotFound();
-
-        return Ok(result.Value);
+        return OkOr(result);
     }
 
     [RequireUser]

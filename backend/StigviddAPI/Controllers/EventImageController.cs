@@ -28,12 +28,7 @@ public class EventImageController : StigViddController
     {
         var result = await _imageService.SetImageAsync(_currentUser.Identifier, identifier, image, focusY, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return StatusCode(StatusCodes.Status201Created, result.Value);
+        return AnswerOr(result, eventImage => StatusCode(StatusCodes.Status201Created, eventImage));
     }
 
     [HttpDelete]

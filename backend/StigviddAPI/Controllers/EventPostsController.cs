@@ -42,12 +42,7 @@ public class EventPostsController : StigViddController
     {
         var result = await _boardService.CreatePostAsync(_currentUser.Identifier, identifier, request, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return StatusCode(StatusCodes.Status201Created, result.Value);
+        return AnswerOr(result, post => StatusCode(StatusCodes.Status201Created, post));
     }
 
     [AllowWhenBanned]

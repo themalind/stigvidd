@@ -73,6 +73,18 @@ public class HikeSubmissionServiceTests : TestBase
         };
     }
 
+    [Theory]
+    [InlineData("Nonsense")]
+    [InlineData("99")]
+    public async Task ListForAdmin_ForAStatusThatDoesNotExist_ListsTheOnesThatDo(string status)
+    {
+        var result = await Service(CreateSeededFactory()).ListForAdminAsync(status, TestContext.Current.CancellationToken);
+
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(400);
+        result.Message.ResultMessage.Should().Contain("Pending");
+    }
+
     [Fact]
     public async Task Create_CopiesTheChosenPhotoAndKeepsIt()
     {

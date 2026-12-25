@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+appId: com.stigvidd.app
+name: Add an image to a hike
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runScript:
+      file: ../../scripts/friend-step.js
+      env:
+        STEP: "create-hike"
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://user/my-hikes
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn: ${output.hike}
+- runFlow: ../../subflows/pick-image.yaml
+- assertVisible:
+    id: "image-strip-thumb"
+# Fails unless the image can be fetched from the address the API gives.
+- runScript:
+    file: ../../scripts/friend-step.js
+    env:
+      STEP: "check-hike-image"

@@ -30,6 +30,8 @@ jest.mock("@/api/trails");
 
 jest.mock("@/api/trail-obstacles");
 
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => jest.fn() }));
+
 jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({ identifier: "trail-1" }),
   useRouter: () => ({ navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn() }),

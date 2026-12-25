@@ -26,6 +26,9 @@ jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: mockAuthenticated, logout: mockLogout }),
 }));
 
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args) },
 }));
@@ -116,7 +119,7 @@ it("sends login into the profile stack", async () => {
 
   await press("Logga in");
 
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/(profile-stack)/login");
   expect(onDismiss).toHaveBeenCalled();
 });
 

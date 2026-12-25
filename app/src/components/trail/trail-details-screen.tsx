@@ -128,6 +128,7 @@ export default function TrailDetailsScreen({ stack }: Props) {
           <View style={s.ratingSection}>
             <Rating trailReviews={reviews} starColor={theme.colors.secondary} textStyle={s.ratingNumber} />
             <Pressable
+              testID="trail-read-reviews"
               accessibilityRole="button"
               onPress={() => screenRef.current?.scrollIntoView(surfaceToScrollToRef.current)}
               style={({ pressed }) => pressed && { opacity: 0.7 }}

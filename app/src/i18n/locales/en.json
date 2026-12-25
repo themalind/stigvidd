@@ -316,6 +316,8 @@
     "ratingTitle": "Give a rating ⭐️⭐️",
     "ratingQuestion": "How satisfied are you with the walk?",
     "ratingInstruction": "Give up to 5 stars!",
+    "starsLabel": "Rating",
+    "starsValue": "{{rating}} of 5 stars",
     "addImage": "Photos (optional)",
     "addImagesHint": "Up to {{max}} photos",
     "addImageTitle": "Add images",

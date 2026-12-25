@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Create an event
+tags:
+  - smoke
+onFlowStart:
+  - runFlow: ../../subflows/clean-accounts.yaml
+  - runFlow: ../../subflows/start-signed-in.yaml
+  - openLink: stigvidd://events/create
+onFlowComplete:
+  - runFlow: ../../subflows/clean-accounts.yaml
+---
+- tapOn:
+    id: "event-form-title"
+- inputText: ${output.ownEvent}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "event-form-starts"
+    centerElement: true
+- tapOn:
+    id: "event-form-starts"
+- tapOn:
+    id: "react-native-paper-dates-next-month"
+# The 15th of next month. The calendar counts the months from 0.
+- evalScript: ${const now = new Date(); output.start = new Date(now.getFullYear(), now.getMonth() + 1, 15)}
+- tapOn:
+    id: ${"react-native-paper-dates-day-" + output.start.getFullYear() + "-" + output.start.getMonth() + "-15"}
+- tapOn:
+    id: "react-native-paper-dates-save"
+- tapOn: "Klar"
+- scrollUntilVisible:
+    element:
+      id: "event-form-meeting-map"
+    centerElement: true
+- tapOn:
+    id: "event-form-meeting-map"
+    waitToSettleTimeoutMs: 3000
+- tapOn:
+    id: "event-form-meeting-name"
+- inputText: "Vid åkanten"
+- hideKeyboard
+# Private, so nobody else on staging sees it.
+- scrollUntilVisible:
+    element:
+      id: "event-form-private"
+- tapOn:
+    id: "event-form-private"
+- tapOn:
+    id: "event-form-submit"
+# The menu is only on the page of a saved event, while the title is in the form too.
+- extendedWaitUntil:
+    visible:
+      id: "event-manage-menu"
+    timeout: 20000
+- assertVisible: ${output.ownEvent}
+- assertVisible: "Privat"
+- assertVisible: "Vid åkanten"

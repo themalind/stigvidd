@@ -42,12 +42,7 @@ public class TrailImportController : StigViddController
 
         var result = await _trailImport.CreateSessionAsync(content, file.FileName, source, User.AdminName(), ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return Created($"/api/v1/admin/trail-import/sessions/{result.Value.Id}", result.Value);
+        return AnswerOr(result, session => Created($"/api/v1/admin/trail-import/sessions/{session.Id}", session));
     }
 
     /// <summary>
@@ -60,10 +55,7 @@ public class TrailImportController : StigViddController
     {
         var result = await _trailImport.QueueAnalysisAsync(id, force, ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Accepted(result.Value);
+        return AnswerOr(result, session => Accepted(session));
     }
 
     [HttpGet("sessions")]
@@ -154,10 +146,7 @@ public class TrailImportController : StigViddController
             id, request.ProposalIds, request.Decision, trailIdentifier: null, request.Role, request.Note,
             overrides: null, User.AdminName(), ctoken);
 
-        if (result.IsFailure && result.Message is not null)
-            return ToActionResult(result.Message);
-
-        return Ok(TrailImportDecideBulkResponse.Create(result.Value));
+        return AnswerOr(result, decided => Ok(TrailImportDecideBulkResponse.Create(decided)));
     }
 
     /// <summary>Drops the session, its proposals and the uploaded file. Trails are untouched.</summary>

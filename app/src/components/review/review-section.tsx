@@ -118,6 +118,7 @@ export default function ReviewSection({ reviews, onEditOwn }: ReviewProps) {
                 )}
                 {!!review.userIdentifier && user?.identifier === review.userIdentifier && (
                   <Pressable
+                    testID="delete-review-button"
                     accessibilityRole="button"
                     accessibilityLabel={t("review.deleteTitle")}
                     disabled={deleteMutation.isPending}

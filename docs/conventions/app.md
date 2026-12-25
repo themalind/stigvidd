@@ -24,8 +24,7 @@ constants/    constants (colours, BORDER_RADIUS, ...)
 i18n/         translations
 assets/       images and fonts
 @types/       ambient type declarations
-test/         the test harness (render, flush, measure, scroll, maplibre)
-test/         the test harness (render, flush, deferred, fetch, location, platform, maplibre, fixtures/)
+test/         the test harness (render, flush, measure, scroll, deferred, fetch, location, platform, maplibre, fixtures/)
 ```
 
 ## Who may import whom
@@ -53,6 +52,20 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - Tests live in `__tests__/` beside the code they test. The harness is in `src/test/`.
   Route tests are the exception: expo-router turns every file under `src/app/` into a route, so they live
   in `src/__tests__/app/`, mirroring the route's path. Lint refuses a test under `src/app/`.
+- End-to-end tests are Maestro flows in `app/.maestro/`: tests in `e2e/<area>/`, steps that several tests share in
+  `subflows/`. They run against staging with the EAS profile `e2e-test`. One flow tests one thing a user wants to do,
+  and starts through `subflows/start-*.yaml`, so it passes in any order. A flow that saves something removes it through
+  the staging API (`scripts/clean-*.js`) in `onFlowStart` and `onFlowComplete`, and opens its page with a `stigvidd://`
+  link; only the flow that tests a way there taps it. Never restart the app without clearing it: the second start runs
+  the latest OTA, not the build under test. Tap by `testID` and check the result by its visible text, or by `testID`
+  when no text shows it. Tap by text only for a list row, by the name the test gave it or got from the API, and for a
+  library's button that takes no `testID`. A button that starts out disabled is tapped with `enabled: true`, so Maestro
+  waits for it. What the map draws has no `testID`: tap it by `point`, after `waitForAnimationToEnd`. The account comes
+  from `MAESTRO_EMAIL` and `MAESTRO_PASSWORD`, never from a file in the repo. A second one (`MAESTRO_FRIEND_EMAIL`,
+  `MAESTRO_FRIEND_PASSWORD`) plays the friend through the API (`friend-step.js`). Move the phone with small
+  `setLocation` steps, since the recorder drops the points `travel` makes. Only a test device may set
+  `MAESTRO_CLEAN_APP=true`, since `start-app.yaml` then clears the app. The tag `smoke` marks the few flows that make
+  up the quick check.
 - Every React Query key comes from `queryKeys` (`constants/query-keys.ts`); lint refuses a hand-written one. Tests write
   the key out, so a changed value shows up red.
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.
@@ -61,6 +74,8 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   A trail screen takes its `stack` and looks up `TRAIL_STACK_ROUTES` in `utils/trail/trail-routes.ts`: hooks open a
   walked trail too, and hooks may not import `components`. A stack opened from outside the tab has an `anchor`.
   A new stack also needs a route file per screen and a `Stack.Screen` in its `_layout.tsx`.
+- A button to another tab's start screen (the trail list, the login) calls `useOpenTabStart()`, never `router.navigate`,
+  which adds a second copy above what the tab had open. A map being followed there stays open beneath it.
 - A scrolling screen in the tabs returns `<TabScreen header={…}>` (`components/layout/tab-screen.tsx`), never a bare
   ScrollView/FlatList. It carries the background, the fixed header, the back-to-top button and the room for it. A long
   list passes `data` and `renderItem` instead of children. Dialogs go beside it. A screen that scrolls itself uses the

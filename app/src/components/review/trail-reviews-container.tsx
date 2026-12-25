@@ -117,6 +117,7 @@ export default function TrailReviewsContainer({ trail, surfaceToScrollToRef, onR
             <ReviewSection reviews={reviews} onEditOwn={() => void editor.openOwn()} />
             {(hasNextPage || isFetchingNextPage) && (
               <Button
+                testID="reviews-load-more"
                 style={{ borderRadius: BORDER_RADIUS }}
                 mode="outlined"
                 onPress={() => fetchNextPage()}

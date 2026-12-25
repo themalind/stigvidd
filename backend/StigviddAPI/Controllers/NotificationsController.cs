@@ -30,10 +30,8 @@ public class NotificationsController : StigViddController
         CancellationToken ctoken)
     {
         var result = await _pushNotificationService.RegisterTokenAsync(_currentUser.Identifier, request.ExpoToken, request.Platform, ctoken);
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
 
-        return Ok();
+        return EmptyOkOr(result);
     }
 
     [HttpDelete]
@@ -43,9 +41,7 @@ public class NotificationsController : StigViddController
         CancellationToken ctoken)
     {
         var result = await _pushNotificationService.UnregisterTokenAsync(_currentUser.Identifier, expoToken, ctoken);
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
 
-        return Ok();
+        return EmptyOkOr(result);
     }
 }

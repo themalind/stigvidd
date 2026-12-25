@@ -108,19 +108,6 @@ public class WebDavService : IWebDavService
         }
     }
 
-    public async Task EnsureDirectoryExistsAsync(string directoryPath)
-    {
-        using var client = _clientFactory();
-
-        var result = await client.Mkcol(directoryPath);
-
-        if (!result.IsSuccessful && result.StatusCode != 405) // 405 = already exists
-        {
-            _logger.LogError("EnsureDirectoryExistsAsync: Could not create directory {DirectoryPath}. Status {Status}", directoryPath, result.StatusCode);
-            throw new Exception($"Could not create directory: {result.StatusCode}");
-        }
-    }
-
     public async Task<Stream?> DownloadFileAsync(string relativePath)
     {
         var result = await DownloadAsync(relativePath);

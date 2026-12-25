@@ -25,6 +25,7 @@ export default function MapBackChip({ title, inline = false }: Props) {
 
   return (
     <Pressable
+      testID="map-back"
       onPress={() => router.back()}
       hitSlop={8}
       accessibilityRole="button"

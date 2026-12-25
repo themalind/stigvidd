@@ -30,13 +30,7 @@ public class HikeSubmissionsController : StigViddController
     {
         var result = await _submissionService.CreateAsync(request, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-            return ToActionResult(result.Message);
-
-        if (result.Value is null)
-            return StatusCode(500);
-
-        return Created($"/api/v1/hikesubmissions/{result.Value.Identifier}", result.Value);
+        return AnswerOr(result, submission => Created($"/api/v1/hikesubmissions/{submission.Identifier}", submission));
     }
 
     [HttpGet]

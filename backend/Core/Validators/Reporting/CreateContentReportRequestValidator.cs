@@ -15,8 +15,8 @@ public class CreateContentReportRequestValidator : AbstractValidator<CreateConte
     {
         RuleFor(request => request.ContentType)
             .NotEmpty().WithMessage("ContentType is required.")
-            .Must(value => Enum.TryParse<ReportedContentType>(value, out var parsed) && parsed != ReportedContentType.Unknown)
-            .WithMessage("ContentType must be Review, TrailObstacle or HikeImage.");
+            .Must(value => value != nameof(ReportedContentType.Unknown) && Enum.GetNames<ReportedContentType>().Contains(value))
+            .WithMessage("ContentType is not a known content type.");
 
         RuleFor(request => request.ContentIdentifier)
             .NotEmpty().WithMessage("ContentIdentifier is required.")
@@ -24,7 +24,7 @@ public class CreateContentReportRequestValidator : AbstractValidator<CreateConte
 
         RuleFor(request => request.Reason)
             .NotEmpty().WithMessage("Reason is required.")
-            .Must(value => Enum.TryParse<ReportReason>(value, out _))
+            .Must(value => Enum.GetNames<ReportReason>().Contains(value))
             .WithMessage("Reason is not a known report reason.");
 
         RuleFor(request => request.ReporterNote)

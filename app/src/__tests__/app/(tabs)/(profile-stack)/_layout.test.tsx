@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { page } from "@/test/page";
+import { PROFILE_SCREENS } from "@/test/profile-screens";
 import { userEvent } from "@testing-library/react-native";
 import { Tabs, router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
@@ -22,28 +23,6 @@ jest.mock("@/components/auth/auth-provider", () => ({
 beforeEach(() => {
   mockAuthenticated = true;
 });
-
-const PROFILE_SCREENS = [
-  "login",
-  "register",
-  "verify-email",
-  "profile-page",
-  "about",
-  "trail/[identifier]",
-  "follow/[identifier]",
-  "guide",
-  "hike/[identifier]",
-  "shared-hike/[identifier]",
-  "hike-follow/[identifier]",
-  "user/favorites",
-  "user/wishlist",
-  "user/my-hikes",
-  "user/published-hikes",
-  "user/create-hike",
-  "user/shared-hikes",
-  "user/friends",
-  "user/friend/[identifier]",
-];
 
 function renderApp() {
   return renderRouter(

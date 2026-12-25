@@ -95,7 +95,7 @@ export default function ListSection<T>({
           <>
             {errorText && <EmptyText text={errorText} />}
             {onRetry && (
-              <Button mode="text" onPress={onRetry} style={s.footerButton}>
+              <Button testID="list-section-retry" mode="text" onPress={onRetry} style={s.footerButton}>
                 {t("friends.retry")}
               </Button>
             )}
@@ -111,7 +111,12 @@ export default function ListSection<T>({
               </Fragment>
             ))}
             {count > previewCount && (
-              <Button mode="text" onPress={() => setExpanded((v) => !v)} style={s.footerButton}>
+              <Button
+                testID="list-section-show-all"
+                mode="text"
+                onPress={() => setExpanded((v) => !v)}
+                style={s.footerButton}
+              >
                 {expanded ? t("friends.showLess") : t("friends.showAll", { count })}
               </Button>
             )}

@@ -135,39 +135,6 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task GetUserByIdentifier_WhenFound_ReturnsSuccess()
-    {
-        // Arrange
-        var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.GetUserByIdentifierAsync(Utilities.Identifiers.User, It.IsAny<Expression<Func<User, UserResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserResponse>.Success(Utilities.Stubs.UserResponse()));
-
-        // Act
-        var result = await Build(repo).GetUserByIdentifierAsync(Utilities.Identifiers.User, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeTrue();
-        result.Value.Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task GetUserByIdentifier_WhenNotFound_ReturnsNotFound()
-    {
-        // Arrange
-        var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, UserResponse>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<UserResponse>.NotFound());
-
-        // Act
-        var result = await Build(repo).GetUserByIdentifierAsync("no-user", TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Success.Should().BeFalse();
-        result.Message.Should().NotBeNull();
-        result.Message.StatusCode.Should().Be(404);
-    }
-
-    [Fact]
     public async Task GetFavoritesByUserIdentifier_WhenHasFavorites_ReturnsList()
     {
         // Arrange

@@ -30,7 +30,13 @@ export default function MapPreviewOverlay({ label, onPress, startPosition, direc
 
   return (
     <>
-      <Pressable style={s.overlay} onPress={onPress} accessibilityRole="button" accessibilityLabel={label}>
+      <Pressable
+        testID="map-preview-open"
+        style={s.overlay}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+      >
         <View testID="map-preview-badge" style={[s.badge, { backgroundColor: theme.colors.surface }]}>
           <MaterialIcons name="open-in-full" size={16} color={theme.colors.onSurface} />
           <Text style={[s.badgeText, { color: theme.colors.onSurface }]}>{label}</Text>
@@ -39,6 +45,7 @@ export default function MapPreviewOverlay({ label, onPress, startPosition, direc
       {/* keep-comment: last, so its tap opens directions instead of the follow view */}
       {startPosition && (
         <Pressable
+          testID="map-preview-directions"
           style={[s.directions, { backgroundColor: theme.colors.surface }]}
           onPress={() => openDirectionsToStart(startPosition, t, directionsMessage)}
           hitSlop={6}

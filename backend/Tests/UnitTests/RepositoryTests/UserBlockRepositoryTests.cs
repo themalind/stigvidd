@@ -29,8 +29,7 @@ public class UserBlockRepositoryTests : TestBase
         await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
 
         // Assert
-        var check = await repo.HasBlockedAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-        check.Should().BeTrue();
+        (await repo.GetHiddenUserIdsAsync(BlockerUserId, TestContext.Current.CancellationToken)).Should().Equal(BlockedUserId);
     }
 
     [Fact]
@@ -117,35 +116,6 @@ public class UserBlockRepositoryTests : TestBase
         });
     }
 
-    // One-way: the blocked person's view is untouched.
-    [Fact]
-    public async Task HasBlockedAsync_IsFalseFromTheBlockedSide()
-    {
-        // Arrange
-        var repo = Build(CreateSeededFactory());
-        await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-
-        // Act
-        var result = await repo.HasBlockedAsync(BlockedUserId, BlockerUserId, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task HasBlockedAsync_LeavesAnUnrelatedPairAlone()
-    {
-        // Arrange
-        var repo = Build(CreateSeededFactory());
-        await repo.BlockAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-
-        // Act
-        var result = await repo.HasBlockedAsync(BlockerUserId, ThirdUserId, TestContext.Current.CancellationToken);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
     [Fact]
     public async Task GetUsersWhoBlockedAsync_ReturnsOnlyCandidatesWhoBlockedTheUser()
     {
@@ -191,8 +161,7 @@ public class UserBlockRepositoryTests : TestBase
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        var check = await repo.HasBlockedAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-        check.Should().BeFalse();
+        (await repo.GetHiddenUserIdsAsync(BlockerUserId, TestContext.Current.CancellationToken)).Should().BeEmpty();
     }
 
     // Only the person who blocked can undo it, so unblocking from the other side finds nothing.
@@ -208,8 +177,7 @@ public class UserBlockRepositoryTests : TestBase
 
         // Assert
         result.Status.Should().Be(RepositoryResultStatus.NotFound);
-        var check = await repo.HasBlockedAsync(BlockerUserId, BlockedUserId, TestContext.Current.CancellationToken);
-        check.Should().BeTrue();
+        (await repo.GetHiddenUserIdsAsync(BlockerUserId, TestContext.Current.CancellationToken)).Should().Equal(BlockedUserId);
     }
 
     [Fact]

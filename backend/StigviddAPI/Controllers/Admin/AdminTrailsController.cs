@@ -103,14 +103,6 @@ public class AdminTrailsController : StigViddController
     {
         var result = await _trailService.SetTrailSymbolAsync(identifier, symbol, options.ToOptions(), ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value is null)
-            return ToActionResult(new Message(StatusCodes.Status500InternalServerError, "An error occurred while setting the symbol."));
-
-        return Ok(new TrailSymbolResponse { SymbolUrl = result.Value });
+        return AnswerOr(result, symbolUrl => Ok(new TrailSymbolResponse { SymbolUrl = symbolUrl }));
     }
 }

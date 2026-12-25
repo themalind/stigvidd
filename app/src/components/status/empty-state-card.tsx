@@ -65,7 +65,7 @@ export default function EmptyStateCard({ icon, titleKey, bodyKey, stepKeys, acti
         ))}
       </View>
       {action && (
-        <Button mode="contained" style={s.button} onPress={action.onPress}>
+        <Button testID="empty-state-action" mode="contained" style={s.button} onPress={action.onPress}>
           {t(action.labelKey)}
         </Button>
       )}

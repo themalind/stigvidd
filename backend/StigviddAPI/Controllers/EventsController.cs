@@ -28,12 +28,7 @@ public class EventsController : StigViddController
     {
         var result = await _eventService.CreateAsync(_currentUser.Identifier, request, ctoken);
 
-        if (!result.Success || result.Value is null)
-        {
-            return ToActionResult(result.Message ?? new Message(500));
-        }
-
-        return CreatedAtAction(nameof(GetEvent), new { identifier = result.Value.Identifier }, result.Value);
+        return AnswerOr(result, created => CreatedAtAction(nameof(GetEvent), new { identifier = created.Identifier }, created));
     }
 
     // Signed out sees the open feed; signed in also gets their blocks and own status. keep-comment: AllowAnonymous still authenticates a sent token

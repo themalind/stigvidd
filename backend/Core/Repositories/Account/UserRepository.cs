@@ -25,7 +25,15 @@ public class UserRepository : IUserRepository
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        return await SingleUserAsync(context.Users.AsNoTracking().Where(u => u.SubjectId == subjectId).Select(selector), ctoken);
+        var result = await context.Users
+            .AsNoTracking()
+            .Where(u => u.SubjectId == subjectId)
+            .Select(selector)
+            .FirstOrDefaultAsync(ctoken);
+
+        return result is null
+            ? RepositoryResult<T>.NotFound()
+            : RepositoryResult<T>.Success(result);
     }
 
     public async Task<RepositoryResult<int>> GetUserIdByIdentifierAsync(string identifier, CancellationToken ctoken)
@@ -44,17 +52,35 @@ public class UserRepository : IUserRepository
     }
 
     public async Task<RepositoryResult<T>> GetUserByIdentifierAsync<T>(string identifier, Expression<Func<User, T>> selector, CancellationToken ctoken)
+        where T : class
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        return await SingleUserAsync(context.Users.AsNoTracking().Where(u => u.Identifier == identifier).Select(selector), ctoken);
+        var result = await context.Users
+            .AsNoTracking()
+            .Where(u => u.Identifier == identifier)
+            .Select(selector)
+            .FirstOrDefaultAsync(ctoken);
+
+        return result is null
+            ? RepositoryResult<T>.NotFound()
+            : RepositoryResult<T>.Success(result);
     }
 
     public async Task<RepositoryResult<T>> GetUserByNickNameAsync<T>(string nickName, Expression<Func<User, T>> selector, CancellationToken ctoken)
+        where T : class
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        return await SingleUserAsync(context.Users.AsNoTracking().Where(u => u.NickName == nickName).Select(selector), ctoken);
+        var result = await context.Users
+            .AsNoTracking()
+            .Where(u => u.NickName == nickName)
+            .Select(selector)
+            .FirstOrDefaultAsync(ctoken);
+
+        return result is null
+            ? RepositoryResult<T>.NotFound()
+            : RepositoryResult<T>.Success(result);
     }
 
     public async Task<IReadOnlyList<T>> FindUsersByNickNameOrEmailAsync<T>(string query, Expression<Func<User, T>> selector, CancellationToken ctoken)
@@ -311,15 +337,5 @@ public class UserRepository : IUserRepository
         await context.SaveChangesAsync(ctoken);
 
         return RepositoryResult.Success();
-    }
-
-    // keep-comment: found is decided by the row count, since FirstOrDefault gives 0 rather than null for a selector such as u => u.Id
-    private static async Task<RepositoryResult<T>> SingleUserAsync<T>(IQueryable<T> user, CancellationToken ctoken)
-    {
-        var found = await user.Take(1).ToListAsync(ctoken);
-
-        return found is [var first]
-            ? RepositoryResult<T>.Success(first)
-            : RepositoryResult<T>.NotFound();
     }
 }

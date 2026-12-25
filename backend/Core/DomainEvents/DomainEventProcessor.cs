@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Core.Logging;
+using Core.Services;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.Extensions.Configuration;
@@ -35,9 +36,9 @@ public class DomainEventProcessor : IDomainEventProcessor
         _scopes = scopes;
         _logger = logger;
 
-        _maxAttempts = DomainEventConfig.ReadPositive(configuration, "DomainEvents:MaxAttempts", DefaultMaxAttempts);
+        _maxAttempts = configuration.ReadPositive("DomainEvents:MaxAttempts", DefaultMaxAttempts);
         _handlerTimeout = TimeSpan.FromSeconds(
-            DomainEventConfig.ReadPositive(configuration, "DomainEvents:HandlerTimeoutSeconds", DefaultHandlerTimeoutSeconds));
+            configuration.ReadPositive("DomainEvents:HandlerTimeoutSeconds", DefaultHandlerTimeoutSeconds));
     }
 
     // Returns how many rows were due, not how many this call won, so a skipped row does not end a drain early. keep-comment: the dispatch loop keys on it

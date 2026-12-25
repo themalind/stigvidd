@@ -32,7 +32,7 @@ interface ProviderOptions {
   theme?: AppTheme;
 }
 
-function createProviders({ initialAtoms = [], theme = AppDefaultTheme }: ProviderOptions) {
+export function createProviders({ initialAtoms = [], theme = AppDefaultTheme }: ProviderOptions) {
   // keep-comment: retries hang a failed test; notifyOnChangeProps "all", or a probe reading the result
   // keep-comment: after render gets a stale value silently (docs/notes/react-query-tracked-props.md)
   const queryClient = new QueryClient({

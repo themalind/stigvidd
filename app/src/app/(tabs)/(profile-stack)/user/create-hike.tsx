@@ -120,7 +120,7 @@ export default function CreateHikeScreen() {
             {t("createHike.locationRequired")}
           </Text>
           {canAskAgain ? (
-            <Button mode="contained" style={s.deniedButton} onPress={handleContinue}>
+            <Button testID="location-permission-retry" mode="contained" style={s.deniedButton} onPress={handleContinue}>
               {t("createHike.permissionRetry")}
             </Button>
           ) : (
@@ -128,7 +128,12 @@ export default function CreateHikeScreen() {
               <Text variant="bodySmall" style={[s.deniedBody, { color: theme.colors.onSurfaceVariant }]}>
                 {t("createHike.permissionSettingsHint")}
               </Text>
-              <Button mode="contained" style={s.deniedButton} onPress={handleOpenSettings}>
+              <Button
+                testID="location-permission-settings"
+                mode="contained"
+                style={s.deniedButton}
+                onPress={handleOpenSettings}
+              >
                 {t("createHike.bgPermissionOpenSettings")}
               </Button>
             </>

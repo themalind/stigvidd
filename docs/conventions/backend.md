@@ -40,7 +40,7 @@ uses it, such as `CityAreaRepository.FoundArea`. A helper class with logic used 
 `FacilityImportPlanner` in `Core/Services/Facilities/`. `EventMembership` and `LoadedEvent` are records
 that hold the event permission rules, so they stay in `Core/Services/Events/`; the test lists them.
 A few cross-cutting files sit at a folder root on purpose:
-`IMaintenanceGate`, `MaintenanceGate`, `UtcDates`, `Slug`, `SwedishCollation`, `ContractEnum` and
+`IMaintenanceGate`, `MaintenanceGate`, `ConfigurationReader`, `EnumParser`, `UtcDates`, `Slug`, `SwedishCollation`, `ContractEnum` and
 `UniqueViolation` (used by repositories in several domains).
 
 Limits and checks that a validator shares with a service go in a `*Rules` or `*Limits` class beside
@@ -116,8 +116,9 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
 ### By review (not checked automatically)
 
 - A controller action is thin: it validates, calls one service and maps the `Result` with `OkOr(result)` or
-  `NoContentOr(result)` from `StigViddController`; any other answer uses `ToActionResult(result.Message)`. Admin
-  controllers live in `Controllers/Admin/` with `[Authorize(Policy = "AdminOnly")]`.
+  `NoContentOr(result)` from `StigViddController`. Any other answer, such as a 201, uses
+  `AnswerOr(result, value => Created(…, value))`. `EmptyOkOr` is only for old actions whose empty 200 shipped apps
+  know. Admin controllers live in `Controllers/Admin/` with `[Authorize(Policy = "AdminOnly")]`.
 - An action that needs the signed-in user has `[RequireUser]` and reads `_currentUser.Identifier` (`ICurrentUser`); the
   attribute answers 401 when there is no account, and `RequireUserTests` fails if it is missing. Where signing in is
   optional, use `await _currentUser.FindIdentifierAsync(ctoken)`, which may be null. `ReviewsController` is the model.
@@ -135,7 +136,11 @@ cd backend && dotnet test --project Tests/UnitTests/UnitTests.csproj --filter-na
   or undoes when one throws, needs that save uncancellable: pass `CancellationToken.None`. The examples are
   `ReviewRepository` and `ReviewService`.
 - The handler sees requests only. A background job catches and logs for itself, per item or step, so one
-  failure does not stop the rest; so does work that must not fail the request, such as a push.
+  failure does not stop the rest; so does work that must not fail the request, such as a push. A job on a timer
+  inherits `PeriodicJob` (`StigviddAPI/BackgroundServices/`), which has the timer, the maintenance pause and the catch.
+- A number from configuration that must be above zero is read with `configuration.ReadPositive(key, fallback)`. A page
+  from a query string goes through `Paging.ClampPage` and `Paging.ClampPageSize` before it reaches a repository.
+  An enum filter is read with `EnumParser.TryParseOptional`, and a value it refuses is a 400 with `EnumParser.Unknown`.
 - A service finds the signed-in user with `ResolveUserIdAsync` (`Core/Services/Account/UserIdLookup.cs`)
   and passes its `Message` on. Never answer 404 for every failed lookup: a database error is a 500.
 - A request `DateTime` goes through `UtcDates.ToUtc`. Geometry is built only through `GeoPointFactory.FromLonLat`.

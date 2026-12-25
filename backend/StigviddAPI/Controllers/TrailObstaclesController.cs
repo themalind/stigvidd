@@ -56,7 +56,7 @@ public class TrailObstaclesController : StigViddController
        TrailObstacleRequest obstacleRequest,
         CancellationToken ctoken)
     {
-        var result = await _obstaclesService.AddTrailObstacle(
+        var result = await _obstaclesService.AddTrailObstacleAsync(
             _currentUser.Identifier,
             obstacleRequest.TrailIdentifier,
             obstacleRequest.Description,
@@ -67,12 +67,7 @@ public class TrailObstaclesController : StigViddController
             null,
             ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Created();
+        return AnswerOr(result, _ => Created());
     }
 
     [Authorize]
@@ -84,7 +79,7 @@ public class TrailObstaclesController : StigViddController
         [FromForm] IFormFileCollection? images,
         CancellationToken ctoken)
     {
-        var result = await _obstaclesService.AddTrailObstacle(
+        var result = await _obstaclesService.AddTrailObstacleAsync(
             _currentUser.Identifier,
             request.TrailIdentifier,
             request.Description,
@@ -95,17 +90,7 @@ public class TrailObstaclesController : StigViddController
             images,
             ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value == null)
-        {
-            return BadRequest("Obstacle could not be created.");
-        }
-
-        return StatusCode(StatusCodes.Status201Created, result.Value);
+        return AnswerOr(result, obstacle => StatusCode(StatusCodes.Status201Created, obstacle));
     }
 
     [Authorize]
@@ -116,12 +101,7 @@ public class TrailObstaclesController : StigViddController
     {
         var result = await _obstaclesService.AddSolvedVoteAsync(_currentUser.Identifier, trailObstacleIdentifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        return Ok();
+        return EmptyOkOr(result);
     }
 
     [Authorize]

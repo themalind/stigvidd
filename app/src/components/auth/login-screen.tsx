@@ -182,12 +182,22 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
                   {loginError}
                 </Text>
               ) : null}
-              <Pressable accessibilityRole="button" hitSlop={12} onPress={() => setVisible(true)}>
+              <Pressable
+                testID="login-forgot-password"
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => setVisible(true)}
+              >
                 <Text style={[s.linkText, { color: theme.colors.onSurface }]}>
                   {t("auth.forgotPassword")} <Text style={{ color: theme.colors.tertiary }}>{t("auth.resetHere")}</Text>
                 </Text>
               </Pressable>
-              <Link style={[s.linkText, { color: theme.colors.onSurface }]} replace href="./register">
+              <Link
+                testID="login-to-register"
+                style={[s.linkText, { color: theme.colors.onSurface }]}
+                replace
+                href="./register"
+              >
                 <Text>{t("auth.notMember")} </Text>
                 <Text
                   style={{

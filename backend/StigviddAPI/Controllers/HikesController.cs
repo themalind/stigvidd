@@ -58,15 +58,7 @@ public class HikesController : StigViddController
     {
         var result = await _hikeService.CreateHikeAsync(request, _currentUser.Identifier, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value is null)
-            return StatusCode(500);
-
-        return Created($"/api/v1/hikes/{result.Value.Identifier}", result.Value);
+        return AnswerOr(result, hike => Created($"/api/v1/hikes/{hike.Identifier}", hike));
     }
 
     [HttpPut]
@@ -107,15 +99,7 @@ public class HikesController : StigViddController
     {
         var result = await _hikeService.AddHikeImageAsync(hikeIdentifier, _currentUser.Identifier, image, ctoken);
 
-        if (!result.Success && result.Message != null)
-        {
-            return ToActionResult(result.Message);
-        }
-
-        if (result.Value is null)
-            return StatusCode(500);
-
-        return Created($"/api/v1/hikes/{hikeIdentifier}/images/{result.Value.Identifier}", result.Value);
+        return AnswerOr(result, hikeImage => Created($"/api/v1/hikes/{hikeIdentifier}/images/{hikeImage.Identifier}", hikeImage));
     }
 
     [AllowWhenBanned]

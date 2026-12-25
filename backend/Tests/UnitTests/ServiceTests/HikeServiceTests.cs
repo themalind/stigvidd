@@ -442,9 +442,7 @@ public class HikeServiceTests
     {
         // Arrange
         var hike = Utilities.Stubs.Hike();
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+        var userRepo = Utilities.MockFactory.UserRepositoryFoundById();
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
@@ -469,9 +467,7 @@ public class HikeServiceTests
         hike.Description = "Old description";
         hike.GettingThere = "Old directions";
         hike.ParkingInfo = "Old parking";
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+        var userRepo = Utilities.MockFactory.UserRepositoryFoundById();
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
@@ -497,9 +493,7 @@ public class HikeServiceTests
     public async Task UpdateHike_WhenUserNotFound_ReturnsNotFound()
     {
         // Arrange
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.NotFound());
+        var userRepo = Utilities.MockFactory.UserRepositoryNotFoundById();
 
         // Act
         var result = await Build(userRepo: userRepo).UpdateHikeAsync(
@@ -516,9 +510,7 @@ public class HikeServiceTests
     public async Task UpdateHike_WhenHikeNotFound_ReturnsNotFound()
     {
         // Arrange
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+        var userRepo = Utilities.MockFactory.UserRepositoryFoundById();
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.NotFound());
@@ -539,9 +531,7 @@ public class HikeServiceTests
     {
         // Arrange
         var broken = new InvalidOperationException("the database is gone");
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(1));
+        var userRepo = Utilities.MockFactory.UserRepositoryFoundById();
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(Utilities.Stubs.Hike()));
@@ -562,9 +552,7 @@ public class HikeServiceTests
     {
         // Arrange
         var hike = Utilities.Stubs.Hike(); // UserId = 1
-        var userRepo = new Mock<IUserRepository>();
-        userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, int>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<int>.Success(99)); // different user
+        var userRepo = Utilities.MockFactory.UserRepositoryFoundById(99); // different user
         var hikeRepo = new Mock<IHikeRepository>();
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
@@ -593,7 +581,7 @@ public class HikeServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier(), webDav: webDav)
+        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById(), webDav: webDav)
             .DeleteHikeAsync(Utilities.Identifiers.Hike1, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
@@ -610,7 +598,7 @@ public class HikeServiceTests
             .ReturnsAsync(RepositoryResult<Hike>.NotFound());
 
         // Act
-        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier()).DeleteHikeAsync("no-such", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
+        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById()).DeleteHikeAsync("no-such", Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -627,18 +615,29 @@ public class HikeServiceTests
         hikeRepo.Setup(r => r.GetHikeByIdentifierAsync(Utilities.Identifiers.Hike1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<Hike>.Success(hike));
 
-        var userRepo = new Mock<IUserRepository>();
-        var otherUser = new User { Id = 2, Identifier = "other-user", NickName = "Other", Email = "other@test.com", SubjectId = "uid2" };
-        userRepo.Setup(r => r.GetUserByIdentifierAsync(It.IsAny<string>(), It.IsAny<Expression<Func<User, User>>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(RepositoryResult<User>.Success(otherUser));
-
         // Act
-        var result = await Build(hikeRepo, userRepo).DeleteHikeAsync(Utilities.Identifiers.Hike1, "other-user", TestContext.Current.CancellationToken);
+        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById(2)).DeleteHikeAsync(Utilities.Identifiers.Hike1, "other-user", TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
         result.Message.Should().NotBeNull();
         result.Message.StatusCode.Should().Be(403);
+        result.Message.ResultMessage.Should().Be("Hike does not belong to the user");
+    }
+
+    [Fact]
+    public async Task DeleteHike_WhenUserNotFound_ReturnsNotFoundAndDeletesNothing()
+    {
+        // Arrange
+        var hikeRepo = new Mock<IHikeRepository>();
+
+        // Act
+        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryNotFoundById()).DeleteHikeAsync(Utilities.Identifiers.Hike1, "unknown-user", TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Message.Should().NotBeNull();
+        result.Message.StatusCode.Should().Be(404);
+        hikeRepo.Verify(r => r.DeleteHikeAsync(It.IsAny<Hike>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -656,7 +655,7 @@ public class HikeServiceTests
         var webDav = Utilities.MockFactory.WebDavService();
 
         // Act
-        var delete = () => Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier(), webDav: webDav)
+        var delete = () => Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById(), webDav: webDav)
             .DeleteHikeAsync(Utilities.Identifiers.Hike1, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert
@@ -680,7 +679,7 @@ public class HikeServiceTests
             .ThrowsAsync(new Exception("webdav down"));
 
         // Act
-        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundByIdentifier(), webDav: webDav)
+        var result = await Build(hikeRepo, Utilities.MockFactory.UserRepositoryFoundById(), webDav: webDav)
             .DeleteHikeAsync(Utilities.Identifiers.Hike1, Utilities.Identifiers.User, TestContext.Current.CancellationToken);
 
         // Assert — the first failure did not stop the second file from being attempted

@@ -129,8 +129,7 @@ public class MediaReprocessService : IMediaReprocessService
     public async Task<Result<PagedResult<MediaReprocessJobSummaryResponse>>> GetJobsPagedAsync(
         int page, int pageSize, CancellationToken ctoken)
     {
-        // keep-comment: the query string is unchecked, and page=0 would reach Skip as a negative offset (500); same bounds as the media library listing
-        page = Math.Clamp(page, 1, MediaLibraryQuery.MaxPage);
+        page = Paging.ClampPage(page);
         pageSize = pageSize is < 1 or > MaxJobsPageSize ? DefaultJobsPageSize : pageSize;
 
         var result = await _reprocessRepository.GetJobsPagedAsync(page, pageSize, ctoken);

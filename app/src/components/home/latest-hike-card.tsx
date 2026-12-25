@@ -72,6 +72,7 @@ export default function LatestHikeCard({ hike }: Props) {
           pointerEvents="none"
         />
         <Pressable
+          testID="latest-hike-open"
           accessibilityRole="button"
           style={({ pressed }) => [s.content, pressed && { opacity: 0.7 }]}
           onPress={openHike}

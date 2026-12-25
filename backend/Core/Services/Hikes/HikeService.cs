@@ -171,50 +171,36 @@ public class HikeService : IHikeService
         string? parkingInfo,
         CancellationToken ctoken)
     {
-        var userIdResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u.Id, ctoken);
+        var ownedResult = await GetOwnedHikeAsync(hikeIdentifier, userIdentifier, ctoken);
 
-        if (!userIdResult.IsSuccess)
-            return Result.Fail<HikeResponse>(new Message(404, "User not found"));
+        if (!ownedResult.Success || ownedResult.Value is null)
+            return Result.Fail<HikeResponse>(ownedResult.Message ?? new Message(500, "An error occurred while fetching the hike."));
 
-        var hikeResult = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
-
-        if (!hikeResult.IsSuccess)
-            return Result.Fail<HikeResponse>(new Message(404, "Hike not found"));
-
-        if (hikeResult.Value.UserId != userIdResult.Value)
-            return Result.Fail<HikeResponse>(new Message(403, "Hike does not belong to the user"));
+        var hike = ownedResult.Value;
 
         // A missing name keeps the current one; the optional fields are replaced, so null clears them.
         if (!string.IsNullOrEmpty(name))
         {
-            hikeResult.Value.Name = name;
+            hike.Name = name;
         }
 
-        hikeResult.Value.Description = string.IsNullOrWhiteSpace(description) ? null : description;
-        hikeResult.Value.GettingThere = string.IsNullOrWhiteSpace(gettingThere) ? null : gettingThere;
-        hikeResult.Value.ParkingInfo = string.IsNullOrWhiteSpace(parkingInfo) ? null : parkingInfo;
+        hike.Description = string.IsNullOrWhiteSpace(description) ? null : description;
+        hike.GettingThere = string.IsNullOrWhiteSpace(gettingThere) ? null : gettingThere;
+        hike.ParkingInfo = string.IsNullOrWhiteSpace(parkingInfo) ? null : parkingInfo;
 
-        await _hikeRepository.UpdateHikeAsync(hikeResult.Value, ctoken);
+        await _hikeRepository.UpdateHikeAsync(hike, ctoken);
 
-        return Result.Ok(_hikeResponseFactory.Create(hikeResult.Value));
+        return Result.Ok(_hikeResponseFactory.Create(hike));
     }
 
     public async Task<Result> DeleteHikeAsync(string hikeIdentifier, string userIdentifier, CancellationToken ctoken)
     {
-        var userResult = await _userRepository.GetUserByIdentifierAsync(userIdentifier, u => u, ctoken);
+        var ownedResult = await GetOwnedHikeAsync(hikeIdentifier, userIdentifier, ctoken);
 
-        if (!userResult.IsSuccess || userResult.Value is null)
-            return Result.Fail<HikeResponse>(new Message(404, "User not found"));
+        if (!ownedResult.Success || ownedResult.Value is null)
+            return Result.Fail(ownedResult.Message ?? new Message(500, "An error occurred while fetching the hike."));
 
-        var result = await _hikeRepository.GetHikeByIdentifierAsync(hikeIdentifier, ctoken);
-
-        if (!result.IsSuccess)
-            return Result.Fail(new Message(404, $"Could not remove hike with id {hikeIdentifier}."));
-
-        if (result.Value.UserId != userResult.Value.Id)
-            return Result.Fail(new Message(403, $"Hike {hikeIdentifier} does not belong to {userResult.Value.Id}"));
-
-        var imageUrls = await _hikeRepository.DeleteHikeAsync(result.Value, ctoken);
+        var imageUrls = await _hikeRepository.DeleteHikeAsync(ownedResult.Value, ctoken);
         await MediaFiles.DeleteAsync(_webDavService, _logger, imageUrls, $"HikeIdentifier: {hikeIdentifier}, UserIdentifier: {userIdentifier}");
 
         return Result.Ok();

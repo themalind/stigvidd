@@ -6,7 +6,7 @@
 The advice `npm audit` prints is `eslint@9.39.5`, listed as a fix, which is a downgrade.
 
 **What we do instead.** Both `package.json` files have
-`"overrides": { "minimatch": "^11.0.5" }`, because that file cannot hold a comment. `npm audit`
+`"overrides": { "minimatch": "^11.0.8" }`, because that file cannot hold a comment. `npm audit`
 then reports 0.
 
 **Measured with the override.** `eslint .` still passes, and it still enforces the globs that

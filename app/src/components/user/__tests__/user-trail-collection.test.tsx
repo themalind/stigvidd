@@ -20,6 +20,9 @@ const user = userEvent.setup();
 const mockNavigate = jest.fn();
 const mockUserLocation = jest.fn();
 
+const mockOpenTabStart = jest.fn();
+jest.mock("@/hooks/useOpenTabStart", () => ({ useOpenTabStart: () => mockOpenTabStart }));
+
 jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: jest.fn() },
 }));
@@ -122,7 +125,7 @@ it("leads from an empty collection to the trails", async () => {
 
   await user.press(screen.getByRole("button", { name: "Hitta leder" }));
 
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/trails");
+  expect(mockOpenTabStart).toHaveBeenCalledWith("/(tabs)/trails");
 });
 
 it("hides the search and filter controls while nothing is saved", async () => {
