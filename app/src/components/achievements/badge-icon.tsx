@@ -5,13 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import {
-  BADGE_CATEGORY_COLORS,
-  BADGE_ICONS,
-  BadgeIconDefinition,
-  BadgeIconKey,
-  ON_BADGE_COLOR,
-} from "@/constants/badge-icons";
+import { BADGE_CATEGORY_COLORS, BADGE_ICONS, BadgeIconDefinition, BadgeIconKey } from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
@@ -27,6 +21,8 @@ const SIZES: Record<BadgeIconSize, { glyph: number; stroke: number }> = {
   64: { glyph: 36, stroke: 1.6 },
   96: { glyph: 54, stroke: 1.4 },
 };
+
+const FILL_OPACITY = 0.35;
 
 interface TileProps {
   icon: BadgeIconDefinition;
@@ -51,7 +47,7 @@ export function BadgeTile({ icon, tileColor, strokeColor, withFills, size, label
         <MaterialCommunityIcons name={icon.name} size={glyph} color={strokeColor} />
       ) : (
         <Svg width={glyph} height={glyph} viewBox="0 0 24 24">
-          {withFills && icon.fills.map((part) => <Path key={part.d} d={part.d} fill={part.color} />)}
+          {withFills && icon.fills.map((d) => <Path key={d} d={d} fill={strokeColor} fillOpacity={FILL_OPACITY} />)}
           <Path
             d={icon.stroke}
             fill="none"
@@ -78,11 +74,12 @@ export default function BadgeIcon({ iconKey, label, size = 64, state = "unlocked
 
   if (state === "unlocked") {
     const entry = BADGE_ICONS[iconKey];
+    const { tile, line } = BADGE_CATEGORY_COLORS[entry.category];
     return (
       <BadgeTile
         icon={entry.icon}
-        tileColor={BADGE_CATEGORY_COLORS[entry.category]}
-        strokeColor={ON_BADGE_COLOR}
+        tileColor={theme.colors[tile]}
+        strokeColor={theme.colors[line]}
         withFills
         size={size}
         label={label}

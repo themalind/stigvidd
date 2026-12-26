@@ -35,10 +35,14 @@ export function useBadgeText(badge: Badge): BadgeText {
 
   const name = t(`badges.${family.text}.name`, { count: level });
   const condition = t(`badges.${family.text}.condition`, { count: level });
-  if (isUnlocked(badge)) return { name, condition, progress: null, label: t("badges.unlockedLabel", { name }) };
-  if (!progress) return { name, condition, progress: null, label: name };
+  // keep-comment: without the soft hyphens that say where a long name may break, which are not for reading aloud
+  const spoken = name.replaceAll("\u00ad", "");
+  if (isUnlocked(badge)) {
+    return { name, condition, progress: null, label: t("badges.unlockedLabel", { name: spoken }) };
+  }
+  if (!progress) return { name, condition, progress: null, label: spoken };
 
   const amounts = { current: formatCurrent(progress.current), target: progress.target };
   const progressText = family.unit === "km" ? t("badges.progressKm", amounts) : t("badges.progress", amounts);
-  return { name, condition, progress: progressText, label: `${name}, ${progressText}` };
+  return { name, condition, progress: progressText, label: `${spoken}, ${progressText}` };
 }

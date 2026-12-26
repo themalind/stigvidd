@@ -97,9 +97,9 @@ it("celebrates one new badge with what it took, what comes next and confetti", a
 
   await untilShown();
   expect(screen.getByText("Nytt märke!")).toBeOnTheScreen();
-  expect(screen.getByText("Veckovandraren 4")).toBeOnTheScreen();
+  expect(screen.getByText("Vecko\u00advandraren 4")).toBeOnTheScreen();
   expect(screen.getByText("Gå en tur under 4 olika veckor. De behöver inte komma i rad.")).toBeOnTheScreen();
-  expect(screen.getByText("Nästa: Veckovandraren 10")).toBeOnTheScreen();
+  expect(screen.getByText("Nästa: Vecko\u00advandraren 10")).toBeOnTheScreen();
   expect(confetti("small")).toBeOnTheScreen();
 });
 
@@ -108,10 +108,10 @@ it("changes the old level for the new one, and calls it a new level", async () =
 
   await untilShown();
   expect(screen.getByText("Ny nivå!")).toBeOnTheScreen();
-  expect(screen.getByTestId("celebration-name")).toHaveTextContent("Veckovandraren 4");
+  expect(screen.getByTestId("celebration-name")).toHaveTextContent("Vecko\u00advandraren 4");
   expect(confetti("small")).not.toBeOnTheScreen();
 
-  await waitFor(() => expect(screen.getByTestId("celebration-name")).toHaveTextContent("Veckovandraren 10"));
+  await waitFor(() => expect(screen.getByTestId("celebration-name")).toHaveTextContent("Vecko\u00advandraren 10"));
   expect(confetti("small")).toBeOnTheScreen();
 });
 
@@ -183,6 +183,7 @@ it("sums up the badges of earlier walks, leads to all badges and counts none as 
 
   await untilShown();
   expect(screen.getByText("Du hade redan 2 märken!")).toBeOnTheScreen();
+  expect(screen.getByText("Vecko\u00advandraren 4")).toHaveProp("android_hyphenationFrequency", "normal");
   await user.press(screen.getByRole("button", { name: "Se alla märken" }));
 
   expect(mockOpenRoute).toHaveBeenCalledWith(
@@ -220,7 +221,7 @@ it("celebrates the next walk's badges once the first are done", async () => {
 
   await pressDone();
 
-  expect(await screen.findByText("Veckovandraren 4")).toBeOnTheScreen();
+  expect(await screen.findByText("Vecko\u00advandraren 4")).toBeOnTheScreen();
   expect(mockMarkSeen.mock.calls).toEqual([[["hikes.count.1"]]]);
 });
 

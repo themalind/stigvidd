@@ -55,28 +55,44 @@ async function show(...badges: Achievement[]) {
 }
 
 it("shows the unlocked and the locked badges apart, the locked with their progress", async () => {
-  await show(unlocked("hikes.count.5", "hikes-count"), locked("hikes.count.10", "hikes-count", 7, 10));
+  await show(unlocked("seasons.all", "seasons-all"), locked("distance.journey", "distance-journey", 7, 2863));
 
   expect(
-    within(screen.getByTestId("badges-unlocked")).getByRole("button", { name: "5 turer, klart" }),
+    within(screen.getByTestId("badges-unlocked")).getByRole("button", { name: "Årstidsvandraren, klart" }),
   ).toBeOnTheScreen();
   expect(
-    within(screen.getByTestId("badges-upcoming")).getByRole("button", { name: "10 turer, 7 av 10" }),
+    within(screen.getByTestId("badges-upcoming")).getByRole("button", { name: "Den långa resan, 7 av 2863\u00a0km" }),
   ).toBeOnTheScreen();
   expect(screen.getByText("1 av 2 klara")).toBeOnTheScreen();
 });
 
 it("tells what a badge takes, and when it was unlocked, when it is pressed", async () => {
-  await show(unlocked("weeks.4", "weeks", "2026-12-05T10:00:00Z"));
+  await show(unlocked("seasons.all", "seasons-all", "2026-12-05T10:00:00Z"));
 
-  await user.press(screen.getByTestId("badge-weeks.4"));
+  await user.press(screen.getByTestId("badge-seasons.all"));
 
   const dialog = within(screen.getByTestId("badge-dialog"));
-  expect(dialog.getByText("Gå en tur under 4 olika veckor. De behöver inte komma i rad.")).toBeOnTheScreen();
+  expect(dialog.getByText(/^Gå en tur på vintern, våren, sommaren och hösten/)).toBeOnTheScreen();
   expect(dialog.getByText("Klart 5 december 2026")).toBeOnTheScreen();
 
   await user.press(dialog.getByTestId("badge-dialog-ok"));
   await waitFor(() => expect(screen.queryByTestId("badge-dialog")).not.toBeOnTheScreen());
+});
+
+it("gives no date for a badge from earlier walks", async () => {
+  await show({ ...unlocked("seasons.all", "seasons-all"), backdated: true });
+
+  await user.press(screen.getByTestId("badge-seasons.all"));
+
+  const dialog = within(screen.getByTestId("badge-dialog"));
+  expect(dialog.getByText("Räknat från dina tidigare turer.")).toBeOnTheScreen();
+  expect(dialog.queryByText(/^Klart/)).not.toBeOnTheScreen();
+});
+
+it("lets Android break a long badge name at its soft hyphen", async () => {
+  await show(unlocked("seasons.all", "seasons-all"));
+
+  expect(screen.getByText("Årstids\u00advandraren")).toHaveProp("android_hyphenationFrequency", "normal");
 });
 
 it("shows a ladder's unlocked levels and the next one, and the rest on request", async () => {
@@ -96,6 +112,21 @@ it("shows a ladder's unlocked levels and the next one, and the rest on request",
   expect(ladder.queryByText("25")).not.toBeOnTheScreen();
 });
 
+it.each([
+  { key: "hikes.count", iconKey: "hikes-count", ladder: "hikesCount", title: "Antal turer" },
+  { key: "weeks", iconKey: "weeks", ladder: "weeks", title: "Veckovandraren" },
+])("shows the levels of $key together, not as badges of their own", async ({ key, iconKey, ladder, title }) => {
+  await show(unlocked(`${key}.4`, iconKey), locked(`${key}.10`, iconKey, 7, 10), locked(`${key}.26`, iconKey, 7, 26));
+
+  const card = within(screen.getByTestId(`badge-ladder-${ladder}`));
+  expect(card.getByText(title)).toBeOnTheScreen();
+  expect(card.getByLabelText("Klara nivåer: 4")).toBeOnTheScreen();
+  expect(card.getByText("7 av 10")).toBeOnTheScreen();
+  expect(card.getByRole("button", { name: "Visa 1 nivå till" })).toBeOnTheScreen();
+  expect(screen.queryByTestId("badges-unlocked")).not.toBeOnTheScreen();
+  expect(screen.queryByTestId("badges-upcoming")).not.toBeOnTheScreen();
+});
+
 it("says so when every level of a ladder is done", async () => {
   await show(unlocked("distance.longest.1", "distance-longest"));
 
@@ -110,10 +141,10 @@ it("shows a hidden secret badge as a question mark with a hint, and an unlocked 
   );
 
   const secret = within(screen.getByTestId("badges-secret"));
-  expect(secret.getByText("Morgonpiggen")).toBeOnTheScreen();
+  expect(secret.getByText("Morgon\u00adpiggen")).toBeOnTheScreen();
   expect(secret.getByText("Hemligt märke")).toBeOnTheScreen();
   expect(secret.getByText("När solen går ner…")).toBeOnTheScreen();
-  expect(secret.queryByText("Kvällsvandraren")).not.toBeOnTheScreen();
+  expect(secret.queryByText("Kvälls\u00advandraren")).not.toBeOnTheScreen();
   expect(secret.getByText("1 av 2 hittade")).toBeOnTheScreen();
 });
 
@@ -126,7 +157,7 @@ it("saves the choice to show secrets, and then tells what they take", async () =
 
   await fireEvent(screen.getByTestId("show-secret-switch"), "valueChange", true);
 
-  expect(await screen.findByText("Kvällsvandraren 10")).toBeOnTheScreen();
+  expect(await screen.findByText("Kvälls\u00advandraren 10")).toBeOnTheScreen();
   expect(screen.getByText("Starta 10 turer mellan klockan 20 och midnatt.")).toBeOnTheScreen();
   expect(screen.getByText("3 av 10")).toBeOnTheScreen();
   expect(mockSetShowSecret).toHaveBeenCalledWith(true);
@@ -163,7 +194,7 @@ it("shows the choice while it is saved, and takes it back and says so when it ca
 });
 
 it("hides a badge this version does not know, and asks for an update", async () => {
-  await show(unlocked("weeks.4", "weeks"), unlocked("adventure.picky", "adventure-picky"));
+  await show(unlocked("seasons.all", "seasons-all"), unlocked("adventure.picky", "adventure-picky"));
 
   expect(screen.getByText("Uppdatera appen för att se nya märken")).toBeOnTheScreen();
   expect(screen.queryByTestId("badge-adventure.picky")).not.toBeOnTheScreen();
@@ -171,7 +202,7 @@ it("hides a badge this version does not know, and asks for an update", async () 
 });
 
 it("asks for no update when every badge is known", async () => {
-  await show(unlocked("weeks.4", "weeks"));
+  await show(unlocked("seasons.all", "seasons-all"));
 
   expect(screen.queryByTestId("badges-update-app")).not.toBeOnTheScreen();
 });
@@ -189,18 +220,18 @@ it("shows a new user the first levels to walk towards, and nothing as done", asy
   expect(screen.queryByTestId("badges-unlocked")).not.toBeOnTheScreen();
   expect(screen.queryByLabelText(/^Klara nivåer/)).not.toBeOnTheScreen();
   expect(screen.getByText("0 av 1 km")).toBeOnTheScreen();
-  expect(screen.getByRole("button", { name: "1 tur, 0 av 1" })).toBeOnTheScreen();
+  expect(screen.getByText("0 av 1")).toBeOnTheScreen();
 });
 
 it("keeps the badges it has when a later fetch fails", async () => {
-  const { queryClient } = await show(unlocked("weeks.4", "weeks"));
+  const { queryClient } = await show(unlocked("seasons.all", "seasons-all"));
   mockGetAchievements.mockRejectedValue(new Error("nere"));
 
   await act(() => queryClient.refetchQueries({ queryKey: ["achievements", "badges"] }));
   await drainTimers();
 
   expect(queryClient.getQueryState(["achievements", "badges"])?.status).toBe("error");
-  expect(screen.getByTestId("badge-weeks.4")).toBeOnTheScreen();
+  expect(screen.getByTestId("badge-seasons.all")).toBeOnTheScreen();
 });
 
 it("shows an error when the badges cannot be read, and the badges after a retry", async () => {
@@ -208,8 +239,8 @@ it("shows an error when the badges cannot be read, and the badges after a retry"
   await renderWithProviders(<AllBadgesScreen />);
   const retry = await screen.findByText("Försök igen");
 
-  mockGetAchievements.mockResolvedValue(achievements({ achievements: [unlocked("weeks.4", "weeks")] }));
+  mockGetAchievements.mockResolvedValue(achievements({ achievements: [unlocked("seasons.all", "seasons-all")] }));
   await user.press(retry);
 
-  expect(await screen.findByTestId("badge-weeks.4")).toBeOnTheScreen();
+  expect(await screen.findByTestId("badge-seasons.all")).toBeOnTheScreen();
 });

@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { achievement, LONG_JOURNEY, milestone, MILESTONE_KM } from "@/test/fixtures/achievement";
-import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
+import { APP_THEMES, AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
 import { screen } from "@testing-library/react-native";
 import OwnTrail from "../own-trail";
@@ -90,6 +90,10 @@ it("walks on from an earlier total, ending with the new milestone reached and no
 
   expect(milestones()).toContain("milestone-150-reached");
   expect(screen.queryByTestId("own-trail-you-label")).not.toBeOnTheScreen();
+});
+
+it.each(APP_THEMES)("takes every colour from the theme $id", ({ theme }) => {
+  expect(Object.values(theme.colors)).toEqual(expect.arrayContaining(Object.values(ownTrailColors(theme))));
 });
 
 it("sits on the primary colour in light, on the surface with a primary accent in dark", () => {

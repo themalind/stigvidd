@@ -72,7 +72,10 @@ function Family({ badge, levelCount, color, mutedColor }: FamilyProps) {
   return (
     <View testID={`celebration-${badge.key}`} style={s.family}>
       <BadgeIcon iconKey={badge.iconKey} label={name} />
-      <Text style={[s.name, { color }]}>{name}</Text>
+      {/* keep-comment: Android ignores the soft hyphens in a long name unless hyphenation is on */}
+      <Text android_hyphenationFrequency="normal" style={[s.name, { color }]}>
+        {name}
+      </Text>
       {levelCount > 1 && (
         <Text style={[s.levels, { color: mutedColor }]}>{t("celebration.levelCount", { count: levelCount })}</Text>
       )}

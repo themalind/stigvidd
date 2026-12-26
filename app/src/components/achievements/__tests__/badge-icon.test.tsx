@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import BadgeIcon, { BadgeIconSize, BadgeTile } from "@/components/achievements/badge-icon";
+import BadgeIcon, { BadgeTile } from "@/components/achievements/badge-icon";
 import { BADGE_CATEGORY_COLORS, BADGE_ICONS, BadgeIconKey } from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
@@ -40,18 +40,24 @@ describe("BadgeIcon", () => {
 
   describe.each(KEYS)("%s", (key) => {
     const entry = BADGE_ICONS[key];
+    const { tile, line } = BADGE_CATEGORY_COLORS[entry.category];
 
-    it.each([32, 64] as BadgeIconSize[])("draws the icon on its category tile at %i px", async (size) => {
-      await renderWithProviders(<BadgeIcon iconKey={key} label={key} size={size} />);
+    it.each([
+      { size: 32, theme: AppDefaultTheme },
+      { size: 64, theme: AppDarkTheme },
+    ] as const)("draws the icon in the theme's colours at $size px", async ({ size, theme }) => {
+      await renderWithProviders(<BadgeIcon iconKey={key} label={key} size={size} />, { theme });
 
       expect(tileStyle(key)).toMatchObject({
         width: size,
         height: size,
         borderRadius: BORDER_RADIUS,
-        backgroundColor: BADGE_CATEGORY_COLORS[entry.category],
+        backgroundColor: theme.colors[tile],
       });
-      expect(strokePath().props).toMatchObject({ d: entry.icon.stroke, stroke: "#ffffff", fill: "none" });
-      expect(fillPaths().map((part) => ({ d: part.props.d, color: part.props.fill }))).toEqual(entry.icon.fills);
+      expect(strokePath().props).toMatchObject({ d: entry.icon.stroke, stroke: theme.colors[line], fill: "none" });
+      expect(fillPaths().map((part) => [part.props.d, part.props.fill])).toEqual(
+        entry.icon.fills.map((d) => [d, theme.colors[line]]),
+      );
     });
 
     it("draws the outline alone, in grey, when locked", async () => {
@@ -89,7 +95,7 @@ describe("BadgeIcon", () => {
   it("defaults to 64 px, unlocked", async () => {
     await renderWithProviders(<BadgeIcon iconKey="weeks" label="weeks" />);
 
-    expect(tileStyle("weeks")).toMatchObject({ width: 64, backgroundColor: BADGE_CATEGORY_COLORS.time });
+    expect(tileStyle("weeks")).toMatchObject({ width: 64, backgroundColor: AppDefaultTheme.colors.tertiary });
   });
 });
 

@@ -6,7 +6,6 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import SectionPanel from "@/components/layout/section-panel";
-import { BADGE_CATEGORY_COLORS, ON_BADGE_COLOR } from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
 import { Badge, BadgeLadder, isUnlocked } from "@/utils/achievements/badges";
@@ -20,7 +19,7 @@ interface Props {
   ladder: BadgeLadder;
 }
 
-// keep-comment: a km ladder: the unlocked levels and the next one, with the rest behind a button
+// keep-comment: a badge with levels: the unlocked levels and the next one, with the rest behind a button
 export default function BadgeLadderCard({ ladder }: Props) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
@@ -70,7 +69,10 @@ export default function BadgeLadderCard({ ladder }: Props) {
 function Level({ badge }: { badge: Badge }) {
   const theme = useTheme();
   const colors = isUnlocked(badge)
-    ? { tile: s.unlocked, text: ON_BADGE_COLOR }
+    ? {
+        tile: [s.unlocked, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }],
+        text: theme.colors.onPrimary,
+      }
     : { tile: { borderColor: theme.colors.outline }, text: theme.colors.onSurfaceVariant };
 
   return (
@@ -115,8 +117,6 @@ const s = StyleSheet.create({
     borderStyle: "dashed",
   },
   unlocked: {
-    backgroundColor: BADGE_CATEGORY_COLORS.distance,
-    borderColor: BADGE_CATEGORY_COLORS.distance,
     borderStyle: "solid",
   },
   levelText: {

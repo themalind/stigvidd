@@ -139,7 +139,7 @@
     "allTitle": "Alla märken",
     "seeAll": "Se alla märken",
     "unlockedOfTotal": "{{unlocked}} av {{total}} klara",
-    "kilometres": "Kilometer",
+    "levels": "Nivåer",
     "unlocked": "Klara",
     "upcoming": "På gång",
     "secret": "Hemliga",
@@ -150,8 +150,9 @@
     "updateApp": "Uppdatera appen för att se nya märken",
     "unlockedLabel": "{{name}}, klart",
     "unlockedOn": "Klart {{date}}",
+    "fromEarlierWalks": "Räknat från dina tidigare turer.",
     "progress": "{{current}} av {{target}}",
-    "progressKm": "{{current}} av {{target}} km",
+    "progressKm": "{{current}} av {{target}}\u00a0km",
     "levelsDone": "Klara nivåer: {{levels}}",
     "allLevelsDone": "Alla nivåer klara!",
     "showMoreLevels_one": "Visa {{count}} nivå till",
@@ -168,25 +169,26 @@
     },
     "distanceLongest": {
       "title": "Längsta tur",
-      "name": "Längsta {{count}} km",
+      "name": "Längsta {{count}}\u00a0km",
       "condition": "Gå en tur på {{count}} km."
     },
     "hikesCount": {
+      "title": "Antal turer",
       "name_one": "{{count}} tur",
       "name_other": "{{count}} turer",
       "condition_one": "Gå en tur på minst 0,5 km.",
       "condition_other": "Gå {{count}} turer på minst 0,5 km."
     },
     "timeMorning": {
-      "name_one": "Morgonpiggen",
-      "name_other": "Morgonpiggen {{count}}",
+      "name_one": "Morgon\u00adpiggen",
+      "name_other": "Morgon\u00adpiggen {{count}}",
       "condition_one": "Starta en tur mellan klockan 4 och 7.",
       "condition_other": "Starta {{count}} turer mellan klockan 4 och 7.",
       "hint": "Innan fåglarna har vaknat…"
     },
     "timeEvening": {
-      "name_one": "Kvällsvandraren",
-      "name_other": "Kvällsvandraren {{count}}",
+      "name_one": "Kvälls\u00advandraren",
+      "name_other": "Kvälls\u00advandraren {{count}}",
       "condition_one": "Starta en tur mellan klockan 20 och midnatt.",
       "condition_other": "Starta {{count}} turer mellan klockan 20 och midnatt.",
       "hint": "När solen går ner…"
@@ -197,7 +199,8 @@
       "hint": "Ho-hoo, vem är vaken nu?"
     },
     "weeks": {
-      "name": "Veckovandraren {{count}}",
+      "title": "Veckovandraren",
+      "name": "Vecko\u00advandraren {{count}}",
       "condition": "Gå en tur under {{count}} olika veckor. De behöver inte komma i rad."
     },
     "seasonsAll": {
@@ -210,12 +213,12 @@
       "hint": "Små grodorna, små grodorna…"
     },
     "holidayChristmas": {
-      "name": "Julvandraren",
+      "name": "Jul\u00advandraren",
       "condition": "Gå en tur den 24, 25 eller 26 december.",
       "hint": "Mellan Kalle och skinkan…"
     },
     "holidayNewyear": {
-      "name": "Nyårsvandraren",
+      "name": "Nyårs\u00advandraren",
       "condition": "Gå en tur på nyårsafton eller nyårsdagen.",
       "hint": "Gott slut och god fortsättning…"
     }
@@ -1185,7 +1188,7 @@
   },
   "walkTrail": {
     "cardTitle": "Gå leden",
-    "intro": "Spela in medan du går leden och se hur mycket du har kvar. Du kan gå den i flera omgångar.",
+    "intro": "Gå hela leden så räknas den som avklarad bland dina achievements. Du ser hur mycket du har kvar och kan gå den i flera omgångar.",
     "start": "Gå leden",
     "continue": "Fortsätt gå leden",
     "again": "Gå leden igen",

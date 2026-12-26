@@ -92,8 +92,11 @@ export default function TrailWalkCard({ trail, stack }: Props) {
   return (
     <View testID="trail-walk-card" style={[s.card, { backgroundColor: theme.colors.surface }]}>
       <View style={s.header}>
-        <MaterialCommunityIcons name="walk" size={24} color={theme.colors.primary} />
-        <Text style={s.title}>{t("walkTrail.cardTitle")}</Text>
+        <MaterialCommunityIcons name="medal-outline" size={24} color={theme.colors.primary} />
+        <View style={s.titles}>
+          <Text style={[s.belongsTo, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.pageTitle")}</Text>
+          <Text style={s.title}>{t("walkTrail.cardTitle")}</Text>
+        </View>
         {started && !walkingThis && (
           <Text style={[s.percent, { color: theme.colors.primary }]}>{t("walkTrail.percent", { percent })}</Text>
         )}
@@ -124,8 +127,14 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 12,
   },
-  title: {
+  titles: {
     flex: 1,
+  },
+  belongsTo: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  title: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 14,
   },

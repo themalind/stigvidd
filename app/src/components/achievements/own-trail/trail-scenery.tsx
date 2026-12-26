@@ -8,7 +8,7 @@
 import { Scenery } from "@/utils/achievements/own-trail-layout";
 import { Point } from "@/utils/achievements/winding-path";
 import { G, Path } from "react-native-svg";
-import { OwnTrailColors } from "./own-trail-colors";
+import { BACKDROP_OPACITY, OwnTrailColors } from "./own-trail-colors";
 
 interface Props {
   scenery: Scenery;
@@ -24,16 +24,20 @@ export default function TrailScenery({ scenery, point, colors }: Props) {
   if (scenery.kind === "mountain") {
     return (
       <G testID="scenery-mountain">
-        <Path d={`M${x - 30} ${y} L${x} ${y - 40} L${x + 30} ${y} Z`} fill={colors.scenery} />
-        <Path d={`M${x - 9} ${y - 28} L${x} ${y - 40} L${x + 9} ${y - 28} L${x + 3} ${y - 31} Z`} fill={colors.snow} />
+        <Path
+          d={`M${x - 30} ${y} L${x} ${y - 40} L${x + 30} ${y} Z`}
+          fill={colors.text}
+          fillOpacity={BACKDROP_OPACITY}
+        />
+        <Path d={`M${x - 9} ${y - 28} L${x} ${y - 40} L${x + 9} ${y - 28} L${x + 3} ${y - 31} Z`} fill={colors.muted} />
       </G>
     );
   }
 
   return (
-    <G testID="scenery-tree">
-      <Path d={`M${x - 14} ${y} L${x - 4} ${y - 24} L${x + 6} ${y} Z`} fill={colors.scenery} />
-      <Path d={`M${x + 2} ${y + 6} L${x + 10} ${y - 12} L${x + 18} ${y + 6} Z`} fill={colors.scenery} />
+    <G testID="scenery-tree" fill={colors.text} opacity={BACKDROP_OPACITY}>
+      <Path d={`M${x - 14} ${y} L${x - 4} ${y - 24} L${x + 6} ${y} Z`} />
+      <Path d={`M${x + 2} ${y + 6} L${x + 10} ${y - 12} L${x + 18} ${y + 6} Z`} />
     </G>
   );
 }

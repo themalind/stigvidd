@@ -139,7 +139,7 @@
     "allTitle": "All badges",
     "seeAll": "See all badges",
     "unlockedOfTotal": "{{unlocked}} of {{total}} earned",
-    "kilometres": "Kilometres",
+    "levels": "Levels",
     "unlocked": "Earned",
     "upcoming": "On the way",
     "secret": "Secret",
@@ -150,8 +150,9 @@
     "updateApp": "Update the app to see new badges",
     "unlockedLabel": "{{name}}, earned",
     "unlockedOn": "Earned {{date}}",
+    "fromEarlierWalks": "Counted from your earlier walks.",
     "progress": "{{current}} of {{target}}",
-    "progressKm": "{{current}} of {{target}} km",
+    "progressKm": "{{current}} of {{target}}\u00a0km",
     "levelsDone": "Levels earned: {{levels}}",
     "allLevelsDone": "Every level earned!",
     "showMoreLevels_one": "Show {{count}} more level",
@@ -168,10 +169,11 @@
     },
     "distanceLongest": {
       "title": "Longest walk",
-      "name": "Longest {{count}} km",
+      "name": "Longest {{count}}\u00a0km",
       "condition": "Go for a walk of {{count}} km."
     },
     "hikesCount": {
+      "title": "Number of walks",
       "name_one": "{{count}} walk",
       "name_other": "{{count}} walks",
       "condition_one": "Go for a walk of at least 0.5 km.",
@@ -197,6 +199,7 @@
       "hint": "Hoo-hoo, who is awake now?"
     },
     "weeks": {
+      "title": "Weekly walker",
       "name": "Weekly walker {{count}}",
       "condition": "Go for a walk in {{count}} different weeks. They do not have to be in a row."
     },
@@ -1185,7 +1188,7 @@
   },
   "walkTrail": {
     "cardTitle": "Walk the trail",
-    "intro": "Record while you walk the trail and see how much is left. You can walk it over several outings.",
+    "intro": "Walk the whole trail and it counts as completed among your achievements. You see how much is left and can walk it over several outings.",
     "start": "Walk the trail",
     "continue": "Keep walking the trail",
     "again": "Walk the trail again",

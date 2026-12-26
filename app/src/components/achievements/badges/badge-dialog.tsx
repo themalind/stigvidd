@@ -20,7 +20,7 @@ interface Props {
   onDismiss: () => void;
 }
 
-// keep-comment: what a badge takes, and when it was unlocked or how far it is
+// keep-comment: what a badge takes, and when it was unlocked or how far it is; a backdated one has no true date to show
 export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
   const { t, i18n } = useTranslation();
   const { name, condition, progress } = useBadgeText(badge);
@@ -34,7 +34,11 @@ export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
         <BadgeIcon iconKey={badge.iconKey} label={name} size={96} state={isUnlocked(badge) ? "unlocked" : "locked"} />
       </View>
       <DialogText>{condition}</DialogText>
-      {unlockedOn && <DialogText>{t("badges.unlockedOn", { date: unlockedOn })}</DialogText>}
+      {unlockedOn && (
+        <DialogText>
+          {badge.backdated ? t("badges.fromEarlierWalks") : t("badges.unlockedOn", { date: unlockedOn })}
+        </DialogText>
+      )}
       {progress && (
         <>
           <BadgeProgressBar badge={badge} />

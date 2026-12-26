@@ -29,8 +29,8 @@ it("tells how far a locked badge is, in the unit it is counted in", async () => 
     label: "10 turer, 7 av 10",
   });
   expect(await textOf(locked("distance.journey", "distance-journey", 127.4, 2863))).toMatchObject({
-    progress: "127,4 av 2863 km",
-    label: "Den långa resan, 127,4 av 2863 km",
+    progress: "127,4 av 2863\u00a0km",
+    label: "Den långa resan, 127,4 av 2863\u00a0km",
   });
 });
 
@@ -42,7 +42,7 @@ it("never calls a locked badge done, not even when it comes without progress", a
 });
 
 it("never rounds a locked badge up to its target", async () => {
-  expect((await textOf(locked("distance.total.10", "distance-total", 9.99, 10))).progress).toBe("9,9 av 10 km");
+  expect((await textOf(locked("distance.total.10", "distance-total", 9.99, 10))).progress).toBe("9,9 av 10\u00a0km");
 });
 
 it("says that an unlocked badge is done, without progress", async () => {
@@ -78,3 +78,15 @@ it.each(["sv", "en"])(
     }
   },
 );
+
+// keep-comment: a quarter of a 320 dp screen fits about ten letters; a longer word needs a soft hyphen (\u00ad) in the locale file
+it.each(["sv", "en"])("has no badge name with a word too long for the grid, in %s", async (language) => {
+  await i18n.changeLanguage(language);
+
+  for (const [iconKey, keys] of Object.entries(SERVER_CATALOG)) {
+    for (const key of keys) {
+      const { name } = await textOf(unlocked(key, iconKey));
+      for (const part of name.split(/[\s\u00ad]/)) expect(part).toMatch(/^.{1,10}$/);
+    }
+  }
+});

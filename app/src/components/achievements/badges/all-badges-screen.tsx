@@ -24,7 +24,7 @@ import BadgeSection from "./badge-section";
 import SecretBadgeRow from "./secret-badge-row";
 import ShowSecretSwitch from "./show-secret-switch";
 
-// keep-comment: every badge: the km ladders, the unlocked, the ones on the way and the secret ones
+// keep-comment: every badge: the ones with levels, the unlocked, the ones on the way and the secret ones
 export default function AllBadgesScreen() {
   const { t } = useTranslation();
   const { achievementsQuery } = useAchievements();
@@ -60,7 +60,7 @@ export default function AllBadgesScreen() {
     >
       {hasUnknown && <NoticeBanner testID="badges-update-app" icon="system-update" title={t("badges.updateApp")} />}
       {ladders.length > 0 && (
-        <BadgeSection testID="badges-kilometres" title={t("badges.kilometres")}>
+        <BadgeSection testID="badges-levels" title={t("badges.levels")}>
           {ladders.map((ladder) => (
             <BadgeLadderCard key={ladder.family.text} ladder={ladder} />
           ))}

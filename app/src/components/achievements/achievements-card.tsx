@@ -6,7 +6,6 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import OwnTrailCard from "@/components/achievements/own-trail-card";
-import { BADGE_CATEGORY_COLORS } from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -32,7 +31,7 @@ export default function AchievementsCard() {
   return (
     <View testID="achievements-card" style={[s.card, { backgroundColor: theme.colors.surface }]}>
       <View style={s.header}>
-        <MaterialCommunityIcons name="medal-outline" size={30} color={BADGE_CATEGORY_COLORS.distance} />
+        <MaterialCommunityIcons name="medal-outline" size={30} color={theme.colors.primary} />
         <Text style={s.title}>{t("achievements.cardTitle")}</Text>
       </View>
       <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.cardText")}</Text>

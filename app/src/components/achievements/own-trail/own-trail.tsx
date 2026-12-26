@@ -21,7 +21,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
-import { ownTrailColors } from "./own-trail-colors";
+import { BACKDROP_OPACITY, ownTrailColors } from "./own-trail-colors";
 import TrailFlag from "./trail-flag";
 import TrailMilestone from "./trail-milestone";
 import TrailScenery from "./trail-scenery";
@@ -146,11 +146,18 @@ export default function OwnTrail({ variant, totalKm, achievements, fromKm }: Pro
           );
         })}
 
-      <Path d={d} fill="none" stroke={colors.band} strokeWidth={shape.band} strokeLinecap="round" />
       <Path
         d={d}
         fill="none"
-        stroke={colors.ahead}
+        stroke={colors.text}
+        strokeOpacity={BACKDROP_OPACITY}
+        strokeWidth={shape.band}
+        strokeLinecap="round"
+      />
+      <Path
+        d={d}
+        fill="none"
+        stroke={colors.muted}
         strokeWidth={shape.ahead}
         strokeLinecap="round"
         strokeDasharray={`1 ${shape.ahead * 3}`}
@@ -167,15 +174,7 @@ export default function OwnTrail({ variant, totalKm, achievements, fromKm }: Pro
 
       {layout.flags.flatMap((flag) =>
         isBadgeIconKey(flag.iconKey)
-          ? [
-              <TrailFlag
-                key={flag.key}
-                badgeKey={flag.key}
-                iconKey={flag.iconKey}
-                point={pointAt(path, flag.at)}
-                colors={colors}
-              />,
-            ]
+          ? [<TrailFlag key={flag.key} badgeKey={flag.key} point={pointAt(path, flag.at)} colors={colors} />]
           : [],
       )}
 

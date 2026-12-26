@@ -5,7 +5,6 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { BADGE_CATEGORY_COLORS } from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MonthKm } from "@/data/types";
 import { monthSummary } from "@/utils/achievements/month-km";
@@ -37,7 +36,7 @@ export default function MonthKmRow({ kmPerMonth }: Props) {
       <Text style={s.km}>{t("achievements.thisMonth", { distance: km > 0 ? formatDistanceKm(km) : "0 km" })}</Text>
       {praise && (
         <View testID="month-km-flame" style={s.praise}>
-          <MaterialCommunityIcons name="fire" size={20} color={BADGE_CATEGORY_COLORS.distance} />
+          <MaterialCommunityIcons name="fire" size={20} color={theme.colors.primary} />
           <Text style={[s.praiseText, { color: theme.colors.onSurfaceVariant }]}>
             {t(PRAISE[praise.than][praise.result])}
           </Text>

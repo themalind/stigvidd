@@ -42,7 +42,7 @@ export default function TrailMilestone({ stop, point, radius, fontSize, progress
         cy={point.y}
         r={r}
         fill={colors.background}
-        stroke={colors.ahead}
+        stroke={colors.muted}
         strokeWidth={2}
         strokeDasharray="4 4"
       />

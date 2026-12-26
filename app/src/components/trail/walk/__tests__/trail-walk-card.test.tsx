@@ -90,7 +90,8 @@ it("waits for the progress before it shows", async () => {
 
 it("invites a first walk, and opens this tab's follow screen ready to walk", async () => {
   await show();
-  expect(screen.getByText(/se hur mycket du har kvar/)).toBeOnTheScreen();
+  expect(screen.getByText("Achievements")).toBeOnTheScreen();
+  expect(screen.getByText(/räknas den som avklarad bland dina achievements/)).toBeOnTheScreen();
 
   await user.press(button());
 

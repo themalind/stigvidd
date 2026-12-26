@@ -5,7 +5,6 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { BADGE_CATEGORY_COLORS, BADGE_ICONS, BadgeIconKey } from "@/constants/badge-icons";
 import { Point } from "@/utils/achievements/winding-path";
 import { G, Line, Path } from "react-native-svg";
 import { OwnTrailColors } from "./own-trail-colors";
@@ -15,13 +14,12 @@ const CLOTH = 16;
 
 interface Props {
   badgeKey: string;
-  iconKey: BadgeIconKey;
   point: Point;
   colors: OwnTrailColors;
 }
 
-// keep-comment: a pennant in the badge's category colour, standing on the trail where it was unlocked
-export default function TrailFlag({ badgeKey, iconKey, point, colors }: Props) {
+// keep-comment: a pennant standing on the trail where the badge was unlocked
+export default function TrailFlag({ badgeKey, point, colors }: Props) {
   const { x, y } = point;
   const top = y - POLE;
 
@@ -30,7 +28,7 @@ export default function TrailFlag({ badgeKey, iconKey, point, colors }: Props) {
       <Line x1={x} y1={y} x2={x} y2={top} stroke={colors.text} strokeWidth={2} strokeLinecap="round" />
       <Path
         d={`M${x} ${top} L${x + CLOTH} ${top + 5} L${x} ${top + 10} Z`}
-        fill={BADGE_CATEGORY_COLORS[BADGE_ICONS[iconKey].category]}
+        fill={colors.walked}
         stroke={colors.text}
         strokeWidth={1}
         strokeLinejoin="round"

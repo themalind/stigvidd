@@ -36,7 +36,10 @@ export default function BadgeCell({ badge, onPress }: Props) {
           <BadgeProgressBar badge={badge} />
         </View>
       )}
-      <Text style={s.name}>{name}</Text>
+      {/* keep-comment: Android ignores the soft hyphens in a long name unless hyphenation is on */}
+      <Text android_hyphenationFrequency="normal" style={s.name}>
+        {name}
+      </Text>
       {progress && <Text style={[s.progress, { color: theme.colors.onSurfaceVariant }]}>{progress}</Text>}
     </Pressable>
   );

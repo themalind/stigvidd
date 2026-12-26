@@ -77,21 +77,25 @@ describe("badgeOverview", () => {
   });
 
   it("shows only the next level of a family, and the closest family first", () => {
-    const { upcoming } = overview(hikes(25, 7), hikes(10, 7), locked("weeks.4", "weeks", 3, 4));
-
-    expect(keys(upcoming)).toEqual(["weeks.4", "hikes.count.10"]);
-  });
-
-  it("shows every unlocked level, newest first", () => {
-    const overviewed = overview(
-      unlocked("hikes.count.1", "hikes-count", "2026-11-01T10:00:00Z"),
-      unlocked("hikes.count.5", "hikes-count", "2026-12-01T10:00:00Z"),
+    const { secret } = overview(
+      { ...locked("time.morning.10", "time-morning", 0, 10), secret: true },
+      { ...locked("time.morning.1", "time-morning", 0, 1), secret: true },
+      { ...locked("time.evening.10", "time-evening", 3, 10), secret: true },
     );
 
-    expect(keys(overviewed.unlocked)).toEqual(["hikes.count.5", "hikes.count.1"]);
+    expect(keys(secret.upcoming)).toEqual(["time.evening.10", "time.morning.1"]);
   });
 
-  it("keeps the km ladders apart, with all their levels in order", () => {
+  it("shows the unlocked badges newest first", () => {
+    const overviewed = overview(
+      unlocked("distance.journey", "distance-journey", "2026-11-01T10:00:00Z"),
+      unlocked("seasons.all", "seasons-all", "2026-12-01T10:00:00Z"),
+    );
+
+    expect(keys(overviewed.unlocked)).toEqual(["seasons.all", "distance.journey"]);
+  });
+
+  it("keeps the ladders apart, with all their levels in order", () => {
     const {
       ladders,
       unlocked: single,

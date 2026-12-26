@@ -10,39 +10,31 @@ import { MD3Theme } from "react-native-paper";
 export interface OwnTrailColors {
   background: string;
   text: string;
+  // keep-comment: also the part of the trail not walked yet
   muted: string;
-  band: string;
   walked: string;
   // keep-comment: the text on a reached milestone, which is filled with the walked colour
   onWalked: string;
-  ahead: string;
-  scenery: string;
-  snow: string;
 }
 
+// keep-comment: the trail's bed and the scenery are the text colour at this opacity
+export const BACKDROP_OPACITY = 0.14;
+
 // keep-comment: light sits on the primary colour, dark on the surface with the primary as its accent, as in the mockup
-export function ownTrailColors(theme: MD3Theme): OwnTrailColors {
-  return theme.dark
+export function ownTrailColors({ dark, colors }: MD3Theme): OwnTrailColors {
+  return dark
     ? {
-        background: theme.colors.surface,
-        text: theme.colors.onSurface,
-        muted: theme.colors.onSurfaceVariant,
-        band: "hsl(0, 0%, 17%)",
-        walked: theme.colors.primary,
-        onWalked: theme.colors.onPrimary,
-        ahead: "hsl(0, 0%, 35%)",
-        scenery: "hsl(0, 0%, 16%)",
-        snow: "hsl(0, 0%, 35%)",
+        background: colors.surface,
+        text: colors.onSurface,
+        muted: colors.onSurfaceVariant,
+        walked: colors.primary,
+        onWalked: colors.onPrimary,
       }
     : {
-        background: theme.colors.primary,
-        text: theme.colors.onPrimary,
-        muted: theme.colors.primaryContainer,
-        band: "hsl(195, 47%, 34%)",
-        walked: theme.colors.tertiary,
-        onWalked: theme.colors.onTertiary,
-        ahead: "hsl(195, 35%, 75%)",
-        scenery: "hsl(195, 47%, 34%)",
-        snow: "hsl(195, 35%, 75%)",
+        background: colors.primary,
+        text: colors.onPrimary,
+        muted: colors.primaryContainer,
+        walked: colors.tertiary,
+        onWalked: colors.onTertiary,
       };
 }

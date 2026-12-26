@@ -5,9 +5,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { BADGE_ACCENT_COLORS } from "@/constants/badge-icons";
 import { useEffect } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { MD3Theme, useTheme } from "react-native-paper";
 import Animated, {
   Easing,
   SharedValue,
@@ -26,6 +26,13 @@ const FALL = 1.3;
 const FADE_FROM = 0.8;
 
 export type ConfettiSize = keyof typeof PIECES;
+
+// keep-comment: the theme's light tones, since it falls over the dark scrim behind a dialog
+function confettiColors({ dark, colors }: MD3Theme): string[] {
+  return dark
+    ? [colors.primary, colors.tertiary, colors.secondary, colors.onPrimaryContainer]
+    : [colors.primaryContainer, colors.tertiary, colors.secondaryContainer, colors.tertiaryContainer];
+}
 
 interface Props {
   size: ConfettiSize;
@@ -83,7 +90,8 @@ function Piece({ index, count, progress }: PieceProps) {
     };
   });
 
-  const color = BADGE_ACCENT_COLORS[index % BADGE_ACCENT_COLORS.length];
+  const colors = confettiColors(useTheme());
+  const color = colors[index % colors.length];
   return <Animated.View style={[s.piece, index % 3 === 0 && s.round, { backgroundColor: color }, fall]} />;
 }
 
