@@ -6,6 +6,7 @@
     "since": "Suspended since {{date}}"
   },
   "common": {
+    "locationError": "Could not get location, please try again.",
     "seeAll": "Show all",
     "dragToMove": "Drag to reposition",
     "imageFraming": "Image framing",
@@ -141,7 +142,7 @@
       },
       "trail": {
         "heading": "Walk the trail fills in the trail",
-        "text": "Open a trail and press Walk the trail. You then see how much of it you have walked, and you can walk it over several outings. Once you have walked at least 90 %, the trail is done. A walk of your own does not fill in the trail, even if you follow it."
+        "text": "Open a trail and press Walk the trail once you are there. You then see how much of it you have walked, and you can walk it over several outings. Once you have walked at least 90 %, the trail is done. A walk of your own does not fill in the trail, even if you follow it."
       },
       "earlier": {
         "heading": "Earlier walks count too",
@@ -588,7 +589,6 @@
     "locationAttached": "📍 Location will be attached",
     "locationPermissionMissing": "Location permission missing. Enable in system settings.",
     "notOnTrail": "You do not appear to be on the trail. Location cannot be attached.",
-    "locationError": "Could not get location, please try again.",
     "locating": "Getting your location…",
     "reportSuccess": "Saved! Thank you for reporting",
     "reportError": "Something went wrong, please try again later",
@@ -1212,11 +1212,11 @@
   },
   "walkTrail": {
     "cardTitle": "Walk the trail",
-    "intro": "Fill in the trail as you walk and see how much is left. You can walk it over several outings, and the walks count towards your achievements.",
-    "followHint": "Fill in the trail as you walk. The walk counts towards your achievements.",
+    "counts": "Counts towards your achievements.",
     "start": "Walk the trail",
-    "continue": "Keep walking the trail",
-    "again": "Walk the trail again",
+    "begin": "Start",
+    "continue": "Continue",
+    "again": "Walk again",
     "toTrail": "To the trail",
     "toRecording": "To the recording",
     "walkingNow": "You are walking the trail right now.",
@@ -1231,6 +1231,9 @@
     "leftLabel": "left of the trail",
     "barOpenLabel": "Open Walk the trail on {{name}}",
     "barPaused": "Paused · {{name}}",
+    "tooFarTitle": "You are too far from the trail",
+    "tooFarText": "You need to be at the trail to start walking it. You can start anywhere along it.",
+    "impreciseLocation": "Your location is too uncertain to tell whether you are at the trail. Check that precise location is on for Stigvidd and try again.",
     "offTrailTitle": "You are walking beside the trail",
     "offTrailText": "The path you are on is about {{metres}} m from the trail and does not count. The dashed line shows the nearest point on the trail.",
     "lockRecordTitle": "You are walking a trail",

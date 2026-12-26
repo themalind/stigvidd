@@ -6,6 +6,7 @@
     "since": "Avstängd sedan {{date}}"
   },
   "common": {
+    "locationError": "Kunde inte hämta plats, försök igen.",
     "seeAll": "Visa alla",
     "dragToMove": "Dra för att flytta",
     "imageFraming": "Bildens utsnitt",
@@ -141,7 +142,7 @@
       },
       "trail": {
         "heading": "Gå leden fyller i leden",
-        "text": "Öppna en led och tryck på Gå leden. Då ser du hur mycket av den du har gått, och du kan gå den i flera omgångar. När du har gått minst 90 % är leden klar. En egen promenad fyller inte i leden, även om du går längs den."
+        "text": "Öppna en led och tryck på Gå leden när du är där. Då ser du hur mycket av den du har gått, och du kan gå den i flera omgångar. När du har gått minst 90 % är leden klar. En egen promenad fyller inte i leden, även om du går längs den."
       },
       "earlier": {
         "heading": "Tidigare turer räknas också",
@@ -588,7 +589,6 @@
     "locationAttached": "📍 Plats kommer att bifogas",
     "locationPermissionMissing": "Platsbehörighet saknas. Aktivera i systeminställningarna.",
     "notOnTrail": "Du verkar inte befinna dig på leden. Platsen kan inte bifogas.",
-    "locationError": "Kunde inte hämta plats, försök igen.",
     "locating": "Hämtar din plats…",
     "reportSuccess": "Sparat! Tack för att du har rapporterat",
     "reportError": "Något gick fel, försök igen senare",
@@ -1212,11 +1212,11 @@
   },
   "walkTrail": {
     "cardTitle": "Gå leden",
-    "intro": "Fyll i leden medan du går och se hur mycket du har kvar. Du kan gå den i flera omgångar, och turerna räknas till dina achievements.",
-    "followHint": "Fyll i leden medan du går. Turen räknas till dina achievements.",
+    "counts": "Räknas till dina achievements.",
     "start": "Gå leden",
-    "continue": "Fortsätt gå leden",
-    "again": "Gå leden igen",
+    "begin": "Starta",
+    "continue": "Fortsätt",
+    "again": "Gå igen",
     "toTrail": "Till leden",
     "toRecording": "Till inspelningen",
     "walkingNow": "Du går leden just nu.",
@@ -1231,6 +1231,9 @@
     "leftLabel": "kvar av leden",
     "barOpenLabel": "Öppna Gå leden på {{name}}",
     "barPaused": "Pausad · {{name}}",
+    "tooFarTitle": "Du är för långt från leden",
+    "tooFarText": "Du behöver vara vid leden för att börja gå den. Du kan starta var som helst längs den.",
+    "impreciseLocation": "Din plats är för osäker för att se om du är vid leden. Kolla att exakt plats är på för Stigvidd och försök igen.",
     "offTrailTitle": "Du går bredvid leden",
     "offTrailText": "Stigen du går på ligger ca {{metres}} m från leden och räknas inte. Den streckade linjen visar närmaste punkt på leden.",
     "lockRecordTitle": "Du går en led just nu",

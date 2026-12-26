@@ -5,7 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { adjacentPairs } from "@/utils/adjacent-pairs";
 import { lngLat } from "./geojson";
+import { LocalMetricProjection } from "./local-metric-projection";
+import { closestOnSegment, distance } from "./trail-pieces";
 
 export function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371000; // Earth's radius in meters
@@ -19,14 +22,24 @@ export function haversineDistance(lat1: number, lon1: number, lat2: number, lon2
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export const NEAR_TRAIL_METRES = 500;
+
+// keep-comment: measured to the line itself, since a straight stretch can have its points far apart
 export function isNearTrail(
   userLat: number,
   userLon: number,
   trailCoords: GeoJSON.Position[],
-  thresholdMeters: number = 500,
+  thresholdMeters: number = NEAR_TRAIL_METRES,
 ): boolean {
-  return trailCoords.some((position) => {
-    const [lon, lat] = lngLat(position);
-    return haversineDistance(userLat, userLon, lat, lon) <= thresholdMeters;
+  const user = { latitude: userLat, longitude: userLon };
+  const projection = LocalMetricProjection.centredOn([user]);
+  const origin = projection.project(user);
+  const trail = trailCoords.map((position) => {
+    const [longitude, latitude] = lngLat(position);
+    return projection.project({ latitude, longitude });
   });
+  return (
+    trail.some((point) => distance(origin, point) <= thresholdMeters) ||
+    adjacentPairs(trail).some(([from, to]) => closestOnSegment(origin, from, to).metres <= thresholdMeters)
+  );
 }

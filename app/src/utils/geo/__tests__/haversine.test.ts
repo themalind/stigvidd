@@ -58,9 +58,19 @@ describe("isNearTrail", () => {
     expect(isNearTrail(57.7, 12.0, [])).toBe(false);
   });
 
+  it("returns true beside a straight stretch, far from the points at its ends", () => {
+    const straight = [
+      [12.0, 57.7],
+      [12.1, 57.7],
+    ];
+
+    expect(isNearTrail(57.701, 12.05, straight)).toBe(true);
+    expect(isNearTrail(57.71, 12.05, straight)).toBe(false);
+  });
+
   it("respects a custom threshold", () => {
     // ~100m away from first point — outside 50m threshold, inside 500m
-    expect(isNearTrail(57.7009, 12.0, trailCoords, 50)).toBe(false);
-    expect(isNearTrail(57.7009, 12.0, trailCoords, 500)).toBe(true);
+    expect(isNearTrail(57.6991, 12.0, trailCoords, 50)).toBe(false);
+    expect(isNearTrail(57.6991, 12.0, trailCoords, 500)).toBe(true);
   });
 });

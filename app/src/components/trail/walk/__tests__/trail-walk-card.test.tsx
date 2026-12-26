@@ -90,8 +90,8 @@ it("waits for the progress before it shows", async () => {
 
 it("invites a first walk, and opens this tab's follow screen", async () => {
   await show();
-  expect(screen.getByText("Achievements")).toBeOnTheScreen();
-  expect(screen.getByText(/turerna räknas till dina achievements/)).toBeOnTheScreen();
+  expect(screen.getByText("Räknas till dina achievements.")).toBeOnTheScreen();
+  expect(button()).toHaveTextContent("Starta");
   expect(screen.getByRole("button", { name: "Så funkar achievements" })).toBeOnTheScreen();
 
   await user.press(button());
@@ -107,9 +107,8 @@ it("shows a started lap, rounded down, and offers to go on", async () => {
 
   await show();
 
-  expect(screen.getByText("99 %")).toBeOnTheScreen();
   expect(screen.getByText("Du har gått 99 % av leden.")).toBeOnTheScreen();
-  expect(button()).toHaveTextContent("Fortsätt gå leden");
+  expect(button()).toHaveTextContent("Fortsätt");
 });
 
 it("counts the finished laps and offers another", async () => {
@@ -118,7 +117,7 @@ it("counts the finished laps and offers another", async () => {
   await show();
 
   expect(screen.getByText("Du har gått leden 2 gånger.")).toBeOnTheScreen();
-  expect(button()).toHaveTextContent("Gå leden igen");
+  expect(button()).toHaveTextContent("Gå igen");
 });
 
 it("leads to the walk under way on this trail", async () => {

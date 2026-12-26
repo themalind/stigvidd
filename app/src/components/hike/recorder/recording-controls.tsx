@@ -13,7 +13,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 import RecordingInfoDialog from "./recording-info-dialog";
 import SaveHikeModal from "./save-hike-modal";
 
@@ -22,6 +22,9 @@ interface Props {
   isTracking: boolean;
   hasData: boolean;
   startLabel: string;
+  startBusy?: boolean;
+  // keep-comment: lower buttons, a lone one only as wide as its text, for a screen that is mostly map
+  slim?: boolean;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -34,6 +37,8 @@ export default function RecordingControls({
   isTracking,
   hasData,
   startLabel,
+  startBusy = false,
+  slim = false,
   onStart,
   onPause,
   onResume,
@@ -44,6 +49,9 @@ export default function RecordingControls({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showStartInfo, setShowStartInfo] = useState(false);
+
+  const height = slim ? 44 : 60;
+  const lone = slim ? s.ownWidth : s.sharedWidth;
 
   const handleStartPress = async () => {
     if (await shouldShowRecordingInfo()) {
@@ -66,7 +74,7 @@ export default function RecordingControls({
           <Pressable
             testID="recorder-pause"
             accessibilityRole="button"
-            style={[s.actionButton, { backgroundColor: theme.colors.surface }]}
+            style={[s.actionButton, lone, { height, backgroundColor: theme.colors.surface }]}
             onPress={onPause}
           >
             <Ionicons name="pause" size={28} color={theme.colors.onSurface} />
@@ -76,10 +84,15 @@ export default function RecordingControls({
           <Pressable
             testID="recorder-start"
             accessibilityRole="button"
-            style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
+            style={[s.actionButton, lone, { height, backgroundColor: theme.colors.primary }]}
+            disabled={startBusy}
             onPress={handleStartPress}
           >
-            <MaterialIcons name="hiking" size={28} color={theme.colors.onPrimary} />
+            {startBusy ? (
+              <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+            ) : (
+              <MaterialIcons name="hiking" size={28} color={theme.colors.onPrimary} />
+            )}
             <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{startLabel}</Text>
           </Pressable>
         ) : (
@@ -87,7 +100,7 @@ export default function RecordingControls({
             <Pressable
               testID="recorder-reset"
               accessibilityRole="button"
-              style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
+              style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => setShowDeleteDialog(true)}
             >
               <MaterialIcons name="close" size={28} color={theme.colors.error} />
@@ -96,7 +109,7 @@ export default function RecordingControls({
             <Pressable
               testID="recorder-save"
               accessibilityRole="button"
-              style={[s.actionButton, { backgroundColor: theme.colors.primary }]}
+              style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.primary }]}
               onPress={() => setShowSaveModal(true)}
             >
               <MaterialIcons name="save" size={28} color={theme.colors.onPrimary} />
@@ -105,7 +118,7 @@ export default function RecordingControls({
             <Pressable
               testID="recorder-resume"
               accessibilityRole="button"
-              style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
+              style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
               onPress={onResume}
             >
               <MaterialIcons name="play-arrow" size={28} color={theme.colors.onSurface} />
@@ -150,17 +163,22 @@ export default function RecordingControls({
 const s = StyleSheet.create({
   actions: {
     flexDirection: "row",
+    justifyContent: "center",
     gap: 12,
   },
-  actionButton: {
+  sharedWidth: {
     flex: 1,
     flexBasis: 0,
+  },
+  ownWidth: {
+    paddingHorizontal: 20,
+  },
+  actionButton: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     borderRadius: BORDER_RADIUS,
     gap: 8,
-    height: 60,
   },
   buttonText: {
     fontSize: 15,

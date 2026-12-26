@@ -10,6 +10,7 @@ import RecordingControls from "@/components/hike/recorder/recording-controls";
 import RouteFollowView, { FollowObstacles } from "@/components/map/route-follow-view";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { LatLng, WalkedTrail } from "@/data/types";
+import { useStartTrailWalk } from "@/hooks/trail/useStartTrailWalk";
 import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
 import { useTickingNow } from "@/hooks/useTickingNow";
 import { useLocationTracking } from "@/services/use-location-tracking";
@@ -39,6 +40,8 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
   const { t } = useTranslation();
   const { startTracking, stopTracking, resetTracking, isTracking, hike, currentSegment, getActiveTime } =
     useLocationTracking();
+
+  const { start, isLocating } = useStartTrailWalk(path, () => startTracking(trail));
 
   const now = useTickingNow(isTracking);
 
@@ -87,20 +90,24 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
           <View style={s.footer}>
             {!started && (
               <View style={s.hintRow}>
-                <Text style={s.hint}>{t("walkTrail.followHint")}</Text>
+                <Text style={s.hint}>{t("walkTrail.counts")}</Text>
                 <AchievementsInfo />
               </View>
             )}
-            <RecordingControls
-              hike={hike}
-              isTracking={isTracking}
-              hasData={hasData}
-              startLabel={t("walkTrail.start")}
-              onStart={() => void startTracking(trail)}
-              onPause={() => void stopTracking()}
-              onResume={() => void startTracking()}
-              onReset={resetTracking}
-            />
+            <View style={started && s.controls}>
+              <RecordingControls
+                slim
+                hike={hike}
+                isTracking={isTracking}
+                hasData={hasData}
+                startLabel={isLocating ? t("map.locating") : t("walkTrail.start")}
+                startBusy={isLoading || isLocating}
+                onStart={() => void start()}
+                onPause={() => void stopTracking()}
+                onResume={() => void startTracking()}
+                onReset={resetTracking}
+              />
+            </View>
           </View>
         )
       }
@@ -113,17 +120,24 @@ const s = StyleSheet.create({
     gap: 8,
   },
   footer: {
-    gap: 12,
-    padding: SCREEN_PADDING,
-  },
-  hintRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+    paddingHorizontal: SCREEN_PADDING,
+    paddingVertical: 8,
+  },
+  controls: {
+    flex: 1,
+  },
+  hintRow: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   hint: {
-    flex: 1,
-    fontSize: 14,
-    lineHeight: 20,
+    flexShrink: 1,
+    fontSize: 12,
+    lineHeight: 16,
   },
 });

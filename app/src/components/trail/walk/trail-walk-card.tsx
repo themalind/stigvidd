@@ -9,6 +9,7 @@ import AchievementsInfo from "@/components/achievements/achievements-info";
 import { useAuth } from "@/components/auth/auth-provider";
 import RecordingLockDialog, { RecordingLock } from "@/components/dialog/recording-lock-dialog";
 import ProgressBar from "@/components/display/progress-bar";
+import SlimButton from "@/components/display/slim-button";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailStack } from "@/data/types";
 import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
@@ -22,7 +23,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 interface Props {
   trail: { identifier: string; name: string };
@@ -53,7 +54,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
       ? t("walkTrail.continue")
       : progress.timesCompleted > 0
         ? t("walkTrail.again")
-        : t("walkTrail.start");
+        : t("walkTrail.begin");
 
   const text = walkingThis
     ? t("walkTrail.walkingNow")
@@ -61,7 +62,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
       ? t("walkTrail.walked", { percent })
       : progress.timesCompleted > 0
         ? t("walkTrail.completed", { count: progress.timesCompleted })
-        : t("walkTrail.intro");
+        : t("walkTrail.counts");
 
   const press = () => {
     if (walkingThis) {
@@ -92,27 +93,20 @@ export default function TrailWalkCard({ trail, stack }: Props) {
 
   return (
     <View testID="trail-walk-card" style={[s.card, { backgroundColor: theme.colors.surface }]}>
-      <View style={s.header}>
+      <View style={s.row}>
         <MaterialCommunityIcons name="medal-outline" size={24} color={theme.colors.primary} />
-        <View style={s.titles}>
-          <Text style={[s.belongsTo, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.pageTitle")}</Text>
-          <Text style={s.title}>{t("walkTrail.cardTitle")}</Text>
+        <View style={s.texts}>
+          <View style={s.heading}>
+            <Text style={s.title}>{t("walkTrail.cardTitle")}</Text>
+            <AchievementsInfo />
+          </View>
+          <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{text}</Text>
         </View>
-        {started && !walkingThis && (
-          <Text style={[s.percent, { color: theme.colors.primary }]}>{t("walkTrail.percent", { percent })}</Text>
-        )}
-        <AchievementsInfo />
+        <SlimButton testID="trail-walk-button" mode="contained" onPress={press} style={s.button}>
+          {label}
+        </SlimButton>
       </View>
       {started && !walkingThis && <ProgressBar progress={progress.coveragePercent / 100} />}
-      <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{text}</Text>
-      {started && progress.timesCompleted > 0 && !walkingThis && (
-        <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>
-          {t("walkTrail.completed", { count: progress.timesCompleted })}
-        </Text>
-      )}
-      <Button testID="trail-walk-button" mode="contained" onPress={press} style={s.button}>
-        {label}
-      </Button>
       <RecordingLockDialog lock={lock} onDismiss={() => setLock(null)} onOpen={openLocked} />
     </View>
   );
@@ -120,33 +114,31 @@ export default function TrailWalkCard({ trail, stack }: Props) {
 
 const s = StyleSheet.create({
   card: {
-    gap: 12,
-    padding: 15,
+    gap: 10,
+    padding: 12,
     borderRadius: BORDER_RADIUS,
   },
-  header: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
-  titles: {
+  texts: {
     flex: 1,
+    gap: 2,
   },
-  belongsTo: {
-    fontSize: 12,
-    lineHeight: 16,
+  heading: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   title: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 14,
   },
-  percent: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
-  },
   text: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 12,
+    lineHeight: 16,
   },
   button: {
     borderRadius: BORDER_RADIUS,

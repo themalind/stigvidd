@@ -146,8 +146,8 @@ export default function TrailDetailsScreen({ stack }: Props) {
         {trail && <TrailInfo trail={trail} />}
         {obstacles && obstacles.length > 0 && <TrailObstacleWarning onPress={() => setShowObstacleModal(true)} />}
         {trail && <UserBar trail={trail} />}
-        {trail && <TrailWalkCard trail={trail} stack={stack} />}
         {trail?.description && <TrailDescription trail={trail} />}
+        {trail && <TrailWalkCard trail={trail} stack={stack} />}
         {coords?.coordinates && coordinates.length > 0 && transitionComplete ? (
           <TrailMap trail={coordinates} onPress={handleOpenFollowMap} />
         ) : (

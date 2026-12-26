@@ -14,6 +14,7 @@ import ObstacleFormFields from "./obstacle-form-fields";
 import FormModal from "@/components/dialog/form-modal";
 import { useRetryKey } from "@/hooks/useRetryKey";
 import { CreateTrailObstacleRequest } from "@/data/types";
+import { readCurrentPosition } from "@/services/current-position";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
 import { isNearTrail } from "@/utils/geo/haversine";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -122,9 +123,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
         return;
       }
 
-      const location =
-        (await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 100 })) ??
-        (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      const location = await readCurrentPosition();
 
       if (parsed.length === 0 || !isNearTrail(location.coords.latitude, location.coords.longitude, parsed)) {
         setLocationError(t("obstacle.notOnTrail"));
@@ -136,7 +135,7 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
       setValue("incidentLongitude", location.coords.longitude);
     } catch (e) {
       logger.warn("Could not read the current position for an obstacle report", { error: String(e) });
-      setLocationError(t("obstacle.locationError"));
+      setLocationError(t("common.locationError"));
     } finally {
       setIsLocating(false);
     }

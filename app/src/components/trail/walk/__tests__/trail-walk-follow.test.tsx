@@ -7,16 +7,38 @@
 
 import TrailWalkFollow from "@/components/trail/walk/trail-walk-follow";
 import { ActiveHike, Segment, WalkedTrail } from "@/data/types";
+import { snackbarAtom } from "@/atoms/snackbar-atoms";
+import { getDialog, hideDialog } from "@/services/dialog";
+import { deferred } from "@/test/deferred";
+import { permission, position } from "@/test/location";
 import { renderWithProviders } from "@/test/render";
 import { act, screen } from "@testing-library/react-native";
+import {
+  getCurrentPositionAsync,
+  getLastKnownPositionAsync,
+  LocationObject,
+  requestForegroundPermissionsAsync,
+} from "expo-location";
 import { ReactNode } from "react";
+
+jest.mock("expo-location");
+const mockRequestPermission = jest.mocked(requestForegroundPermissionsAsync);
+const mockLastKnown = jest.mocked(getLastKnownPositionAsync);
+const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
 
 const mockStart = jest.fn();
 const mockStop = jest.fn();
 const mockReset = jest.fn();
 let mockTracking: { isTracking: boolean; hike: ActiveHike; currentSegment: Segment | null };
 let mockCoverage: unknown = null;
-let mockControls: { startLabel: string; onStart: () => void; onResume: () => void; onReset: () => Promise<void> };
+let mockControls: {
+  startLabel: string;
+  slim?: boolean;
+  startBusy?: boolean;
+  onStart: () => void;
+  onResume: () => void;
+  onReset: () => Promise<void>;
+};
 
 jest.mock("@/services/use-location-tracking", () => ({
   useLocationTracking: () => ({
@@ -112,20 +134,33 @@ function coverage(offTrail: typeof OFF_TRAIL | null = null) {
   };
 }
 
-function show() {
-  return renderWithProviders(<TrailWalkFollow trail={RYA} path={[]} isLoading={false} />);
+const PATH = [
+  [12.94, 57.72],
+  [12.95, 57.73],
+];
+
+function show(path: GeoJSON.Position[] = PATH, isLoading = false) {
+  return renderWithProviders(<TrailWalkFollow trail={RYA} path={path} isLoading={isLoading} />);
+}
+
+async function pressStart() {
+  await act(async () => mockControls.onStart());
 }
 
 beforeEach(() => {
   mockTracking = idle();
   mockCoverage = null;
+  hideDialog();
+  mockRequestPermission.mockResolvedValue(permission({ granted: true }));
+  mockLastKnown.mockResolvedValue(position(57.7201, 12.9401));
 });
 
 it("offers to start the walk, with no state to show yet", async () => {
   await show();
 
   expect(screen.getByTestId("recording-controls")).toHaveTextContent("Gå leden");
-  expect(screen.getByText(/räknas till dina achievements/)).toBeOnTheScreen();
+  expect(mockControls.slim).toBe(true);
+  expect(screen.getByText("Räknas till dina achievements.")).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Så funkar achievements" })).toBeOnTheScreen();
   expect(screen.queryByTestId("trail-walk-header")).not.toBeOnTheScreen();
 });
@@ -133,11 +168,99 @@ it("offers to start the walk, with no state to show yet", async () => {
 it("starts a walk of this trail, and resumes without restarting it", async () => {
   await show();
 
-  await act(async () => mockControls.onStart());
+  await pressStart();
   await act(async () => mockControls.onResume());
 
   expect(mockStart).toHaveBeenNthCalledWith(1, RYA);
   expect(mockStart).toHaveBeenNthCalledWith(2);
+});
+
+it("does not start far from the trail, says so and offers directions there", async () => {
+  mockLastKnown.mockResolvedValue(position(59.33, 18.06));
+  await show();
+
+  await pressStart();
+
+  expect(mockStart).not.toHaveBeenCalled();
+  expect(getDialog()?.title).toBe("Du är för långt från leden");
+
+  await act(async () => getDialog()?.actions[1]?.onPress?.());
+  expect(getDialog()?.title).toBe("Vägbeskrivning");
+});
+
+it.each([
+  {
+    reason: "location access is denied",
+    message: "Åtkomst till plats nekades.",
+    path: PATH,
+    arrange: () => mockRequestPermission.mockResolvedValue(permission({ granted: false })),
+  },
+  {
+    reason: "the position is too uncertain to tell",
+    message: expect.stringContaining("Din plats är för osäker"),
+    path: PATH,
+    arrange: () => mockLastKnown.mockResolvedValue(position(57.75, 12.94, { accuracy: 3000 })),
+  },
+  {
+    reason: "the position cannot be read",
+    message: "Kunde inte hämta plats, försök igen.",
+    path: PATH,
+    arrange: () => {
+      mockLastKnown.mockResolvedValue(null);
+      mockCurrentPosition.mockRejectedValue(new Error("ingen GPS"));
+    },
+  },
+  {
+    reason: "the trail could not be loaded",
+    message: "Kunde inte ladda kartdata",
+    path: [],
+    arrange: () => undefined,
+  },
+])("does not start when $reason, and says so", async ({ message, path, arrange }) => {
+  arrange();
+  const { store } = await show(path);
+
+  await pressStart();
+
+  expect(mockStart).not.toHaveBeenCalled();
+  expect(store.get(snackbarAtom)).toMatchObject({ visible: true, type: "error", message });
+});
+
+it("cannot be started while the trail loads", async () => {
+  await show([], true);
+
+  expect(mockControls.startBusy).toBe(true);
+});
+
+it("says it is locating while the position is read, and then starts", async () => {
+  const fix = deferred<LocationObject>();
+  mockLastKnown.mockReturnValue(fix.promise);
+  await show();
+  expect(mockControls.startBusy).toBe(false);
+
+  await pressStart();
+  expect(mockControls.startBusy).toBe(true);
+  expect(screen.getByTestId("recording-controls")).toHaveTextContent("Hittar din position…");
+
+  await act(async () => fix.resolve(position(57.7201, 12.9401)));
+  expect(mockStart).toHaveBeenCalledWith(RYA);
+  expect(mockControls.startBusy).toBe(false);
+});
+
+it.each([
+  { where: "at the trail", fixAt: position(57.7201, 12.9401) },
+  { where: "far away", fixAt: position(59.33, 18.06) },
+])("does nothing when the position comes after the screen is left, $where", async ({ fixAt }) => {
+  const fix = deferred<LocationObject>();
+  mockLastKnown.mockReturnValue(fix.promise);
+  const { unmount } = await show();
+  await pressStart();
+
+  await unmount();
+  await act(async () => fix.resolve(fixAt));
+
+  expect(mockStart).not.toHaveBeenCalled();
+  expect(getDialog()).toBeNull();
 });
 
 it("shows the walk's state and draws the walked parts as map positions", async () => {
@@ -147,7 +270,7 @@ it("shows the walk's state and draws the walked parts as map positions", async (
   await show();
 
   expect(screen.getByText("Gå leden · spelar in")).toBeOnTheScreen();
-  expect(screen.queryByText(/räknas till dina achievements/)).not.toBeOnTheScreen();
+  expect(screen.queryByText("Räknas till dina achievements.")).not.toBeOnTheScreen();
   expect(screen.getByText("37 %")).toBeOnTheScreen();
   expect(screen.getByText("1.50 km")).toBeOnTheScreen();
   expect(screen.getByText("3.00 km")).toBeOnTheScreen();
