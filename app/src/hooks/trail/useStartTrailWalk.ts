@@ -10,7 +10,7 @@ import { readCurrentPosition } from "@/services/current-position";
 import { showDialog } from "@/services/dialog";
 import { logger } from "@/services/logger";
 import { cancellation } from "@/utils/cancellation";
-import { isNearTrail, NEAR_TRAIL_METRES } from "@/utils/geo/haversine";
+import { nearnessToTrail } from "@/utils/geo/haversine";
 import { openDirectionsToStart } from "@/utils/map/open-directions";
 import * as Location from "expo-location";
 import { useSetAtom } from "jotai";
@@ -61,14 +61,12 @@ export function useStartTrailWalk(path: GeoJSON.Position[], begin: () => Promise
       if (isCancelled()) return;
       if (!coords) {
         showError(t("createHike.fgPermissionDenied"));
-      } else if (isNearTrail(coords.latitude, coords.longitude, path)) {
-        await begin();
-      } else if ((coords.accuracy ?? 0) > NEAR_TRAIL_METRES) {
-        // keep-comment: with approximate location on, someone at the trail can read as kilometres away
-        showError(t("walkTrail.impreciseLocation"));
-      } else {
-        showTooFar(trailStart);
+        return;
       }
+      const nearness = nearnessToTrail(coords, path);
+      if (nearness === "near") await begin();
+      else if (nearness === "uncertain") showError(t("common.impreciseLocation"));
+      else showTooFar(trailStart);
     } catch (error) {
       logger.warn("Could not read the current position to start a trail walk", { error: String(error) });
       if (!isCancelled()) showError(t("common.locationError"));

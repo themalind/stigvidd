@@ -7,6 +7,7 @@
   },
   "common": {
     "locationError": "Kunde inte hämta plats, försök igen.",
+    "impreciseLocation": "Din plats är för osäker för att se om du är vid leden. Kolla att exakt plats är på för Stigvidd och försök igen.",
     "seeAll": "Visa alla",
     "dragToMove": "Dra för att flytta",
     "imageFraming": "Bildens utsnitt",
@@ -1233,7 +1234,6 @@
     "barPaused": "Pausad · {{name}}",
     "tooFarTitle": "Du är för långt från leden",
     "tooFarText": "Du behöver vara vid leden för att börja gå den. Du kan starta var som helst längs den.",
-    "impreciseLocation": "Din plats är för osäker för att se om du är vid leden. Kolla att exakt plats är på för Stigvidd och försök igen.",
     "offTrailTitle": "Du går bredvid leden",
     "offTrailText": "Stigen du går på ligger ca {{metres}} m från leden och räknas inte. Den streckade linjen visar närmaste punkt på leden.",
     "lockRecordTitle": "Du går en led just nu",

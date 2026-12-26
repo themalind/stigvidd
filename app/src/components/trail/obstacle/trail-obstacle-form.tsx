@@ -16,7 +16,7 @@ import { useRetryKey } from "@/hooks/useRetryKey";
 import { CreateTrailObstacleRequest } from "@/data/types";
 import { readCurrentPosition } from "@/services/current-position";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
-import { isNearTrail } from "@/utils/geo/haversine";
+import { nearnessToTrail } from "@/utils/geo/haversine";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as ExpoLinking from "expo-linking";
@@ -125,8 +125,9 @@ export default function TrailObstacleForm({ trailIdentifier, visible, onDismiss 
 
       const location = await readCurrentPosition();
 
-      if (parsed.length === 0 || !isNearTrail(location.coords.latitude, location.coords.longitude, parsed)) {
-        setLocationError(t("obstacle.notOnTrail"));
+      const nearness = nearnessToTrail(location.coords, parsed);
+      if (nearness !== "near") {
+        setLocationError(t(nearness === "uncertain" ? "common.impreciseLocation" : "obstacle.notOnTrail"));
         return;
       }
 

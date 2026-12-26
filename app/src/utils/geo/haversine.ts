@@ -22,7 +22,7 @@ export function haversineDistance(lat1: number, lon1: number, lat2: number, lon2
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export const NEAR_TRAIL_METRES = 500;
+const NEAR_TRAIL_METRES = 500;
 
 // keep-comment: measured to the line itself, since a straight stretch can have its points far apart
 export function isNearTrail(
@@ -42,4 +42,16 @@ export function isNearTrail(
     trail.some((point) => distance(origin, point) <= thresholdMeters) ||
     adjacentPairs(trail).some(([from, to]) => closestOnSegment(origin, from, to).metres <= thresholdMeters)
   );
+}
+
+interface Fix {
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+}
+
+// keep-comment: uncertain, not far, for a fix too coarse to tell: with approximate location on it can be kilometres off
+export function nearnessToTrail(fix: Fix, trailCoords: GeoJSON.Position[]): "near" | "far" | "uncertain" {
+  if (isNearTrail(fix.latitude, fix.longitude, trailCoords)) return "near";
+  return (fix.accuracy ?? 0) > NEAR_TRAIL_METRES ? "uncertain" : "far";
 }

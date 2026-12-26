@@ -7,6 +7,7 @@
   },
   "common": {
     "locationError": "Could not get location, please try again.",
+    "impreciseLocation": "Your location is too uncertain to tell whether you are at the trail. Check that precise location is on for Stigvidd and try again.",
     "seeAll": "Show all",
     "dragToMove": "Drag to reposition",
     "imageFraming": "Image framing",
@@ -1233,7 +1234,6 @@
     "barPaused": "Paused · {{name}}",
     "tooFarTitle": "You are too far from the trail",
     "tooFarText": "You need to be at the trail to start walking it. You can start anywhere along it.",
-    "impreciseLocation": "Your location is too uncertain to tell whether you are at the trail. Check that precise location is on for Stigvidd and try again.",
     "offTrailTitle": "You are walking beside the trail",
     "offTrailText": "The path you are on is about {{metres}} m from the trail and does not count. The dashed line shows the nearest point on the trail.",
     "lockRecordTitle": "You are walking a trail",

@@ -15,6 +15,8 @@ _why_ the code does what it does so future changes don't quietly undo a fix.
 | iOS 18+ native module (Swift)                 | `modules/expo-live-location/`                                  |
 | Recording UI (map, timer, buttons)            | `src/components/hike/recorder/hike-recorder.tsx`               |
 | Permission gate + screen chrome               | `src/app/(tabs)/(profile-stack)/user/create-hike.tsx`          |
+| Start, pause, save buttons (shared)           | `src/components/hike/recorder/recording-controls.tsx`          |
+| Start of a trail walk ("Gå leden")            | `src/hooks/trail/useStartTrailWalk.ts`                         |
 | Pre-start info dialog                         | `src/components/hike/recorder/recording-info-dialog.tsx`       |
 | Save form (name, trim, submit)                | `src/components/hike/recorder/save-hike-form.tsx`              |
 | Trim/duration recompute                       | `src/components/hike/trim-hike.ts`                             |
@@ -78,6 +80,9 @@ PAUSED in the UI (`hike-recorder.tsx`).
 2. First-ever start shows the **recording info dialog** (auto-stop rules, trim hint)
    unless the user dismissed it with "don't show again". Dismissal is versioned
    (`RECORDING_INFO_VERSION`) so changing the rules re-surfaces it.
+   "Gå leden" starts on the trail's follow screen instead of step 1: `useStartTrailWalk` asks for the permission,
+   reads the position (at most 15 s) and goes on only within 500 m of the trail. Leaving the screen meanwhile
+   cancels the start. Resume checks nothing.
 3. `startTracking()`:
    - Re-requests foreground permission (hard requirement — aborts with an error snack
      if denied).

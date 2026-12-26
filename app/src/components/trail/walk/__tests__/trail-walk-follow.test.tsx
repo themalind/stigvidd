@@ -6,8 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import TrailWalkFollow from "@/components/trail/walk/trail-walk-follow";
-import { ActiveHike, Segment, WalkedTrail } from "@/data/types";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
+import { ActiveHike, Segment, WalkedTrail } from "@/data/types";
 import { getDialog, hideDialog } from "@/services/dialog";
 import { deferred } from "@/test/deferred";
 import { permission, position } from "@/test/location";
@@ -261,6 +261,18 @@ it.each([
 
   expect(mockStart).not.toHaveBeenCalled();
   expect(getDialog()).toBeNull();
+});
+
+it("says nothing when the position cannot be read after the screen is left", async () => {
+  const fix = deferred<LocationObject>();
+  mockLastKnown.mockReturnValue(fix.promise);
+  const { store, unmount } = await show();
+  await pressStart();
+
+  await unmount();
+  await act(async () => fix.reject(new Error("ingen GPS")));
+
+  expect(store.get(snackbarAtom).visible).toBe(false);
 });
 
 it("shows the walk's state and draws the walked parts as map positions", async () => {

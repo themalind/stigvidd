@@ -229,6 +229,16 @@ it("refuses a position that is not on this trail, and still sends the report", a
   expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ incidentLatitude: null, incidentLongitude: null }));
 });
 
+it("says the position is too uncertain, not that the reporter is elsewhere, with a coarse fix", async () => {
+  mockLastKnown.mockResolvedValue(position(OFF_TRAIL.latitude, OFF_TRAIL.longitude, { accuracy: 3000 }));
+  await showLoaded();
+
+  await toggleLocationOn();
+
+  expect(screen.getByText(/Din plats är för osäker/)).toBeOnTheScreen();
+  expect(screen.queryByText("Du verkar inte befinna dig på leden. Platsen kan inte bifogas.")).not.toBeOnTheScreen();
+});
+
 it("opens the next report without the previous report's location error", async () => {
   mockLastKnown.mockResolvedValue(position(OFF_TRAIL.latitude, OFF_TRAIL.longitude));
   await showLoaded();
