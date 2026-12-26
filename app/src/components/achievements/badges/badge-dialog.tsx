@@ -23,7 +23,7 @@ interface Props {
 // keep-comment: what a badge takes, and when it was unlocked or how far it is; a backdated one has no true date to show
 export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
   const { t, i18n } = useTranslation();
-  const { name, condition, progress } = useBadgeText(badge);
+  const { name, condition, progress, label } = useBadgeText(badge);
   const unlockedOn =
     badge.unlockedAt &&
     new Date(badge.unlockedAt).toLocaleDateString(i18n.language, { day: "numeric", month: "long", year: "numeric" });
@@ -31,7 +31,7 @@ export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
   return (
     <InfoDialog testID="badge-dialog" visible={visible} onDismiss={onDismiss} title={name} icon="medal-outline">
       <View style={s.icon}>
-        <BadgeIcon iconKey={badge.iconKey} label={name} size={96} state={isUnlocked(badge) ? "unlocked" : "locked"} />
+        <BadgeIcon iconKey={badge.iconKey} label={label} size={96} state={isUnlocked(badge) ? "unlocked" : "locked"} />
       </View>
       <DialogText>{condition}</DialogText>
       {unlockedOn && (

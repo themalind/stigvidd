@@ -74,6 +74,7 @@ it("tells what a badge takes, and when it was unlocked, when it is pressed", asy
   const dialog = within(screen.getByTestId("badge-dialog"));
   expect(dialog.getByText(/^Gå en tur på vintern, våren, sommaren och hösten/)).toBeOnTheScreen();
   expect(dialog.getByText("Klart 5 december 2026")).toBeOnTheScreen();
+  expect(dialog.getByRole("image", { name: "Årstidsvandraren, klart" })).toBeOnTheScreen();
 
   await user.press(dialog.getByTestId("badge-dialog-ok"));
   await waitFor(() => expect(screen.queryByTestId("badge-dialog")).not.toBeOnTheScreen());

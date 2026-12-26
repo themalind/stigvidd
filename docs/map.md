@@ -284,8 +284,9 @@ data-path screens, so the trail and hike variants cannot drift apart visually:
 - **`TrailFollowScreen`** — reached from the carousel's "Show on map" and by tapping the
   embedded preview on a trail's detail screen. Coordinates come from
   `getCoordinatesByTrailIdentifier` (React Query, keyed on the identifier) → parsed via
-  `CoordinateParser`. Route file `follow/[identifier].tsx` in the home, map, trails and
-  profile stacks.
+  `CoordinateParser`. Route file `follow/[identifier].tsx` in the home, map, trails, events
+  and profile stacks. With achievements on and nothing recording, it is also where "Gå leden" is
+  started (`TrailWalkFollow`).
 - **`HikeFollowScreen`** — a recorded hike, your own or one a friend shared with you
   (the API authorises both through the same endpoint), which is what makes a shared hike
   walkable. The coordinates are fetched by identifier under `queryKeys.hikes.route`, so the

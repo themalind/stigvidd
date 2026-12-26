@@ -49,7 +49,7 @@ export async function pruneTrailCardCache(): Promise<void> {
 
 export function useTrailCard(identifier: string | null): { card: TrailCard | null; isLoading: boolean } {
   const [card, setCard] = useState<TrailCard | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(identifier !== null);
 
   if (!identifier && (card !== null || isLoading)) {
     setCard(null);
@@ -73,6 +73,7 @@ export function useTrailCard(identifier: string | null): { card: TrailCard | nul
           const entry = JSON.parse(raw) as CacheEntry;
           if (Date.now() - entry.cachedAt < TTL_MS) {
             setCard(entry.data);
+            setIsLoading(false);
             return;
           }
           expired = entry.data;

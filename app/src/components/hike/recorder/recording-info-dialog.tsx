@@ -7,6 +7,7 @@
 
 import DialogFrame, { DialogAction } from "@/components/dialog/dialog-frame";
 import { DialogText } from "@/components/dialog/dialog-section";
+import { useAchievementsEnabled } from "@/hooks/achievements/useAchievementsEnabled";
 import { INACTIVITY_TIMEOUT, MAX_DURATION } from "@/services/location-task";
 import { useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
@@ -26,6 +27,7 @@ const MAX_HOURS = Math.round(MAX_DURATION / 3_600_000);
 export default function RecordingInfoDialog({ visible, onDismiss, onStart }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const achievementsEnabled = useAchievementsEnabled();
   const [dontShowAgain, setDontShowAgain] = useState(false);
 
   const lines = [
@@ -33,6 +35,7 @@ export default function RecordingInfoDialog({ visible, onDismiss, onStart }: Pro
     t("createHike.infoInactivity", { minutes: INACTIVITY_MINUTES }),
     t("createHike.infoMaxDuration", { hours: MAX_HOURS }),
     t("createHike.infoTrimHint"),
+    ...(achievementsEnabled ? [t("createHike.infoAchievements")] : []),
   ];
 
   const actions: DialogAction[] = onStart

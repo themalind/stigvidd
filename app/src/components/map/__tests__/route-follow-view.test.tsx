@@ -85,6 +85,13 @@ describe("a walk of the route", () => {
     expect(mapLayer("walk-covered-line")?.props.paint["line-opacity"]).toBeUndefined();
   });
 
+  it("keeps the route in full until some of it is walked", async () => {
+    await renderWithProviders(<RouteFollowView idPrefix="walk" path={PATH} covered={[]} />);
+
+    expect(mapLayer("walk-route-line")?.props.paint["line-opacity"]).toBe(1);
+    expect(mapLayer("walk-covered-line")).toBeTruthy();
+  });
+
   it("keeps the route in full without a walk", async () => {
     await renderWithProviders(<RouteFollowView idPrefix="walk" path={PATH} />);
 

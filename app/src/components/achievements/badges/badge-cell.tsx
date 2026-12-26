@@ -30,7 +30,7 @@ export default function BadgeCell({ badge, onPress }: Props) {
       onPress={onPress}
       style={s.cell}
     >
-      <BadgeIcon iconKey={badge.iconKey} label={name} state={isUnlocked(badge) ? "unlocked" : "locked"} />
+      <BadgeIcon iconKey={badge.iconKey} label={label} state={isUnlocked(badge) ? "unlocked" : "locked"} />
       {progress && (
         <View style={s.bar}>
           <BadgeProgressBar badge={badge} />

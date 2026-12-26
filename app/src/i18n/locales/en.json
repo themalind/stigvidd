@@ -132,7 +132,30 @@
     "moreThanLastMonth": "More than last month!",
     "asMuchAsLastMonth": "As far as last month!",
     "moreThanLastYear": "More than the same month last year!",
-    "asMuchAsLastYear": "As far as the same month last year!"
+    "asMuchAsLastYear": "As far as the same month last year!",
+    "info": {
+      "title": "How achievements work",
+      "walks": {
+        "heading": "Every saved walk counts",
+        "text": "Your kilometres and badges grow both when you record a walk of your own and when you use Walk the trail. A walk counts once you save it."
+      },
+      "trail": {
+        "heading": "Walk the trail fills in the trail",
+        "text": "Open a trail and press Walk the trail. You then see how much of it you have walked, and you can walk it over several outings. Once you have walked at least 90 %, the trail is done. A walk of your own does not fill in the trail, even if you follow it."
+      },
+      "earlier": {
+        "heading": "Earlier walks count too",
+        "text": "Walks you saved before turning on achievements count towards kilometres and badges."
+      },
+      "onFoot": {
+        "heading": "On foot",
+        "text": "You can walk or run. Stretches by car or bus do not count."
+      },
+      "private": {
+        "heading": "Just for you",
+        "text": "Nobody else sees your badges."
+      }
+    }
   },
   "badges": {
     "title": "Badges",
@@ -1180,6 +1203,7 @@
     "infoInactivity": "If you don't move for {{minutes}} minutes, recording stops automatically and keeps the time up to your last movement.",
     "infoMaxDuration": "Recording also stops automatically after {{hours}} hours.",
     "infoTrimHint": "Forgot to stop? You can trim the start and end of your route before saving.",
+    "infoAchievements": "Saved walks count towards your achievements. To fill in a trail, start with Walk the trail on the trail's page or map.",
     "dontShowAgain": "Don't show this again",
     "bgPermissionTitle": "Enable \"Always\" location",
     "bgPermissionMessage": "Recording can start now, but to keep tracking reliably with the screen locked or the phone in your pocket, set location access to \"Always\" in Settings.",
@@ -1188,7 +1212,8 @@
   },
   "walkTrail": {
     "cardTitle": "Walk the trail",
-    "intro": "Walk the whole trail and it counts as completed among your achievements. You see how much is left and can walk it over several outings.",
+    "intro": "Fill in the trail as you walk and see how much is left. You can walk it over several outings, and the walks count towards your achievements.",
+    "followHint": "Fill in the trail as you walk. The walk counts towards your achievements.",
     "start": "Walk the trail",
     "continue": "Keep walking the trail",
     "again": "Walk the trail again",

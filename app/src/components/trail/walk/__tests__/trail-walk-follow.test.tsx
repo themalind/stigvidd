@@ -74,7 +74,6 @@ jest.mock("@/components/hike/recorder/recording-controls", () => {
 });
 
 const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
-const onFinished = jest.fn();
 
 function segment(): Segment {
   return { coordinates: [], distance: 0, startTime: 0 };
@@ -114,7 +113,7 @@ function coverage(offTrail: typeof OFF_TRAIL | null = null) {
 }
 
 function show() {
-  return renderWithProviders(<TrailWalkFollow trail={RYA} path={[]} isLoading={false} onFinished={onFinished} />);
+  return renderWithProviders(<TrailWalkFollow trail={RYA} path={[]} isLoading={false} />);
 }
 
 beforeEach(() => {
@@ -126,6 +125,8 @@ it("offers to start the walk, with no state to show yet", async () => {
   await show();
 
   expect(screen.getByTestId("recording-controls")).toHaveTextContent("Gå leden");
+  expect(screen.getByText(/räknas till dina achievements/)).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Så funkar achievements" })).toBeOnTheScreen();
   expect(screen.queryByTestId("trail-walk-header")).not.toBeOnTheScreen();
 });
 
@@ -146,6 +147,7 @@ it("shows the walk's state and draws the walked parts as map positions", async (
   await show();
 
   expect(screen.getByText("Gå leden · spelar in")).toBeOnTheScreen();
+  expect(screen.queryByText(/räknas till dina achievements/)).not.toBeOnTheScreen();
   expect(screen.getByText("37 %")).toBeOnTheScreen();
   expect(screen.getByText("1.50 km")).toBeOnTheScreen();
   expect(screen.getByText("3.00 km")).toBeOnTheScreen();
@@ -188,11 +190,11 @@ it("shows no controls over another trail's walk or a plain recording", async () 
   expect(screen.queryByTestId("trail-walk-header")).not.toBeOnTheScreen();
 
   mockTracking = { ...walkingRya(), hike: { ...walkingRya().hike, trail: undefined } };
-  await rerender(<TrailWalkFollow trail={RYA} path={[]} isLoading={false} onFinished={onFinished} />);
+  await rerender(<TrailWalkFollow trail={RYA} path={[]} isLoading={false} />);
   expect(screen.queryByTestId("recording-controls")).not.toBeOnTheScreen();
 });
 
-it("is finished once the walk is reset", async () => {
+it("resets the walk from its controls", async () => {
   mockTracking = walkingRya(false);
   mockReset.mockResolvedValue(undefined);
   await show();
@@ -200,5 +202,4 @@ it("is finished once the walk is reset", async () => {
   await act(() => mockControls.onReset());
 
   expect(mockReset).toHaveBeenCalled();
-  expect(onFinished).toHaveBeenCalled();
 });

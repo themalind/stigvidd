@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AchievementsInfo from "@/components/achievements/achievements-info";
 import { useAuth } from "@/components/auth/auth-provider";
 import RecordingLockDialog, { RecordingLock } from "@/components/dialog/recording-lock-dialog";
 import ProgressBar from "@/components/display/progress-bar";
@@ -78,7 +79,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
     guardedNavigate(() =>
       router.navigate({
         pathname: TRAIL_STACK_ROUTES[stack].follow,
-        params: { identifier: trail.identifier, walk: "1" },
+        params: { identifier: trail.identifier },
       }),
     );
   };
@@ -100,6 +101,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
         {started && !walkingThis && (
           <Text style={[s.percent, { color: theme.colors.primary }]}>{t("walkTrail.percent", { percent })}</Text>
         )}
+        <AchievementsInfo />
       </View>
       {started && !walkingThis && <ProgressBar progress={progress.coveragePercent / 100} />}
       <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{text}</Text>

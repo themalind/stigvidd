@@ -130,7 +130,7 @@ export default function RouteFollowView({
     [offRouteLine],
   );
   // keep-comment: a walk fades the route, so the walked parts drawn over it stand out
-  const routeOpacity = walking ? 0.35 : 1;
+  const routeOpacity = covered && covered.length > 0 ? 0.35 : 1;
   // Named only once the route exists: the GPS fix usually arrives first, and the puck would wait on a missing layer. keep-comment: race
   // The start label, not the line, so the puck is not buried under the trailhead you stand on. keep-comment: layer order
   const puckAnchor = path.length > 0 ? `${idPrefix}-start-label` : undefined;

@@ -88,16 +88,17 @@ it("waits for the progress before it shows", async () => {
   expect(screen.queryByTestId("trail-walk-card")).not.toBeOnTheScreen();
 });
 
-it("invites a first walk, and opens this tab's follow screen ready to walk", async () => {
+it("invites a first walk, and opens this tab's follow screen", async () => {
   await show();
   expect(screen.getByText("Achievements")).toBeOnTheScreen();
-  expect(screen.getByText(/räknas den som avklarad bland dina achievements/)).toBeOnTheScreen();
+  expect(screen.getByText(/turerna räknas till dina achievements/)).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Så funkar achievements" })).toBeOnTheScreen();
 
   await user.press(button());
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/trails/follow/[identifier]",
-    params: { identifier: "toarp", walk: "1" },
+    params: { identifier: "toarp" },
   });
 });
 

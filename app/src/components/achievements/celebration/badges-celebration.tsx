@@ -67,11 +67,11 @@ interface FamilyProps {
 
 function Family({ badge, levelCount, color, mutedColor }: FamilyProps) {
   const { t } = useTranslation();
-  const { name } = useBadgeText(badge);
+  const { name, label } = useBadgeText(badge);
 
   return (
     <View testID={`celebration-${badge.key}`} style={s.family}>
-      <BadgeIcon iconKey={badge.iconKey} label={name} />
+      <BadgeIcon iconKey={badge.iconKey} label={label} />
       {/* keep-comment: Android ignores the soft hyphens in a long name unless hyphenation is on */}
       <Text android_hyphenationFrequency="normal" style={[s.name, { color }]}>
         {name}

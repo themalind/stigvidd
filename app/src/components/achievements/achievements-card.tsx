@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AchievementsInfo from "@/components/achievements/achievements-info";
 import OwnTrailCard from "@/components/achievements/own-trail-card";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
@@ -33,6 +34,7 @@ export default function AchievementsCard() {
       <View style={s.header}>
         <MaterialCommunityIcons name="medal-outline" size={30} color={theme.colors.primary} />
         <Text style={s.title}>{t("achievements.cardTitle")}</Text>
+        <AchievementsInfo />
       </View>
       <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.cardText")}</Text>
       <Button
@@ -61,6 +63,7 @@ const s = StyleSheet.create({
     gap: 12,
   },
   title: {
+    flex: 1,
     fontFamily: "Inter_600SemiBold",
     fontSize: 14,
   },

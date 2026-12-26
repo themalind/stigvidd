@@ -9,12 +9,13 @@ import { useAuth } from "@/components/auth/auth-provider";
 import RouteFollowView from "@/components/map/route-follow-view";
 import TrailWalkFollow from "@/components/trail/walk/trail-walk-follow";
 import { TrailStack } from "@/data/types";
+import { useAchievementsEnabled } from "@/hooks/achievements/useAchievementsEnabled";
 import { useHikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { useTrailCoordinates } from "@/hooks/trail/useTrailCoordinates";
 import { useTrailCard } from "@/hooks/trail/useTrailCard";
 import { useTrailObstacles } from "@/hooks/trail/useTrailObstacles";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -22,15 +23,16 @@ interface Props {
   stack: TrailStack;
 }
 
-// keep-comment: the trail's map; it is the "Gå leden" screen when this stack's walk of this trail is on, or when opened to start one
+// keep-comment: the trail's map; it is the "Gå leden" screen when this stack's walk of this trail is on, or when one can be started
 export default function TrailFollowScreen({ stack }: Props) {
   const { t } = useTranslation();
-  const { identifier, walk } = useLocalSearchParams<{ identifier: string; walk?: string }>();
+  const { identifier } = useLocalSearchParams<{ identifier: string }>();
   const normalizedIdentifier: string = Array.isArray(identifier) ? identifier[0] : identifier;
   const { isAuthenticated } = useAuth();
   const inProgress = useHikeInProgress(isAuthenticated);
+  const achievementsEnabled = useAchievementsEnabled();
 
-  const { card } = useTrailCard(normalizedIdentifier);
+  const { card, isLoading: cardLoading } = useTrailCard(normalizedIdentifier);
 
   const { data: coords, isLoading, isError } = useTrailCoordinates(normalizedIdentifier);
   const { data: obstacleItems } = useTrailObstacles(normalizedIdentifier);
@@ -49,14 +51,14 @@ export default function TrailFollowScreen({ stack }: Props) {
   const failed = !isLoading && path.length === 0 && (isError || coords !== undefined);
   const errorMessage = failed ? t("map.loadError") : undefined;
 
-  // keep-comment: the two modes are different maps, so the stored recording is read before either is built
-  if (inProgress === undefined) return null;
+  // keep-comment: the two modes are different maps, so what decides between them is read before either is built
+  if (inProgress === undefined || (achievementsEnabled && inProgress === null && cardLoading)) return null;
 
   const walked = inProgress?.trail;
   const walkingHere = walked?.identifier === normalizedIdentifier && walked.stack === stack ? walked : undefined;
-  // keep-comment: opened from the trail page to start a walk; another recording in progress blocks it there
+  // keep-comment: "Gå leden" belongs to achievements, and one recording runs at a time
   const readyToWalk =
-    walk === "1" && inProgress === null && card !== null
+    achievementsEnabled && inProgress === null && card !== null
       ? { identifier: normalizedIdentifier, name: card.name, stack }
       : undefined;
   const walkedTrail = walkingHere ?? readyToWalk;
@@ -69,7 +71,6 @@ export default function TrailFollowScreen({ stack }: Props) {
         isLoading={isLoading}
         errorMessage={errorMessage}
         obstacles={obstacles}
-        onFinished={() => router.setParams({ walk: undefined })}
       />
     );
   }

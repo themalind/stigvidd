@@ -83,7 +83,7 @@ interface ShownBadgeProps {
 
 // keep-comment: the name jumps a little each time the count reaches a new level
 function ShownBadge({ badge, withIcon, color, mutedColor }: ShownBadgeProps) {
-  const { name, condition } = useBadgeText(badge);
+  const { name, condition, label } = useBadgeText(badge);
   const scale = useSharedValue(1);
 
   useEffect(() => {
@@ -94,7 +94,7 @@ function ShownBadge({ badge, withIcon, color, mutedColor }: ShownBadgeProps) {
 
   return (
     <>
-      {withIcon && <BadgeIcon iconKey={badge.iconKey} label={name} size={96} />}
+      {withIcon && <BadgeIcon iconKey={badge.iconKey} label={label} size={96} />}
       <Animated.View style={jump}>
         <Text testID="celebration-name" style={[s.name, { color }]}>
           {name}

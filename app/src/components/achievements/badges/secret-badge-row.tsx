@@ -30,7 +30,7 @@ export default function SecretBadgeRow({ badge }: Props) {
       accessibilityLabel={`${label}. ${condition}`}
       style={[s.row, { backgroundColor: theme.colors.surface }]}
     >
-      <BadgeIcon iconKey={badge.iconKey} label={name} state={hidden ? "secret" : "locked"} />
+      <BadgeIcon iconKey={badge.iconKey} label={label} state={hidden ? "secret" : "locked"} />
       <View style={s.text}>
         <Text style={s.name}>{name}</Text>
         <Text style={[s.condition, hidden && s.hint, { color: theme.colors.onSurfaceVariant }]}>{condition}</Text>

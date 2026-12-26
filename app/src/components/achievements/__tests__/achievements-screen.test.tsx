@@ -141,3 +141,11 @@ it("shows an error with a retry when the badges cannot be read", async () => {
 
   expect(screen.queryByTestId("own-trail-full")).not.toBeOnTheScreen();
 });
+
+it("explains how achievements work from the header", async () => {
+  await show();
+
+  await user.press(within(screen.getByTestId("screen-header")).getByRole("button", { name: "Så funkar achievements" }));
+
+  expect(screen.getByTestId("achievements-info")).toBeOnTheScreen();
+});

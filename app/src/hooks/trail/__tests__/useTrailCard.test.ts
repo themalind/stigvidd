@@ -107,15 +107,19 @@ describe("useTrailCard", () => {
     expect(mockGetTrailCard).toHaveBeenCalledWith("trail-1");
   });
 
-  it("shows loading indicator while network fetch is in flight", async () => {
+  it("is loading from the first render until the network has answered", async () => {
+    const stored = deferred<string | null>();
     const response = deferred<TrailCard>();
-    mockGetItem.mockResolvedValue(null);
+    mockGetItem.mockReturnValue(stored.promise);
     mockGetTrailCard.mockReturnValue(response.promise);
 
     const { result } = await renderHook(() => useTrailCard("trail-1"));
 
-    // After AsyncStorage.getItem resolves with null, the hook sets isLoading=true
-    await waitFor(() => expect(result.current.isLoading).toBe(true));
+    expect(result.current.isLoading).toBe(true);
+
+    stored.resolve(null);
+    await waitFor(() => expect(mockGetTrailCard).toHaveBeenCalled());
+    expect(result.current.isLoading).toBe(true);
 
     response.resolve(makeCard("trail-1"));
 

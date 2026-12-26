@@ -23,19 +23,24 @@ jest.mock("@/api/trails");
 jest.mock("@/api/trail-obstacles");
 
 jest.mock("@/hooks/trail/useTrailCard", () => ({
-  useTrailCard: () => ({ card: { name: "Kvarnstigen" }, isLoading: false }),
+  useTrailCard: () =>
+    mockCardLoading ? { card: null, isLoading: true } : { card: { name: "Kvarnstigen" }, isLoading: false },
 }));
 
-let mockParams: { identifier: string; walk?: string } = { identifier: "trail-1" };
+let mockCardLoading = false;
+let mockAchievementsEnabled = false;
 let mockInProgress: HikeInProgress = null;
 
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => mockParams,
-  router: { setParams: jest.fn() },
+  useLocalSearchParams: () => ({ identifier: "trail-1" }),
 }));
 
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: true }),
+}));
+
+jest.mock("@/hooks/achievements/useAchievementsEnabled", () => ({
+  useAchievementsEnabled: () => mockAchievementsEnabled,
 }));
 
 jest.mock("@/hooks/hike/useHikeInProgress", () => ({
@@ -95,7 +100,8 @@ function view() {
 
 beforeEach(() => {
   mockGetObstacles.mockResolvedValue([]);
-  mockParams = { identifier: "trail-1" };
+  mockCardLoading = false;
+  mockAchievementsEnabled = false;
   mockInProgress = null;
 });
 
@@ -132,7 +138,7 @@ describe("Gå leden", () => {
 
   it("leaves a walk of another trail alone", async () => {
     mockInProgress = walking({ identifier: "trail-2", name: "Rya åsar", stack: "map" });
-    mockParams = { identifier: "trail-1", walk: "1" };
+    mockAchievementsEnabled = true;
 
     await renderWithProviders(<TrailFollowScreen stack="map" />);
     await waitFor(() => expect(view()).toBe("2|idle|"));
@@ -140,17 +146,36 @@ describe("Gå leden", () => {
     expect(screen.queryByTestId("trail-walk-follow")).not.toBeOnTheScreen();
   });
 
-  it("is ready to start a walk when opened for one with nothing recording", async () => {
-    mockParams = { identifier: "trail-1", walk: "1" };
+  it("can be started with achievements on and nothing recording", async () => {
+    mockAchievementsEnabled = true;
 
     await renderWithProviders(<TrailFollowScreen stack="trails" />);
 
     expect(screen.getByTestId("trail-walk-follow").props.children).toBe("trail-1|Kvarnstigen|trails");
   });
 
+  it("builds no other map while the trail's name is read", async () => {
+    mockAchievementsEnabled = true;
+    mockCardLoading = true;
+
+    const { rerender } = await renderWithProviders(<TrailFollowScreen stack="trails" />);
+    expect(screen.queryByTestId("route-follow-view")).not.toBeOnTheScreen();
+
+    mockCardLoading = false;
+    await rerender(<TrailFollowScreen stack="trails" />);
+    expect(screen.getByTestId("trail-walk-follow")).toBeOnTheScreen();
+  });
+
+  it("is not offered with achievements off", async () => {
+    await renderWithProviders(<TrailFollowScreen stack="map" />);
+    await waitFor(() => expect(view()).toBe("2|idle|"));
+
+    expect(screen.queryByTestId("trail-walk-follow")).not.toBeOnTheScreen();
+  });
+
   it("does not start a walk over a plain recording", async () => {
     mockInProgress = { status: "paused", distance: 300, walk: [] };
-    mockParams = { identifier: "trail-1", walk: "1" };
+    mockAchievementsEnabled = true;
 
     await renderWithProviders(<TrailFollowScreen stack="map" />);
     await waitFor(() => expect(view()).toBe("2|idle|"));

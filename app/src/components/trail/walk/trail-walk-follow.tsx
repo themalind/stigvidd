@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AchievementsInfo from "@/components/achievements/achievements-info";
 import RecordingControls from "@/components/hike/recorder/recording-controls";
 import RouteFollowView, { FollowObstacles } from "@/components/map/route-follow-view";
 import { SCREEN_PADDING } from "@/constants/constants";
@@ -17,6 +18,7 @@ import { hasRecordedPoints, recordedWalk } from "@/utils/geo/recorded-walk";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
+import { Text } from "react-native-paper";
 import OffTrailBanner from "./off-trail-banner";
 import TrailWalkHeader from "./trail-walk-header";
 
@@ -26,16 +28,14 @@ interface Props {
   isLoading: boolean;
   errorMessage?: string;
   obstacles?: FollowObstacles;
-  // keep-comment: the walk was saved or cancelled
-  onFinished: () => void;
 }
 
 function position(point: LatLng): GeoJSON.Position {
   return [point.longitude, point.latitude];
 }
 
-// keep-comment: the follow view while a trail is walked: the walked parts over the faded trail, the walk's state and its controls
-export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, obstacles, onFinished }: Props) {
+// keep-comment: the follow view of a trail being walked, or ready to be: the walked parts over the faded trail, the walk's state and its controls
+export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, obstacles }: Props) {
   const { t } = useTranslation();
   const { startTracking, stopTracking, resetTracking, isTracking, hike, currentSegment, getActiveTime } =
     useLocationTracking();
@@ -57,11 +57,6 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
   const started = isTracking || hasData;
   // keep-comment: before the stored recording is read, another one can look like this walk; its controls are never shown here
   const foreign = (hike.segments.length > 0 || currentSegment !== null) && hike.trail?.identifier !== trail.identifier;
-
-  const reset = async () => {
-    await resetTracking();
-    onFinished();
-  };
 
   return (
     <RouteFollowView
@@ -90,6 +85,12 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
       footer={
         !foreign && (
           <View style={s.footer}>
+            {!started && (
+              <View style={s.hintRow}>
+                <Text style={s.hint}>{t("walkTrail.followHint")}</Text>
+                <AchievementsInfo />
+              </View>
+            )}
             <RecordingControls
               hike={hike}
               isTracking={isTracking}
@@ -98,7 +99,7 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
               onStart={() => void startTracking(trail)}
               onPause={() => void stopTracking()}
               onResume={() => void startTracking()}
-              onReset={reset}
+              onReset={resetTracking}
             />
           </View>
         )
@@ -112,6 +113,17 @@ const s = StyleSheet.create({
     gap: 8,
   },
   footer: {
+    gap: 12,
     padding: SCREEN_PADDING,
+  },
+  hintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  hint: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
   },
 });

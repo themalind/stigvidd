@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AchievementsInfo from "@/components/achievements/achievements-info";
 import BadgePreview from "@/components/achievements/badges/badge-preview";
 import MonthKmRow from "@/components/achievements/month-km-row";
 import OwnTrail from "@/components/achievements/own-trail/own-trail";
@@ -50,7 +51,7 @@ export default function AchievementsScreen() {
   return (
     <TabScreen
       testID="achievements-screen"
-      header={<ScreenHeader title={t("achievements.pageTitle")} />}
+      header={<ScreenHeader title={t("achievements.pageTitle")} actions={<AchievementsInfo />} />}
       contentContainerStyle={s.container}
       showsVerticalScrollIndicator={false}
     >

@@ -132,7 +132,30 @@
     "moreThanLastMonth": "Mer än förra månaden!",
     "asMuchAsLastMonth": "Lika långt som förra månaden!",
     "moreThanLastYear": "Mer än samma månad i fjol!",
-    "asMuchAsLastYear": "Lika långt som samma månad i fjol!"
+    "asMuchAsLastYear": "Lika långt som samma månad i fjol!",
+    "info": {
+      "title": "Så funkar achievements",
+      "walks": {
+        "heading": "Alla sparade turer räknas",
+        "text": "Dina kilometer och märken växer både när du spelar in en egen promenad och när du använder Gå leden. Turen räknas när du sparar den."
+      },
+      "trail": {
+        "heading": "Gå leden fyller i leden",
+        "text": "Öppna en led och tryck på Gå leden. Då ser du hur mycket av den du har gått, och du kan gå den i flera omgångar. När du har gått minst 90 % är leden klar. En egen promenad fyller inte i leden, även om du går längs den."
+      },
+      "earlier": {
+        "heading": "Tidigare turer räknas också",
+        "text": "Turer du sparade innan du slog på achievements räknas till kilometer och märken."
+      },
+      "onFoot": {
+        "heading": "Till fots",
+        "text": "Du kan gå eller springa. Sträckor med bil eller buss räknas inte."
+      },
+      "private": {
+        "heading": "Bara för dig",
+        "text": "Ingen annan ser dina märken."
+      }
+    }
   },
   "badges": {
     "title": "Märken",
@@ -1180,6 +1203,7 @@
     "infoInactivity": "Om du inte rör dig på {{minutes}} minuter stoppas inspelningen automatiskt och behåller tiden fram till din senaste rörelse.",
     "infoMaxDuration": "Inspelningen stoppas också automatiskt efter {{hours}} timmar.",
     "infoTrimHint": "Glömde du att stoppa? Du kan trimma början och slutet av din rutt innan du sparar.",
+    "infoAchievements": "Sparade turer räknas till dina achievements. Vill du fylla i en led startar du med Gå leden på ledens sida eller karta.",
     "dontShowAgain": "Visa inte detta igen",
     "bgPermissionTitle": "Aktivera platsåtkomst \"Alltid\"",
     "bgPermissionMessage": "Inspelningen kan starta nu, men för att spårningen ska fungera tillförlitligt med släckt skärm eller telefonen i fickan behöver du ställa in platsåtkomst på \"Alltid\" i Inställningar.",
@@ -1188,7 +1212,8 @@
   },
   "walkTrail": {
     "cardTitle": "Gå leden",
-    "intro": "Gå hela leden så räknas den som avklarad bland dina achievements. Du ser hur mycket du har kvar och kan gå den i flera omgångar.",
+    "intro": "Fyll i leden medan du går och se hur mycket du har kvar. Du kan gå den i flera omgångar, och turerna räknas till dina achievements.",
+    "followHint": "Fyll i leden medan du går. Turen räknas till dina achievements.",
     "start": "Gå leden",
     "continue": "Fortsätt gå leden",
     "again": "Gå leden igen",
