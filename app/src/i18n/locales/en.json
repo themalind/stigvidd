@@ -220,6 +220,20 @@
       "hint": "Out with the old, in with the new…"
     }
   },
+  "celebration": {
+    "newBadge": "New badge!",
+    "newLevel": "New level!",
+    "topLevel": "The highest level!",
+    "levelsInOneWalk": "{{count}} levels in one walk!",
+    "newBadges": "{{count}} new badges!",
+    "alreadyHad_one": "You already had {{count}} badge!",
+    "alreadyHad_other": "You already had {{count}} badges!",
+    "alreadyHadText": "Your saved walks were counted right away.",
+    "levelCount": "{{count}} levels",
+    "next": "Next: {{name}}",
+    "seeTrail": "See your trail",
+    "done": "Done"
+  },
   "ownTrail": {
     "label": "Your trail: {{km}} km walked, next milestone at {{next}} km",
     "labelDone": "Your trail: {{km}} km walked, every milestone passed",

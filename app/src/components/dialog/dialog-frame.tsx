@@ -24,6 +24,11 @@ export interface DialogAction {
   loading?: boolean;
 }
 
+export interface DialogColors {
+  background: string;
+  text: string;
+}
+
 interface Props {
   visible: boolean;
   onDismiss: () => void;
@@ -32,6 +37,8 @@ interface Props {
   tone?: DialogTone;
   showClose?: boolean;
   dismissable?: boolean;
+  // keep-comment: instead of the theme's surface; the main button swaps the two
+  colors?: DialogColors;
   actions: DialogAction[];
   children?: ReactNode;
   testID?: string;
@@ -45,6 +52,7 @@ export default function DialogFrame({
   tone = "default",
   showClose = false,
   dismissable = true,
+  colors,
   actions,
   children,
   testID = "dialog",
@@ -61,13 +69,13 @@ export default function DialogFrame({
         visible={visible}
         onDismiss={onDismiss}
         dismissable={dismissable}
-        contentContainerStyle={[s.card, { backgroundColor: theme.colors.surface }]}
+        contentContainerStyle={[s.card, { backgroundColor: colors?.background ?? theme.colors.surface }]}
       >
         <View style={[s.inner, { maxHeight: height * 0.85 }]}>
           <View testID={`${testID}-header`} style={s.header}>
             <View style={s.headerLeft}>
               {icon && <Icon source={icon} size={18} color={accent} />}
-              <Text style={[s.title, { color: theme.colors.onSurface }]}>{title}</Text>
+              <Text style={[s.title, { color: colors?.text ?? theme.colors.onSurface }]}>{title}</Text>
             </View>
             {showClose && <CloseButton testID={`${testID}-close`} onPress={onDismiss} />}
           </View>
@@ -81,7 +89,7 @@ export default function DialogFrame({
           {actions.length > 0 && (
             <View style={s.actions}>
               {actions.map((action) => (
-                <DialogButton key={action.label} action={action} />
+                <DialogButton key={action.label} action={action} colors={colors} />
               ))}
             </View>
           )}
@@ -91,14 +99,20 @@ export default function DialogFrame({
   );
 }
 
-function DialogButton({ action }: { action: DialogAction }) {
+function DialogButton({ action, colors }: { action: DialogAction; colors?: DialogColors }) {
   const theme = useTheme();
   const variant = action.variant ?? "primary";
   const textOnly = variant === "text" || variant === "dangerText";
   const textColors = {
     danger: theme.colors.onError,
     dangerText: theme.colors.error,
-    primary: undefined,
+    primary: colors?.background,
+    text: colors?.text,
+  };
+  const buttonColors = {
+    danger: theme.colors.error,
+    dangerText: undefined,
+    primary: colors?.text,
     text: undefined,
   };
 
@@ -109,7 +123,7 @@ function DialogButton({ action }: { action: DialogAction }) {
       onPress={action.onPress}
       disabled={action.disabled}
       loading={action.loading}
-      buttonColor={variant === "danger" ? theme.colors.error : undefined}
+      buttonColor={buttonColors[variant]}
       textColor={textColors[variant]}
       style={s.button}
     >

@@ -41,6 +41,11 @@ jest.mock("@/hooks/achievements/useAchievements", () => ({
   refetchAchievementsAfterSave: (...args: unknown[]) => mockRefetchAchievements(...args),
 }));
 
+const mockRefetchUnseen = jest.fn();
+jest.mock("@/hooks/achievements/unseen-badges", () => ({
+  refetchUnseenBadgesAfterSave: (...args: unknown[]) => mockRefetchUnseen(...args),
+}));
+
 jest.mock("@/services/keycloak-auth", () => ({
   ...jest.requireActual("@/services/keycloak-auth"),
   handleUnauthorized: jest.fn(),
@@ -87,12 +92,13 @@ beforeEach(() => {
   mockRefetchAchievements.mockResolvedValue(undefined);
 });
 
-it("has the badges fetched again once any walk is saved, so its km show", async () => {
+it("has the badges and the new ones fetched once any walk is saved, so its km show and its badges are celebrated", async () => {
   await show();
   await user.type(nameField(), "Kvällstur");
   await save();
 
   expect(mockRefetchAchievements).toHaveBeenCalledTimes(1);
+  expect(mockRefetchUnseen).toHaveBeenCalledTimes(1);
 });
 
 it("has nothing fetched again when the save fails", async () => {
@@ -102,6 +108,7 @@ it("has nothing fetched again when the save fails", async () => {
   await save();
 
   expect(mockRefetchAchievements).not.toHaveBeenCalled();
+  expect(mockRefetchUnseen).not.toHaveBeenCalled();
 });
 
 it("saves the walk under the name it was given", async () => {

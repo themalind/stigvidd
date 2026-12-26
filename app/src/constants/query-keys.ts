@@ -104,6 +104,7 @@ export const queryKeys = {
     all: ["achievements"],
     settings: ["achievements", "settings"],
     badges: ["achievements", "badges"],
+    unseen: ["achievements", "unseen"],
     trailProgress: (trailIdentifier: string) => ["achievements", "trails", trailIdentifier, "progress"],
   },
   reports: {

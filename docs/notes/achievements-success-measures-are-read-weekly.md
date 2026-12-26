@@ -31,6 +31,9 @@ events only cover people who gave analytics consent, so they are a sample.
 
 The thresholds are rough guides for a hobby project, not targets.
 
+`achievements.badge_unlocked` is no measure. It shows which categories (`category`) people unlock badges in, once
+per badge family and celebrated walk, when the popup is closed. Badges given for earlier walks are not counted.
+
 ## Reading the events
 
 ```sql

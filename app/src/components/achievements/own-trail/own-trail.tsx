@@ -75,6 +75,8 @@ const SHAPES: Record<OwnTrailVariant, VariantShape> = {
 
 const WALK_DELAY_MS = 400;
 const WALK_MS = 1800;
+// keep-comment: until the dot has walked from fromKm to totalKm
+export const WALK_ARRIVES_MS = WALK_DELAY_MS + WALK_MS;
 // keep-comment: how far scenery stands from the trail, to the side the trail is not swinging towards
 const SCENERY_OFFSET = 70;
 

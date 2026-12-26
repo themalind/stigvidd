@@ -10,6 +10,7 @@ import { initMapTiler } from "@/components/map/map-style";
 import { initMapCache } from "@/utils/map/map-cache";
 import { loadUserTheme, userThemeAtom } from "@/atoms/user-theme-atom";
 import { basemapAtom, loadBasemap } from "@/atoms/basemap-atom";
+import BadgeCelebration from "@/components/achievements/celebration/badge-celebration";
 import { BannedWriteDialog } from "@/components/auth/banned-write-dialog";
 import { SessionRecovery } from "@/components/auth/session-recovery";
 import { createQueryClient } from "@/api/core/query-client";
@@ -192,6 +193,7 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               </Stack>
               {/* keep-comment: a Portal, so it must stay inside PaperProvider's portal host */}
+              <BadgeCelebration />
               <ConsentDialog />
               <BannedWriteDialog />
               <SessionRecovery />

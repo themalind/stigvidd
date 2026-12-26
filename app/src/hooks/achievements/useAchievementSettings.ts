@@ -18,6 +18,7 @@ import { track } from "@/services/analytics";
 import { type Query, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useTranslation } from "react-i18next";
+import { refetchUnseenBadges } from "./unseen-badges";
 
 export const achievementSettingsQueryOptions = queryOptions({
   queryKey: queryKeys.achievements.settings,
@@ -46,8 +47,13 @@ export function useAchievementSettings() {
     mutationFn: (enabled: boolean) => setAchievementsEnabled(enabled),
     onSuccess: (settings) => {
       store(settings);
-      if (settings.enabled) track("achievements.turned_on", {});
-      else track("achievements.turned_off", { deleted: false });
+      if (settings.enabled) {
+        track("achievements.turned_on", {});
+        // keep-comment: the server gives the badges of earlier walks a moment after it is turned on
+        void refetchUnseenBadges(queryClient);
+      } else {
+        track("achievements.turned_off", { deleted: false });
+      }
     },
     onError: () => {
       setErrorMsg(t("achievements.saveError"));

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import type { BadgeCategory } from "@/constants/badge-icons";
 import type { PushType } from "./notifications";
 
 // keep-comment: this file IS the privacy disclosure (privacy policy §2); adding an event is a privacy decision. Rules:
@@ -98,6 +99,11 @@ export type EventCatalogue = {
 
   // keep-comment: no km or badge counts, since a total followed over time profiles one person (rule 2)
   "achievements.page_opened": Record<string, never>;
+
+  // keep-comment: never the badge or its level: distance.total.100 is a total, time.night says when someone walked (rule 2)
+  "achievements.badge_unlocked": {
+    category: BadgeCategory;
+  };
 };
 
 export type EventName = keyof EventCatalogue;

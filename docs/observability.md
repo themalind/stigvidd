@@ -899,7 +899,7 @@ so nothing has to be raised to see it:
   call was already logged by `api/core/request.ts` as `<call name> failed`.
 - **App events** (`stigvidd_app_events`, only with consent): `event.saved`, `event.membership_changed`,
   `event.post_created`, `event.route_followed`, `push.opened`, `area.list_viewed`, `area.opened`,
-  `achievements.turned_on`, `achievements.turned_off`, `achievements.page_opened`
+  `achievements.turned_on`, `achievements.turned_off`, `achievements.page_opened`, `achievements.badge_unlocked`
   (`app/src/services/event-catalogue.ts`; how the achievements ones are read:
   [note](notes/achievements-success-measures-are-read-weekly.md)). Usage goes here, never into the logger, which has no consent gate.
 

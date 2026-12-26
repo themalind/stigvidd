@@ -23,6 +23,11 @@ jest.mock("@/api/achievements", () => ({
 const mockTrack = jest.mocked(track);
 jest.mock("@/services/analytics");
 
+const mockRefetchUnseen = jest.fn();
+jest.mock("@/hooks/achievements/unseen-badges", () => ({
+  refetchUnseenBadges: (...args: unknown[]) => mockRefetchUnseen(...args),
+}));
+
 const BADGES = ["achievements", "badges"] as const;
 const PROGRESS = ["achievements", "trails", "rya", "progress"] as const;
 
@@ -56,6 +61,22 @@ it("counts turning on and turning off, and whether everything was deleted", asyn
     ["achievements.turned_off", { deleted: false }],
     ["achievements.turned_off", { deleted: true }],
   ]);
+});
+
+it("asks for the badges of earlier walks when turned on, and not when turned off", async () => {
+  const { result, queryClient } = await setup();
+
+  mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
+  await act(async () => {
+    await result.current.setEnabled.mutateAsync(false);
+  });
+  expect(mockRefetchUnseen).not.toHaveBeenCalled();
+
+  mockSetEnabled.mockResolvedValue({ enabled: true, showSecret: false });
+  await act(async () => {
+    await result.current.setEnabled.mutateAsync(true);
+  });
+  expect(mockRefetchUnseen).toHaveBeenCalledWith(queryClient);
 });
 
 it("counts nothing when the change fails", async () => {

@@ -1,0 +1,249 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public License,
+// v. 2.0. If a copy of the MPL was not distributed with this file, You can
+// obtain one at https://mozilla.org/MPL/2.0/.
+
+import { Achievement } from "@/data/types";
+import { track } from "@/services/analytics";
+import { openRouteBeneath } from "@/services/open-route-beneath";
+import { achievement, achievements, milestone, SERVER_CATALOG, unlocked } from "@/test/fixtures/achievement";
+import { drainTimers } from "@/test/flush";
+import { renderWithProviders } from "@/test/render";
+import { focusManager } from "@tanstack/react-query";
+import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import BadgeCelebration from "../badge-celebration";
+
+const user = userEvent.setup();
+
+const mockGetUnseen = jest.fn();
+const mockMarkSeen = jest.fn();
+let mockEnabled: boolean;
+jest.mock("@/api/achievements", () => ({
+  getAchievementSettings: () => Promise.resolve({ enabled: mockEnabled, showSecret: false }),
+  getAchievements: () => Promise.resolve(mockCatalog()),
+  getUnseenAchievements: () => mockGetUnseen(),
+  markAchievementsSeen: (...args: unknown[]) => mockMarkSeen(...args),
+}));
+
+jest.mock("@/components/auth/auth-provider", () => ({
+  useAuth: () => ({ isAuthenticated: true }),
+}));
+
+let mockHikeInProgress: { status: string } | null;
+jest.mock("@/hooks/hike/useHikeInProgress", () => ({
+  useHikeInProgress: () => mockHikeInProgress,
+}));
+
+jest.mock("@/hooks/useRouteNavigation", () => ({ useRouteNavigation: () => "navigation" }));
+
+const mockOpenRoute = jest.mocked(openRouteBeneath);
+jest.mock("@/services/open-route-beneath", () => ({ openRouteBeneath: jest.fn() }));
+
+const mockTrack = jest.mocked(track);
+jest.mock("@/services/analytics");
+
+let mockReduceMotion: boolean;
+jest.mock("react-native-reanimated", () => ({
+  ...jest.requireActual("react-native-reanimated/mock"),
+  useReducedMotion: () => mockReduceMotion,
+}));
+
+function mockCatalog() {
+  return achievements({
+    achievements: Object.entries(SERVER_CATALOG).flatMap(([iconKey, keys]) =>
+      keys.map((key) =>
+        iconKey === "distance-total" ? milestone(Number(key.split(".").at(-1))) : achievement({ key, iconKey }),
+      ),
+    ),
+  });
+}
+
+const longest = (km: number) => unlocked(`distance.longest.${km}`, "distance-longest");
+const HIKES = unlocked("hikes.count.1", "hikes-count");
+const WEEKS = unlocked("weeks.4", "weeks");
+
+async function show(...unseen: Achievement[]) {
+  mockGetUnseen.mockResolvedValue(achievements({ achievements: unseen }));
+  const rendered = await renderWithProviders(<BadgeCelebration />);
+  await waitFor(() => (mockEnabled ? expect(mockGetUnseen).toHaveBeenCalled() : undefined));
+  return rendered;
+}
+
+async function untilShown() {
+  await screen.findByTestId("badge-celebration");
+}
+
+async function pressDone() {
+  await untilShown();
+  await user.press(screen.getByRole("button", { name: "Klar" }));
+}
+
+function confetti(size: "small" | "big") {
+  return screen.queryByTestId(`confetti-${size}`, { includeHiddenElements: true });
+}
+
+beforeEach(() => {
+  mockEnabled = true;
+  mockHikeInProgress = null;
+  mockReduceMotion = false;
+  mockMarkSeen.mockResolvedValue(undefined);
+  mockOpenRoute.mockResolvedValue(undefined);
+});
+
+it("celebrates one new badge with what it took, what comes next and confetti", async () => {
+  await show(WEEKS);
+
+  await untilShown();
+  expect(screen.getByText("Nytt märke!")).toBeOnTheScreen();
+  expect(screen.getByText("Veckovandraren 4")).toBeOnTheScreen();
+  expect(screen.getByText("Gå en tur under 4 olika veckor. De behöver inte komma i rad.")).toBeOnTheScreen();
+  expect(screen.getByText("Nästa: Veckovandraren 10")).toBeOnTheScreen();
+  expect(confetti("small")).toBeOnTheScreen();
+});
+
+it("changes the old level for the new one, and calls it a new level", async () => {
+  await show(unlocked("weeks.10", "weeks"));
+
+  await untilShown();
+  expect(screen.getByText("Ny nivå!")).toBeOnTheScreen();
+  expect(screen.getByTestId("celebration-name")).toHaveTextContent("Veckovandraren 4");
+  expect(confetti("small")).not.toBeOnTheScreen();
+
+  await waitFor(() => expect(screen.getByTestId("celebration-name")).toHaveTextContent("Veckovandraren 10"));
+  expect(confetti("small")).toBeOnTheScreen();
+});
+
+it("counts through several levels of one walk, with the big confetti last", async () => {
+  await show(longest(1), longest(2), longest(3));
+
+  await untilShown();
+  expect(screen.getByText("3 nivåer på en tur!")).toBeOnTheScreen();
+  expect(screen.getByTestId("celebration-name")).toHaveTextContent("Längsta 1 km");
+  expect(confetti("big")).not.toBeOnTheScreen();
+
+  await waitFor(() => expect(screen.getByTestId("celebration-name")).toHaveTextContent("Längsta 3 km"), {
+    timeout: 3000,
+  });
+  expect(confetti("big")).toBeOnTheScreen();
+  expect(screen.getByText("Nästa: Längsta 5 km")).toBeOnTheScreen();
+});
+
+it("shows the last level at once and no confetti when the phone asks for less motion", async () => {
+  mockReduceMotion = true;
+  await show(longest(1), longest(2), longest(3));
+
+  await untilShown();
+  expect(screen.getByTestId("celebration-name")).toHaveTextContent("Längsta 3 km");
+  expect(confetti("big")).not.toBeOnTheScreen();
+});
+
+it("makes more of the highest level, which has no next", async () => {
+  mockReduceMotion = true;
+  await show(unlocked("weeks.52", "weeks"));
+
+  await untilShown();
+  expect(screen.getByText("Högsta nivån!")).toBeOnTheScreen();
+  expect(screen.queryByTestId("celebration-next")).not.toBeOnTheScreen();
+});
+
+it("walks along the own trail to a new milestone, and leads on to it", async () => {
+  mockReduceMotion = true;
+  await show({ ...milestone(150), unlockedAt: "2026-12-05T10:00:00Z", kmTotalAtUnlock: 151 });
+
+  await untilShown();
+  expect(screen.getByTestId("milestone-150-reached")).toBeOnTheScreen();
+  expect(screen.getByText("150 km totalt")).toBeOnTheScreen();
+
+  await user.press(screen.getByRole("button", { name: "Se din led" }));
+
+  expect(mockOpenRoute).toHaveBeenCalledWith(
+    "/(tabs)/(profile-stack)/achievements",
+    undefined,
+    "navigation",
+    expect.any(String),
+  );
+  expect(screen.queryByTestId("badge-celebration")).not.toBeOnTheScreen();
+});
+
+it("shows several badges of one walk in one dialog, a family by its highest level", async () => {
+  await show(HIKES, longest(1), longest(2), longest(3));
+
+  await untilShown();
+  expect(screen.getByText("4 nya märken!")).toBeOnTheScreen();
+  expect(screen.getByText("1 tur")).toBeOnTheScreen();
+  expect(within(screen.getByTestId("celebration-distance.longest.3")).getByText("3 nivåer")).toBeOnTheScreen();
+  expect(screen.queryByText("Längsta 2 km")).not.toBeOnTheScreen();
+  expect(confetti("big")).toBeOnTheScreen();
+});
+
+it("sums up the badges of earlier walks, leads to all badges and counts none as unlocked", async () => {
+  await show({ ...HIKES, backdated: true }, { ...WEEKS, backdated: true });
+
+  await untilShown();
+  expect(screen.getByText("Du hade redan 2 märken!")).toBeOnTheScreen();
+  await user.press(screen.getByRole("button", { name: "Se alla märken" }));
+
+  expect(mockOpenRoute).toHaveBeenCalledWith(
+    "/(tabs)/(profile-stack)/all-badges",
+    "/(tabs)/(profile-stack)/achievements",
+    "navigation",
+    expect.any(String),
+  );
+  expect(mockMarkSeen).toHaveBeenCalledWith(["hikes.count.1", "weeks.4"]);
+  expect(mockTrack).not.toHaveBeenCalled();
+});
+
+it("marks the badges as seen, and never shows them again when the app is opened anew", async () => {
+  await show(HIKES, WEEKS);
+  await pressDone();
+
+  expect(mockMarkSeen).toHaveBeenCalledWith(["hikes.count.1", "weeks.4"]);
+  expect(mockTrack.mock.calls).toEqual([
+    ["achievements.badge_unlocked", { category: "distance" }],
+    ["achievements.badge_unlocked", { category: "time" }],
+  ]);
+
+  const fetches = mockGetUnseen.mock.calls.length;
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+  await waitFor(() => expect(mockGetUnseen.mock.calls.length).toBeGreaterThan(fetches));
+  await drainTimers();
+  expect(screen.queryByTestId("badge-celebration")).not.toBeOnTheScreen();
+});
+
+it("celebrates the next walk's badges once the first are done", async () => {
+  await show(HIKES, unlocked("weeks.4", "weeks", "2026-12-06T10:00:00Z"));
+
+  await pressDone();
+
+  expect(await screen.findByText("Veckovandraren 4")).toBeOnTheScreen();
+  expect(mockMarkSeen.mock.calls).toEqual([[["hikes.count.1"]]]);
+});
+
+it("keeps quiet in the middle of a walk, and leaves the badges unseen", async () => {
+  mockHikeInProgress = { status: "paused" };
+  await show(WEEKS);
+  await drainTimers();
+
+  expect(screen.queryByTestId("badge-celebration")).not.toBeOnTheScreen();
+  expect(mockMarkSeen).not.toHaveBeenCalled();
+});
+
+it("leaves a badge this version does not know unseen, for an updated app to celebrate", async () => {
+  await show(unlocked("adventure.picky", "adventure-picky"), WEEKS);
+  await pressDone();
+
+  expect(mockMarkSeen.mock.calls).toEqual([[["weeks.4"]]]);
+});
+
+it("asks nothing while achievements are off", async () => {
+  mockEnabled = false;
+  await show(WEEKS);
+  await drainTimers();
+
+  expect(mockGetUnseen).not.toHaveBeenCalled();
+});

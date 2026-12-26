@@ -87,7 +87,7 @@ it("logs a failed fetch instead of throwing", async () => {
 
   await refetchProgress();
 
-  expect(warn).toHaveBeenCalledWith("Refetching trail progress after a save failed", {
+  expect(warn).toHaveBeenCalledWith("Refetching trail progress failed", {
     errorMessage: "Error: offline",
   });
 });

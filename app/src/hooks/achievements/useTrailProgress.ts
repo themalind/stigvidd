@@ -34,7 +34,9 @@ export function refetchTrailProgressAfterSave(queryClient: QueryClient, trailIde
     queryClient,
     trailProgressQueryOptions(trailIdentifier),
     (before, after) =>
-      after.coveragePercent !== before.coveragePercent || after.timesCompleted !== before.timesCompleted,
+      before === undefined ||
+      after.coveragePercent !== before.coveragePercent ||
+      after.timesCompleted !== before.timesCompleted,
     "trail progress",
   );
 }

@@ -220,6 +220,20 @@
       "hint": "Gott slut och god fortsättning…"
     }
   },
+  "celebration": {
+    "newBadge": "Nytt märke!",
+    "newLevel": "Ny nivå!",
+    "topLevel": "Högsta nivån!",
+    "levelsInOneWalk": "{{count}} nivåer på en tur!",
+    "newBadges": "{{count}} nya märken!",
+    "alreadyHad_one": "Du hade redan {{count}} märke!",
+    "alreadyHad_other": "Du hade redan {{count}} märken!",
+    "alreadyHadText": "Dina sparade turer räknades direkt.",
+    "levelCount": "{{count}} nivåer",
+    "next": "Nästa: {{name}}",
+    "seeTrail": "Se din led",
+    "done": "Klar"
+  },
   "ownTrail": {
     "label": "Din led: {{km}} km gått, nästa milstolpe vid {{next}} km",
     "labelDone": "Din led: {{km}} km gått, alla milstolpar passerade",

@@ -15,6 +15,7 @@ import { toRange } from "@/components/map/route-trimmer";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { queryKeys } from "@/constants/query-keys";
 import { ActiveHike, CreateHikeRequest } from "@/data/types";
+import { refetchUnseenBadgesAfterSave } from "@/hooks/achievements/unseen-badges";
 import { refetchAchievementsAfterSave } from "@/hooks/achievements/useAchievements";
 import { refetchTrailProgressAfterSave } from "@/hooks/achievements/useTrailProgress";
 import { asTranslationKey } from "@/i18n";
@@ -76,6 +77,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
       onDismiss();
       // keep-comment: void is safe, the refetches log their own failure
       void refetchAchievementsAfterSave(queryClient);
+      void refetchUnseenBadgesAfterSave(queryClient);
       // keep-comment: a trail walk is saved from that trail's follow screen, which stays open showing the trail
       if (hike.trail) {
         void refetchTrailProgressAfterSave(queryClient, hike.trail.identifier);

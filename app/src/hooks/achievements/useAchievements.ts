@@ -31,7 +31,7 @@ export async function refetchAchievementsAfterSave(queryClient: QueryClient): Pr
   await refetchUntilChanged(
     queryClient,
     achievementsQueryOptions,
-    (before, after) => after.totalKm !== before.totalKm && !after.achievements.some(isWaitingToUnlock),
+    (before, after) => after.totalKm !== before?.totalKm && !after.achievements.some(isWaitingToUnlock),
     "achievements",
   );
 }

@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public License,
+// v. 2.0. If a copy of the MPL was not distributed with this file, You can
+// obtain one at https://mozilla.org/MPL/2.0/.
+
+import { BADGE_ACCENT_COLORS } from "@/constants/badge-icons";
+import { useEffect } from "react";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import Animated, {
+  Easing,
+  SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
+
+const FALL_MS = 2800;
+const PIECES = { small: 18, big: 44 };
+// keep-comment: shares of the screen's height: where the burst starts, and how hard it rises and falls
+const START = 0.35;
+const RISE = 0.5;
+const FALL = 1.3;
+const FADE_FROM = 0.8;
+
+export type ConfettiSize = keyof typeof PIECES;
+
+interface Props {
+  size: ConfettiSize;
+}
+
+// keep-comment: one burst over the whole screen, then nothing; left out when the phone asks for less motion
+export default function Confetti({ size }: Props) {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    progress.value = withTiming(1, { duration: FALL_MS, easing: Easing.linear });
+  }, [progress]);
+
+  if (reduceMotion) return null;
+
+  const count = PIECES[size];
+  return (
+    <View
+      testID={`confetti-${size}`}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={StyleSheet.absoluteFill}
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <Piece key={index} index={index} count={count} progress={progress} />
+      ))}
+    </View>
+  );
+}
+
+interface PieceProps {
+  index: number;
+  count: number;
+  progress: SharedValue<number>;
+}
+
+function Piece({ index, count, progress }: PieceProps) {
+  const { width, height } = useWindowDimensions();
+  const side = (index / (count - 1) - 0.5) * width * 1.1;
+  // keep-comment: neighbours differ in speed, turn and shape, so the burst does not look like a row
+  const speed = 0.8 + ((index * 7) % 10) / 20;
+  const turns = (index % 2 === 0 ? 1 : -1) * (1 + (index % 3));
+
+  const fall = useAnimatedStyle(() => {
+    const t = progress.value;
+    return {
+      opacity: t < FADE_FROM ? 1 : (1 - t) / (1 - FADE_FROM),
+      transform: [
+        { translateX: width / 2 + side * Math.min(1, t * 2) },
+        { translateY: height * (START + speed * (FALL * t * t - RISE * t)) },
+        { rotate: `${turns * 360 * t}deg` },
+      ],
+    };
+  });
+
+  const color = BADGE_ACCENT_COLORS[index % BADGE_ACCENT_COLORS.length];
+  return <Animated.View style={[s.piece, index % 3 === 0 && s.round, { backgroundColor: color }, fall]} />;
+}
+
+const s = StyleSheet.create({
+  piece: {
+    position: "absolute",
+    width: 8,
+    height: 12,
+  },
+  round: {
+    height: 8,
+    borderRadius: 4,
+  },
+});

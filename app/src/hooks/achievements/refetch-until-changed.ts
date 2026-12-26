@@ -20,7 +20,8 @@ function delay(ms: number): Promise<void> {
 export async function refetchUntilChanged<T, TKey extends QueryKey>(
   queryClient: QueryClient,
   options: QueryExecuteOptions<T, Error, T, T, TKey>,
-  changed: (before: T, after: T) => boolean,
+  // keep-comment: before is undefined when nothing was fetched yet
+  changed: (before: T | undefined, after: T) => boolean,
   what: string,
 ): Promise<void> {
   const before = queryClient.getQueryData<T>(options.queryKey);
@@ -28,9 +29,9 @@ export async function refetchUntilChanged<T, TKey extends QueryKey>(
     for (let attempt = 0; attempt < REFETCH_ATTEMPTS; attempt++) {
       if (attempt > 0) await delay(REFETCH_DELAY_MS);
       const after = await queryClient.query({ ...options, staleTime: 0 });
-      if (before === undefined || changed(before, after)) return;
+      if (changed(before, after)) return;
     }
   } catch (error) {
-    logger.warn(`Refetching ${what} after a save failed`, { errorMessage: String(error) });
+    logger.warn(`Refetching ${what} failed`, { errorMessage: String(error) });
   }
 }
