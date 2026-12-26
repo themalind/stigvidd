@@ -46,7 +46,7 @@ it("counts the characters in each field and turns the count red at the limit", a
   expect(screen.getByTestId("edit-name-count")).toHaveTextContent("9/40");
   expect(screen.getByTestId("edit-description-count")).toHaveTextContent("0/500");
 
-  await user.type(screen.getByLabelText("Hitta hit (valfritt)"), "a".repeat(200));
+  await user.paste(screen.getByLabelText("Hitta hit (valfritt)"), "a".repeat(200));
 
   expect(screen.getByTestId("edit-gettingThere-count")).toHaveTextContent("200/200");
   expect(screen.getByTestId("edit-gettingThere-count")).toHaveStyle({ color: AppDefaultTheme.colors.error });
