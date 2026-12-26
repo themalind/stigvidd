@@ -61,7 +61,7 @@ describe("levelClimb", () => {
     expect(levelClimb(seasons, seasons)).toMatchObject({ isTop: false, next: null });
   });
 
-  it("does not give away a next level the user has not chosen to see", () => {
+  it("does not give away a next level that is secret", () => {
     const gained = knownBadges([{ ...unlocked("time.morning.1", "time-morning"), secret: true }]);
     const all = [...gained, ...knownBadges([hiddenSecret("time.morning.10", "time-morning")])];
 

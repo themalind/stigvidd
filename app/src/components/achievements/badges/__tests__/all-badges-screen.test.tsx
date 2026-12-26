@@ -5,23 +5,23 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { snackbarAtom } from "@/atoms/snackbar-atoms";
+import { BADGE_ICONS } from "@/constants/badge-icons";
 import { Achievement } from "@/data/types";
-import { deferred } from "@/test/deferred";
+import { getAllByType } from "@/test/composites";
 import { achievements, hiddenSecret, locked, unlocked } from "@/test/fixtures/achievement";
 import { drainTimers } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
-import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { Path } from "react-native-svg";
 import AllBadgesScreen from "../all-badges-screen";
 
 const user = userEvent.setup();
 
+let mockEnabled = true;
 const mockGetAchievements = jest.fn();
-const mockSetShowSecret = jest.fn();
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: true, showSecret: false }),
+  getAchievementSettings: () => Promise.resolve({ enabled: mockEnabled }),
   getAchievements: (...args: unknown[]) => mockGetAchievements(...args),
-  setShowSecretBadges: (...args: unknown[]) => mockSetShowSecret(...args),
 }));
 
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -38,6 +38,10 @@ jest.mock("expo-router", () => ({
   },
   router: { dismissTo: (...args: unknown[]) => mockDismissTo(...args) },
 }));
+
+beforeEach(() => {
+  mockEnabled = true;
+});
 
 const TOTAL = [
   unlocked("distance.total.1", "distance-total"),
@@ -135,7 +139,7 @@ it("says so when every level of a ladder is done", async () => {
   expect(screen.queryByTestId("badge-ladder-distanceLongest-more")).not.toBeOnTheScreen();
 });
 
-it("shows a hidden secret badge as a question mark with a hint, and an unlocked one by name", async () => {
+it("shows a hidden secret badge only as a question mark, and an unlocked one by name", async () => {
   await show(
     { ...unlocked("time.morning.1", "time-morning"), secret: true },
     hiddenSecret("time.evening.1", "time-evening"),
@@ -143,55 +147,37 @@ it("shows a hidden secret badge as a question mark with a hint, and an unlocked 
 
   const secret = within(screen.getByTestId("badges-secret"));
   expect(secret.getByText("Morgon\u00adpiggen")).toBeOnTheScreen();
-  expect(secret.getByText("Hemligt märke")).toBeOnTheScreen();
-  expect(secret.getByText("När solen går ner…")).toBeOnTheScreen();
-  expect(secret.queryByText("Kvälls\u00advandraren")).not.toBeOnTheScreen();
+  expect(secret.getByRole("button", { name: "Hemligt märke" })).toBeOnTheScreen();
+  expect(secret.queryByText("Hemligt märke")).not.toBeOnTheScreen();
+  expect(secret.queryByText("När solen går ner…")).not.toBeOnTheScreen();
   expect(secret.getByText("1 av 2 hittade")).toBeOnTheScreen();
 });
 
-it("saves the choice to show secrets, and then tells what they take", async () => {
-  await show(hiddenSecret("time.evening.10", "time-evening"));
-  mockSetShowSecret.mockResolvedValue({ enabled: true, showSecret: true });
-  mockGetAchievements.mockResolvedValue(
-    achievements({ achievements: [{ ...locked("time.evening.10", "time-evening", 3, 10), secret: true }] }),
-  );
+it("gives only the hint when a hidden secret badge is pressed", async () => {
+  await show(hiddenSecret("time.evening.1", "time-evening"));
 
-  await fireEvent(screen.getByTestId("show-secret-switch"), "valueChange", true);
+  await user.press(screen.getByRole("button", { name: "Hemligt märke" }));
 
-  expect(await screen.findByText("Kvälls\u00advandraren 10")).toBeOnTheScreen();
-  expect(screen.getByText("Starta 10 turer mellan klockan 20 och midnatt.")).toBeOnTheScreen();
-  expect(screen.getByText("3 av 10")).toBeOnTheScreen();
-  expect(mockSetShowSecret).toHaveBeenCalledWith(true);
-  expect(screen.getByTestId("show-secret-switch")).toHaveProp("value", true);
+  const dialog = within(screen.getByTestId("badge-dialog"));
+  expect(dialog.getByText("Hemligt märke")).toBeOnTheScreen();
+  expect(dialog.getByText("När solen går ner…")).toBeOnTheScreen();
+  expect(dialog.queryByText(/Kvälls|klockan 20/)).not.toBeOnTheScreen();
+  expect(dialog.queryByTestId("badge-progress-time.evening.1")).not.toBeOnTheScreen();
+  const questionMark = BADGE_ICONS["state-secret"].icon.stroke;
+  expect(getAllByType(Path).map((path) => path.props.d)).toEqual([questionMark, questionMark]);
 });
 
 it("goes back to the profile, once in focus, when achievements turn out to be off", async () => {
-  await show(hiddenSecret("time.evening.1", "time-evening"));
+  const { queryClient } = await show(unlocked("seasons.all", "seasons-all"));
   mockFocus();
-  mockSetShowSecret.mockResolvedValue({ enabled: false, showSecret: true });
 
-  await fireEvent(screen.getByTestId("show-secret-switch"), "valueChange", true);
-  await waitFor(() => expect(screen.queryByTestId("all-badges-screen")).not.toBeOnTheScreen());
+  mockEnabled = false;
+  await act(() => queryClient.refetchQueries({ queryKey: ["achievements", "settings"] }));
+  await drainTimers();
   expect(mockDismissTo).not.toHaveBeenCalled();
 
   mockFocus();
   expect(mockDismissTo).toHaveBeenCalledWith("/(tabs)/(profile-stack)/profile-page");
-});
-
-it("shows the choice while it is saved, and takes it back and says so when it cannot be", async () => {
-  const { store } = await show(hiddenSecret("time.evening.1", "time-evening"));
-  const saving = deferred();
-  mockSetShowSecret.mockReturnValue(saving.promise);
-
-  await fireEvent(screen.getByTestId("show-secret-switch"), "valueChange", true);
-  await waitFor(() => expect(screen.getByTestId("show-secret-switch")).toHaveProp("value", true));
-  await act(() => saving.reject(new Error("nere")));
-
-  await waitFor(() =>
-    expect(store.get(snackbarAtom)).toMatchObject({ message: "Det gick inte att spara. Försök igen." }),
-  );
-  await waitFor(() => expect(screen.getByTestId("show-secret-switch")).toHaveProp("value", false));
-  expect(screen.getByText("Hemligt märke")).toBeOnTheScreen();
 });
 
 it("hides a badge this version does not know, and asks for an update", async () => {
@@ -206,12 +192,6 @@ it("asks for no update when every badge is known", async () => {
   await show(unlocked("seasons.all", "seasons-all"));
 
   expect(screen.queryByTestId("badges-update-app")).not.toBeOnTheScreen();
-});
-
-it("reads a secret badge to a screen reader as one row", async () => {
-  await show(hiddenSecret("time.evening.1", "time-evening"));
-
-  expect(screen.getByLabelText("Hemligt märke. När solen går ner…")).toBeOnTheScreen();
 });
 
 it("shows a new user the first levels to walk towards, and nothing as done", async () => {

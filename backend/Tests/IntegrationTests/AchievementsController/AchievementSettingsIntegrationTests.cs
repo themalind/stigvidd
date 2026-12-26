@@ -140,21 +140,19 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
     }
 
     [Fact]
-    public async Task ShowSecret_SentAlone_NeverTurnsAchievementsOn()
+    public async Task ARequestWithoutEnabled_IsRefused_AndChangesNothing()
     {
         // Arrange
         await PutAsync(true);
-        await PutAsync(false);
 
         // Act
-        var response = await _host.Client().PutAsJsonAsync(SettingsUrl, new { showSecret = true }, TestContext.Current.CancellationToken);
+        var response = await _host.Client().PutAsJsonAsync(SettingsUrl, new { }, TestContext.Current.CancellationToken);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var settings = await response.Content.ReadFromJsonAsync<AchievementSettingsResponse>(TestContext.Current.CancellationToken);
-        settings.Should().NotBeNull();
-        settings.Enabled.Should().BeFalse();
-        settings.ShowSecret.Should().BeTrue();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var db = _host.Db();
+        var settings = await db.UserAchievementSettings.SingleAsync(s => s.UserId == NaturElskarenId, TestContext.Current.CancellationToken);
+        settings.Enabled.Should().BeTrue();
     }
 
     [Fact]
@@ -194,22 +192,6 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         var settings = await _host.Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, ctoken);
         settings.Should().NotBeNull();
         settings.Enabled.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task ShowSecret_SentAloneAfterDeleteAll_StoresNothing()
-    {
-        // Arrange
-        await PutAsync(true);
-        await _host.Client().DeleteAsync(AchievementsUrl, TestContext.Current.CancellationToken);
-
-        // Act
-        var response = await _host.Client().PutAsJsonAsync(SettingsUrl, new { showSecret = true }, TestContext.Current.CancellationToken);
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var db = _host.Db();
-        (await db.UserAchievementSettings.AnyAsync(s => s.UserId == NaturElskarenId, TestContext.Current.CancellationToken)).Should().BeFalse();
     }
 
     [Fact]

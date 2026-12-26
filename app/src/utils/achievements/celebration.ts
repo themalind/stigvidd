@@ -21,7 +21,7 @@ export interface LevelClimb {
   steps: Badge[];
   isUpgrade: boolean;
   isTop: boolean;
-  // keep-comment: null at the top, and when the next level is a secret the user has not chosen to see
+  // keep-comment: null at the top, and when the next level is a secret
   next: Badge | null;
 }
 

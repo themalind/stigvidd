@@ -14,7 +14,6 @@ public class AchievementSettingsResponseFactory
         return new AchievementSettingsResponse
         {
             Enabled = settings?.Enabled ?? false,
-            ShowSecret = settings?.ShowSecret ?? false,
         };
     }
 }

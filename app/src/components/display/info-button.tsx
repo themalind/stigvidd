@@ -13,9 +13,10 @@ interface Props {
   onPress: () => void;
   testID?: string;
   hitSlop?: Insets | number;
+  size?: number;
 }
 
-export default function InfoButton({ accessibilityLabel, onPress, testID, hitSlop = 16 }: Props) {
+export default function InfoButton({ accessibilityLabel, onPress, testID, hitSlop = 16, size = 17 }: Props) {
   const theme = useTheme();
 
   return (
@@ -26,7 +27,7 @@ export default function InfoButton({ accessibilityLabel, onPress, testID, hitSlo
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <Icon source="information" size={17} color={theme.colors.onSurfaceVariant} />
+      <Icon source="information" size={size} color={theme.colors.onSurfaceVariant} />
     </Pressable>
   );
 }

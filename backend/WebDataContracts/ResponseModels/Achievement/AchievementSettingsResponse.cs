@@ -6,5 +6,4 @@ namespace WebDataContracts.ResponseModels.Achievement;
 public class AchievementSettingsResponse
 {
     public required bool Enabled { get; set; }
-    public required bool ShowSecret { get; set; }
 }

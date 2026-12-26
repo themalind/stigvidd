@@ -169,8 +169,6 @@
     "upcoming": "På gång",
     "secret": "Hemliga",
     "secretFound": "{{unlocked}} av {{total}} hittade",
-    "showSecret": "Visa hemliga märken",
-    "showSecretHint": "Avslöjar namn och vad som krävs",
     "hidden": "Hemligt märke",
     "updateApp": "Uppdatera appen för att se nya märken",
     "unlockedLabel": "{{name}}, klart",

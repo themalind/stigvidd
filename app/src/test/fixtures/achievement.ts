@@ -38,7 +38,7 @@ export function locked(key: string, iconKey: string, current: number, target: nu
   return achievement({ key, iconKey, progress: { current, target } });
 }
 
-// keep-comment: a secret badge as the server sends it before the user shows secrets
+// keep-comment: a locked secret badge as the server sends it, without its progress
 export function hiddenSecret(key: string, iconKey: string): Achievement {
   return achievement({ key, iconKey, secret: true });
 }

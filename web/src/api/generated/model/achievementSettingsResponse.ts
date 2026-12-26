@@ -8,5 +8,4 @@
 
 export interface AchievementSettingsResponse {
   enabled: boolean;
-  showSecret: boolean;
 }

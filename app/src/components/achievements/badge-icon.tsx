@@ -7,13 +7,13 @@
 
 import { BADGE_CATEGORY_COLORS, BADGE_ICONS, BadgeIconDefinition, BadgeIconKey } from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { BadgeState } from "@/utils/achievements/badges";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import Svg, { Path } from "react-native-svg";
 
 export type BadgeIconSize = 32 | 64 | 96;
-export type BadgeIconState = "unlocked" | "locked" | "secret";
 
 // keep-comment: glyph side in px and stroke width in the 24-unit grid, tuned per size so the line reads alike
 const SIZES: Record<BadgeIconSize, { glyph: number; stroke: number }> = {
@@ -66,7 +66,7 @@ interface Props {
   iconKey: BadgeIconKey;
   label: string;
   size?: BadgeIconSize;
-  state?: BadgeIconState;
+  state?: BadgeState;
 }
 
 export default function BadgeIcon({ iconKey, label, size = 64, state = "unlocked" }: Props) {

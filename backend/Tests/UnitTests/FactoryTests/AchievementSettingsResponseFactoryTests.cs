@@ -16,20 +16,18 @@ public class AchievementSettingsResponseFactoryTests
 
         // Assert
         response.Enabled.Should().BeFalse();
-        response.ShowSecret.Should().BeFalse();
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public void Create_WithARow_GivesItsState(bool enabled, bool showSecret)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Create_WithARow_GivesItsState(bool enabled)
     {
         // Act
         var response = new AchievementSettingsResponseFactory().Create(
-            new UserAchievementSettings { UserId = 1, Enabled = enabled, ShowSecret = showSecret });
+            new UserAchievementSettings { UserId = 1, Enabled = enabled });
 
         // Assert
         response.Enabled.Should().Be(enabled);
-        response.ShowSecret.Should().Be(showSecret);
     }
 }

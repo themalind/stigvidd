@@ -90,7 +90,7 @@ public class AchievementSettingsServiceTests
 
         // Assert
         saved().Should().ContainSingle().Which.HikeId.Should().Be(11);
-        _settings.Verify(r => r.UpdateAsync(UserId, true, null, It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _settings.Verify(r => r.UpdateAsync(UserId, true, It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -102,13 +102,12 @@ public class AchievementSettingsServiceTests
         var saved = CaptureBackfill();
 
         // Act
-        var result = await Build().UpdateAsync(
-            "me", new UpdateAchievementSettingsRequest { Enabled = true, ShowSecret = true }, TestContext.Current.CancellationToken);
+        var result = await Build().UpdateAsync("me", Request(true), TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
         saved().Should().BeEmpty();
-        _settings.Verify(r => r.UpdateAsync(UserId, true, true, It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _settings.Verify(r => r.UpdateAsync(UserId, true, It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()), Times.Once);
         _hikes.VerifyNoOtherCalls();
     }
 
@@ -120,15 +119,15 @@ public class AchievementSettingsServiceTests
 
         // Assert
         result.Success.Should().BeTrue();
-        _settings.Verify(r => r.UpdateAsync(UserId, false, null, It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _settings.Verify(r => r.UpdateAsync(UserId, false, It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()), Times.Once);
         _hikes.VerifyNoOtherCalls();
     }
 
     private Func<IReadOnlyCollection<HikeMetrics>> CaptureBackfill()
     {
         IReadOnlyCollection<HikeMetrics>? saved = null;
-        _settings.Setup(r => r.UpdateAsync(UserId, It.IsAny<bool?>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()))
-            .Callback<int, bool?, bool?, IReadOnlyCollection<HikeMetrics>, CancellationToken>((_, _, _, backfill, _) => saved = backfill);
+        _settings.Setup(r => r.UpdateAsync(UserId, It.IsAny<bool>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()))
+            .Callback<int, bool, IReadOnlyCollection<HikeMetrics>, CancellationToken>((_, _, backfill, _) => saved = backfill);
 
         return () => saved ?? throw new InvalidOperationException("expected the settings to be saved");
     }

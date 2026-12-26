@@ -9,7 +9,7 @@ import BadgeIcon from "@/components/achievements/badge-icon";
 import { DialogText } from "@/components/dialog/dialog-section";
 import InfoDialog from "@/components/dialog/info-dialog";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
-import { Badge, isUnlocked } from "@/utils/achievements/badges";
+import { Badge, badgeState } from "@/utils/achievements/badges";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import BadgeProgressBar from "./badge-progress-bar";
@@ -31,7 +31,7 @@ export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
   return (
     <InfoDialog testID="badge-dialog" visible={visible} onDismiss={onDismiss} title={name} icon="medal-outline">
       <View style={s.icon}>
-        <BadgeIcon iconKey={badge.iconKey} label={label} size={96} state={isUnlocked(badge) ? "unlocked" : "locked"} />
+        <BadgeIcon iconKey={badge.iconKey} label={label} size={96} state={badgeState(badge)} />
       </View>
       <DialogText>{condition}</DialogText>
       {unlockedOn && (

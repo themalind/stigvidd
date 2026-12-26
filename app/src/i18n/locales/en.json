@@ -169,8 +169,6 @@
     "upcoming": "On the way",
     "secret": "Secret",
     "secretFound": "{{unlocked}} of {{total}} found",
-    "showSecret": "Show secret badges",
-    "showSecretHint": "Reveals their names and what they take",
     "hidden": "Secret badge",
     "updateApp": "Update the app to see new badges",
     "unlockedLabel": "{{name}}, earned",

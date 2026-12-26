@@ -118,11 +118,11 @@ public sealed class AchievementsTestHost
         response.IsSuccessStatusCode.Should().BeTrue();
     }
 
-    public async Task TurnOnAsync(string subject = NaturElskaren, bool? showSecret = null)
+    public async Task TurnOnAsync(string subject = NaturElskaren)
     {
         var response = await Client(subject).PutAsJsonAsync(
             SettingsUrl,
-            new UpdateAchievementSettingsRequest { Enabled = true, ShowSecret = showSecret },
+            new UpdateAchievementSettingsRequest { Enabled = true },
             TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }

@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 it("is true once the settings say on", async () => {
-  mockGetSettings.mockResolvedValue({ enabled: true, showSecret: false });
+  mockGetSettings.mockResolvedValue({ enabled: true });
 
   const { result } = await renderHookWithProviders(() => useAchievementsEnabled());
 
@@ -33,7 +33,7 @@ it("is true once the settings say on", async () => {
 });
 
 it("is false when the settings say off", async () => {
-  mockGetSettings.mockResolvedValue({ enabled: false, showSecret: false });
+  mockGetSettings.mockResolvedValue({ enabled: false });
 
   const { result } = await renderHookWithProviders(() => useAchievementsEnabled());
   await drainTimers();

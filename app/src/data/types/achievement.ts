@@ -9,7 +9,6 @@ import { LatLng } from "./geo";
 
 export interface AchievementSettings {
   enabled: boolean;
-  showSecret: boolean;
 }
 
 export interface AchievementProgress {
@@ -25,7 +24,7 @@ export interface Achievement {
   unlockedAt: string | null;
   kmTotalAtUnlock: number | null;
   backdated: boolean;
-  // keep-comment: null once unlocked, and for a secret badge the user has not chosen to see
+  // keep-comment: null once unlocked, and for a locked secret badge
   progress: AchievementProgress | null;
   // keep-comment: the total km a distance milestone is reached at; null for every other badge
   targetKm: number | null;

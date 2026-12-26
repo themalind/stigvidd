@@ -31,7 +31,7 @@ jest.mock("expo-router", () => ({
 }));
 
 async function show(enabled: boolean) {
-  mockGetSettings.mockResolvedValue({ enabled, showSecret: false });
+  mockGetSettings.mockResolvedValue({ enabled });
   const rendered = await renderWithProviders(<AchievementsCard />);
   await screen.findByTestId(enabled ? "own-trail-card" : "achievements-card");
   return rendered;
@@ -52,9 +52,9 @@ it("invites to turn on, and says the saved walks count straight away", async () 
 });
 
 it("turns on, and then shows the trail card", async () => {
-  mockSetEnabled.mockResolvedValue({ enabled: true, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: true });
   await show(false);
-  mockGetSettings.mockResolvedValue({ enabled: true, showSecret: false });
+  mockGetSettings.mockResolvedValue({ enabled: true });
 
   await user.press(screen.getByRole("button", { name: "Slå på" }));
   await screen.findByTestId("own-trail-card");

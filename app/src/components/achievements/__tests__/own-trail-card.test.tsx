@@ -14,7 +14,7 @@ const user = userEvent.setup();
 
 const mockGetAchievements = jest.fn();
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: true, showSecret: false }),
+  getAchievementSettings: () => Promise.resolve({ enabled: true }),
   getAchievements: (...args: unknown[]) => mockGetAchievements(...args),
 }));
 

@@ -5,12 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import {
-  deleteAllAchievements,
-  getAchievementSettings,
-  setAchievementsEnabled,
-  setShowSecretBadges,
-} from "@/api/achievements";
+import { deleteAllAchievements, getAchievementSettings, setAchievementsEnabled } from "@/api/achievements";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { queryKeys } from "@/constants/query-keys";
 import { AchievementSettings } from "@/data/types";
@@ -60,18 +55,10 @@ export function useAchievementSettings() {
     },
   });
 
-  const setShowSecret = useMutation({
-    mutationFn: (showSecret: boolean) => setShowSecretBadges(showSecret),
-    onSuccess: store,
-    onError: () => {
-      setErrorMsg(t("achievements.saveError"));
-    },
-  });
-
   const deleteAll = useMutation({
     mutationFn: () => deleteAllAchievements(),
     onSuccess: () => {
-      store({ enabled: false, showSecret: false });
+      store({ enabled: false });
       track("achievements.turned_off", { deleted: true });
     },
     onError: () => {
@@ -79,5 +66,5 @@ export function useAchievementSettings() {
     },
   });
 
-  return { settingsQuery, setEnabled, setShowSecret, deleteAll };
+  return { settingsQuery, setEnabled, deleteAll };
 }

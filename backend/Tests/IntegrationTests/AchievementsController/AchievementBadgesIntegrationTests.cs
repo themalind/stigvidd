@@ -93,7 +93,7 @@ public class AchievementBadgesIntegrationTests : IClassFixture<StigViddWebApplic
     }
 
     [Fact]
-    public async Task ALockedSecretBadge_HasNoProgress_UntilTheUserShowsSecrets()
+    public async Task ALockedSecretBadge_HasNoProgress()
     {
         // Arrange
         await _host.TurnOnAsync();
@@ -102,19 +102,15 @@ public class AchievementBadgesIntegrationTests : IClassFixture<StigViddWebApplic
 
         // Act
         var hidden = Badge(await GetAsync(AchievementsUrl), "time.morning.1");
-        await _host.TurnOnAsync(showSecret: true);
-        var shown = Badge(await GetAsync(AchievementsUrl), "time.morning.1");
 
         // Assert
         hidden.Secret.Should().BeTrue();
         hidden.UnlockedAt.Should().BeNull();
         hidden.Progress.Should().BeNull();
-        shown.Progress.Should().NotBeNull();
-        shown.Progress.Target.Should().Be(1m);
     }
 
     [Fact]
-    public async Task AnUnlockedSecretBadge_IsShownAsUnlocked_EvenWithSecretsHidden()
+    public async Task AnUnlockedSecretBadge_IsShownAsUnlocked()
     {
         // Arrange
         await _host.TurnOnAsync();
@@ -239,29 +235,13 @@ public class AchievementBadgesIntegrationTests : IClassFixture<StigViddWebApplic
     }
 
     [Fact]
-    public async Task Settings_KeepShowSecret_WhenARequestLeavesItOut()
-    {
-        // Arrange
-        await _host.TurnOnAsync(showSecret: true);
-
-        // Act
-        await _host.TurnOnAsync();
-        var settings = await _host.Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, TestContext.Current.CancellationToken);
-
-        // Assert
-        settings.Should().NotBeNull();
-        settings.Enabled.Should().BeTrue();
-        settings.ShowSecret.Should().BeTrue();
-    }
-
-    [Fact]
     public async Task SavingTheSettingsWhileOn_DoesNotTurnOnAgain()
     {
         // Arrange
         await _host.TurnOnAsync();
 
         // Act
-        await _host.TurnOnAsync(showSecret: true);
+        await _host.TurnOnAsync();
 
         // Assert
         using var db = _host.Db();

@@ -17,7 +17,7 @@ const user = userEvent.setup();
 const mockGetAchievements = jest.fn();
 const mockSetEnabled = jest.fn();
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: true, showSecret: false }),
+  getAchievementSettings: () => Promise.resolve({ enabled: true }),
   getAchievements: (...args: unknown[]) => mockGetAchievements(...args),
   setAchievementsEnabled: (...args: unknown[]) => mockSetEnabled(...args),
 }));
@@ -61,7 +61,7 @@ async function show() {
 }
 
 async function turnOff() {
-  mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: false });
   await user.press(screen.getByRole("button", { name: "Stäng av" }));
   await user.press(within(screen.getByTestId("achievements-off-dialog")).getByRole("button", { name: "Stäng av" }));
   await waitFor(() => expect(mockBack.mock.calls.length + mockReplace.mock.calls.length).toBeGreaterThan(0));

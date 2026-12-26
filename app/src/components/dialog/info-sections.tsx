@@ -25,16 +25,22 @@ interface Props {
   title: string;
   icon: InfoSectionIcon;
   sections: InfoSection[];
+  buttonSize?: number;
 }
 
 // keep-comment: an (i) button that opens a dialog of titled sections
-export default function InfoSections({ testID, title, icon, sections }: Props) {
+export default function InfoSections({ testID, title, icon, sections, buttonSize }: Props) {
   const theme = useTheme();
   const [visible, setVisible] = useState(false);
 
   return (
     <>
-      <InfoButton testID={`${testID}-button`} accessibilityLabel={title} onPress={() => setVisible(true)} />
+      <InfoButton
+        testID={`${testID}-button`}
+        accessibilityLabel={title}
+        size={buttonSize}
+        onPress={() => setVisible(true)}
+      />
       <InfoDialog testID={testID} visible={visible} onDismiss={() => setVisible(false)} title={title} icon={icon}>
         {sections.map((section) => (
           <DialogSection

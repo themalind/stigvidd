@@ -7,7 +7,7 @@
 
 import BadgeIcon from "@/components/achievements/badge-icon";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
-import { Badge, isUnlocked } from "@/utils/achievements/badges";
+import { Badge, badgeState } from "@/utils/achievements/badges";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import BadgeProgressBar from "./badge-progress-bar";
@@ -17,10 +17,11 @@ interface Props {
   onPress: () => void;
 }
 
-// keep-comment: one badge in the grid: in colour when unlocked, grey with its progress when locked
+// keep-comment: one badge in the grid: coloured when unlocked, grey with progress when locked, a question mark when hidden
 export default function BadgeCell({ badge, onPress }: Props) {
   const theme = useTheme();
   const { name, progress, label } = useBadgeText(badge);
+  const state = badgeState(badge);
 
   return (
     <Pressable
@@ -30,16 +31,18 @@ export default function BadgeCell({ badge, onPress }: Props) {
       onPress={onPress}
       style={s.cell}
     >
-      <BadgeIcon iconKey={badge.iconKey} label={label} state={isUnlocked(badge) ? "unlocked" : "locked"} />
+      <BadgeIcon iconKey={badge.iconKey} label={label} state={state} />
       {progress && (
         <View style={s.bar}>
           <BadgeProgressBar badge={badge} />
         </View>
       )}
       {/* keep-comment: Android ignores the soft hyphens in a long name unless hyphenation is on */}
-      <Text android_hyphenationFrequency="normal" style={s.name}>
-        {name}
-      </Text>
+      {state !== "secret" && (
+        <Text android_hyphenationFrequency="normal" style={s.name}>
+          {name}
+        </Text>
+      )}
       {progress && <Text style={[s.progress, { color: theme.colors.onSurfaceVariant }]}>{progress}</Text>}
     </Pressable>
   );

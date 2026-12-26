@@ -21,21 +21,21 @@ public class AchievementsResponseFactoryTests
         return new UserAchievement { UserId = 1, Key = key, UnlockedAt = Unlocked, KmTotalAtUnlock = 12.5m, Backdated = true };
     }
 
-    private static AchievementResponse Single(AchievementStatus status, bool showSecret)
+    private static AchievementResponse Single(AchievementStatus status)
     {
-        return new AchievementsResponseFactory().Create([status], showSecret, []).Achievements.Should().ContainSingle().Which;
+        return new AchievementsResponseFactory().Create([status], []).Achievements.Should().ContainSingle().Which;
     }
 
     [Fact]
     public void TheResponse_CarriesTheTotalKm()
     {
-        new AchievementsResponseFactory().Create([], showSecret: false, [Hike(100.5m), Hike(26.9m)]).TotalKm.Should().Be(127.4m);
+        new AchievementsResponseFactory().Create([], [Hike(100.5m), Hike(26.9m)]).TotalKm.Should().Be(127.4m);
     }
 
     [Fact]
     public void AMonthWhoseHikesCountNoKm_IsLeftOut()
     {
-        new AchievementsResponseFactory().Create([], showSecret: false, [Hike(0m)]).KmPerMonth.Should().BeEmpty();
+        new AchievementsResponseFactory().Create([], [Hike(0m)]).KmPerMonth.Should().BeEmpty();
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class AchievementsResponseFactoryTests
         ];
 
         // Act
-        var months = new AchievementsResponseFactory().Create([], showSecret: false, hikes).KmPerMonth;
+        var months = new AchievementsResponseFactory().Create([], hikes).KmPerMonth;
 
         // Assert
         months.Should().BeEquivalentTo(
@@ -67,27 +67,27 @@ public class AchievementsResponseFactoryTests
     [Fact]
     public void ADistanceMilestone_HasItsTargetKm_LockedOrUnlocked()
     {
-        Single(new AchievementStatus(Plain, null, HalfWay), showSecret: false).TargetKm.Should().Be(10m);
-        Single(new AchievementStatus(Plain, UnlockedBadge(Plain.Key), null), showSecret: false).TargetKm.Should().Be(10m);
+        Single(new AchievementStatus(Plain, null, HalfWay)).TargetKm.Should().Be(10m);
+        Single(new AchievementStatus(Plain, UnlockedBadge(Plain.Key), null)).TargetKm.Should().Be(10m);
     }
 
     [Fact]
     public void ABadgeThatIsNoDistanceMilestone_HasNoTargetKm()
     {
-        Single(new AchievementStatus(Count, null, new AchievementProgress(2m, 5m)), showSecret: false).TargetKm.Should().BeNull();
+        Single(new AchievementStatus(Count, null, new AchievementProgress(2m, 5m))).TargetKm.Should().BeNull();
     }
 
     [Fact]
-    public void AHiddenSecretBadge_HidesItsTargetKm()
+    public void ASecretBadge_HidesItsTargetKm_UntilUnlocked()
     {
-        Single(new AchievementStatus(Secret, null, null), showSecret: false).TargetKm.Should().BeNull();
-        Single(new AchievementStatus(Secret, null, null), showSecret: true).TargetKm.Should().Be(1m);
+        Single(new AchievementStatus(Secret, null, null)).TargetKm.Should().BeNull();
+        Single(new AchievementStatus(Secret, UnlockedBadge(Secret.Key), null)).TargetKm.Should().Be(1m);
     }
 
     [Fact]
     public void ALockedBadge_HasItsProgressAndNoUnlock()
     {
-        var badge = Single(new AchievementStatus(Plain, null, HalfWay), showSecret: false);
+        var badge = Single(new AchievementStatus(Plain, null, HalfWay));
 
         badge.Key.Should().Be("distance.total.10");
         badge.IconKey.Should().Be("distance-total");
@@ -101,7 +101,7 @@ public class AchievementsResponseFactoryTests
     [Fact]
     public void AnUnlockedBadge_HasItsUnlockAndNoProgress()
     {
-        var badge = Single(new AchievementStatus(Plain, UnlockedBadge(Plain.Key), HalfWay), showSecret: false);
+        var badge = Single(new AchievementStatus(Plain, UnlockedBadge(Plain.Key), HalfWay));
 
         badge.UnlockedAt.Should().Be(Unlocked);
         badge.KmTotalAtUnlock.Should().Be(12.5m);
@@ -112,24 +112,16 @@ public class AchievementsResponseFactoryTests
     [Fact]
     public void ALockedSecretBadge_HidesItsProgress()
     {
-        var badge = Single(new AchievementStatus(Secret, null, new AchievementProgress(0m, 1m)), showSecret: false);
+        var badge = Single(new AchievementStatus(Secret, null, new AchievementProgress(0m, 1m)));
 
         badge.Secret.Should().BeTrue();
         badge.Progress.Should().BeNull();
     }
 
     [Fact]
-    public void ALockedSecretBadge_ShowsItsProgress_WhenTheUserShowsSecrets()
+    public void AnUnlockedSecretBadge_ShowsItsUnlock()
     {
-        var badge = Single(new AchievementStatus(Secret, null, new AchievementProgress(0m, 1m)), showSecret: true);
-
-        badge.Progress.Should().NotBeNull();
-    }
-
-    [Fact]
-    public void AnUnlockedSecretBadge_ShowsItsUnlock_WithSecretsHidden()
-    {
-        var badge = Single(new AchievementStatus(Secret, UnlockedBadge(Secret.Key), null), showSecret: false);
+        var badge = Single(new AchievementStatus(Secret, UnlockedBadge(Secret.Key), null));
 
         badge.UnlockedAt.Should().Be(Unlocked);
     }

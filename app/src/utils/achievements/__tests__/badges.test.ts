@@ -47,13 +47,13 @@ describe("knownBadges", () => {
   });
 });
 
-it("hides a locked secret badge only while it comes without progress", () => {
-  const shown = { ...hiddenSecret("time.night", "time-night"), progress: { current: 0, target: 1 } };
+it("hides a secret badge until it is found, with or without progress", () => {
+  const withProgress = { ...hiddenSecret("time.night", "time-night"), progress: { current: 0, target: 1 } };
   const found = { ...unlocked("time.night", "time-night"), secret: true };
 
-  expect(knownBadges([hiddenSecret("time.night", "time-night"), shown, found]).map(isHidden)).toEqual([
+  expect(knownBadges([hiddenSecret("time.night", "time-night"), withProgress, found]).map(isHidden)).toEqual([
     true,
-    false,
+    true,
     false,
   ]);
 });
@@ -77,13 +77,22 @@ describe("badgeOverview", () => {
   });
 
   it("shows only the next level of a family, and the closest family first", () => {
-    const { secret } = overview(
-      { ...locked("time.morning.10", "time-morning", 0, 10), secret: true },
-      { ...locked("time.morning.1", "time-morning", 0, 1), secret: true },
-      { ...locked("time.evening.10", "time-evening", 3, 10), secret: true },
+    const { upcoming } = overview(
+      locked("time.morning.10", "time-morning", 0, 10),
+      locked("time.morning.1", "time-morning", 0, 1),
+      locked("time.evening.10", "time-evening", 3, 10),
     );
 
-    expect(keys(secret.upcoming)).toEqual(["time.evening.10", "time.morning.1"]);
+    expect(keys(upcoming)).toEqual(["time.evening.10", "time.morning.1"]);
+  });
+
+  it("shows every locked level of a secret badge, not only the next", () => {
+    const { secret } = overview(
+      hiddenSecret("time.morning.1", "time-morning"),
+      hiddenSecret("time.morning.10", "time-morning"),
+    );
+
+    expect(keys(secret.upcoming)).toEqual(["time.morning.1", "time.morning.10"]);
   });
 
   it("shows the unlocked badges newest first", () => {

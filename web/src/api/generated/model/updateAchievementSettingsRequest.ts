@@ -7,8 +7,5 @@
  */
 
 export interface UpdateAchievementSettingsRequest {
-  /** @nullable */
-  enabled?: boolean | null;
-  /** @nullable */
-  showSecret?: boolean | null;
+  enabled: boolean;
 }

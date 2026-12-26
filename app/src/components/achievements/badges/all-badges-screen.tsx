@@ -21,8 +21,6 @@ import { StyleSheet } from "react-native";
 import BadgeGrid from "./badge-grid";
 import BadgeLadderCard from "./badge-ladder-card";
 import BadgeSection from "./badge-section";
-import SecretBadgeRow from "./secret-badge-row";
-import ShowSecretSwitch from "./show-secret-switch";
 
 // keep-comment: every badge: the ones with levels, the unlocked, the ones on the way and the secret ones
 export default function AllBadgesScreen() {
@@ -82,11 +80,7 @@ export default function AllBadgesScreen() {
           title={t("badges.secret")}
           note={t("badges.secretFound", { unlocked: secret.unlockedCount, total: secret.total })}
         >
-          <ShowSecretSwitch />
-          {secret.unlocked.length > 0 && <BadgeGrid badges={secret.unlocked} />}
-          {secret.upcoming.map((badge) => (
-            <SecretBadgeRow key={badge.key} badge={badge} />
-          ))}
+          <BadgeGrid badges={[...secret.unlocked, ...secret.upcoming]} />
         </BadgeSection>
       )}
     </TabScreen>

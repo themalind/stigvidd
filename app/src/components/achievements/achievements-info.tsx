@@ -25,6 +25,7 @@ export default function AchievementsInfo() {
       testID="achievements-info"
       title={t("achievements.info.title")}
       icon="medal-outline"
+      buttonSize={24}
       sections={SECTIONS.map(({ key, icon }) => ({
         icon,
         heading: t(`achievements.info.${key}.heading`),

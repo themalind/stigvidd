@@ -17,9 +17,9 @@ public class AchievementResponse
     // keep-comment: unlocked by turning achievements on with earlier hikes, so the app shows one summary for them all
     public required bool Backdated { get; set; }
 
-    // keep-comment: null once unlocked, and for a secret badge the user has not chosen to see
+    // keep-comment: null once unlocked, and for a locked secret badge
     public required AchievementProgressResponse? Progress { get; set; }
 
-    // keep-comment: the total km a distance milestone is reached at; null for every other badge, and for a hidden secret
+    // keep-comment: the total km a distance milestone is reached at; null for every other badge, and for a locked secret one
     public required decimal? TargetKm { get; set; }
 }

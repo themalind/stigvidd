@@ -21,7 +21,7 @@ const mockGetUnseen = jest.fn();
 const mockMarkSeen = jest.fn();
 let mockEnabled: boolean;
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: mockEnabled, showSecret: false }),
+  getAchievementSettings: () => Promise.resolve({ enabled: mockEnabled }),
   getAchievements: () => Promise.resolve(mockCatalog()),
   getUnseenAchievements: () => mockGetUnseen(),
   markAchievementsSeen: (...args: unknown[]) => mockMarkSeen(...args),

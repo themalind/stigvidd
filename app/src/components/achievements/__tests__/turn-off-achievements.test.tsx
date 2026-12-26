@@ -16,7 +16,7 @@ const user = userEvent.setup();
 const mockSetEnabled = jest.fn();
 const mockDeleteAll = jest.fn();
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: true, showSecret: false }),
+  getAchievementSettings: () => Promise.resolve({ enabled: true }),
   setAchievementsEnabled: (...args: unknown[]) => mockSetEnabled(...args),
   deleteAllAchievements: (...args: unknown[]) => mockDeleteAll(...args),
 }));
@@ -49,7 +49,7 @@ it("shows the delete choice as red text, in light and dark", async () => {
 });
 
 it("turns off, keeps everything, and says it is done", async () => {
-  mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: false });
   await openDialog();
 
   await user.press(within(screen.getByTestId("achievements-off-dialog")).getByRole("button", { name: "Stäng av" }));

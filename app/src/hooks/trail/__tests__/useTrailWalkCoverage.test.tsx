@@ -58,13 +58,13 @@ function percent() {
 
 beforeEach(() => {
   mockGetCoordinates.mockResolvedValue({ coordinates: JSON.stringify(TRAIL) });
-  mockGetSettings.mockResolvedValue({ enabled: true, showSecret: false });
+  mockGetSettings.mockResolvedValue({ enabled: true });
   mockGetProgress.mockResolvedValue(progress());
 });
 
 describe("useTrailWalkCoverage", () => {
   it("is nothing with achievements off, and asks for no progress", async () => {
-    mockGetSettings.mockResolvedValue({ enabled: false, showSecret: false });
+    mockGetSettings.mockResolvedValue({ enabled: false });
 
     await renderWithProviders(<Probe walk={[FIRST_HALF]} />);
     await drainTimers();

@@ -12,6 +12,8 @@ import { Achievement } from "@/data/types";
 // keep-comment: locked badges the preview always leaves room for, so there is something to walk towards
 const PREVIEW_UPCOMING = 2;
 
+export type BadgeState = "unlocked" | "locked" | "secret";
+
 export interface Badge extends Achievement {
   iconKey: BadgeIconKey;
   family: BadgeFamily;
@@ -36,6 +38,7 @@ export interface BadgeOverview {
     unlockedCount: number;
     total: number;
     unlocked: Badge[];
+    // keep-comment: every locked level, so the question marks are as many as are left to find
     upcoming: Badge[];
   };
 }
@@ -58,9 +61,13 @@ export function isUnlocked(badge: Badge): boolean {
   return badge.unlockedAt !== null;
 }
 
-// keep-comment: a locked secret badge comes without progress until the user has chosen to see them
 export function isHidden(badge: Badge): boolean {
-  return badge.secret && !isUnlocked(badge) && badge.progress === null;
+  return badge.secret && !isUnlocked(badge);
+}
+
+export function badgeState(badge: Badge): BadgeState {
+  if (isUnlocked(badge)) return "unlocked";
+  return isHidden(badge) ? "secret" : "locked";
 }
 
 // keep-comment: 0 to 1; 1 once unlocked
@@ -84,7 +91,7 @@ export function badgeOverview(badges: Badge[]): BadgeOverview {
       unlockedCount: secret.filter(isUnlocked).length,
       total: secret.length,
       unlocked: newestFirst(secret.filter(isUnlocked)),
-      upcoming: nextLevels(secret),
+      upcoming: secret.filter(isHidden),
     },
   };
 }

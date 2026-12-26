@@ -11,12 +11,10 @@ import { renderHookWithProviders } from "@/test/render";
 import { act, waitFor } from "@testing-library/react-native";
 
 const mockSetEnabled = jest.fn();
-const mockSetShowSecret = jest.fn();
 const mockDeleteAll = jest.fn();
 jest.mock("@/api/achievements", () => ({
   getAchievementSettings: () => new Promise(() => {}),
   setAchievementsEnabled: (...args: unknown[]) => mockSetEnabled(...args),
-  setShowSecretBadges: (...args: unknown[]) => mockSetShowSecret(...args),
   deleteAllAchievements: (...args: unknown[]) => mockDeleteAll(...args),
 }));
 
@@ -43,11 +41,11 @@ async function setup() {
 it("counts turning on and turning off, and whether everything was deleted", async () => {
   const { result } = await setup();
 
-  mockSetEnabled.mockResolvedValue({ enabled: true, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: true });
   await act(async () => {
     await result.current.setEnabled.mutateAsync(true);
   });
-  mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: false });
   await act(async () => {
     await result.current.setEnabled.mutateAsync(false);
   });
@@ -66,13 +64,13 @@ it("counts turning on and turning off, and whether everything was deleted", asyn
 it("asks for the badges of earlier walks when turned on, and not when turned off", async () => {
   const { result, queryClient } = await setup();
 
-  mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: false });
   await act(async () => {
     await result.current.setEnabled.mutateAsync(false);
   });
   expect(mockRefetchUnseen).not.toHaveBeenCalled();
 
-  mockSetEnabled.mockResolvedValue({ enabled: true, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: true });
   await act(async () => {
     await result.current.setEnabled.mutateAsync(true);
   });
@@ -92,7 +90,7 @@ it("counts nothing when the change fails", async () => {
 
 it("counts what the server stored, not what was asked for", async () => {
   const { result } = await setup();
-  mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: false });
 
   await act(async () => {
     await result.current.setEnabled.mutateAsync(true);
@@ -103,7 +101,7 @@ it("counts what the server stored, not what was asked for", async () => {
 
 it("drops the cached badges and trail progress when turned off, and keeps the settings it was given", async () => {
   const { result, queryClient } = await setup();
-  mockSetEnabled.mockResolvedValue({ enabled: false, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: false });
 
   await act(async () => {
     await result.current.setEnabled.mutateAsync(false);
@@ -111,25 +109,12 @@ it("drops the cached badges and trail progress when turned off, and keeps the se
 
   expect(queryClient.getQueryState(BADGES)).toBeUndefined();
   expect(queryClient.getQueryState(PROGRESS)).toBeUndefined();
-  expect(queryClient.getQueryData(["achievements", "settings"])).toEqual({ enabled: false, showSecret: false });
-});
-
-it("fetches the badges again when secrets are shown, and counts it as no turning on", async () => {
-  const { result, queryClient } = await setup();
-  mockSetShowSecret.mockResolvedValue({ enabled: true, showSecret: true });
-
-  await act(async () => {
-    await result.current.setShowSecret.mutateAsync(true);
-  });
-
-  expect(queryClient.getQueryData(["achievements", "settings"])).toEqual({ enabled: true, showSecret: true });
-  expect(queryClient.getQueryState(BADGES)?.isInvalidated).toBe(true);
-  expect(mockTrack).not.toHaveBeenCalled();
+  expect(queryClient.getQueryData(["achievements", "settings"])).toEqual({ enabled: false });
 });
 
 it("marks the badges and trail progress stale when turned on, but not the settings", async () => {
   const { result, queryClient } = await setup();
-  mockSetEnabled.mockResolvedValue({ enabled: true, showSecret: false });
+  mockSetEnabled.mockResolvedValue({ enabled: true });
 
   await act(async () => {
     await result.current.setEnabled.mutateAsync(true);

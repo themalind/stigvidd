@@ -2454,9 +2454,6 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime?>("FirstEnabledAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("ShowSecret")
-                        .HasColumnType("boolean");
-
                     b.HasKey("UserId");
 
                     b.ToTable("UserAchievementSettings", "dbo");

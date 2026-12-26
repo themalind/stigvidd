@@ -67,7 +67,7 @@ jest.mock("expo-router", () => {
 });
 
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: false, showSecret: false }),
+  getAchievementSettings: () => Promise.resolve({ enabled: false }),
   setAchievementsEnabled: jest.fn(),
   deleteAllAchievements: jest.fn(),
 }));
