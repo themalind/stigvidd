@@ -16,7 +16,6 @@ public static class BackgroundServiceExtensions
         services.AddHostedService<MailOutboxDispatcher>();
         services.AddHostedService<MailOutboxRetentionService>();
 
-        // Both must also be listed in WebApplicationFactory.cs's exclusion list. keep-comment: an unlisted hosted service races SeedDatabase
         services.AddHostedService<DomainEventDispatcher>();
         services.AddHostedService<DomainEventRetentionService>();
 

@@ -195,8 +195,7 @@ moment the first one saves.
 pass, and exercises the purge, which uses `ExecuteDelete` and so cannot run in the unit suite.
 
 The dispatcher and retention service are removed from the integration test host, like every other
-hosted service, so tests drive `IDomainEventProcessor.ProcessDueAsync` directly. A new hosted
-service must be added to the exclusion list in `WebApplicationFactory.cs` in the same change.
+hosted service of the API, so tests drive `IDomainEventProcessor.ProcessDueAsync` directly.
 
 ## Where the code is
 

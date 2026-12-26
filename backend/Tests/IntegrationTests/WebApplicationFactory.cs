@@ -15,7 +15,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Moq;
-using StigviddAPI.BackgroundServices;
 using System.Data.Common;
 using System.Net.Http.Headers;
 
@@ -146,22 +145,14 @@ public class StigViddWebApplicationFactory<TProgram>
             services.RemoveAll<IDbMigrationRunner>();
             services.AddSingleton(Mock.Of<IDbMigrationRunner>());
 
-            // Their startup runs race SeedDatabase on the shared in-memory connection.
-            var startupServices = services.Where(d =>
+            // keep-comment: the API's own hosted services race SeedDatabase on the shared in-memory connection
+            var ownHostedServices = services.Where(d =>
                 d.ServiceType == typeof(IHostedService) &&
-                (d.ImplementationType == typeof(ExpiredObstacleCleanupService) ||
-                 d.ImplementationType == typeof(TrailImportAnalysisWorker) ||
-                 d.ImplementationType == typeof(MailOutboxDispatcher) ||
-                 d.ImplementationType == typeof(MailOutboxRetentionService) ||
-                 d.ImplementationType == typeof(MediaReprocessDispatcher) ||
-                 d.ImplementationType == typeof(MediaReprocessRetentionService) ||
-                 d.ImplementationType == typeof(DomainEventDispatcher) ||
-                 d.ImplementationType == typeof(DomainEventRetentionService) ||
-                 d.ImplementationType == typeof(PushReceiptCheckService)))
+                d.ImplementationType?.Assembly == typeof(TProgram).Assembly)
                 .ToList();
 
-            foreach (var startupService in startupServices)
-                services.Remove(startupService);
+            foreach (var hostedService in ownHostedServices)
+                services.Remove(hostedService);
         });
 
         builder.UseEnvironment("Development");

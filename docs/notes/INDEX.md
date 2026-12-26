@@ -758,17 +758,12 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   dev box and fails on CI's fresh checkout with `TS2304: Cannot find name 'global'` and a `TS2345`
   on `setImmediate(resolve)` in `logger.test.ts`. Fixed by adding `"node"` to `compilerOptions.types`;
   to reproduce CI, type-check without those two gitignored files.
-- [A new BackgroundService not added to WebApplicationFactory.cs's exclusion list races SeedDatabase, and the failures land on unrelated tests](background-service-races-seeddatabase.md) —
-  Adding `MediaReprocessDispatcher`/`MediaReprocessRetentionService` as `AddHostedService<...>()`
-  in `Program.cs` made `dotnet test` fail 45–59 tests with a **different set each run**
-  (`AccountControllerTests` one run, `FriendsControllerTests`/`HikesControllerIntegrationTests`
-  another) — a clean worktree of the same commit was fully green. Root cause, found via
-  `SQLite Error 1: 'no such table: MediaReprocessItems'` in the log: the new services' startup
-  sweeps query `StigViddDbContext` immediately, racing `StigViddWebApplicationFactory.SeedDatabase()`'s
-  `EnsureDeleted()`/`EnsureCreated()` on the shared in-memory SQLite connection. Fix: add the new
-  service's `typeof(...)` to the `startupServices` filter in
-  `Tests/IntegrationTests/WebApplicationFactory.cs`, the same list `MailOutboxDispatcher` and
-  `ExpiredObstacleCleanupService` are already in — it is hand-maintained, not automatic.
+- [A hosted service running in the integration test host races SeedDatabase, and the failures land on unrelated tests](background-service-races-seeddatabase.md) —
+  Integration tests failing with `SQLite Error 1: 'no such table: …'` or `database is locked`, a
+  **different set each run** or only on a slow Jenkins machine: a `BackgroundService` queries the
+  shared in-memory SQLite connection while `StigViddWebApplicationFactory.SeedDatabase()` drops and
+  recreates the tables. `WebApplicationFactory` removes every hosted service of the API assembly and
+  `WebApplicationFactoryTests` guards it, so no background work runs by itself in an integration test.
 - [A ban is read-only and global; a block is one-way and silent. Two features, one word](ban-is-read-only-block-is-per-viewer.md) —
   A **ban** is a moderator's: an unlifted `UserBan` row **is** the
   gate (one row per ban, so the history survives; a second active ban is a 409), Keycloak is deliberately untouched (disabling the user bars sign-in, and is what
