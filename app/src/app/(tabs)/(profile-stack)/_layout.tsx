@@ -28,6 +28,7 @@ export default function ProfileStackLayout() {
         <Stack.Screen name="profile-page" />
         <Stack.Screen name="about" />
         <Stack.Screen name="achievements" />
+        <Stack.Screen name="all-badges" />
         <Stack.Screen name="trail/[identifier]" />
         <Stack.Screen name="follow/[identifier]" />
         <Stack.Screen name="guide" />

@@ -127,8 +127,8 @@ public class AchievementSettingsServiceTests
     private Func<IReadOnlyCollection<HikeMetrics>> CaptureBackfill()
     {
         IReadOnlyCollection<HikeMetrics>? saved = null;
-        _settings.Setup(r => r.UpdateAsync(UserId, It.IsAny<bool>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()))
-            .Callback<int, bool, bool?, IReadOnlyCollection<HikeMetrics>, CancellationToken>((_, _, _, backfill, _) => saved = backfill);
+        _settings.Setup(r => r.UpdateAsync(UserId, It.IsAny<bool?>(), It.IsAny<bool?>(), It.IsAny<IReadOnlyCollection<HikeMetrics>>(), It.IsAny<CancellationToken>()))
+            .Callback<int, bool?, bool?, IReadOnlyCollection<HikeMetrics>, CancellationToken>((_, _, _, backfill, _) => saved = backfill);
 
         return () => saved ?? throw new InvalidOperationException("expected the settings to be saved");
     }

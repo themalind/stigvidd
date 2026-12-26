@@ -89,6 +89,30 @@ public class AchievementSettingsRepositoryTests : TestBase
         settings.ShowSecret.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ANullEnabled_KeepsAchievementsAsTheyWere(bool enabled)
+    {
+        // Arrange
+        var factory = CreateSeededFactory();
+        var signal = new RecordingSignal();
+        var repo = new AchievementSettingsRepository(factory, signal);
+        var ctoken = TestContext.Current.CancellationToken;
+        await repo.UpdateAsync(UserId, enabled, null, [], ctoken);
+        var pokes = signal.Pokes;
+
+        // Act
+        await repo.UpdateAsync(UserId, null, true, [], ctoken);
+
+        // Assert
+        signal.Pokes.Should().Be(pokes);
+        using var db = await factory.CreateDbContextAsync(ctoken);
+        var settings = await db.UserAchievementSettings.SingleAsync(ctoken);
+        settings.Enabled.Should().Be(enabled);
+        settings.ShowSecret.Should().BeTrue();
+    }
+
     [Fact]
     public async Task FirstEnabledAt_IsSetOnTheFirstTurnOn_AndNeverMoved()
     {

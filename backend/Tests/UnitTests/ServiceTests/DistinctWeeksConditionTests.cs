@@ -61,7 +61,7 @@ public class DistinctWeeksConditionTests
     public void AHikeWithoutTimes_NeverCounts()
     {
         var saved = Utc(2026, 11, 2);
-        new DistinctWeeksCondition(4).Progress([new AchievementHikeFact(3m, null, null, saved)])
+        new DistinctWeeksCondition(4).Progress([Hike(3m, saved)])
             .Current.Should().Be(0);
     }
 }

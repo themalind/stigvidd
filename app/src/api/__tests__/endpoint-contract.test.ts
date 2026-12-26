@@ -31,6 +31,7 @@ import {
   getUnseenAchievements,
   markAchievementsSeen,
   setAchievementsEnabled,
+  setShowSecretBadges,
 } from "../achievements";
 import { getAreaByIdentifier, getAreas } from "../areas";
 import {
@@ -259,6 +260,14 @@ const endpoints: Endpoint[] = [
     path: "/achievements/settings",
     auth: "required",
     body: { enabled: true },
+  },
+  {
+    name: "setShowSecretBadges",
+    call: () => setShowSecretBadges(true),
+    method: "PUT",
+    path: "/achievements/settings",
+    auth: "required",
+    body: { showSecret: true },
   },
   {
     name: "deleteAllAchievements",
@@ -1002,7 +1011,7 @@ afterEach(() => {
 
 describe("api endpoint contract", () => {
   it("covers every exported endpoint in the table", () => {
-    expect(endpoints).toHaveLength(101);
+    expect(endpoints).toHaveLength(102);
     expect(new Set(endpoints.map((e) => e.name)).size).toBe(endpoints.length);
   });
 

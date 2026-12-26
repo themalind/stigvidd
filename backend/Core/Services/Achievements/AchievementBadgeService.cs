@@ -66,13 +66,13 @@ public class AchievementBadgeService : IAchievementBadgeService
         var settings = await _settingsRepository.GetAsync(user.Value, ctoken);
         if (!settings.IsSuccess || !settings.Value.Enabled)
         {
-            return Result.Ok(_factory.Create([], showSecret: false, totalKm: 0m));
+            return Result.Ok(_factory.Create([], showSecret: false, []));
         }
 
         var facts = await _achievementRepository.GetHikeFactsAsync(user.Value, ctoken);
         var unlocked = await _achievementRepository.GetUnlockedAsync(user.Value, ctoken);
 
-        return Result.Ok(_factory.Create(statuses(facts, unlocked), settings.Value.ShowSecret, TotalKmCondition.CountedKm(facts)));
+        return Result.Ok(_factory.Create(statuses(facts, unlocked), settings.Value.ShowSecret, facts));
     }
 
     private static IEnumerable<AchievementStatus> AllBadges(IReadOnlyList<AchievementHikeFact> facts, IReadOnlyList<UserAchievement> unlocked)

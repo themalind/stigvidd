@@ -9,7 +9,7 @@ import { getAchievements } from "@/api/achievements";
 import { Achievement, Achievements } from "@/data/types";
 import { REFETCH_ATTEMPTS } from "@/hooks/achievements/refetch-until-changed";
 import { achievementsQueryOptions, refetchAchievementsAfterSave } from "@/hooks/achievements/useAchievements";
-import { achievement } from "@/test/fixtures/achievement";
+import { achievement, achievements } from "@/test/fixtures/achievement";
 import { refetchToEnd } from "@/test/refetch";
 import { QueryClient } from "@tanstack/react-query";
 
@@ -17,8 +17,8 @@ const mockGetAchievements = jest.mocked(getAchievements);
 
 jest.mock("@/api/achievements");
 
-function badges(totalKm: number, ...achievements: Achievement[]): Achievements {
-  return { achievements, totalKm };
+function badges(totalKm: number, ...shown: Achievement[]): Achievements {
+  return achievements({ achievements: shown, totalKm });
 }
 
 let queryClient: QueryClient;

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using UnitTests.TestData;
 
 namespace UnitTests.ServiceTests;
 
@@ -11,7 +12,7 @@ public class SinceConditionTests
 
     private static AchievementHikeFact Hike(decimal km, DateTime? startedAt = null, DateTime? savedAt = null)
     {
-        return new AchievementHikeFact(km, startedAt, 60, savedAt ?? Since.AddDays(5));
+        return HikeFacts.Hike(km, savedAt ?? Since.AddDays(5)) with { StartedAt = startedAt, UtcOffsetMinutes = 60 };
     }
 
     [Fact]

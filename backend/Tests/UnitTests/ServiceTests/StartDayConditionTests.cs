@@ -39,6 +39,6 @@ public class StartDayConditionTests
     public void AHikeWithoutTimes_NeverCounts()
     {
         var saved = new DateTime(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc);
-        Christmas.Progress([new AchievementHikeFact(3m, null, null, saved)]).Reached.Should().BeFalse();
+        Christmas.Progress([HikeFacts.Hike(3m, saved)]).Reached.Should().BeFalse();
     }
 }

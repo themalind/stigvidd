@@ -127,7 +127,98 @@
     "kmWalked": "km walked",
     "leftToMilestone": "{{distance}} to {{next}}",
     "leftToNext": "{{distance}} to the next",
-    "allMilestones": "Every milestone passed"
+    "allMilestones": "Every milestone passed",
+    "thisMonth": "This month: {{distance}}",
+    "moreThanLastMonth": "More than last month!",
+    "asMuchAsLastMonth": "As far as last month!",
+    "moreThanLastYear": "More than the same month last year!",
+    "asMuchAsLastYear": "As far as the same month last year!"
+  },
+  "badges": {
+    "title": "Badges",
+    "allTitle": "All badges",
+    "seeAll": "See all badges",
+    "unlockedOfTotal": "{{unlocked}} of {{total}} earned",
+    "kilometres": "Kilometres",
+    "unlocked": "Earned",
+    "upcoming": "On the way",
+    "secret": "Secret",
+    "secretFound": "{{unlocked}} of {{total}} found",
+    "showSecret": "Show secret badges",
+    "showSecretHint": "Reveals their names and what they take",
+    "hidden": "Secret badge",
+    "updateApp": "Update the app to see new badges",
+    "unlockedLabel": "{{name}}, earned",
+    "unlockedOn": "Earned {{date}}",
+    "progress": "{{current}} of {{target}}",
+    "progressKm": "{{current}} of {{target}} km",
+    "levelsDone": "Levels earned: {{levels}}",
+    "allLevelsDone": "Every level earned!",
+    "showMoreLevels_one": "Show {{count}} more level",
+    "showMoreLevels_other": "Show {{count}} more levels",
+    "showFewerLevels": "Show fewer",
+    "distanceTotal": {
+      "title": "Total distance",
+      "name": "{{count}} km in total",
+      "condition": "Walk {{count}} km in total."
+    },
+    "distanceJourney": {
+      "name": "The long journey",
+      "condition": "Walk 2863 km in total. As far as two small walkers went to throw a ring into a volcano."
+    },
+    "distanceLongest": {
+      "title": "Longest walk",
+      "name": "Longest {{count}} km",
+      "condition": "Go for a walk of {{count}} km."
+    },
+    "hikesCount": {
+      "name_one": "{{count}} walk",
+      "name_other": "{{count}} walks",
+      "condition_one": "Go for a walk of at least 0.5 km.",
+      "condition_other": "Go for {{count}} walks of at least 0.5 km."
+    },
+    "timeMorning": {
+      "name_one": "Early bird",
+      "name_other": "Early bird {{count}}",
+      "condition_one": "Start a walk between 4 and 7 in the morning.",
+      "condition_other": "Start {{count}} walks between 4 and 7 in the morning.",
+      "hint": "Before the birds are up…"
+    },
+    "timeEvening": {
+      "name_one": "Evening walker",
+      "name_other": "Evening walker {{count}}",
+      "condition_one": "Start a walk between 8 in the evening and midnight.",
+      "condition_other": "Start {{count}} walks between 8 in the evening and midnight.",
+      "hint": "When the sun goes down…"
+    },
+    "timeNight": {
+      "name": "Night owl",
+      "condition": "Start a walk between midnight and 4 in the morning.",
+      "hint": "Hoo-hoo, who is awake now?"
+    },
+    "weeks": {
+      "name": "Weekly walker {{count}}",
+      "condition": "Go for a walk in {{count}} different weeks. They do not have to be in a row."
+    },
+    "seasonsAll": {
+      "name": "Walker of all seasons",
+      "condition": "Go for a walk in winter, spring, summer and autumn. It does not have to be the same year."
+    },
+    "holidayMidsummer": {
+      "name": "Midsummer walker",
+      "condition": "Go for a walk on Midsummer's Eve or Midsummer's Day.",
+      "hint": "Little frogs, little frogs…"
+    },
+    "holidayChristmas": {
+      "name": "Christmas walker",
+      "condition": "Go for a walk on 24, 25 or 26 December.",
+      "hint": "Between the presents and the ham…"
+    },
+    "holidayNewyear": {
+      "name": "New Year walker",
+      "condition": "Go for a walk on New Year's Eve or New Year's Day.",
+      "hint": "Out with the old, in with the new…"
+    }
   },
   "ownTrail": {
     "label": "Your trail: {{km}} km walked, next milestone at {{next}} km",

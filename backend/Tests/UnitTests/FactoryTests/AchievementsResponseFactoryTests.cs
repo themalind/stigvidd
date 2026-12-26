@@ -4,6 +4,7 @@
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
 using WebDataContracts.ResponseModels.Achievement;
+using static UnitTests.TestData.HikeFacts;
 
 namespace UnitTests.FactoryTests;
 
@@ -22,13 +23,45 @@ public class AchievementsResponseFactoryTests
 
     private static AchievementResponse Single(AchievementStatus status, bool showSecret)
     {
-        return new AchievementsResponseFactory().Create([status], showSecret, totalKm: 0m).Achievements.Should().ContainSingle().Which;
+        return new AchievementsResponseFactory().Create([status], showSecret, []).Achievements.Should().ContainSingle().Which;
     }
 
     [Fact]
     public void TheResponse_CarriesTheTotalKm()
     {
-        new AchievementsResponseFactory().Create([], showSecret: false, totalKm: 127.4m).TotalKm.Should().Be(127.4m);
+        new AchievementsResponseFactory().Create([], showSecret: false, [Hike(100.5m), Hike(26.9m)]).TotalKm.Should().Be(127.4m);
+    }
+
+    [Fact]
+    public void AMonthWhoseHikesCountNoKm_IsLeftOut()
+    {
+        new AchievementsResponseFactory().Create([], showSecret: false, [Hike(0m)]).KmPerMonth.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TheResponse_SumsTheKmPerMonth_OldestFirst()
+    {
+        // Arrange
+        var newYearsEve = new DateTime(2026, 12, 31, 23, 30, 0, DateTimeKind.Utc);
+        AchievementHikeFact[] hikes =
+        [
+            StartedUtc(newYearsEve, offsetMinutes: 60),
+            Hike(4m, newYearsEve),
+            Hike(2.5m, newYearsEve.AddDays(-20)),
+            Hike(1m, newYearsEve.AddYears(-1)),
+        ];
+
+        // Act
+        var months = new AchievementsResponseFactory().Create([], showSecret: false, hikes).KmPerMonth;
+
+        // Assert
+        months.Should().BeEquivalentTo(
+            [
+                new MonthKmResponse { Year = 2025, Month = 12, Km = 1m },
+                new MonthKmResponse { Year = 2026, Month = 12, Km = 6.5m },
+                new MonthKmResponse { Year = 2027, Month = 1, Km = 3m },
+            ],
+            options => options.WithStrictOrdering());
     }
 
     [Fact]

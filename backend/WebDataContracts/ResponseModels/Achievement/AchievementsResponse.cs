@@ -9,4 +9,7 @@ public class AchievementsResponse
 
     // keep-comment: the counted km of every saved hike; 0 while achievements are off
     public required decimal TotalKm { get; set; }
+
+    // keep-comment: oldest first, by the walker's own date; a month without counted km is left out
+    public required List<MonthKmResponse> KmPerMonth { get; set; }
 }

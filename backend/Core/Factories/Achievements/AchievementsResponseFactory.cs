@@ -7,13 +7,30 @@ namespace Core.Factories.Achievements;
 
 public class AchievementsResponseFactory
 {
-    public AchievementsResponse Create(IEnumerable<AchievementStatus> statuses, bool showSecret, decimal totalKm)
+    public AchievementsResponse Create(IEnumerable<AchievementStatus> statuses, bool showSecret, IReadOnlyCollection<AchievementHikeFact> hikes)
     {
         return new AchievementsResponse
         {
             Achievements = statuses.Select(status => Create(status, showSecret)).ToList(),
-            TotalKm = totalKm,
+            TotalKm = TotalKmCondition.CountedKm(hikes),
+            KmPerMonth = KmPerMonth(hikes),
         };
+    }
+
+    private static List<MonthKmResponse> KmPerMonth(IEnumerable<AchievementHikeFact> hikes)
+    {
+        return hikes
+            .Where(h => h.CountedKm > 0)
+            .GroupBy(h => new { h.LocalDate.Year, h.LocalDate.Month })
+            .OrderBy(month => month.Key.Year)
+            .ThenBy(month => month.Key.Month)
+            .Select(month => new MonthKmResponse
+            {
+                Year = month.Key.Year,
+                Month = month.Key.Month,
+                Km = TotalKmCondition.CountedKm(month),
+            })
+            .ToList();
     }
 
     private static AchievementResponse Create(AchievementStatus status, bool showSecret)

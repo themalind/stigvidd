@@ -7,7 +7,7 @@
 
 import { track } from "@/services/analytics";
 import { drainTimers } from "@/test/flush";
-import { milestone } from "@/test/fixtures/achievement";
+import { achievements, hiddenSecret, locked, milestone, unlocked } from "@/test/fixtures/achievement";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import AchievementsScreen from "../achievements-screen";
@@ -26,11 +26,13 @@ jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: true, logout: jest.fn() }),
 }));
 
+const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 let mockCanGoBack = true;
 jest.mock("expo-router", () => ({
   router: {
+    push: (...args: unknown[]) => mockPush(...args),
     back: () => mockBack(),
     replace: (...args: unknown[]) => mockReplace(...args),
     canGoBack: () => mockCanGoBack,
@@ -43,7 +45,17 @@ const mockTrack = jest.mocked(track);
 jest.mock("@/services/analytics");
 
 async function show() {
-  mockGetAchievements.mockResolvedValue({ achievements: [100, 150].map(milestone), totalKm: 127.4 });
+  mockGetAchievements.mockResolvedValue(
+    achievements({
+      achievements: [
+        ...[100, 150].map(milestone),
+        unlocked("hikes.count.5", "hikes-count"),
+        locked("weeks.4", "weeks", 3, 4),
+        hiddenSecret("time.night", "time-night"),
+      ],
+      totalKm: 127.4,
+    }),
+  );
   await renderWithProviders(<AchievementsScreen />);
   await screen.findByTestId("own-trail-full");
 }
@@ -64,6 +76,19 @@ it("shows the total and the full trail", async () => {
 
   expect(screen.getByTestId("own-trail-total")).toHaveTextContent("127");
   expect(screen.getByText("km gått · 23 km till nästa")).toBeOnTheScreen();
+});
+
+it("shows a few badges, how many are done, and the way to them all", async () => {
+  await show();
+
+  const preview = within(screen.getByTestId("badge-preview"));
+  expect(preview.getByRole("button", { name: "5 turer, klart" })).toBeOnTheScreen();
+  expect(preview.getByRole("button", { name: "Veckovandraren 4, 3 av 4" })).toBeOnTheScreen();
+  expect(preview.queryByText("Hemligt märke")).not.toBeOnTheScreen();
+  expect(preview.getByText("1 av 5 klara")).toBeOnTheScreen();
+
+  await user.press(preview.getByRole("link", { name: "Se alla märken" }));
+  expect(mockPush).toHaveBeenCalledWith("/(tabs)/(profile-stack)/all-badges");
 });
 
 it("counts the page as opened once, when there is something to show", async () => {

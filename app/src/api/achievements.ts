@@ -64,6 +64,17 @@ export function setAchievementsEnabled(enabled: boolean): Promise<AchievementSet
   });
 }
 
+// keep-comment: leaves enabled out, so it never turns achievements on again after another phone turned them off
+export function setShowSecretBadges(showSecret: boolean): Promise<AchievementSettings> {
+  return sendForJson({
+    name: "setShowSecretBadges",
+    method: "PUT",
+    path: "/achievements/settings",
+    endpoint: "/achievements/settings",
+    body: { showSecret },
+  });
+}
+
 export async function deleteAllAchievements(): Promise<void> {
   await send({
     name: "deleteAllAchievements",

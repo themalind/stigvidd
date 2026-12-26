@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import BadgePreview from "@/components/achievements/badges/badge-preview";
+import MonthKmRow from "@/components/achievements/month-km-row";
 import OwnTrail from "@/components/achievements/own-trail/own-trail";
 import { ownTrailColors } from "@/components/achievements/own-trail/own-trail-colors";
 import OwnTrailSummary from "@/components/achievements/own-trail/own-trail-summary";
@@ -23,7 +25,7 @@ import { StyleSheet, View } from "react-native";
 import { useState } from "react";
 import { useTheme } from "react-native-paper";
 
-// keep-comment: the achievements page: the km walked, the user's own trail and turning achievements off
+// keep-comment: the achievements page: the user's own trail, this month's km, a few badges and turning achievements off
 export default function AchievementsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -56,6 +58,8 @@ export default function AchievementsScreen() {
         <OwnTrailSummary achievements={data} colors={colors} variant="full" />
         <OwnTrail variant="full" totalKm={data.totalKm} achievements={data.achievements} />
       </View>
+      <MonthKmRow kmPerMonth={data.kmPerMonth} />
+      <BadgePreview achievements={data.achievements} />
       <TurnOffAchievements onTurnedOff={leave} />
     </TabScreen>
   );

@@ -54,7 +54,7 @@ public class AllSeasonsConditionTests
     public void AHikeWithoutTimes_NeverCounts()
     {
         var saved = new DateTime(2026, 7, 1, 12, 0, 0, DateTimeKind.Utc);
-        new AllSeasonsCondition().Progress([new AchievementHikeFact(3m, null, null, saved)])
+        new AllSeasonsCondition().Progress([HikeFacts.Hike(3m, saved)])
             .Current.Should().Be(0);
     }
 }

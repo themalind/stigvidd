@@ -11,10 +11,12 @@ import { renderHookWithProviders } from "@/test/render";
 import { act, waitFor } from "@testing-library/react-native";
 
 const mockSetEnabled = jest.fn();
+const mockSetShowSecret = jest.fn();
 const mockDeleteAll = jest.fn();
 jest.mock("@/api/achievements", () => ({
   getAchievementSettings: () => new Promise(() => {}),
   setAchievementsEnabled: (...args: unknown[]) => mockSetEnabled(...args),
+  setShowSecretBadges: (...args: unknown[]) => mockSetShowSecret(...args),
   deleteAllAchievements: (...args: unknown[]) => mockDeleteAll(...args),
 }));
 
@@ -89,6 +91,19 @@ it("drops the cached badges and trail progress when turned off, and keeps the se
   expect(queryClient.getQueryState(BADGES)).toBeUndefined();
   expect(queryClient.getQueryState(PROGRESS)).toBeUndefined();
   expect(queryClient.getQueryData(["achievements", "settings"])).toEqual({ enabled: false, showSecret: false });
+});
+
+it("fetches the badges again when secrets are shown, and counts it as no turning on", async () => {
+  const { result, queryClient } = await setup();
+  mockSetShowSecret.mockResolvedValue({ enabled: true, showSecret: true });
+
+  await act(async () => {
+    await result.current.setShowSecret.mutateAsync(true);
+  });
+
+  expect(queryClient.getQueryData(["achievements", "settings"])).toEqual({ enabled: true, showSecret: true });
+  expect(queryClient.getQueryState(BADGES)?.isInvalidated).toBe(true);
+  expect(mockTrack).not.toHaveBeenCalled();
 });
 
 it("marks the badges and trail progress stale when turned on, but not the settings", async () => {

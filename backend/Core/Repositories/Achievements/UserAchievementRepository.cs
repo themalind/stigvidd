@@ -24,7 +24,7 @@ public class UserAchievementRepository : IUserAchievementRepository
             .AsNoTracking()
             .Where(m => m.Hike != null && m.Hike.UserId == userId)
             .OrderBy(m => m.HikeId)
-            .Select(m => new AchievementHikeFact(m.CountedKm, m.StartedAt, m.UtcOffsetMinutes, m.Hike!.CreatedAt))
+            .Select(m => new AchievementHikeFact(m.CountedKm, m.StartedAt, m.UtcOffsetMinutes, m.Hike!.CreatedAt, m.LocalDate))
             .ToListAsync(ctoken);
     }
 

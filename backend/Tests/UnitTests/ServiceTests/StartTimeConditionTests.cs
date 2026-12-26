@@ -74,7 +74,7 @@ public class StartTimeConditionTests
     public void AHikeWithoutTimes_NeverCounts()
     {
         var saved = new DateTime(2026, 12, 10, 5, 0, 0, DateTimeKind.Utc);
-        var withoutTimes = new AchievementHikeFact(3m, null, null, saved);
+        var withoutTimes = HikeFacts.Hike(3m, saved);
 
         Morning.Progress([withoutTimes]).Current.Should().Be(0);
     }
@@ -89,7 +89,7 @@ public class StartTimeConditionTests
     public void AHikeThatCountsNoKm_GivesNothingForItsHourWeekSeasonOrDay()
     {
         var started = new DateTime(2026, 12, 24, 5, 0, 0, DateTimeKind.Utc);
-        var duplicate = new AchievementHikeFact(0m, started, 0, started);
+        var duplicate = HikeFacts.StartedUtc(started) with { CountedKm = 0m };
         IAchievementCondition[] conditions =
             [Morning, new DistinctWeeksCondition(1), new AllSeasonsCondition(), new StartDayCondition(SwedishHolidays.IsChristmas)];
 

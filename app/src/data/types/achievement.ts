@@ -31,10 +31,19 @@ export interface Achievement {
   targetKm: number | null;
 }
 
+export interface MonthKm {
+  year: number;
+  // keep-comment: 1 to 12
+  month: number;
+  km: number;
+}
+
 export interface Achievements {
   achievements: Achievement[];
   // keep-comment: the counted km of every saved hike; 0 while achievements are off
   totalKm: number;
+  // keep-comment: oldest first; a month without counted km is left out
+  kmPerMonth: MonthKm[];
 }
 
 // keep-comment: the current lap of one trail; coveredParts are stretches of the trail itself, each at least two points

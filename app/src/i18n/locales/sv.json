@@ -127,7 +127,98 @@
     "kmWalked": "km gått",
     "leftToMilestone": "{{distance}} till {{next}}",
     "leftToNext": "{{distance}} till nästa",
-    "allMilestones": "Alla milstolpar passerade"
+    "allMilestones": "Alla milstolpar passerade",
+    "thisMonth": "Den här månaden: {{distance}}",
+    "moreThanLastMonth": "Mer än förra månaden!",
+    "asMuchAsLastMonth": "Lika långt som förra månaden!",
+    "moreThanLastYear": "Mer än samma månad i fjol!",
+    "asMuchAsLastYear": "Lika långt som samma månad i fjol!"
+  },
+  "badges": {
+    "title": "Märken",
+    "allTitle": "Alla märken",
+    "seeAll": "Se alla märken",
+    "unlockedOfTotal": "{{unlocked}} av {{total}} klara",
+    "kilometres": "Kilometer",
+    "unlocked": "Klara",
+    "upcoming": "På gång",
+    "secret": "Hemliga",
+    "secretFound": "{{unlocked}} av {{total}} hittade",
+    "showSecret": "Visa hemliga märken",
+    "showSecretHint": "Avslöjar namn och vad som krävs",
+    "hidden": "Hemligt märke",
+    "updateApp": "Uppdatera appen för att se nya märken",
+    "unlockedLabel": "{{name}}, klart",
+    "unlockedOn": "Klart {{date}}",
+    "progress": "{{current}} av {{target}}",
+    "progressKm": "{{current}} av {{target}} km",
+    "levelsDone": "Klara nivåer: {{levels}}",
+    "allLevelsDone": "Alla nivåer klara!",
+    "showMoreLevels_one": "Visa {{count}} nivå till",
+    "showMoreLevels_other": "Visa {{count}} nivåer till",
+    "showFewerLevels": "Visa färre",
+    "distanceTotal": {
+      "title": "Total sträcka",
+      "name": "{{count}} km totalt",
+      "condition": "Gå {{count}} km sammanlagt."
+    },
+    "distanceJourney": {
+      "name": "Den långa resan",
+      "condition": "Gå 2863 km sammanlagt. Lika långt som två små vandrare gick för att slänga en ring i en vulkan."
+    },
+    "distanceLongest": {
+      "title": "Längsta tur",
+      "name": "Längsta {{count}} km",
+      "condition": "Gå en tur på {{count}} km."
+    },
+    "hikesCount": {
+      "name_one": "{{count}} tur",
+      "name_other": "{{count}} turer",
+      "condition_one": "Gå en tur på minst 0,5 km.",
+      "condition_other": "Gå {{count}} turer på minst 0,5 km."
+    },
+    "timeMorning": {
+      "name_one": "Morgonpiggen",
+      "name_other": "Morgonpiggen {{count}}",
+      "condition_one": "Starta en tur mellan klockan 4 och 7.",
+      "condition_other": "Starta {{count}} turer mellan klockan 4 och 7.",
+      "hint": "Innan fåglarna har vaknat…"
+    },
+    "timeEvening": {
+      "name_one": "Kvällsvandraren",
+      "name_other": "Kvällsvandraren {{count}}",
+      "condition_one": "Starta en tur mellan klockan 20 och midnatt.",
+      "condition_other": "Starta {{count}} turer mellan klockan 20 och midnatt.",
+      "hint": "När solen går ner…"
+    },
+    "timeNight": {
+      "name": "Nattugglan",
+      "condition": "Starta en tur mellan midnatt och klockan 4.",
+      "hint": "Ho-hoo, vem är vaken nu?"
+    },
+    "weeks": {
+      "name": "Veckovandraren {{count}}",
+      "condition": "Gå en tur under {{count}} olika veckor. De behöver inte komma i rad."
+    },
+    "seasonsAll": {
+      "name": "Årstids\u00advandraren",
+      "condition": "Gå en tur på vintern, våren, sommaren och hösten. Det behöver inte vara samma år."
+    },
+    "holidayMidsummer": {
+      "name": "Midsommar\u00advandraren",
+      "condition": "Gå en tur på midsommarafton eller midsommardagen.",
+      "hint": "Små grodorna, små grodorna…"
+    },
+    "holidayChristmas": {
+      "name": "Julvandraren",
+      "condition": "Gå en tur den 24, 25 eller 26 december.",
+      "hint": "Mellan Kalle och skinkan…"
+    },
+    "holidayNewyear": {
+      "name": "Nyårsvandraren",
+      "condition": "Gå en tur på nyårsafton eller nyårsdagen.",
+      "hint": "Gott slut och god fortsättning…"
+    }
   },
   "ownTrail": {
     "label": "Din led: {{km}} km gått, nästa milstolpe vid {{next}} km",

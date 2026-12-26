@@ -10,11 +10,16 @@ public static class HikeFacts
     // keep-comment: a hike saved without times
     public static AchievementHikeFact Hike(decimal km)
     {
-        return new AchievementHikeFact(km, null, null, Saved);
+        return Hike(km, Saved);
+    }
+
+    public static AchievementHikeFact Hike(decimal km, DateTime saved)
+    {
+        return new AchievementHikeFact(km, null, null, saved, DateOnly.FromDateTime(saved));
     }
 
     public static AchievementHikeFact StartedUtc(DateTime started, int? offsetMinutes = 0)
     {
-        return new AchievementHikeFact(3m, started, offsetMinutes, started);
+        return new AchievementHikeFact(3m, started, offsetMinutes, started, DateOnly.FromDateTime(started.AddMinutes(offsetMinutes ?? 0)));
     }
 }

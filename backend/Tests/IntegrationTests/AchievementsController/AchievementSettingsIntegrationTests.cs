@@ -140,6 +140,24 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
     }
 
     [Fact]
+    public async Task ShowSecret_SentAlone_NeverTurnsAchievementsOn()
+    {
+        // Arrange
+        await PutAsync(true);
+        await PutAsync(false);
+
+        // Act
+        var response = await _host.Client().PutAsJsonAsync(SettingsUrl, new { showSecret = true }, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var settings = await response.Content.ReadFromJsonAsync<AchievementSettingsResponse>(TestContext.Current.CancellationToken);
+        settings.Should().NotBeNull();
+        settings.Enabled.Should().BeFalse();
+        settings.ShowSecret.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task TurnOff_KeepsTheSettingsRow()
     {
         // Arrange
@@ -176,6 +194,22 @@ public class AchievementSettingsIntegrationTests : IClassFixture<StigViddWebAppl
         var settings = await _host.Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, ctoken);
         settings.Should().NotBeNull();
         settings.Enabled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ShowSecret_SentAloneAfterDeleteAll_StoresNothing()
+    {
+        // Arrange
+        await PutAsync(true);
+        await _host.Client().DeleteAsync(AchievementsUrl, TestContext.Current.CancellationToken);
+
+        // Act
+        var response = await _host.Client().PutAsJsonAsync(SettingsUrl, new { showSecret = true }, TestContext.Current.CancellationToken);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var db = _host.Db();
+        (await db.UserAchievementSettings.AnyAsync(s => s.UserId == NaturElskarenId, TestContext.Current.CancellationToken)).Should().BeFalse();
     }
 
     [Fact]

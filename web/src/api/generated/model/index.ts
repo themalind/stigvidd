@@ -154,6 +154,7 @@ export * from "./mediaReprocessItemStatus";
 export * from "./mediaReprocessJobDetailResponse";
 export * from "./mediaReprocessJobStatus";
 export * from "./mediaReprocessJobSummaryResponse";
+export * from "./monthKmResponse";
 export * from "./municipalityResponse";
 export * from "./outboxEmailBodyResponse";
 export * from "./outboxEmailDetailResponse";

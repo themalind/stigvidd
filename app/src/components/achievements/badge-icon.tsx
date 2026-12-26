@@ -5,7 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { BADGE_CATEGORY_COLORS, BADGE_ICONS, BadgeIconDefinition, BadgeIconKey } from "@/constants/badge-icons";
+import {
+  BADGE_CATEGORY_COLORS,
+  BADGE_ICONS,
+  BadgeIconDefinition,
+  BadgeIconKey,
+  ON_BADGE_COLOR,
+} from "@/constants/badge-icons";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
@@ -21,8 +27,6 @@ const SIZES: Record<BadgeIconSize, { glyph: number; stroke: number }> = {
   64: { glyph: 36, stroke: 1.6 },
   96: { glyph: 54, stroke: 1.4 },
 };
-
-const UNLOCKED_STROKE = "#ffffff";
 
 interface TileProps {
   icon: BadgeIconDefinition;
@@ -78,7 +82,7 @@ export default function BadgeIcon({ iconKey, label, size = 64, state = "unlocked
       <BadgeTile
         icon={entry.icon}
         tileColor={BADGE_CATEGORY_COLORS[entry.category]}
-        strokeColor={UNLOCKED_STROKE}
+        strokeColor={ON_BADGE_COLOR}
         withFills
         size={size}
         label={label}

@@ -3,10 +3,9 @@
 
 namespace WebDataContracts.RequestModels.Achievement;
 
+// keep-comment: a setting left out keeps its stored value
 public class UpdateAchievementSettingsRequest
 {
-    public required bool Enabled { get; set; }
-
-    // keep-comment: left out, the stored choice is kept
+    public bool? Enabled { get; set; }
     public bool? ShowSecret { get; set; }
 }

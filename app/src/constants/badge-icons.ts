@@ -16,6 +16,9 @@ export const BADGE_CATEGORY_COLORS = {
   common: "#3c4648",
 } as const;
 
+// keep-comment: the lines and text on a category colour, in both themes
+export const ON_BADGE_COLOR = "#ffffff";
+
 export type BadgeCategory = keyof typeof BADGE_CATEGORY_COLORS;
 
 const YELLOW = "#ffd166";
@@ -24,6 +27,8 @@ const SKY = "#9fd6ea";
 const PEACH = "#ffb98a";
 const PINK = "#f7b2c4";
 const PALE = "#fff1b8";
+
+export const BADGE_ACCENT_COLORS = [YELLOW, MINT, SKY, PEACH, PINK] as const;
 
 export interface BadgeFill {
   d: string;

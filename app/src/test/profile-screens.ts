@@ -12,6 +12,8 @@ export const PROFILE_SCREENS = [
   "verify-email",
   "profile-page",
   "about",
+  "achievements",
+  "all-badges",
   "trail/[identifier]",
   "follow/[identifier]",
   "guide",

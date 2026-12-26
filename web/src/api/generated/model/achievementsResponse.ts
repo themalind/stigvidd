@@ -6,8 +6,10 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AchievementResponse } from "./achievementResponse";
+import type { MonthKmResponse } from "./monthKmResponse";
 
 export interface AchievementsResponse {
   achievements: AchievementResponse[];
   totalKm: number;
+  kmPerMonth: MonthKmResponse[];
 }

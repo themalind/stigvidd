@@ -7,6 +7,7 @@
 
 import { useAuth } from "@/components/auth/auth-provider";
 import RecordingLockDialog, { RecordingLock } from "@/components/dialog/recording-lock-dialog";
+import ProgressBar from "@/components/display/progress-bar";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailStack } from "@/data/types";
 import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
@@ -20,7 +21,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, ProgressBar, Text, useTheme } from "react-native-paper";
+import { Button, Text, useTheme } from "react-native-paper";
 
 interface Props {
   trail: { identifier: string; name: string };
@@ -97,13 +98,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
           <Text style={[s.percent, { color: theme.colors.primary }]}>{t("walkTrail.percent", { percent })}</Text>
         )}
       </View>
-      {started && !walkingThis && (
-        <ProgressBar
-          progress={progress.coveragePercent / 100}
-          color={theme.colors.primary}
-          style={[s.bar, { backgroundColor: theme.colors.surfaceVariant }]}
-        />
-      )}
+      {started && !walkingThis && <ProgressBar progress={progress.coveragePercent / 100} />}
       <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{text}</Text>
       {started && progress.timesCompleted > 0 && !walkingThis && (
         <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>
@@ -137,10 +132,6 @@ const s = StyleSheet.create({
   percent: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 14,
-  },
-  bar: {
-    height: 6,
-    borderRadius: BORDER_RADIUS,
   },
   text: {
     fontSize: 14,

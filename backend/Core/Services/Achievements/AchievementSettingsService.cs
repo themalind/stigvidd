@@ -50,7 +50,13 @@ public class AchievementSettingsService : IAchievementSettingsService
         }
 
         var current = await _settingsRepository.GetAsync(user.Value, ctoken);
-        var turningOn = request.Enabled && !(current.IsSuccess && current.Value.Enabled);
+        // keep-comment: deleted achievements data stays deleted until the user turns achievements on again
+        if (request.Enabled is null && !current.IsSuccess)
+        {
+            return Result.Ok(_factory.Create(current.Value));
+        }
+
+        var turningOn = request.Enabled == true && !(current.IsSuccess && current.Value.Enabled);
         IReadOnlyCollection<HikeMetrics> backfill = turningOn ? await BackfillAsync(user.Value, ctoken) : [];
 
         await _settingsRepository.UpdateAsync(user.Value, request.Enabled, request.ShowSecret, backfill, ctoken);

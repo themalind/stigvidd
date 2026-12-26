@@ -33,14 +33,14 @@ public class AchievementSettingsRepository : IAchievementSettingsRepository
     }
 
     public async Task UpdateAsync(
-        int userId, bool enabled, bool? showSecret, IReadOnlyCollection<HikeMetrics> backfill, CancellationToken ctoken)
+        int userId, bool? enabled, bool? showSecret, IReadOnlyCollection<HikeMetrics> backfill, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
         var settings = await SettingsFor(context, userId, ctoken);
-        var turningOn = enabled && !settings.Enabled;
+        var turningOn = enabled == true && !settings.Enabled;
 
-        settings.Enabled = enabled;
+        settings.Enabled = enabled ?? settings.Enabled;
         settings.ShowSecret = showSecret ?? settings.ShowSecret;
 
         if (turningOn)

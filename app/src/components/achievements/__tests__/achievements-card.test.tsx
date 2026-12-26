@@ -7,6 +7,7 @@
 
 import { getAchievementSettings, getAchievements, setAchievementsEnabled } from "@/api/achievements";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
+import { achievements } from "@/test/fixtures/achievement";
 import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent } from "@testing-library/react-native";
@@ -37,7 +38,7 @@ async function show(enabled: boolean) {
 }
 
 beforeEach(() => {
-  mockGetAchievements.mockResolvedValue({ achievements: [], totalKm: 0 });
+  mockGetAchievements.mockResolvedValue(achievements());
 });
 
 it("invites to turn on, and says the saved walks count straight away", async () => {
