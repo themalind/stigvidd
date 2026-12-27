@@ -7,6 +7,7 @@
 
 import { LatLng } from "@/data/types";
 import { defined } from "@/test/defined";
+import { north } from "@/test/fixtures/trail";
 import { TrailCoverageResult, TrailPieces } from "../trail-pieces";
 import { WalkCoverage } from "../walk-coverage";
 import fixture from "./fixtures/trail-coverage-shared.json";
@@ -152,9 +153,8 @@ describe("WalkCoverage", () => {
   });
 
   describe("arriving where a lap can end", () => {
-    // keep-comment: about 11 m between the points
-    const north = Array.from({ length: 101 }, (_, i) => ({ latitude: 57.7 + i / 10_000, longitude: 12.9 }));
-    const pathNorth = new TrailPieces(north);
+    const line = north(0, 0.01);
+    const pathNorth = new TrailPieces(line);
 
     function arrived(pieces: TrailPieces, ...walked: LatLng[][]): boolean {
       return new WalkCoverage(pieces).measure(walked).arrived;
@@ -178,8 +178,13 @@ describe("WalkCoverage", () => {
     });
 
     it("is at the far end of a trail from A to B, at 45 m from it but not at 67 m", () => {
-      expect(arrived(pathNorth, north.slice(0, 97))).toBe(true);
-      expect(arrived(pathNorth, north.slice(0, 95))).toBe(false);
+      expect(arrived(pathNorth, line.slice(0, 97))).toBe(true);
+      expect(arrived(pathNorth, line.slice(0, 95))).toBe(false);
+    });
+
+    it("has not arrived a few steps from where it began, midway or at the trail's end", () => {
+      expect(arrived(pathNorth, line.slice(50, 54))).toBe(false);
+      expect(arrived(pathNorth, line.slice(0, 4))).toBe(false);
     });
 
     it("is nowhere before the first point", () => {

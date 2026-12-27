@@ -9,7 +9,7 @@ import { StyleSheet, TextStyle, ViewStyle } from "react-native";
 import type { TestInstance } from "test-renderer";
 import { Align, Edge, FlexDirection, Gutter, Justify, loadYoga, MeasureMode, Node } from "yoga-layout/load";
 
-export interface Rect {
+interface Rect {
   left: number;
   top: number;
   right: number;
@@ -18,7 +18,7 @@ export interface Rect {
   height: number;
 }
 
-export interface TextRect extends Rect {
+interface TextRect extends Rect {
   // keep-comment: false when the text is wider than its room, so the phone shrinks, cuts or wraps it
   fits: boolean;
 }
@@ -41,6 +41,7 @@ const ALIGN = {
   "flex-end": Align.FlexEnd,
   stretch: Align.Stretch,
 };
+const DIRECTION = { row: FlexDirection.Row, column: FlexDirection.Column };
 const JUSTIFY = {
   center: Justify.Center,
   "flex-start": Justify.FlexStart,
@@ -48,27 +49,38 @@ const JUSTIFY = {
   "space-between": Justify.SpaceBetween,
 };
 
+// keep-comment: a value it does not know is refused, as an unknown key is
+function oneOf<T>(values: Record<string, T>, value: string): T {
+  const known = values[value];
+  if (known === undefined) throw new Error(`layout.ts cannot lay out the value "${value}"; add it to its list`);
+  return known;
+}
+
 const SETTERS: Record<string, Setter> = {
   flex: (node, value) => node.setFlex(value),
   flexGrow: (node, value) => node.setFlexGrow(value),
   flexShrink: (node, value) => node.setFlexShrink(value),
   flexBasis: (node, value) => node.setFlexBasis(value),
-  flexDirection: (node, value) => node.setFlexDirection(value === "row" ? FlexDirection.Row : FlexDirection.Column),
-  justifyContent: (node, value) => node.setJustifyContent(JUSTIFY[value]),
-  alignItems: (node, value) => node.setAlignItems(ALIGN[value]),
-  alignSelf: (node, value) => node.setAlignSelf(ALIGN[value]),
+  flexDirection: (node, value) => node.setFlexDirection(oneOf(DIRECTION, value)),
+  justifyContent: (node, value) => node.setJustifyContent(oneOf(JUSTIFY, value)),
+  alignItems: (node, value) => node.setAlignItems(oneOf(ALIGN, value)),
+  alignSelf: (node, value) => node.setAlignSelf(oneOf(ALIGN, value)),
   gap: (node, value) => node.setGap(Gutter.All, value),
   width: (node, value) => node.setWidth(value),
   height: (node, value) => node.setHeight(value),
   minHeight: (node, value) => node.setMinHeight(value),
+  minWidth: (node, value) => node.setMinWidth(value),
+  marginHorizontal: (node, value) => node.setMargin(Edge.Horizontal, value),
+  marginVertical: (node, value) => node.setMargin(Edge.Vertical, value),
+  borderWidth: (node, value) => node.setBorder(Edge.All, value),
   padding: (node, value) => node.setPadding(Edge.All, value),
   paddingHorizontal: (node, value) => node.setPadding(Edge.Horizontal, value),
   paddingVertical: (node, value) => node.setPadding(Edge.Vertical, value),
 };
 
-// keep-comment: style that moves nothing; any other key without a setter is refused, so a measure is never quietly wrong
+// keep-comment: style that moves no box, or that the text's own measure reads; any other key without a setter is refused, so a measure is never quietly wrong
 const NO_LAYOUT =
-  /^(color|backgroundColor|opacity|border\w*Radius|font\w+|lineHeight|letterSpacing|text\w+|writingDirection)$/;
+  /^(color|backgroundColor|opacity|overflow|shadow\w+|border(Color|Style|\w*Radius)|font\w+|lineHeight|letterSpacing|text\w+|writingDirection)$/;
 
 function applyStyle(node: Node, style: Style) {
   for (const [key, value] of Object.entries(style)) {

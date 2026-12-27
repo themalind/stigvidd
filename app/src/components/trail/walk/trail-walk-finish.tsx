@@ -10,6 +10,7 @@ import CelebrationDialog from "@/components/dialog/celebration-dialog";
 import SaveHikeModal from "@/components/hike/recorder/save-hike-modal";
 import { ActiveHike } from "@/data/types";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useIsFocused } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
@@ -26,13 +27,15 @@ interface Props {
 export default function TrailWalkFinish({ trailName, hike, onKeepWalking, onSaved }: Props) {
   const { t } = useTranslation();
   const colors = ownTrailColors(useTheme());
+  // keep-comment: the screen stays mounted in its tab, and the dialog would open over another tab
+  const focused = useIsFocused();
   // keep-comment: closed leaves the paused walk with its own buttons beneath
   const [step, setStep] = useState<"celebrate" | "save" | "closed">("celebrate");
   const close = () => setStep("closed");
 
   return (
     <>
-      {step === "celebrate" && (
+      {focused && step === "celebrate" && (
         <CelebrationDialog
           testID="trail-walk-finish"
           title={t("walkTrail.finishTitle")}

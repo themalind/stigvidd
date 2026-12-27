@@ -653,7 +653,8 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   falls back to a `new QueryClient()` of its own when `queryClientAtom` is unset, and that
   default five-minute `gcTime` timer holds Node's event loop open. `src/app/_layout.tsx` seeds
   the atom; `src/test/render.tsx` now does too. Running the whole suite hides it as
-  "A worker process has failed to exit gracefully".
+  "A worker process has failed to exit gracefully". A component with its own client, as `RootLayout`, is handed to
+  `rememberQueryClient` by its test (`_layout.test.tsx`).
 - [React Query notifies only about result fields read during render, so a test probe reads stale `data`](react-query-tracked-props.md) —
   a `useQuery` result is a Proxy (`trackResult` in `@tanstack/query-core`) and the observer
   re-renders only for fields read _during_ render. A test probe that assigns the whole result

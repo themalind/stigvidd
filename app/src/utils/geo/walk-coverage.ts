@@ -29,6 +29,7 @@ export class WalkCoverage {
   private nearest = new Map<number, { piece: Piece; best: Nearest }>();
   // keep-comment: where the walk first came onto the trail
   private entry: Metric | null = null;
+  private hasLeftEntry = false;
 
   constructor(private readonly trail: TrailPieces) {}
 
@@ -38,12 +39,11 @@ export class WalkCoverage {
     return { covered: this.covered(), offTrail: this.offTrail(), arrived: this.arrived() };
   }
 
-  // keep-comment: the walk now stands where a lap can end: where it came onto the trail, or at one of the trail's ends
+  // keep-comment: the walk stands where a lap can end, where it came onto the trail or at one of the trail's ends, and has been away from its start
   arrived(): boolean {
     const last = this.runs.at(-1)?.at(-1);
-    if (!last) return false;
-    const places = this.entry ? [this.entry, ...this.trail.ends] : this.trail.ends;
-    return places.some((place) => distance(place, last) <= ARRIVAL_METRES);
+    if (!last || !this.entry || !this.hasLeftEntry) return false;
+    return [this.entry, ...this.trail.ends].some((place) => distance(place, last) <= ARRIVAL_METRES);
   }
 
   // keep-comment: the recording's segments so far; a segment that was dropped or replaced starts the count over
@@ -97,6 +97,7 @@ export class WalkCoverage {
 
   private add(point: Metric) {
     if (!this.entry && this.isOnTrail(point)) this.entry = point;
+    if (this.entry && distance(this.entry, point) > ARRIVAL_METRES) this.hasLeftEntry = true;
     const run = this.runs.at(-1);
     const previous = run?.at(-1);
     if (!run || !previous || distance(previous, point) > JUMP_METRES) {
@@ -135,6 +136,7 @@ export class WalkCoverage {
     this.fed = [];
     this.nearest = new Map();
     this.entry = null;
+    this.hasLeftEntry = false;
   }
 }
 

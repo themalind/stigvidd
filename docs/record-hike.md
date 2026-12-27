@@ -17,6 +17,7 @@ _why_ the code does what it does so future changes don't quietly undo a fix.
 | Permission gate + screen chrome               | `src/app/(tabs)/(profile-stack)/user/create-hike.tsx`          |
 | Start, pause, save buttons (shared)           | `src/components/hike/recorder/recording-controls.tsx`          |
 | Start of a trail walk ("Gå leden")            | `src/hooks/trail/useStartTrailWalk.ts`                         |
+| A trail walk's end                            | `src/components/trail/walk/trail-walk-follow.tsx`, `src/utils/geo/walk-coverage.ts` |
 | Pre-start info dialog                         | `src/components/hike/recorder/recording-info-dialog.tsx`       |
 | Save form (name, trim, submit)                | `src/components/hike/recorder/save-hike-form.tsx`              |
 | Trim/duration recompute                       | `src/components/hike/trim-hike.ts`                             |
@@ -32,6 +33,8 @@ ActiveHike {
   segments: Segment[]        // finalized (paused) segments
   totalDistance: number      // meters, accumulated across all segments
   totalTime: number          // ms, sum of completed segment spans
+  trail?: WalkedTrail        // the trail walked with "Gå leden"
+  trailEnd?: "reached" | "passed"  // the walk stopped by itself at the trail's end; the user kept walking after it
 }
 
 Segment {
@@ -67,7 +70,7 @@ killed.
 - **TRACKING** — a segment is open, GPS is being recorded, the timer ticks. Buttons:
   **Pause**.
 - **PAUSED** — has recorded data but nothing is being recorded now. Buttons:
-  **Discard**, **Save**, **Resume**.
+  **Discard**, **Save**, **Resume**. A trail walk has save and resume in the row and discard as a red text below it.
 
 `hasData = segments.length > 0 || currentSegment has coordinates` decides IDLE vs
 PAUSED in the UI (`hike-recorder.tsx`).
@@ -305,6 +308,17 @@ When either trips, the finalized state (`isTracking: false`) is persisted first,
 the background source is stopped — so any in-flight batch safely no-ops. The user finds
 the hike in PAUSED state with intact data. These thresholds are surfaced up front in the
 recording info dialog.
+
+## Auto-stop: the end of a trail walk
+
+A "Gå leden" walk pauses by itself (`stopAtTrailEnd()`, the same as Pause) once at least 90 % of the trail is covered,
+earlier walks of the same lap included, **and** the user stands within 50 m of where they came onto the trail or of either
+of its ends. They must first have been more than 50 m from where they came onto it, so that someone finishing the last bit
+is not stopped at the first step. Whoever has less than that left pauses and saves by hand.
+
+It is measured on the trail's follow screen, so only while the app is open with that screen mounted. The stop is stored as
+`trailEnd: "reached"`, which shows the celebration once the screen is in view; Resume makes it `"passed"`, and the walk is
+not stopped again. The server decides whether the trail is done, so the celebration promises no badge.
 
 ## Cold-launch recovery (killed mid-hike)
 

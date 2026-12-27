@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { trailProgress } from "@/test/fixtures/achievement";
+import { north } from "@/test/fixtures/trail";
 import { getAchievementSettings, getTrailProgress } from "@/api/achievements";
 import { getCoordinatesByTrailIdentifier } from "@/api/trails";
 import { LatLng } from "@/data/types";
@@ -26,14 +27,6 @@ jest.mock("@/api/achievements");
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
-
-// keep-comment: a straight trail northwards, a point every 0.0001° (about 11 m), so no step reads as a GPS jump
-function north(from: number, to: number): LatLng[] {
-  return Array.from({ length: Math.round((to - from) * 10_000) + 1 }, (_, i) => ({
-    latitude: 57.7 + from + i / 10_000,
-    longitude: 12.9,
-  }));
-}
 
 const TRAIL = north(0, 0.01);
 const FIRST_HALF = north(0, 0.005);
@@ -120,6 +113,12 @@ describe("useTrailWalkCoverage", () => {
     { walked: "the whole trail", walk: [TRAIL], stored: [], finished: "true" },
     { walked: "the rest of a trail begun before", walk: [SECOND_HALF], stored: [FIRST_HALF], finished: "true" },
     { walked: "half the trail and back to the start", walk: [FIRST_HALF, north(0, 0)], stored: [], finished: "false" },
+    {
+      walked: "a few steps past 90 %, from where the last walk stopped",
+      walk: [north(0.0088, 0.0092)],
+      stored: [north(0, 0.0088)],
+      finished: "false",
+    },
     { walked: "over 90 % but not to the end", walk: [north(0, 0.0093)], stored: [], finished: "false" },
   ])("is finished: $finished after $walked", async ({ walk, stored, finished }) => {
     mockGetProgress.mockResolvedValue(progress(stored));

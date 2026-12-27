@@ -33,4 +33,15 @@ Confirmed by bisection: a test rendering only a component that reads `stigviddUs
 with the atom seeded the same test exits in 3 s. `gcTime: 0` on the *provider's* client does
 nothing about it, because that client was never the one holding the timer.
 
+## A component that makes its own client
+
+`RootLayout` calls `createQueryClient()` itself, so `jest.after-env.js` does not know that client and cannot clear it.
+`src/__tests__/app/_layout.test.tsx` hands it over with `rememberQueryClient(store.get(queryClientAtom))`. Any test that
+mounts something with its own client has to do the same.
+
+A `useAuth` mock without `isAuthenticated` holds Jest open in another way: `enabled: undefined` means on to React Query, so
+the query runs signed out, fails and leaves a retry timer.
+
+To find the file: run it alone and look for "Jest did not exit". The whole suite names no file.
+
 Related: [[app-component-testing-what-layout-can-be-asserted]].

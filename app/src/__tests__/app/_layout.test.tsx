@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { getAchievementSettings } from "@/api/achievements";
 import { track } from "@/services/analytics";
 import { setPlatform } from "@/test/platform";
 import { userThemeAtom } from "@/atoms/user-theme-atom";
@@ -13,6 +14,7 @@ import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { APP_THEMES, AppDarkTheme, AppDefaultTheme, type ThemeChoice } from "@/constants/theme";
 import { getAllByType, getByType } from "@/test/composites";
 import { settle } from "@/test/flush";
+import { rememberQueryClient } from "@/test/tree";
 import { focusManager, QueryClient } from "@tanstack/react-query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, render, screen, waitFor } from "@testing-library/react-native";
@@ -70,10 +72,12 @@ function mockChanges() {
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: function useAuth() {
     jest.requireActual("react").useSyncExternalStore(mockSubscribe, mockChanges);
-    return mockAuth;
+    return { ...mockAuth, isAuthenticated: mockAuth.user !== null };
   },
   useInitAuth: () => mockInitAuth(),
 }));
+
+jest.mock("@/api/achievements");
 
 jest.mock("@expo-google-fonts/inter", () => ({
   Inter_600SemiBold: "Inter_600SemiBold",
@@ -189,6 +193,8 @@ async function show() {
     </SafeAreaInsetsContext.Provider>,
   );
   await settle();
+  // keep-comment: the layout makes its own client, whose gcTime timers would keep Jest alive
+  rememberQueryClient(store.get(queryClientAtom));
   return rendered;
 }
 
@@ -212,6 +218,7 @@ beforeEach(async () => {
   mockLoadUserTheme.mockResolvedValue("auto");
   mockLoadStoredLanguage.mockResolvedValue(undefined);
   mockRegisterPush.mockResolvedValue(undefined);
+  jest.mocked(getAchievementSettings).mockResolvedValue({ enabled: false });
   store.set(userThemeAtom, "auto");
   store.set(snackbarAtom, { visible: false, message: "", type: "success" });
   jest.spyOn(QueryClient.prototype, "invalidateQueries").mockResolvedValue(undefined);

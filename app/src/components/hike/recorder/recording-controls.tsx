@@ -13,7 +13,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
 import RecordingInfoDialog from "./recording-info-dialog";
 import SaveHikeModal from "./save-hike-modal";
 
@@ -157,16 +157,15 @@ export default function RecordingControls({
           )}
         </View>
         {discard && paused && (
-          <Pressable
+          <Button
             testID="recorder-discard"
-            accessibilityRole="button"
+            mode="text"
+            textColor={theme.colors.error}
             style={s.discard}
             onPress={() => setShowDeleteDialog(true)}
           >
-            <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.error }]}>
-              {discard.label}
-            </Text>
-          </Pressable>
+            {discard.label}
+          </Button>
         )}
       </View>
 
@@ -227,9 +226,7 @@ const s = StyleSheet.create({
   },
   discard: {
     alignSelf: "center",
-    justifyContent: "center",
-    height: 44,
-    paddingHorizontal: 20,
+    borderRadius: BORDER_RADIUS,
   },
   buttonText: {
     flexShrink: 1,

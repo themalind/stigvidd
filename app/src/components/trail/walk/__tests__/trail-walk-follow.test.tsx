@@ -22,6 +22,13 @@ import {
 import { ReactNode } from "react";
 
 jest.mock("expo-location");
+
+let mockFocused = true;
+jest.mock("expo-router", () => ({
+  ...jest.requireActual("expo-router"),
+  useIsFocused: () => mockFocused,
+}));
+
 const mockRequestPermission = jest.mocked(requestForegroundPermissionsAsync);
 const mockLastKnown = jest.mocked(getLastKnownPositionAsync);
 const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
@@ -166,6 +173,7 @@ async function pressStart() {
 beforeEach(() => {
   mockTracking = idle();
   mockCoverage = null;
+  mockFocused = true;
   hideDialog();
   mockRequestPermission.mockResolvedValue(permission({ granted: true }));
   mockLastKnown.mockResolvedValue(position(57.7201, 12.9401));
@@ -402,6 +410,23 @@ describe("at the end of the trail", () => {
     expect(mockReset).toHaveBeenCalled();
   });
 
+  it("stops while another tab is in view, and celebrates once the trail's screen is back", async () => {
+    mockFocused = false;
+    mockTracking = walkingRya();
+    mockCoverage = coverage(null, true);
+    const { rerender } = await show();
+    expect(mockStopAtEnd).toHaveBeenCalledTimes(1);
+
+    mockTracking = walkEnded("reached");
+    await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
+    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+
+    mockFocused = true;
+    mockTracking = walkEnded("reached");
+    await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
+    expect(screen.getByText("Snyggt gått!")).toBeOnTheScreen();
+  });
+
   it("keeps walking from the celebration", async () => {
     mockTracking = walkEnded("reached");
     await show();
@@ -420,6 +445,20 @@ describe("at the end of the trail", () => {
     expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
     expect(screen.getByTestId("recording-controls")).toBeOnTheScreen();
     expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it("stays closed after a visit to another tab", async () => {
+    mockTracking = walkEnded("reached");
+    const { rerender } = await show();
+    await userEvent.setup().press(screen.getByTestId("trail-walk-finish-backdrop"));
+
+    for (const focused of [false, true]) {
+      mockFocused = focused;
+      mockTracking = walkEnded("reached");
+      await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
+    }
+
+    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
   });
 
   it("does not celebrate again at a pause after the end", async () => {

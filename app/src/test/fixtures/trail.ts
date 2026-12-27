@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { Trail, TrailCard, TrailObstacle, TrailShortInfoResponse, UserFavoritesTrail } from "@/data/types";
+import { LatLng, Trail, TrailCard, TrailObstacle, TrailShortInfoResponse, UserFavoritesTrail } from "@/data/types";
 
 export function trail(overrides: Partial<Trail> = {}): Trail {
   return {
@@ -75,4 +75,12 @@ export function trailObstacle(overrides: Partial<TrailObstacle> = {}): TrailObst
     solvedVotes: [],
     ...overrides,
   };
+}
+
+// keep-comment: a straight trail northwards, a point every 0.0001° (about 11 m), so no step reads as a GPS jump
+export function north(from: number, to: number): LatLng[] {
+  return Array.from({ length: Math.round((to - from) * 10_000) + 1 }, (_, i) => ({
+    latitude: 57.7 + from + i / 10_000,
+    longitude: 12.9,
+  }));
 }
