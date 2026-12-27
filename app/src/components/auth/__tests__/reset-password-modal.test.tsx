@@ -225,7 +225,7 @@ it("keeps the title and the way out at opposite ends of one row", async () => {
     flexDirection: "row",
     justifyContent: "space-between",
   });
-  expect(screen.getByText(TITLE)).toHaveStyle({ fontWeight: 700, fontSize: 16 });
+  expect(screen.getByText(TITLE)).toHaveStyle({ fontFamily: "Inter_600SemiBold", fontSize: 16 });
   // The close icon is a bare 24pt glyph, so the touch target is the slop rather than the icon.
   expect(screen.getByTestId("reset-password-close").props.hitSlop).toBe(12);
 });

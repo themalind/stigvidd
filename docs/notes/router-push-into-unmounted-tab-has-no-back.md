@@ -51,6 +51,14 @@ for the reason above. Only the trails tab can have one, since a signed-out profi
 **The unknown page left the old tabs beneath it.** It sits in the root stack, over `(tabs)`. `router.replace("/")`
 there gives [(tabs), (tabs)]; `router.dismissTo("/")` gives one `(tabs)` on the start page.
 
+**A screen outside both `Stack.Protected` groups gets stuck the same way (2026-12-27).** Tema, Integritet and Om Stigvidd
+were open to everyone in the profile stack. When the session ended on one of them, the guard removed `profile-page` from
+[profile-page, about] and left [about], also after the next login. React Navigation's answer, `navigationKey`, is removed
+in SDK 58, and a changing `key` on the `Stack` does nothing. So each has a route per group, the signed-out one under
+`guest/`. Rejected: one copy in the root stack, over `(tabs)`. A push that arrives there gives [(tabs), settings, (tabs)],
+and with `dangerouslySingular` on `(tabs)` the settings stay beneath the tabs. Tests:
+[settings-navigation.test.tsx](../../app/src/__tests__/app/%28tabs%29/settings-navigation.test.tsx).
+
 **A board post opens with its event beneath the board** (`routeBeneath`,
 [open-push-route.ts](../../app/src/services/open-push-route.ts)). Two `navigate` calls in a row into
 an unmounted tab keep only the last one, because the tab holds just the latest nested params: the

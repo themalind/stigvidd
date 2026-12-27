@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
@@ -53,7 +54,7 @@ export default function AddReview({
         >
           <View style={s.titleAndCloseContainer}>
             <View style={s.topTextContainer}>
-              <Text style={s.title}>{review ? t("review.editTitle") : t("review.createTitle")}</Text>
+              <Heading>{review ? t("review.editTitle") : t("review.createTitle")}</Heading>
               <Text style={s.text}>{`${trailName} ${trailLength} km`}</Text>
             </View>
             <CloseButton size={30} onPress={onDismiss} />
@@ -86,10 +87,6 @@ const s = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: 600,
   },
   text: {
     fontSize: 15,

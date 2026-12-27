@@ -504,7 +504,7 @@ it("sits on the theme's background, in both themes", async () => {
 it("gives the creator the full height below the header, inset by the screen padding", async () => {
   await showGranted();
 
-  expect(screen.getByTestId("create-hike-screen")).toHaveStyle({ flex: 1, paddingTop: 8, paddingBottom: 20 });
+  expect(screen.getByTestId("create-hike-screen")).toHaveStyle({ flex: 1, paddingBottom: 20 });
   expect(screen.getByTestId("create-hike-content")).toHaveStyle({
     flex: 1,
     paddingHorizontal: SCREEN_PADDING,
@@ -540,7 +540,7 @@ it("centres the denied explanation and caps its width", async () => {
   await showDenied();
 
   expect(screen.getByText(/Du behöver dela din plats/)).toHaveStyle({ textAlign: "center", maxWidth: 320 });
-  expect(screen.getByText("Platsåtkomst behövs")).toHaveStyle({ textAlign: "center", fontSize: 18 });
+  expect(screen.getByText("Platsåtkomst behövs")).toHaveStyle({ textAlign: "center", fontSize: 16 });
 });
 
 it("offers the disclosure when the permission status cannot be read", async () => {

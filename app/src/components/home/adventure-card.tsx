@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import AdventureReveal from "@/components/home/adventure-reveal";
+import Heading from "@/components/layout/heading";
 import { TrailFilterModal } from "@/components/trail/trail-list/trail-filter-modal";
 import { BORDER_RADIUS, OVERLAY_TEXT_SHADOW, SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { TrailShortInfoResponse } from "@/data/types";
@@ -99,7 +100,7 @@ export default function AdventureCard() {
     <View testID="adventure-card" style={s.section}>
       {pick ? (
         <View style={s.result}>
-          <Text style={[s.sectionTitle, { color: theme.colors.onBackground }]}>{t("home.adventurousResult")}</Text>
+          <Heading>{t("home.adventurousResult")}</Heading>
           <View style={[s.card, { backgroundColor: theme.colors.surface }]}>
             {filterRow}
             <AdventureReveal trail={pick} onOpen={open} onReroll={roll} />
@@ -182,10 +183,6 @@ const s = StyleSheet.create({
   },
   result: {
     gap: 8,
-  },
-  sectionTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
   },
   card: {
     borderRadius: SURFACE_BORDER_RADIUS,

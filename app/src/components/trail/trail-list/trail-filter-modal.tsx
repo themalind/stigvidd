@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import FilterSheet, { FilterSection, filterSectionTitleStyle } from "@/components/filter/filter-sheet";
+import FilterSheet, { FilterSection } from "@/components/filter/filter-sheet";
 import OptionGroup from "@/components/filter/option-group";
 import ReleasedSlider from "@/components/filter/released-slider";
 import SelectInput from "@/components/form/select-input";
@@ -162,7 +162,7 @@ export const TrailFilterModal: React.FC<TrailFilterModalProps> = ({
           minimumValue={0}
           maximumValue={150}
           step={1}
-          labelStyle={filterSectionTitleStyle}
+          heading
           label={([min, max]) => t("filter.trailLength", { min, max })}
           onCommit={([min = 0, max = min]) => onUpdateLengthFilter(min, max)}
         />

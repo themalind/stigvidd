@@ -8,7 +8,7 @@
 import { getFacilityMarkers, getTrailMarkers } from "@/api/map-markers";
 import { useUserLocation } from "@/hooks/location/useUserLocation";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
-import { BORDER_RADIUS, START_COORDINATE_BORAS } from "@/constants/constants";
+import { START_COORDINATE_BORAS } from "@/constants/constants";
 import { FacilityType, hasFacilityType, MapMarkerFilter } from "@/data/types";
 import { decideClusterAction } from "@/components/map/cluster-action";
 import ClusterSource, {
@@ -33,7 +33,6 @@ import {
   Layer,
   type MapProps,
   type PressEventWithFeatures,
-  useCurrentPosition,
   type ViewStateChangeEvent,
 } from "@maplibre/maplibre-react-native";
 import { TRAIL_MARKERS_STALE_TIME } from "@/constants/cache";
@@ -43,7 +42,7 @@ import { useSetAtom } from "jotai";
 import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { NativeSyntheticEvent, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import LocatingPill from "./locating-pill";
 import Map from "./map";
 import MapNameBubble from "./map-name-bubble";
 import { HIGHLIGHT_MARKER_COLORS, MARKER_COLORS, SWIMMING_MARKER_COLORS } from "./marker-styles";
@@ -65,6 +64,7 @@ interface Props {
   highlight?: MapHighlight | null;
   initialViewState?: InitialViewState;
   attributionPosition?: MapProps["attributionPosition"];
+  locatingTop?: number;
   // keep-comment: expansionZoom is where the cluster splits; a single trail has none
   onClusterOpen: (identifiers: string[], highlight: MapHighlight, expansionZoom?: number) => void;
   onRegionDidChange?: (event: NativeSyntheticEvent<ViewStateChangeEvent>) => void;
@@ -91,23 +91,21 @@ export default function TrailMarkersMap({
   highlight,
   initialViewState,
   attributionPosition,
+  locatingTop,
   onClusterOpen,
   onRegionDidChange,
   onDismiss,
   onMapReady,
   tracksUser = true,
 }: Props) {
-  const theme = useTheme();
   const { t } = useTranslation();
   const showError = useSetAtom(showErrorAtom);
   const trailSourceRef = useRef<GeoJSONSourceRef>(null);
   const contributionSourceRef = useRef<GeoJSONSourceRef>(null);
 
-  // useCurrentPosition shares the puck's engine, so it fills exactly when the puck appears. keep-comment: hidden coupling
   // The pill waits only for a real fix; with permission denied none ever comes. keep-comment: why the fallback check
   const { data: userLocation } = useUserLocation();
-  const currentPosition = useCurrentPosition({ enabled: tracksUser });
-  const isLocating = tracksUser && !!userLocation && !userLocation.isFallback && !currentPosition;
+  const awaitsPosition = tracksUser && !!userLocation && !userLocation.isFallback;
   const firePitSourceRef = useRef<GeoJSONSourceRef>(null);
   const shelterSourceRef = useRef<GeoJSONSourceRef>(null);
   const swimmingSourceRef = useRef<GeoJSONSourceRef>(null);
@@ -341,28 +339,7 @@ export default function TrailMarkersMap({
         )}
       </Map>
 
-      {isLocating && (
-        <View style={[s.locatingPill, { backgroundColor: theme.colors.elevation.level3 }]} pointerEvents="none">
-          <ActivityIndicator size={16} color={theme.colors.onSurface} />
-          <Text variant="bodySmall" style={{ color: theme.colors.onSurface }}>
-            {t("map.locating")}
-          </Text>
-        </View>
-      )}
+      <LocatingPill enabled={awaitsPosition} top={locatingTop} />
     </View>
   );
 }
-
-const s = StyleSheet.create({
-  locatingPill: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: BORDER_RADIUS,
-  },
-});

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
@@ -24,9 +25,7 @@ export default function BadgeSection({ title, note, children, testID }: Props) {
   return (
     <View testID={testID} style={s.section}>
       <View style={s.header}>
-        <Text accessibilityRole="header" style={s.title}>
-          {title}
-        </Text>
+        <Heading>{title}</Heading>
         {note && <Text style={[s.note, { color: theme.colors.onSurfaceVariant }]}>{note}</Text>}
       </View>
       {children}
@@ -43,10 +42,6 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "baseline",
     gap: 12,
-  },
-  title: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
   },
   note: {
     fontSize: 13,

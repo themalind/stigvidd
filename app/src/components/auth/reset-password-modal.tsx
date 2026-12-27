@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { userPasswordReset } from "@/api/auth";
+import Heading from "@/components/layout/heading";
 import { asTranslationKey } from "@/i18n";
 import FieldErrorBadge from "@/components/form/field-error-badge";
 import { showSuccessAtom } from "@/atoms/snackbar-atoms";
@@ -73,7 +74,7 @@ export default function ResetPasswordModal({ visible, onDismiss }: Props) {
       >
         <View style={{ gap: 20, padding: 20 }}>
           <View testID="reset-password-title-row" style={s.titleDismissView}>
-            <Text style={s.textTitle}>{t("auth.resetPassword")} </Text>
+            <Heading>{t("auth.resetPassword")}</Heading>
             <CloseButton testID="reset-password-close" onPress={onDismiss} />
           </View>
           <View style={s.textInputContainer}>
@@ -151,9 +152,5 @@ const s = StyleSheet.create({
   },
   button: {
     borderRadius: BORDER_RADIUS,
-  },
-  textTitle: {
-    fontWeight: 700,
-    fontSize: 16,
   },
 });

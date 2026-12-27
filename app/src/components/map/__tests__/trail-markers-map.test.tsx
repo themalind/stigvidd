@@ -122,6 +122,12 @@ describe("tracking the user", () => {
     expect(screen.getByText("Hittar din position…")).toBeOnTheScreen();
   });
 
+  it("puts the locating pill where the screen has room for it", async () => {
+    await show({}, { locatingTop: 57 });
+
+    expect(screen.getByTestId("locating-pill")).toHaveStyle({ position: "absolute", top: 57 });
+  });
+
   it("drops the puck, the listener and the locating pill when told not to track", async () => {
     await show({}, { tracksUser: false });
 

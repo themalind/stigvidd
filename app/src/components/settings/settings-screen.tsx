@@ -8,11 +8,13 @@
 import ScreenHeader from "@/components/layout/screen-header";
 import TabScreen from "@/components/layout/tab-screen";
 import SettingsMenu from "@/components/settings/settings-menu";
+import { GUEST_SETTINGS_ROUTES } from "@/components/settings/settings-routes";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+// For someone signed out; signed in, the same rows are on the profile page.
 export default function SettingsScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -23,7 +25,7 @@ export default function SettingsScreen() {
       header={<ScreenHeader title={t("settings.title")} />}
       contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}
     >
-      <SettingsMenu />
+      <SettingsMenu routes={GUEST_SETTINGS_ROUTES} />
     </TabScreen>
   );
 }

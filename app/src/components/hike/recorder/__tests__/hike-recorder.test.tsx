@@ -187,6 +187,32 @@ describe("while a trail is walked", () => {
   });
 });
 
+describe("the locating message", () => {
+  const { useCurrentPosition } = jest.requireMock("@maplibre/maplibre-react-native");
+  const message = () => screen.queryByText("Hittar din position…");
+
+  afterEach(() => useCurrentPosition.mockReturnValue(null));
+
+  it("stays until the user's dot shows, though a rough position is already known", async () => {
+    const { rerender } = await show();
+    await settle();
+    expect(message()).toBeOnTheScreen();
+
+    useCurrentPosition.mockReturnValue(position(57.73, 12.95));
+    await rerender(<HikeRecorder />);
+    expect(message()).not.toBeOnTheScreen();
+  });
+
+  it("goes away when no position can be found", async () => {
+    mockCurrentPosition.mockRejectedValue(new Error("location services off"));
+
+    await show();
+    await settle();
+
+    expect(message()).not.toBeOnTheScreen();
+  });
+});
+
 // One button per state: nothing recorded, recording, and paused with something to keep. "Save" keep-comment: why one button
 // mid-recording or "start" over a paused walk is how a recording gets lost. keep-comment: why one button
 it("offers only what the current state allows", async () => {

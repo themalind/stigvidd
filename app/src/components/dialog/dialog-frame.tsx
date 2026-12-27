@@ -5,13 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS, DIALOG_BORDER_RADIUS } from "@/constants/constants";
 import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import CloseButton from "@/components/display/close-button";
 import { ReactNode } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Button, Icon, Portal, Text, useTheme } from "react-native-paper";
+import { Button, Icon, Portal, useTheme } from "react-native-paper";
 
 export type DialogTone = "default" | "danger";
 
@@ -75,7 +76,7 @@ export default function DialogFrame({
           <View testID={`${testID}-header`} style={s.header}>
             <View style={s.headerLeft}>
               {icon && <Icon source={icon} size={18} color={accent} />}
-              <Text style={[s.title, { color: colors?.text ?? theme.colors.onSurface }]}>{title}</Text>
+              <Heading style={[s.title, { color: colors?.text ?? theme.colors.onSurface }]}>{title}</Heading>
             </View>
             {showClose && <CloseButton testID={`${testID}-close`} onPress={onDismiss} />}
           </View>
@@ -155,9 +156,6 @@ const s = StyleSheet.create({
     flexShrink: 1,
   },
   title: {
-    fontSize: 18,
-    fontWeight: "700",
-    letterSpacing: 0.4,
     flexShrink: 1,
   },
   body: {

@@ -8,10 +8,11 @@
 import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import CloseButton from "@/components/display/close-button";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ReactNode } from "react";
 import { Dimensions, StyleSheet, View } from "react-native";
-import { Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
+import { Divider, Icon, Portal, useTheme } from "react-native-paper";
 
 const HEIGHT = Dimensions.get("screen").height;
 
@@ -35,9 +36,7 @@ export default function SheetModal({ visible, onDismiss, icon, title, testID, ch
         <View testID={testID} style={[s.inner, { backgroundColor: theme.colors.surface }]}>
           <View style={s.header}>
             <Icon source={icon} size={18} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={[s.title, { color: theme.colors.onSurface }]}>
-              {title}
-            </Text>
+            <Heading style={s.title}>{title}</Heading>
             <CloseButton onPress={onDismiss} />
           </View>
           <Divider />

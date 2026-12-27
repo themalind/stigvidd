@@ -38,7 +38,7 @@ it("renders the heading alone when the trail has no description", async () => {
 it("sets the heading apart from the body text", async () => {
   await show();
 
-  expect(screen.getByText("Beskrivning")).toHaveStyle({ fontWeight: "700", fontSize: 15 });
+  expect(screen.getByText("Beskrivning")).toHaveStyle({ fontFamily: "Inter_600SemiBold", fontSize: 16 });
   // Loose leading, because the description is the longest read on the screen.
   expect(screen.getByText(DESCRIPTION)).toHaveStyle({ fontSize: 15, lineHeight: 25 });
 });

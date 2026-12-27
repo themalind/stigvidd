@@ -17,6 +17,7 @@ import SearchField from "@/components/form/search-field";
 import SegmentedControl from "@/components/form/segmented-control";
 import { TrailFilterModal } from "@/components/trail/trail-list/trail-filter-modal";
 import TrailItem from "@/components/trail/trail-list/trail-item";
+import { SCREEN_PADDING } from "@/constants/constants";
 import { TrailShortInfoResponse } from "@/data/types";
 import { useTrailFilters } from "@/hooks/trail/useTrailFilters";
 import { useTrails } from "@/hooks/trail/useTrails";
@@ -202,8 +203,7 @@ const s = StyleSheet.create({
     flex: 1,
   },
   stickyHeader: {
-    padding: 10,
-    paddingBottom: 0,
+    paddingHorizontal: SCREEN_PADDING,
   },
   hikers: {
     height: 25,

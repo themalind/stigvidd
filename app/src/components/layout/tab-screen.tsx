@@ -114,9 +114,7 @@ export default function TabScreen<T>({
     <View testID="tab-screen" style={[s.screen, { backgroundColor: theme.colors.background }]}>
       {header != null && (
         <ScreenTitleContext value={titleRef}>
-          <View testID="tab-screen-header" style={s.header}>
-            {header}
-          </View>
+          <View testID="tab-screen-header">{header}</View>
         </ScreenTitleContext>
       )}
       <View ref={viewportRef} collapsable={false} style={s.screen}>
@@ -134,8 +132,5 @@ export default function TabScreen<T>({
 const s = StyleSheet.create({
   screen: {
     flex: 1,
-  },
-  header: {
-    paddingTop: 8,
   },
 });

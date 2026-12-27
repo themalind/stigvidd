@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { leaveEventScreen } from "./event-routes";
@@ -20,7 +21,7 @@ export default function EventGoneView() {
   return (
     <View testID="event-gone" style={[s.container, { backgroundColor: theme.colors.background }]}>
       <MaterialCommunityIcons name="calendar-remove-outline" size={56} color={theme.colors.onSurfaceVariant} />
-      <Text style={[s.title, { color: theme.colors.onBackground }]}>{t("events.gone.title")}</Text>
+      <Heading style={s.title}>{t("events.gone.title")}</Heading>
       <Text style={[s.body, { color: theme.colors.onSurfaceVariant }]}>{t("events.gone.body")}</Text>
       <Button testID="event-gone-back" mode="contained" onPress={leaveEventScreen} style={s.button}>
         {t("common.back")}
@@ -38,8 +39,6 @@ const s = StyleSheet.create({
     gap: 12,
   },
   title: {
-    fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
     textAlign: "center",
   },
   body: {

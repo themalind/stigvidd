@@ -10,6 +10,7 @@ import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
 import SlimButton from "@/components/display/slim-button";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { Hike } from "@/data/types";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
@@ -17,7 +18,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
+import { Divider, Icon, Portal, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 // keep-comment: limits mirror UpdateHikeRequestValidator; the name rules match the save form
@@ -67,9 +68,7 @@ export default function EditHikeModal({ hike, onDismiss, onSave, isPending }: Pr
         <View testID="edit-hike-card" style={[s.inner, { backgroundColor: theme.colors.surface }, { maxHeight }]}>
           <View style={s.header}>
             <Icon source="pencil" size={18} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={[s.title, { color: theme.colors.onSurface }]}>
-              {t("hike.editTitle")}
-            </Text>
+            <Heading style={s.title}>{t("hike.editTitle")}</Heading>
             <CloseButton onPress={onDismiss} />
           </View>
           <Divider />

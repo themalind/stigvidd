@@ -24,7 +24,7 @@ constants/    constants (colours, BORDER_RADIUS, ...)
 i18n/         translations
 assets/       images and fonts
 @types/       ambient type declarations
-test/         the test harness (render, flush, measure, scroll, deferred, fetch, location, platform, maplibre, navigation, refetch, fixtures/)
+test/         the test harness (render, flush, measure, scroll, deferred, fetch, location, platform, maplibre, navigation, refetch, session, fixtures/)
 ```
 
 ## Who may import whom
@@ -69,11 +69,17 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - Every React Query key comes from `queryKeys` (`constants/query-keys.ts`); lint refuses a hand-written one. Tests write
   the key out, so a changed value shows up red.
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.
+- The title of a page, dialog, sheet, panel or section is `Heading` (`components/layout/heading.tsx`), which a screen reader
+  can jump to. The caller never passes a size or a font. `ScreenHeader` draws its own Text with `headingStyle`.
 - A screen shown in more than one tab takes its routes as a prop, one set per stack
-  (`components/event/event-routes.ts`, `components/area/area-routes.ts`), so a tap stays in that tab's history.
+  (`components/event/event-routes.ts`, `components/area/area-routes.ts`), so a tap stays in that tab's history. The
+  settings menu takes its routes the same way (`components/settings/settings-routes.ts`).
   A trail screen takes its `stack` and looks up `TRAIL_STACK_ROUTES` in `utils/trail/trail-routes.ts`: hooks open a
   walked trail too, and hooks may not import `components`. A stack opened from outside the tab has an `anchor`.
   A new stack also needs a route file per screen and a `Stack.Screen` in its `_layout.tsx`.
+- Every screen in the profile stack sits in one of its two `Stack.Protected` groups. One that both signed-in and signed-out
+  users may see gets a route in each, the signed-out one under `guest/`: outside the groups it outlives a login or logout
+  and is left alone in the stack ([note](../notes/router-push-into-unmounted-tab-has-no-back.md)).
 - A button to another tab's start screen (the trail list, the login) calls `useOpenTabStart()`, never `router.navigate`,
   which adds a second copy above what the tab had open. A map being followed there stays open beneath it.
 - A scrolling screen in the tabs returns `<TabScreen header={…}>` (`components/layout/tab-screen.tsx`), never a bare
@@ -82,7 +88,8 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   `ref` handle (`scrollToTop`, `scrollIntoView`). Not for maps, forms or inverted lists (the event board).
   Lint refuses a bare scroller in a route or a `*-screen.tsx`; the exceptions are listed in `eslint.config.js`.
 - There is no app header. Every tab's stack takes its options from `useTabStackOptions()`, which keeps its screens below
-  the status bar, so a screen never adds the top inset itself. A screen that draws behind the status bar sets its own
+  the status bar, so a screen never adds the top inset itself. The first thing on a page sits `SCREEN_TOP_GAP` below it:
+  `ScreenHeader` and `ScreenTitleBar` add that, so a screen using them adds no top space of its own. A screen that draws behind the status bar sets its own
   `contentStyle` in the stack's `_layout.tsx` and offsets its controls with `useTopInset()` (the map tab).
 - Modals use `Modal` from `components/dialog/modal` (never Paper's own, whose backdrop has an English name) and
   `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.

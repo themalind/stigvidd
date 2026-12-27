@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { ReactNode } from "react";
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
@@ -42,7 +43,7 @@ export default function SectionPanel({
         <View style={s.header}>
           <View style={s.headerText}>
             <View style={s.titleRow}>
-              <Text style={[s.title, { color: theme.colors.onSurface }]}>{title}</Text>
+              <Heading>{title}</Heading>
               {titleAccessory}
             </View>
             {subtitle && <Text style={[s.subtitle, { color: theme.colors.onSurfaceVariant }]}>{subtitle}</Text>}
@@ -75,10 +76,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-  },
-  title: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
   },
   subtitle: {
     fontSize: 13,

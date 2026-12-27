@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { useAuth } from "@/components/auth/auth-provider";
+import Heading from "@/components/layout/heading";
 import { asTranslationKey } from "@/i18n";
 import FieldErrorBadge from "@/components/form/field-error-badge";
 import { InvalidCredentialsError } from "@/services/keycloak-auth";
@@ -84,7 +85,7 @@ export default function DeleteAccountModal({ visible, onDismiss }: Props) {
       >
         <View style={{ gap: 20, padding: 20 }}>
           <View style={s.titleDismissView}>
-            <Text style={s.textTitle}>{t("auth.deleteAccount")} </Text>
+            <Heading>{t("auth.deleteAccount")}</Heading>
             <CloseButton testID="delete-account-close" onPress={onDismiss} />
           </View>
           <Text>{t("auth.enterYourPassword")}</Text>
@@ -167,9 +168,5 @@ const s = StyleSheet.create({
   },
   button: {
     borderRadius: BORDER_RADIUS,
-  },
-  textTitle: {
-    fontWeight: 700,
-    fontSize: 16,
   },
 });

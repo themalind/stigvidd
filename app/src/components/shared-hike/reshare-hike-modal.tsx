@@ -7,13 +7,14 @@
 
 import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
+import Heading from "@/components/layout/heading";
 import FriendPicker from "@/components/shared-hike/friend-picker";
 import NoFriendsHint from "@/components/shared-hike/no-friends-hint";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useFriends } from "@/hooks/friends/useFriends";
 import { useTranslation } from "react-i18next";
 import { Dimensions, StyleSheet, View } from "react-native";
-import { Divider, Icon, Portal, Text, useTheme } from "react-native-paper";
+import { Divider, Icon, Portal, useTheme } from "react-native-paper";
 
 const HEIGHT = Dimensions.get("screen").height;
 
@@ -37,9 +38,7 @@ export default function ReshareHikeModal({ visible, onDismiss, onShare, isPendin
         <View style={[s.inner, { backgroundColor: theme.colors.surface }, !hasNoFriends && s.picker]}>
           <View style={s.header}>
             <Icon source="share" size={18} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
-              {t("hike.shareWithFriend")}
-            </Text>
+            <Heading>{t("hike.shareWithFriend")}</Heading>
             <CloseButton onPress={onDismiss} />
           </View>
           <Divider />

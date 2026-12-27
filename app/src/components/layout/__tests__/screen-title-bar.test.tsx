@@ -29,6 +29,12 @@ it("keeps the button's slot as tall as the button when the button hides, whateve
   expect(style("screen-title-bar-end").minHeight).toBe(TITLE_BAR_ACTION_HEIGHT);
 });
 
+it("keeps the title and its button 16 from the status bar", async () => {
+  await renderWithProviders(<ScreenTitleBar title="Leder" action={ACTION} style={{ paddingBottom: 20 }} />);
+
+  expect(style("screen-title-bar").paddingTop).toBe(16);
+});
+
 it("lets the button grow past the slot's height for larger text, never clipping its label", async () => {
   await renderWithProviders(<ScreenTitleBar title="Leder" action={ACTION} />);
 

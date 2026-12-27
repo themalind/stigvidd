@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
@@ -20,7 +21,7 @@ export default function NoMatches({ title, hint, testID }: Props) {
 
   return (
     <View testID={testID} style={s.container}>
-      <Text style={[s.title, { color: theme.colors.onBackground }]}>{title}</Text>
+      <Heading style={s.title}>{title}</Heading>
       <Text style={[s.hint, { color: theme.colors.onSurfaceVariant }]}>{hint}</Text>
     </View>
   );
@@ -33,8 +34,6 @@ const s = StyleSheet.create({
     paddingVertical: 24,
   },
   title: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
     textAlign: "center",
   },
   hint: {

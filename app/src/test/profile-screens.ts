@@ -12,7 +12,6 @@ const PROFILE_SCREENS = [
   "register",
   "verify-email",
   "profile-page",
-  "about",
   "achievements",
   "all-badges",
   "trail/[identifier]",
@@ -33,9 +32,13 @@ const PROFILE_SCREENS = [
   "user/shared-hikes",
   "user/friends",
   "user/friend/[identifier]",
-  "settings",
   "theme",
   "privacy",
+  "about",
+  "guest/settings",
+  "guest/theme",
+  "guest/privacy",
+  "guest/about",
 ];
 
 // A stand-in for every screen in the profile stack, for tests that render its real layout.

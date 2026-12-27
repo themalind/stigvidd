@@ -5,13 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { FilterHeading } from "@/components/filter/filter-sheet";
 import { Slider } from "@miblanchard/react-native-slider";
 import { useState } from "react";
-import { StyleProp, StyleSheet, TextStyle } from "react-native";
+import { StyleSheet } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 type Props = {
-  labelStyle?: StyleProp<TextStyle>;
+  // The label is the heading of its section.
+  heading?: boolean;
   // One value for a plain slider, two for a range. keep-comment: the thumb count follows the array
   value: number[];
   minimumValue: number;
@@ -28,7 +30,7 @@ export default function ReleasedSlider({
   maximumValue,
   step,
   label,
-  labelStyle,
+  heading = false,
   onCommit,
 }: Props) {
   const theme = useTheme();
@@ -37,7 +39,7 @@ export default function ReleasedSlider({
 
   return (
     <>
-      <Text style={labelStyle ?? s.label}>{label(shown)}</Text>
+      {heading ? <FilterHeading>{label(shown)}</FilterHeading> : <Text style={s.label}>{label(shown)}</Text>}
       <Slider
         value={shown}
         minimumValue={minimumValue}

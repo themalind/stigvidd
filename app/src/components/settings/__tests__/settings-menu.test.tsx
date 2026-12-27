@@ -7,6 +7,7 @@
 
 import { userThemeAtom } from "@/atoms/user-theme-atom";
 import SettingsMenu from "@/components/settings/settings-menu";
+import { PROFILE_SETTINGS_ROUTES } from "@/components/settings/settings-routes";
 import type { ThemeChoice } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
 import { screen, within } from "@testing-library/react-native";
@@ -17,7 +18,9 @@ it.each<[ThemeChoice, string]>([
   ["norrsken", "Norrsken"],
   ["auto", "Följ systemet"],
 ])("names the theme choice %s on the theme row", async (choice, name) => {
-  await renderWithProviders(<SettingsMenu />, { initialAtoms: [[userThemeAtom, choice]] });
+  await renderWithProviders(<SettingsMenu routes={PROFILE_SETTINGS_ROUTES} />, {
+    initialAtoms: [[userThemeAtom, choice]],
+  });
 
   expect(within(screen.getByTestId("settings-theme")).getByText(name)).toBeOnTheScreen();
 });

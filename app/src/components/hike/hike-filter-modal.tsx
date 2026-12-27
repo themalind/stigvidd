@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { FilterHeading } from "@/components/filter/filter-sheet";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { HikeFilterOptions, HikeFilterRanges } from "@/hooks/hike/useHikeFilters";
 import { Slider as RangeSlider } from "@miblanchard/react-native-slider";
@@ -50,7 +52,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
           >
             <Text style={[s.clearButton, { color: theme.colors.onSecondary }]}>{t("filter.clear")}</Text>
           </Pressable>
-          <Text style={s.headerTitle}>{t("filter.title")}</Text>
+          <Heading>{t("filter.title")}</Heading>
           <Pressable
             testID="hike-filter-done"
             accessibilityRole="button"
@@ -66,7 +68,7 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
           {sharedByNames.length > 0 && (
             <>
               <View style={s.section}>
-                <Text style={s.sectionTitle}>{t("filter.sharedBy")}</Text>
+                <FilterHeading>{t("filter.sharedBy")}</FilterHeading>
                 <SelectInput
                   testID="filter-shared-by"
                   title={t("filter.sharedBy")}
@@ -83,9 +85,9 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
           )}
 
           <View style={s.section}>
-            <Text style={s.sectionTitle}>
+            <FilterHeading>
               {t("filter.hikeLength", { min: filters.minLength ?? 0, max: filters.maxLength ?? ranges.lengthMax })}
-            </Text>
+            </FilterHeading>
             <RangeSlider
               value={[filters.minLength ?? 0, filters.maxLength ?? ranges.lengthMax]}
               minimumValue={0}
@@ -101,12 +103,12 @@ export const HikeFilterModal: React.FC<HikeFilterModalProps> = ({
           <Divider />
 
           <View style={s.section}>
-            <Text style={s.sectionTitle}>
+            <FilterHeading>
               {t("filter.durationRange", {
                 min: filters.minDuration ?? 0,
                 max: filters.maxDuration ?? ranges.durationMax,
               })}
-            </Text>
+            </FilterHeading>
             <RangeSlider
               value={[filters.minDuration ?? 0, filters.maxDuration ?? ranges.durationMax]}
               minimumValue={0}
@@ -136,10 +138,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     padding: 15,
   },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
-  },
   clearButtonWrapper: {
     borderRadius: BORDER_RADIUS,
   },
@@ -160,11 +158,6 @@ const s = StyleSheet.create({
   },
   section: {
     padding: 15,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 10,
   },
   rangeSliderContainer: {
     marginTop: 10,

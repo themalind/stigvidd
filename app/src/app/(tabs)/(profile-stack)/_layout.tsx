@@ -28,6 +28,11 @@ export default function ProfileStackLayout() {
         <Stack.Screen name="register" options={AUTH_SCREEN} />
         {/* keep-comment: signed-out side, since it follows registering while the account is still disabled */}
         <Stack.Screen name="verify-email" options={AUTH_SCREEN} />
+        {/* keep-comment: routes of their own, since a screen outside both guards outlives a login or logout and is left alone in the stack */}
+        <Stack.Screen name="guest/settings" />
+        <Stack.Screen name="guest/theme" />
+        <Stack.Screen name="guest/privacy" />
+        <Stack.Screen name="guest/about" />
       </Stack.Protected>
       <Stack.Protected guard={isAuthenticated}>
         <Stack.Screen name="profile-page" />
@@ -51,12 +56,10 @@ export default function ProfileStackLayout() {
         <Stack.Screen name="user/shared-hikes" />
         <Stack.Screen name="user/friends" />
         <Stack.Screen name="user/friend/[identifier]" />
+        <Stack.Screen name="theme" />
+        <Stack.Screen name="privacy" />
+        <Stack.Screen name="about" />
       </Stack.Protected>
-      {/* keep-comment: open to everyone, and last, so the stack never starts on one of them */}
-      <Stack.Screen name="settings" />
-      <Stack.Screen name="theme" />
-      <Stack.Screen name="privacy" />
-      <Stack.Screen name="about" />
     </Stack>
   );
 }

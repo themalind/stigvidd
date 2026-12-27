@@ -11,6 +11,7 @@ import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
 import CloseButton from "@/components/display/close-button";
 import CountedTextInput from "@/components/form/counted-text-input";
 import SelectInput from "@/components/form/select-input";
+import Heading from "@/components/layout/heading";
 import { REPORT_REASONS_STALE_TIME } from "@/constants/cache";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { queryKeys } from "@/constants/query-keys";
@@ -129,7 +130,7 @@ export default function ReportContentForm({
           <View style={s.header}>
             <View style={s.headerLeft}>
               <MaterialIcons name="flag" size={18} color={theme.colors.error} />
-              <Text style={s.title}>{t("report.title")}</Text>
+              <Heading>{t("report.title")}</Heading>
             </View>
             <CloseButton onPress={onDismiss} />
           </View>
@@ -254,11 +255,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: 5,
     alignItems: "center",
-  },
-  title: {
-    fontWeight: "700",
-    fontSize: 18,
-    letterSpacing: 0.4,
   },
   bold: {
     fontWeight: "700",

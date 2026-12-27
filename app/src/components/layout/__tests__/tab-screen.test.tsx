@@ -183,7 +183,7 @@ it("scrolls a part of the content up to the top edge, from wherever it is scroll
 it("leaves the status bar to the tab's stack instead of adding its inset again", async () => {
   await renderWithProviders(content({ header: <Text>Rubrik</Text> }));
 
-  expect(screen.getByTestId("tab-screen-header")).toHaveStyle({ paddingTop: 8 });
+  expect(StyleSheet.flatten(screen.getByTestId("tab-screen-header").props.style)?.paddingTop).toBeUndefined();
 });
 
 it.each([
