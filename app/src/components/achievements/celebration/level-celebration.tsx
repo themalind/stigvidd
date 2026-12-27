@@ -87,10 +87,10 @@ function ShownBadge({ badge, withIcon, color, mutedColor }: ShownBadgeProps) {
   const scale = useSharedValue(1);
 
   useEffect(() => {
-    scale.value = withSequence(withTiming(1.2, { duration: 120 }), withTiming(1, { duration: 180 }));
+    scale.set(withSequence(withTiming(1.2, { duration: 120 }), withTiming(1, { duration: 180 })));
   }, [scale, badge.key]);
 
-  const jump = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const jump = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
 
   return (
     <>

@@ -74,8 +74,8 @@ beforeEach(() => {
 it("shows the total and the full trail", async () => {
   await show();
 
-  expect(screen.getByTestId("own-trail-total")).toHaveTextContent("127");
-  expect(screen.getByText("km gått · 23 km till nästa")).toBeOnTheScreen();
+  expect(screen.getByTestId("own-trail-total")).toHaveTextContent("127,4");
+  expect(screen.getByText("km gått · 22,6 km till nästa")).toBeOnTheScreen();
 });
 
 it("shows a few badges, how many are done, and the way to them all", async () => {

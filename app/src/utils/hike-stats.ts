@@ -6,6 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { Hike, SharedHike } from "@/data/types";
+import { decimalComma } from "@/utils/format/format-distance";
+import { roundTo } from "@/utils/format/round-to";
 
 export interface HikeStats {
   count: number;
@@ -97,6 +99,6 @@ export function formatTotalDuration(ms: number): string {
   if (minutes < 60) return `${Math.max(minutes, 0)} min`;
 
   const hours = ms / 3600000;
-  const value = hours >= 10 ? Math.round(hours).toString() : (Math.round(hours * 10) / 10).toFixed(1).replace(".", ",");
+  const value = hours >= 10 ? Math.round(hours).toString() : decimalComma(roundTo(hours, 1).toFixed(1));
   return `${value} h`;
 }

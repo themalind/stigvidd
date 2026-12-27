@@ -8,7 +8,7 @@
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MonthKm } from "@/data/types";
 import { monthSummary } from "@/utils/achievements/month-km";
-import { formatDistanceKm } from "@/utils/format/format-distance";
+import { formatFloored } from "@/utils/format/format-distance";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,7 +33,7 @@ export default function MonthKmRow({ kmPerMonth }: Props) {
 
   return (
     <View testID="month-km" style={[s.row, { backgroundColor: theme.colors.surface }]}>
-      <Text style={s.km}>{t("achievements.thisMonth", { distance: km > 0 ? formatDistanceKm(km) : "0 km" })}</Text>
+      <Text style={s.km}>{t("achievements.thisMonth", { distance: `${formatFloored(km)} km` })}</Text>
       {praise && (
         <View testID="month-km-flame" style={s.praise}>
           <MaterialCommunityIcons name="fire" size={20} color={theme.colors.primary} />

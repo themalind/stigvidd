@@ -44,13 +44,12 @@ export default function GetStartedCard({ signedIn }: Props) {
   // keep-comment: once, not looping, so the page settles
   const progress = useSharedValue(1);
   useEffect(() => {
-    progress.value = withDelay(
-      DRAW_DELAY_MS,
-      withTiming(0, { duration: DRAW_DURATION_MS, easing: Easing.inOut(Easing.ease) }),
+    progress.set(
+      withDelay(DRAW_DELAY_MS, withTiming(0, { duration: DRAW_DURATION_MS, easing: Easing.inOut(Easing.ease) })),
     );
   }, [progress]);
 
-  const animatedRoute = useAnimatedProps(() => ({ strokeDashoffset: route.length * progress.value }));
+  const animatedRoute = useAnimatedProps(() => ({ strokeDashoffset: route.length * progress.get() }));
 
   const openTarget = () =>
     signedIn

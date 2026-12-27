@@ -44,7 +44,7 @@ export default function Confetti({ size }: Props) {
   const progress = useSharedValue(0);
 
   useEffect(() => {
-    progress.value = withTiming(1, { duration: FALL_MS, easing: Easing.linear });
+    progress.set(withTiming(1, { duration: FALL_MS, easing: Easing.linear }));
   }, [progress]);
 
   if (reduceMotion) return null;
@@ -79,7 +79,7 @@ function Piece({ index, count, progress }: PieceProps) {
   const turns = (index % 2 === 0 ? 1 : -1) * (1 + (index % 3));
 
   const fall = useAnimatedStyle(() => {
-    const t = progress.value;
+    const t = progress.get();
     return {
       opacity: t < FADE_FROM ? 1 : (1 - t) / (1 - FADE_FROM),
       transform: [

@@ -37,6 +37,12 @@ it("shows only the km when the month is behind", async () => {
   expect(screen.getByTestId("month-km")).toHaveTextContent("Den här månaden: 32 km");
 });
 
+it("rounds down, as the total does", async () => {
+  await show(monthsAgo(0, 2.96));
+
+  expect(screen.getByText("Den här månaden: 2,9 km")).toBeOnTheScreen();
+});
+
 it("shows 0 km before the first walk of the month", async () => {
   await show();
 

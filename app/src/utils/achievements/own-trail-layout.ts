@@ -9,9 +9,6 @@ import { Achievement } from "@/data/types";
 
 export const MOUNTAINS_FROM_KM = 500;
 
-// keep-comment: where along the drawn trail the scenery stands
-const SCENERY_AT = [0.06, 0.2, 0.36, 0.52, 0.68, 0.84];
-
 export interface Milestone {
   key: string;
   km: number;
@@ -78,6 +75,8 @@ export function ownTrailLayout(
   milestones: Milestone[],
   flags: TrailFlag[],
   { behind, ahead }: OwnTrailWindow,
+  // keep-comment: as shares of the drawn trail
+  sceneryAt: number[],
 ): OwnTrailLayout {
   const reached = milestones.filter((m) => m.km <= totalKm).length;
   const size = behind + ahead;
@@ -96,7 +95,7 @@ export function ownTrailLayout(
   return {
     stops: shown.map((milestone) => ({ milestone, at: at(milestone.km) })),
     flags: flags.filter((f) => f.km >= first && f.km <= end).map((f) => ({ ...f, at: at(f.km) })),
-    scenery: SCENERY_AT.map((position) => ({
+    scenery: sceneryAt.map((position) => ({
       at: position,
       kind: kmAt(position) >= MOUNTAINS_FROM_KM ? "mountain" : "tree",
     })),

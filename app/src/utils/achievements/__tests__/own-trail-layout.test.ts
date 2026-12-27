@@ -17,7 +17,7 @@ const MILESTONES = milestonesOf(CATALOG);
 const FULL = { behind: 3, ahead: 2 };
 
 function layout(totalKm: number, flags: TrailFlag[] = []) {
-  return ownTrailLayout(totalKm, MILESTONES, flags, FULL);
+  return ownTrailLayout(totalKm, MILESTONES, flags, FULL, [0.1, 0.5, 1]);
 }
 
 function shown(totalKm: number) {
@@ -107,7 +107,7 @@ describe("ownTrailLayout", () => {
   });
 
   it("shows fewer milestones in a smaller window", () => {
-    const mini = ownTrailLayout(127, MILESTONES, [], { behind: 2, ahead: 1 });
+    const mini = ownTrailLayout(127, MILESTONES, [], { behind: 2, ahead: 1 }, []);
 
     expect(mini.stops.map((s) => s.milestone.km)).toEqual([75, 100, 150]);
   });

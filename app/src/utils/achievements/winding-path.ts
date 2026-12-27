@@ -71,6 +71,23 @@ export function pointAt(path: WindingPath, at: number): Point {
   return { x: x0 + ((path.xs[i] ?? x0) - x0) * within, y: y0 + ((path.ys[i] ?? y0) - y0) * within };
 }
 
+// keep-comment: how far in from the margin the open ground is, and how far below the bend's height the scenery has its foot
+const OPEN_GROUND_INSET = 30;
+const OPEN_GROUND_DROP = 12;
+
+// keep-comment: the shares of the length where the path turns back; a bend is halfway between two crossings of the middle
+export function bendsOf({ turns }: WindingPathShape): number[] {
+  const halfTurns = turns * 2;
+  return Array.from({ length: Math.floor(halfTurns + 0.5) }, (_, bend) => (bend + 0.5) / halfTurns);
+}
+
+// keep-comment: for a path going up: the empty ground on the other side from a bend, where scenery stands clear of the path
+export function openGroundAt(path: WindingPath, { width, margin }: WindingPathShape, bend: number): Point {
+  const { x, y } = pointAt(path, bend);
+  const inset = margin + OPEN_GROUND_INSET;
+  return { x: x > width / 2 ? inset : width - inset, y: y + OPEN_GROUND_DROP };
+}
+
 export function pathData(path: WindingPath): string {
   return svgLinePath(path.xs.map((x, i) => [x, path.ys[i] ?? 0]));
 }

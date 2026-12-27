@@ -17,10 +17,10 @@ export default function ShimmerBlock({ style }: { style?: StyleProp<ViewStyle> }
   const opacity = useSharedValue(0.3);
 
   useEffect(() => {
-    opacity.value = withRepeat(withTiming(1, { duration: 800 }), -1, true);
+    opacity.set(withRepeat(withTiming(1, { duration: 800 }), -1, true));
   }, [opacity]);
 
-  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
 
   return (
     <Animated.View

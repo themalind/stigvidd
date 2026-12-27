@@ -33,7 +33,7 @@ export default function TrailMilestone({ stop, point, radius, fontSize, progress
   const r = stop.milestone.journey ? radius * JOURNEY_SCALE : radius;
   const label = String(stop.milestone.km);
 
-  const litProps = useAnimatedProps(() => ({ opacity: progress.value >= stop.at ? 1 : 0 }));
+  const litProps = useAnimatedProps(() => ({ opacity: progress.get() >= stop.at ? 1 : 0 }));
 
   return (
     <G testID={`milestone-${label}-${reached ? "reached" : "ahead"}`}>

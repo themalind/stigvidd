@@ -46,12 +46,26 @@ it("shows the total, how far it is to the next milestone, and the mini trail", a
   expect(screen.getByText("23 km till 150")).toBeOnTheScreen();
 });
 
-it("says how far in metres under a kilometre", async () => {
-  mockGetAchievements.mockResolvedValue({ achievements: BADGES, totalKm: 149.6 });
+it("has the total and the distance left add up to the milestone", async () => {
+  mockGetAchievements.mockResolvedValue({ achievements: [1, 5].map(milestone), totalKm: 2.96 });
   await renderWithProviders(<OwnTrailCard />);
   await screen.findByTestId("own-trail-mini");
 
-  expect(screen.getByText("400 m till 150")).toBeOnTheScreen();
+  expect(screen.getByTestId("own-trail-total")).toHaveTextContent("2,9 km");
+  expect(screen.getByText("2,1 km till 5")).toBeOnTheScreen();
+});
+
+it.each([
+  [4.996, "4,99 km", "10 m till 5"],
+  [149.6, "149,6 km", "400 m till 150"],
+  [0.09, "0,09 km", "910 m till 1"],
+])("counts to 10 m on the last kilometre, at %d km", async (totalKm, total, left) => {
+  mockGetAchievements.mockResolvedValue({ achievements: [1, 5, 150].map(milestone), totalKm });
+  await renderWithProviders(<OwnTrailCard />);
+  await screen.findByTestId("own-trail-mini");
+
+  expect(screen.getByTestId("own-trail-total")).toHaveTextContent(total);
+  expect(screen.getByText(left)).toBeOnTheScreen();
 });
 
 it("opens the achievements page", async () => {

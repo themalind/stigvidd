@@ -11,7 +11,7 @@ import { G, Rect } from "react-native-svg";
 import { OwnTrailColors } from "./own-trail-colors";
 import TrailText from "./trail-text";
 
-const WIDTH = 70;
+const WIDTH = 84;
 const HEIGHT = 26;
 const GAP = 16;
 
@@ -23,7 +23,7 @@ interface Props {
   text: string;
 }
 
-// keep-comment: "Du · 127" beside the walking dot
+// keep-comment: "Du · 127,4" beside the walking dot
 export default function YouBubble({ point, width, colors, text }: Props) {
   const left = point.x + GAP + WIDTH <= width ? point.x + GAP : point.x - GAP - WIDTH;
 

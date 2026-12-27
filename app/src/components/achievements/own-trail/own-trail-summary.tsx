@@ -7,7 +7,8 @@
 
 import { Achievements } from "@/data/types";
 import { milestonesOf, nextMilestone } from "@/utils/achievements/own-trail-layout";
-import { formatDistanceKm } from "@/utils/format/format-distance";
+import { decimalComma, formatDistanceKm } from "@/utils/format/format-distance";
+import { floorTo, roundTo } from "@/utils/format/round-to";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
@@ -20,23 +21,28 @@ interface Props {
   variant: "full" | "mini";
 }
 
+function formatLeft(km: number): string {
+  return km < 1 ? formatDistanceKm(km) : `${decimalComma(roundTo(km, 1))} km`;
+}
+
 // keep-comment: the total km and how far it is to the next milestone
 export default function OwnTrailSummary({ achievements, colors, variant }: Props) {
   const { t } = useTranslation();
-  const { totalKm } = achievements;
-  const next = nextMilestone(totalKm, milestonesOf(achievements.achievements));
+  const next = nextMilestone(achievements.totalKm, milestonesOf(achievements.achievements));
+  // keep-comment: the distance left is counted from the total as shown, so the two add up; to 10 m on the last kilometre
+  const shownKm = floorTo(achievements.totalKm, next && next.km - achievements.totalKm < 1 ? 2 : 1);
 
   const toNext = !next
     ? t("achievements.allMilestones")
     : variant === "full"
-      ? t("achievements.leftToNext", { distance: formatDistanceKm(next.km - totalKm) })
-      : t("achievements.leftToMilestone", { distance: formatDistanceKm(next.km - totalKm), next: next.km });
+      ? t("achievements.leftToNext", { distance: formatLeft(next.km - shownKm) })
+      : t("achievements.leftToMilestone", { distance: formatLeft(next.km - shownKm), next: next.km });
 
   if (variant === "mini") {
     return (
       <View style={s.row}>
         <Text testID="own-trail-total" style={[s.miniTotal, { color: colors.text }]}>
-          {formatDistanceKm(totalKm)}
+          {decimalComma(shownKm)} km
         </Text>
         <Text style={[s.small, { color: colors.muted }]}>{toNext}</Text>
       </View>
@@ -46,7 +52,7 @@ export default function OwnTrailSummary({ achievements, colors, variant }: Props
   return (
     <View style={s.row}>
       <Text testID="own-trail-total" style={[s.fullTotal, { color: colors.text }]}>
-        {Math.floor(totalKm)}
+        {decimalComma(shownKm)}
       </Text>
       <Text style={[s.text, { color: colors.muted }]}>
         {t("achievements.kmWalked")} · {toNext}

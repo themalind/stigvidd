@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { Badge, isHidden, isUnlocked } from "@/utils/achievements/badges";
+import { formatFloored } from "@/utils/format/format-distance";
 import { useTranslation } from "react-i18next";
 
 export interface BadgeText {
@@ -16,11 +17,6 @@ export interface BadgeText {
   progress: string | null;
   // keep-comment: the whole badge as one sentence, for a screen reader
   label: string;
-}
-
-// keep-comment: rounded down to one decimal, so a locked badge never reads as if its target is reached
-function formatCurrent(current: number): string {
-  return (Math.floor(current * 10) / 10).toString().replace(".", ",");
 }
 
 export function useBadgeText(badge: Badge): BadgeText {
@@ -42,7 +38,7 @@ export function useBadgeText(badge: Badge): BadgeText {
   }
   if (!progress) return { name, condition, progress: null, label: spoken };
 
-  const amounts = { current: formatCurrent(progress.current), target: progress.target };
+  const amounts = { current: formatFloored(progress.current), target: progress.target };
   const progressText = family.unit === "km" ? t("badges.progressKm", amounts) : t("badges.progress", amounts);
   return { name, condition, progress: progressText, label: `${spoken}, ${progressText}` };
 }
