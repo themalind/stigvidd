@@ -10,9 +10,9 @@ not: every prop change invalidates the surrounding `<Svg>`, which is then drawn 
 Read in the source of react-native-svg 15.16.0. The effect on frame rate has not been measured on a device.
 
 An endless pulse (`withRepeat(…, -1)`) inside a large drawing therefore costs a full redraw per frame for as long as the
-screen is mounted. Put what moves by itself in an `Animated.View` over the drawing and animate only `transform` and
-`opacity`: see `app/src/components/achievements/own-trail/walking-dot.tsx`. It is moved with
-`translateX`/`translateY` in per cent of its own size, so it follows the `viewBox` scale without `onLayout`. A short
-one-off animation inside a small drawing is fine (`app/src/components/home/get-started-card.tsx`).
+screen is mounted, so do not put one there. Moving the pulse to an `Animated.View` over the drawing, animating only
+`transform` and `opacity`, still looked jerky on a phone (2026-12-27), so the dot in
+`app/src/components/achievements/own-trail/walking-dot.tsx` has no pulse. A short one-off animation inside a small
+drawing is fine (`app/src/components/home/get-started-card.tsx`).
 
 Related: [[app-component-testing-what-layout-can-be-asserted]]

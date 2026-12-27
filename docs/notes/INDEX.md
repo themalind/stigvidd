@@ -666,8 +666,8 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   in tests; never set it on the hook.
 - [react-native-svg redraws the whole drawing for each frame in which one part of it moves](react-native-svg-redraws-the-whole-drawing-per-animated-frame.md) —
   A janky or stuttering SVG animation in the app: animating a Circle or Path inside an Svg with useAnimatedProps and
-  withRepeat invalidates the full bitmap every frame. Lay a pulse in an Animated.View over the drawing and animate
-  transform and opacity, as own-trail/walking-dot.tsx does.
+  withRepeat invalidates the full bitmap every frame. An endless pulse stayed jerky even as an Animated.View over the
+  drawing, so own-trail/walking-dot.tsx has none.
 - [In app/ jest tests style is assertable and geometry is not: `onLayout` never fires](app-component-testing-what-layout-can-be-asserted.md) —
   testing design, layout or position in `app/`: `jest-expo` runs no Yoga, so `onLayout` and
   `measure()` give nothing and no px position, overlap or actual truncation can be checked —

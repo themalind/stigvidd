@@ -19,7 +19,6 @@ import {
 import { formatFloored } from "@/utils/format/format-distance";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
 import { useTheme } from "react-native-paper";
 import Animated, {
   Easing,
@@ -137,85 +136,78 @@ export default function OwnTrail({ variant, totalKm, achievements, fromKm }: Pro
   const label = next ? t("ownTrail.label", { km, next: next.km }) : t("ownTrail.labelDone", { km });
 
   return (
-    <View style={{ aspectRatio: shape.width / shape.height }}>
-      <Svg
-        testID={`own-trail-${variant}`}
-        width="100%"
-        height="100%"
-        viewBox={`0 0 ${shape.width} ${shape.height}`}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={label}
-      >
-        {layout.scenery.map((scenery) => (
-          <TrailScenery
-            key={scenery.at}
-            scenery={scenery}
-            point={openGroundAt(path, shape, scenery.at)}
-            colors={colors}
-          />
-        ))}
-
-        <Path
-          d={d}
-          fill="none"
-          stroke={colors.text}
-          strokeOpacity={BACKDROP_OPACITY}
-          strokeWidth={shape.band}
-          strokeLinecap="round"
-          strokeLinejoin="round"
+    <Svg
+      testID={`own-trail-${variant}`}
+      width="100%"
+      height={undefined}
+      viewBox={`0 0 ${shape.width} ${shape.height}`}
+      style={{ aspectRatio: shape.width / shape.height }}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={label}
+    >
+      {layout.scenery.map((scenery) => (
+        <TrailScenery
+          key={scenery.at}
+          scenery={scenery}
+          point={openGroundAt(path, shape, scenery.at)}
+          colors={colors}
         />
-        <Path
-          d={d}
-          fill="none"
-          stroke={colors.muted}
-          strokeWidth={shape.ahead}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray={`1 ${shape.ahead * 3}`}
-        />
-        <AnimatedPath
-          d={d}
-          fill="none"
-          stroke={colors.walked}
-          strokeWidth={shape.walked}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray={`${path.length} ${path.length}`}
-          animatedProps={walkedProps}
-        />
+      ))}
 
-        {layout.flags.flatMap((flag) =>
-          isBadgeIconKey(flag.iconKey)
-            ? [<TrailFlag key={flag.key} badgeKey={flag.key} point={pointAt(path, flag.at)} colors={colors} />]
-            : [],
-        )}
-
-        {layout.stops.map((stop) => (
-          <TrailMilestone
-            key={stop.milestone.key}
-            stop={stop}
-            point={pointAt(path, stop.at)}
-            radius={shape.stop}
-            fontSize={shape.fontSize}
-            progress={progress}
-            reached={stop.milestone.km <= totalKm}
-            colors={colors}
-          />
-        ))}
-
-        {full && fromKm === undefined && (
-          <YouBubble point={you} width={shape.width} colors={colors} text={t("ownTrail.you", { km })} />
-        )}
-      </Svg>
-      <WalkingDot
-        path={path}
-        shape={shape}
-        progress={progress}
-        radius={shape.dot}
-        colors={colors}
-        pulse={!reduceMotion}
+      <Path
+        d={d}
+        fill="none"
+        stroke={colors.text}
+        strokeOpacity={BACKDROP_OPACITY}
+        strokeWidth={shape.band}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-    </View>
+      <Path
+        d={d}
+        fill="none"
+        stroke={colors.muted}
+        strokeWidth={shape.ahead}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={`1 ${shape.ahead * 3}`}
+      />
+      <AnimatedPath
+        d={d}
+        fill="none"
+        stroke={colors.walked}
+        strokeWidth={shape.walked}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray={`${path.length} ${path.length}`}
+        animatedProps={walkedProps}
+      />
+
+      {layout.flags.flatMap((flag) =>
+        isBadgeIconKey(flag.iconKey)
+          ? [<TrailFlag key={flag.key} badgeKey={flag.key} point={pointAt(path, flag.at)} colors={colors} />]
+          : [],
+      )}
+
+      {layout.stops.map((stop) => (
+        <TrailMilestone
+          key={stop.milestone.key}
+          stop={stop}
+          point={pointAt(path, stop.at)}
+          radius={shape.stop}
+          fontSize={shape.fontSize}
+          progress={progress}
+          reached={stop.milestone.km <= totalKm}
+          colors={colors}
+        />
+      ))}
+
+      <WalkingDot path={path} progress={progress} radius={shape.dot} colors={colors} />
+
+      {full && fromKm === undefined && (
+        <YouBubble point={you} width={shape.width} colors={colors} text={t("ownTrail.you", { km })} />
+      )}
+    </Svg>
   );
 }

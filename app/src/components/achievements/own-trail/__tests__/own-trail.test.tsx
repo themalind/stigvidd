@@ -8,8 +8,7 @@
 import { achievement, LONG_JOURNEY, milestone, MILESTONE_KM } from "@/test/fixtures/achievement";
 import { APP_THEMES, AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
-import { screen, within } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { screen } from "@testing-library/react-native";
 import OwnTrail from "../own-trail";
 import { ownTrailColors } from "../own-trail-colors";
 
@@ -37,27 +36,6 @@ it("shows three reached milestones and two ahead at 127 km, with the user's plac
   expect(screen.getByTestId("own-trail-you")).toBeOnTheScreen();
   expect(screen.getByTestId("own-trail-you-label")).toBeOnTheScreen();
   expect(screen.getByLabelText("Din led: 127,4 km gått, nästa milstolpe vid 150 km")).toBeOnTheScreen();
-});
-
-it("keeps the dot and its pulse out of the drawing, which would redraw all of it for each frame", async () => {
-  await renderWithProviders(<OwnTrail variant="full" totalKm={127} achievements={MILESTONES} />);
-
-  const drawing = within(screen.getByTestId("own-trail-full"));
-  for (const moving of ["own-trail-you", "own-trail-pulse"]) {
-    expect(screen.getByTestId(moving)).toBeOnTheScreen();
-    expect(drawing.queryByTestId(moving)).not.toBeOnTheScreen();
-  }
-});
-
-it("centres the dot on the trail's start, in the middle of the bottom, at 0 km", async () => {
-  await renderWithProviders(<OwnTrail variant="full" totalKm={0} achievements={MILESTONES} />);
-
-  const { width, transform } = StyleSheet.flatten(screen.getByTestId("own-trail-you").props.style);
-  const size = (parseFloat(width) / 100) * 370;
-  const centre = (offset: string) => (parseFloat(offset) / 100) * size + size / 2;
-
-  expect(centre(transform[0].translateX)).toBeCloseTo(370 / 2);
-  expect(centre(transform[1].translateY)).toBeCloseTo(430 - 34);
 });
 
 it("starts with the first milestones ahead at 0 km", async () => {
