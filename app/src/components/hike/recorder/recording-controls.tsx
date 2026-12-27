@@ -10,12 +10,15 @@ import { BORDER_RADIUS } from "@/constants/constants";
 import { ActiveHike } from "@/data/types";
 import { dismissRecordingInfo, shouldShowRecordingInfo } from "@/services/location-task";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 import RecordingInfoDialog from "./recording-info-dialog";
 import SaveHikeModal from "./save-hike-modal";
+
+// keep-comment: three buttons share a narrow row, so a large font size shrinks their text instead of cutting it
+const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
 
 interface Props {
   hike: ActiveHike;
@@ -51,6 +54,7 @@ export default function RecordingControls({
   const [showStartInfo, setShowStartInfo] = useState(false);
 
   const height = slim ? 44 : 60;
+  const iconSize = slim ? 22 : 28;
   const lone = slim ? s.ownWidth : s.sharedWidth;
 
   const handleStartPress = async () => {
@@ -77,7 +81,7 @@ export default function RecordingControls({
             style={[s.actionButton, lone, { height, backgroundColor: theme.colors.surface }]}
             onPress={onPause}
           >
-            <Ionicons name="pause" size={28} color={theme.colors.onSurface} />
+            <Ionicons name="pause" size={iconSize} color={theme.colors.onSurface} />
             <Text style={s.buttonText}>{t("createHike.pause")}</Text>
           </Pressable>
         ) : !hasData ? (
@@ -91,20 +95,23 @@ export default function RecordingControls({
             {startBusy ? (
               <ActivityIndicator size="small" color={theme.colors.onPrimary} />
             ) : (
-              <MaterialIcons name="hiking" size={28} color={theme.colors.onPrimary} />
+              <MaterialIcons name="hiking" size={iconSize} color={theme.colors.onPrimary} />
             )}
             <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{startLabel}</Text>
           </Pressable>
         ) : (
-          <>
+          // keep-comment: the key gives these views of their own; a reused pause button keeps its width
+          <Fragment key="paused">
             <Pressable
               testID="recorder-reset"
               accessibilityRole="button"
               style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
               onPress={() => setShowDeleteDialog(true)}
             >
-              <MaterialIcons name="close" size={28} color={theme.colors.error} />
-              <Text style={s.buttonText}>{t("createHike.reset")}</Text>
+              <MaterialIcons name="close" size={iconSize} color={theme.colors.error} />
+              <Text {...ONE_LINE} style={s.buttonText}>
+                {t("createHike.reset")}
+              </Text>
             </Pressable>
             <Pressable
               testID="recorder-save"
@@ -112,8 +119,10 @@ export default function RecordingControls({
               style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.primary }]}
               onPress={() => setShowSaveModal(true)}
             >
-              <MaterialIcons name="save" size={28} color={theme.colors.onPrimary} />
-              <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{t("common.save")}</Text>
+              <MaterialIcons name="save" size={iconSize} color={theme.colors.onPrimary} />
+              <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.onPrimary }]}>
+                {t("common.save")}
+              </Text>
             </Pressable>
             <Pressable
               testID="recorder-resume"
@@ -121,10 +130,12 @@ export default function RecordingControls({
               style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
               onPress={onResume}
             >
-              <MaterialIcons name="play-arrow" size={28} color={theme.colors.onSurface} />
-              <Text style={[s.buttonText, { color: theme.colors.onSurface }]}>{t("createHike.resume")}</Text>
+              <MaterialIcons name="play-arrow" size={iconSize} color={theme.colors.onSurface} />
+              <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.onSurface }]}>
+                {t("createHike.resume")}
+              </Text>
             </Pressable>
-          </>
+          </Fragment>
         )}
       </View>
 
@@ -181,6 +192,7 @@ const s = StyleSheet.create({
     gap: 8,
   },
   buttonText: {
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: "600",
   },
