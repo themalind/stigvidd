@@ -10,6 +10,7 @@ import { useAuth } from "@/components/auth/auth-provider";
 import RecordingLockDialog, { RecordingLock } from "@/components/dialog/recording-lock-dialog";
 import ProgressBar from "@/components/display/progress-bar";
 import SlimButton from "@/components/display/slim-button";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailStack } from "@/data/types";
 import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
@@ -97,7 +98,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
         <MaterialCommunityIcons name="medal-outline" size={24} color={theme.colors.primary} />
         <View style={s.texts}>
           <View style={s.heading}>
-            <Text style={s.title}>{t("walkTrail.cardTitle")}</Text>
+            <Heading>{t("walkTrail.cardTitle")}</Heading>
             <AchievementsInfo />
           </View>
           <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{text}</Text>
@@ -131,10 +132,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-  },
-  title: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
   },
   text: {
     fontSize: 12,

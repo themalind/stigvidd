@@ -44,7 +44,7 @@ beforeEach(() => {
 it("invites to turn on, and says the saved walks count straight away", async () => {
   await show(false);
 
-  expect(screen.getByText("Samla achievements")).toBeOnTheScreen();
+  expect(screen.getByRole("header", { name: "Samla achievements" })).toBeOnTheScreen();
   expect(screen.getByText(/Dina sparade promenader räknas direkt\./)).toBeOnTheScreen();
   expect(screen.getByTestId("achievements-turn-on")).toBeOnTheScreen();
   expect(screen.getByRole("button", { name: "Så funkar achievements" })).toBeOnTheScreen();

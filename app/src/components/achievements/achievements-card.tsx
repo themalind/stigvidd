@@ -7,6 +7,7 @@
 
 import AchievementsInfo from "@/components/achievements/achievements-info";
 import OwnTrailCard from "@/components/achievements/own-trail-card";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -33,7 +34,7 @@ export default function AchievementsCard() {
     <View testID="achievements-card" style={[s.card, { backgroundColor: theme.colors.surface }]}>
       <View style={s.header}>
         <MaterialCommunityIcons name="medal-outline" size={30} color={theme.colors.primary} />
-        <Text style={s.title}>{t("achievements.cardTitle")}</Text>
+        <Heading style={s.title}>{t("achievements.cardTitle")}</Heading>
         <AchievementsInfo />
       </View>
       <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.cardText")}</Text>
@@ -64,8 +65,6 @@ const s = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
   },
   text: {
     fontSize: 14,
