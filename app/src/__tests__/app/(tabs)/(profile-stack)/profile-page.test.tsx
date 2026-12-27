@@ -270,6 +270,7 @@ it("fills the screen and keeps its content off the edges", async () => {
   expect(StyleSheet.flatten(screen.getByTestId("profile-scroll").props.contentContainerStyle)).toMatchObject({
     flexGrow: 1,
     padding: 10,
+    paddingTop: 16,
     gap: 10,
   });
 });

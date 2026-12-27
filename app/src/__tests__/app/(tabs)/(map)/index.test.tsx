@@ -59,6 +59,7 @@ interface MarkersMapProps {
   highlight: { coordinate: [number, number]; radius: number } | null;
   initialViewState?: { center: [number, number]; zoom: number; bearing?: number; pitch?: number };
   attributionPosition?: { bottom: number; left: number };
+  locatingTop?: number;
   onRegionDidChange: (event: unknown) => void;
   onClusterOpen: (
     identifiers: string[],
@@ -189,6 +190,12 @@ describe("MapScreen — the map and its cover", () => {
 
     expect(screen.getByTestId("map-status-bar-shade")).toHaveStyle({ position: "absolute", top: 0, height: 47 + 20 });
     expect(screen.getByTestId("map-status-bar-shade")).toHaveProp("pointerEvents", "none");
+  });
+
+  it("keeps the locating message below the status bar", async () => {
+    await show();
+
+    expect(map().locatingTop).toBe(47 + SCREEN_PADDING);
   });
 
   it("floats the filter menu in the top-right corner, below the status bar", async () => {

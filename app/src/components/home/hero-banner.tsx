@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import AppIcon from "@/components/display/app-icon";
+import { SCREEN_TOP_GAP } from "@/constants/constants";
 import { useCityName } from "@/hooks/location/useCityName";
 import { useWeather } from "@/hooks/location/useWeather";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -85,7 +86,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    paddingTop: 12,
+    paddingTop: SCREEN_TOP_GAP,
     paddingBottom: 20,
     paddingHorizontal: 18,
   },

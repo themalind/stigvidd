@@ -223,7 +223,7 @@ const s = StyleSheet.create({
   },
   headerOverlay: {
     position: "absolute",
-    top: 8,
+    top: 0,
     left: 0,
     right: 0,
   },

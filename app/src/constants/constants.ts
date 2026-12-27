@@ -15,6 +15,8 @@ export const MAP_CONTROL_HEIGHT = 40;
 export const SURFACE_BORDER_RADIUS = BORDER_RADIUS;
 export const DIALOG_BORDER_RADIUS = BORDER_RADIUS;
 export const SCREEN_PADDING = 10;
+// Between the status bar and the first thing on a page.
+export const SCREEN_TOP_GAP = 16;
 export const NEARBY_RADIUS_KM = 50;
 // keep-comment: must match RecipientRules.MaxRecipients in the backend
 export const MAX_SHARE_RECIPIENTS = 10;

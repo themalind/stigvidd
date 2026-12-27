@@ -43,6 +43,14 @@ describe("on iOS", () => {
     expect(screen.getByTestId("screen-header")).toHaveStyle({ paddingHorizontal: SCREEN_PADDING });
   });
 
+  it("keeps the back button 16 from the status bar, centred in its row", async () => {
+    await renderWithProviders(<ScreenHeader title="Tema" />);
+
+    expect(screen.getByTestId("screen-header")).toHaveStyle({ paddingTop: 14 });
+    expect(screen.getByTestId("screen-header-bar")).toHaveStyle({ minHeight: 44, alignItems: "center" });
+    expect(screen.getByTestId("back-button")).toHaveStyle({ height: 40 });
+  });
+
   it("shows only the back button when the screen has no title of its own", async () => {
     await renderWithProviders(<ScreenHeader />);
 

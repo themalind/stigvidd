@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import Heading from "@/components/layout/heading";
-import { BORDER_RADIUS } from "@/constants/constants";
+import { BORDER_RADIUS, SCREEN_TOP_GAP } from "@/constants/constants";
 import { MaterialIcons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode } from "react";
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
@@ -58,6 +58,7 @@ export const TITLE_BAR_ACTION_HEIGHT = 34;
 
 const s = StyleSheet.create({
   row: {
+    paddingTop: SCREEN_TOP_GAP,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",

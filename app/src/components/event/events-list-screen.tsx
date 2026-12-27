@@ -238,7 +238,6 @@ const s = StyleSheet.create({
     paddingHorizontal: SCREEN_PADDING,
   },
   titleBar: {
-    paddingTop: 2,
     paddingBottom: 10,
   },
   tabs: {

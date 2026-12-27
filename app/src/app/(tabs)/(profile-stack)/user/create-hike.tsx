@@ -171,7 +171,6 @@ export default function CreateHikeScreen() {
 const s = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingTop: 8,
     paddingBottom: 20,
   },
   infoButton: {

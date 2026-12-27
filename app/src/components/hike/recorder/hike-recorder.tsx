@@ -7,6 +7,7 @@
 
 import RecordingLockDialog from "@/components/dialog/recording-lock-dialog";
 import LoadingIndicator from "@/components/status/loading-indicator";
+import LocatingPill from "@/components/map/locating-pill";
 import Map from "@/components/map/map";
 import BasemapToggle from "@/components/map/basemap-toggle";
 import CenterOnUserButton from "@/components/map/center-on-user-button";
@@ -32,7 +33,7 @@ import * as Location from "expo-location";
 import { router, useIsFocused } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NativeSyntheticEvent, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import RecordingControls from "./recording-controls";
 
@@ -54,7 +55,7 @@ export default function HikeRecorder() {
   const now = useTickingNow(isTracking);
 
   const [initialCenter, setInitialCenter] = useState<[number, number] | undefined>(undefined);
-  const [isLocating, setIsLocating] = useState(false);
+  const [positionFailed, setPositionFailed] = useState(false);
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -121,15 +122,13 @@ export default function HikeRecorder() {
       if (isCancelled()) return;
       setInitialCenter(last ? [last.coords.longitude, last.coords.latitude] : FALLBACK_CENTER);
 
-      setIsLocating(true);
       try {
         const precise = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         if (isCancelled() || routePositionsRef.current.length > 0) return;
         moveCamera([precise.coords.longitude, precise.coords.latitude], 16);
       } catch {
         // keep-comment: no precise fix keeps the last-known centre
-      } finally {
-        if (!isCancelled()) setIsLocating(false);
+        if (!isCancelled()) setPositionFailed(true);
       }
     })();
     return cancel;
@@ -186,14 +185,7 @@ export default function HikeRecorder() {
         </Map>
         <CenterOnUserButton cameraRef={cameraRef} onPress={recenterAndFollow} />
         <BasemapToggle />
-        {isLocating && (
-          <View style={[s.locatingPill, { backgroundColor: theme.colors.elevation.level3 }]} pointerEvents="none">
-            <ActivityIndicator size={16} color={theme.colors.onSurface} />
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurface }}>
-              {t("map.locating")}
-            </Text>
-          </View>
-        )}
+        <LocatingPill enabled={!positionFailed} />
       </View>
 
       <View style={[s.statsCard, { backgroundColor: theme.colors.outlineVariant }]}>
@@ -250,17 +242,6 @@ const s = StyleSheet.create({
     flex: 1,
     borderRadius: BORDER_RADIUS,
     overflow: "hidden",
-  },
-  locatingPill: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: BORDER_RADIUS,
   },
   statsCard: {
     flexDirection: "row",

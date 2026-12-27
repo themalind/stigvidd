@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
 
-const SIZE = 40;
+export const BACK_BUTTON_SIZE = 40;
 
 // keep-comment: round like the iOS 26 bar buttons, the one deliberate exception to BORDER_RADIUS
 export default function BackButton() {
@@ -43,9 +43,9 @@ export default function BackButton() {
 
 const s = StyleSheet.create({
   button: {
-    width: SIZE,
-    height: SIZE,
-    borderRadius: SIZE / 2,
+    width: BACK_BUTTON_SIZE,
+    height: BACK_BUTTON_SIZE,
+    borderRadius: BACK_BUTTON_SIZE / 2,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",

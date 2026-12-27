@@ -504,7 +504,7 @@ it("sits on the theme's background, in both themes", async () => {
 it("gives the creator the full height below the header, inset by the screen padding", async () => {
   await showGranted();
 
-  expect(screen.getByTestId("create-hike-screen")).toHaveStyle({ flex: 1, paddingTop: 8, paddingBottom: 20 });
+  expect(screen.getByTestId("create-hike-screen")).toHaveStyle({ flex: 1, paddingBottom: 20 });
   expect(screen.getByTestId("create-hike-content")).toHaveStyle({
     flex: 1,
     paddingHorizontal: SCREEN_PADDING,

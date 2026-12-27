@@ -32,6 +32,7 @@ export default function MapScreen() {
   const navigation = useNavigation();
   const isOnline = useIsOnline();
   const topInset = useTopInset();
+  const controlsTop = topInset + SCREEN_PADDING;
 
   const cameraRef = useRef<CameraRef>(null);
   // The map unmounts when the tab is left and this screen does not, so the camera is re-seeded from here; a ref so panning never re-renders. keep-comment: hidden lifecycle
@@ -173,6 +174,7 @@ export default function MapScreen() {
             bottom: carouselIds ? carouselHeight + SCREEN_PADDING : SCREEN_PADDING,
             left: SCREEN_PADDING,
           }}
+          locatingTop={controlsTop}
           onRegionDidChange={handleRegionDidChange}
           onClusterOpen={openCarousel}
           onDismiss={closeAll}
@@ -200,7 +202,7 @@ export default function MapScreen() {
       />
 
       {!offlineScreen && (
-        <View testID="map-top-bar" style={[s.topBar, { top: topInset + SCREEN_PADDING }]}>
+        <View testID="map-top-bar" style={[s.topBar, { top: controlsTop }]}>
           <MapFilterMenu
             filter={filters}
             onChange={setFilters}

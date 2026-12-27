@@ -142,7 +142,7 @@ it.each([1, 2, 8, 11, 16])("keeps the same muted colours in weather %i", async (
   weatherIs(code);
   await show();
 
-  expect(banner()).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.surfaceVariant });
+  expect(banner()).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.surfaceVariant, paddingTop: 16 });
   expect(screen.getByTestId("icon-location-pin").props.color).toBe(AppDefaultTheme.colors.onSurfaceVariant);
 });
 

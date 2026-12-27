@@ -18,6 +18,7 @@ import ErrorView from "@/components/status/error-view";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import AccountBannedNotice from "@/components/user/profile-page/account-banned-notice";
 import ProfileMenuItem from "@/components/user/profile-page/profile-menu-item";
+import { SCREEN_TOP_GAP } from "@/constants/constants";
 import { Fontisto, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
@@ -160,6 +161,7 @@ const s = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: 10,
+    paddingTop: SCREEN_TOP_GAP,
     gap: 10,
   },
   topTitle: {

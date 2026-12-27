@@ -5,13 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import BackButton from "@/components/layout/back-button";
+import BackButton, { BACK_BUTTON_SIZE } from "@/components/layout/back-button";
 import { headingStyle } from "@/components/layout/heading";
 import { ScreenTitleContext } from "@/components/layout/screen-title-context";
-import { SCREEN_PADDING } from "@/constants/constants";
+import { SCREEN_PADDING, SCREEN_TOP_GAP } from "@/constants/constants";
 import { type ReactNode, use } from "react";
 import { StyleSheet, Text as TitleText, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
+
+const BAR_HEIGHT = 44;
 
 type Props = {
   title?: string;
@@ -71,14 +73,14 @@ export default function ScreenHeader({
 const s = StyleSheet.create({
   header: {
     paddingHorizontal: SCREEN_PADDING,
-    paddingTop: 4,
+    paddingTop: SCREEN_TOP_GAP - (BAR_HEIGHT - BACK_BUTTON_SIZE) / 2,
     paddingBottom: 8,
   },
   bar: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minHeight: 44,
+    minHeight: BAR_HEIGHT,
   },
   titleBlock: {
     flex: 1,
