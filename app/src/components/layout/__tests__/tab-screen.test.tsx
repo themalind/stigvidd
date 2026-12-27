@@ -179,8 +179,8 @@ it("scrolls a part of the content up to the top edge, from wherever it is scroll
   expect(nativeScrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 650, animated: true }));
 });
 
-// keep-comment: the app header above already clears the status bar, so its inset here would double the gap
-it("leaves the status bar to the app header instead of adding its inset again", async () => {
+// keep-comment: the tab's stack already clears the status bar, so its inset here would double the gap
+it("leaves the status bar to the tab's stack instead of adding its inset again", async () => {
   await renderWithProviders(content({ header: <Text>Rubrik</Text> }));
 
   expect(screen.getByTestId("tab-screen-header")).toHaveStyle({ paddingTop: 8 });

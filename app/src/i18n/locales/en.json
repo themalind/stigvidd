@@ -251,7 +251,6 @@
     "myHikes": "My own walks",
     "myPublishedHikes": "My published walks",
     "sharedHikes": "Walks shared with me",
-    "about": "About Stigvidd",
     "deleteAccount": "Delete account"
   },
   "filter": {
@@ -1015,7 +1014,7 @@
     "theme": "Theme",
     "about": "About Stigvidd",
     "privacy": "Privacy",
-    "open": "Settings"
+    "title": "Settings"
   },
   "themes": {
     "title": "Theme",

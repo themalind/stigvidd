@@ -15,14 +15,13 @@ import SignInPrompt from "@/components/auth/sign-in-prompt";
 import GetStartedCard from "@/components/home/get-started-card";
 import NearbyAreas from "@/components/home/nearby-areas";
 import PopularContributions from "@/components/home/popular-contributions";
-import SettingsDrawer from "@/components/settings/drawer";
 import UserTrailCollection from "@/components/user/user-trail-collection";
 import { cityArea } from "@/test/fixtures/area";
 import { trailCard } from "@/test/fixtures/trail";
 import { settle } from "@/test/flush";
+import { createProvidedRoot } from "@/test/navigation";
 import { page } from "@/test/page";
-import { PROFILE_SCREENS } from "@/test/profile-screens";
-import { createProviders } from "@/test/render";
+import { profileRoutes } from "@/test/profile-screens";
 import { screensInTab } from "@/utils/navigation";
 import { userEvent } from "@testing-library/react-native";
 import { type Href, Stack, Tabs, router } from "expo-router";
@@ -74,14 +73,9 @@ function stackOf(app: RenderRouterResult, tab: string): string[] | undefined {
 }
 
 async function renderApp(home: ReactElement) {
-  const { Providers } = createProviders({});
   const app = await renderRouter(
     {
-      _layout: () => (
-        <Providers>
-          <Stack screenOptions={{ headerShown: false }} />
-        </Providers>
-      ),
+      _layout: createProvidedRoot(),
       "+not-found": NotFoundScreen,
       "(tabs)/_layout": () => (
         <Tabs>
@@ -96,7 +90,7 @@ async function renderApp(home: ReactElement) {
       "(tabs)/trails/_layout": trailsLayout,
       ...Object.fromEntries(TRAIL_SCREENS.map((name) => [`(tabs)/trails/${name}`, page(name)])),
       "(tabs)/(profile-stack)/_layout": profileLayout,
-      ...Object.fromEntries(PROFILE_SCREENS.map((name) => [`(tabs)/(profile-stack)/${name}`, page(name)])),
+      ...profileRoutes(),
     },
     { initialUrl: "/" },
   );
@@ -140,7 +134,6 @@ const BUTTONS: [string, ReactElement, "button" | "link", string, typeof TRAILS |
     "Hitta leder",
     TRAILS,
   ],
-  ["log in from the drawer", <SettingsDrawer key="b" visible onDismiss={nothing} />, "button", "Logga in", LOGIN],
   ["log in from the start card", <GetStartedCard key="b" signedIn={false} />, "button", "Logga in", LOGIN],
   ["log in from the prompt", <SignInPrompt key="b" message="Bara för inloggade" />, "button", "Logga in", LOGIN],
   [

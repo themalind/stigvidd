@@ -169,6 +169,14 @@ it("offers a back button only where the caller asked for one", async () => {
   expect(screen.getByTestId("back-button")).toBeOnTheScreen();
 });
 
+it("opens the settings from the gear", async () => {
+  await renderWithProviders(<LoginScreen />);
+
+  await user.press(screen.getByRole("button", { name: "Inställningar" }));
+
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/settings");
+});
+
 it("keeps the error message inside the field column", async () => {
   await renderWithProviders(<LoginScreen />);
 

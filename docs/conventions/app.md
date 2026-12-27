@@ -81,6 +81,9 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   list passes `data` and `renderItem` instead of children. Dialogs go beside it. A screen that scrolls itself uses the
   `ref` handle (`scrollToTop`, `scrollIntoView`). Not for maps, forms or inverted lists (the event board).
   Lint refuses a bare scroller in a route or a `*-screen.tsx`; the exceptions are listed in `eslint.config.js`.
+- There is no app header. Every tab's stack takes its options from `useTabStackOptions()`, which keeps its screens below
+  the status bar, so a screen never adds the top inset itself. A screen that draws behind the status bar sets its own
+  `contentStyle` in the stack's `_layout.tsx` and offsets its controls with `useTopInset()` (the map tab).
 - Modals use `Modal` from `components/dialog/modal` (never Paper's own, whose backdrop has an English name) and
   `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
 - One border radius: `BORDER_RADIUS` (5) from the constants.

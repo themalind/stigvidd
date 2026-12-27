@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { page } from "@/test/page";
-import { PROFILE_SCREENS } from "@/test/profile-screens";
+import { profileRoutes } from "@/test/profile-screens";
 import { userEvent } from "@testing-library/react-native";
 import { Tabs, router } from "expo-router";
 import { act, renderRouter, screen } from "expo-router/testing-library";
@@ -35,7 +35,7 @@ function renderApp() {
       ),
       "(tabs)/(home)/index": page("Start"),
       "(tabs)/(profile-stack)/_layout": { default: ProfileStackLayout, unstable_settings },
-      ...Object.fromEntries(PROFILE_SCREENS.map((name) => [`(tabs)/(profile-stack)/${name}`, page(name)])),
+      ...profileRoutes(),
     },
     { initialUrl: "/" },
   );

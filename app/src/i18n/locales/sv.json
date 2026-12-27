@@ -251,7 +251,6 @@
     "myHikes": "Mina egna promenader",
     "myPublishedHikes": "Mina publicerade promenader",
     "sharedHikes": "Promenader delade med mig",
-    "about": "Om Stigvidd",
     "deleteAccount": "Radera konto"
   },
   "filter": {
@@ -1015,7 +1014,7 @@
     "theme": "Tema",
     "about": "Om Stigvidd",
     "privacy": "Integritet",
-    "open": "Inställningar"
+    "title": "Inställningar"
   },
   "themes": {
     "title": "Tema",

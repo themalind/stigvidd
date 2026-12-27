@@ -14,10 +14,13 @@ import TrailMarkersMap, { type MapHighlight } from "@/components/map/trail-marke
 import { SCREEN_PADDING } from "@/constants/constants";
 import { MapMarkerFilter } from "@/data/types";
 import { useIsOnline } from "@/hooks/useIsOnline";
+import { useTopInset } from "@/hooks/useTopInset";
 import { useUserLocation } from "@/hooks/location/useUserLocation";
+import { addOpacity } from "@/utils/add-opacity";
 import { type ClusterZoomBand, clusterZoomBand, isZoomOutsideBand } from "@/utils/map/cluster-zoom-band";
 import { guardedNavigate } from "@/utils/navigation";
 import { type CameraRef, type InitialViewState, type ViewStateChangeEvent } from "@maplibre/maplibre-react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation, useRouter } from "expo-router";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { NativeSyntheticEvent, StyleSheet, View } from "react-native";
@@ -28,6 +31,7 @@ export default function MapScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const isOnline = useIsOnline();
+  const topInset = useTopInset();
 
   const cameraRef = useRef<CameraRef>(null);
   // The map unmounts when the tab is left and this screen does not, so the camera is re-seeded from here; a ref so panning never re-renders. keep-comment: hidden lifecycle
@@ -187,9 +191,16 @@ export default function MapScreen() {
         </View>
       )}
 
-      {/* No safe-area offset: the app header already clears the status bar. keep-comment: layout constraint */}
+      {/* Keeps the status bar readable over any map. */}
+      <LinearGradient
+        testID="map-status-bar-shade"
+        pointerEvents="none"
+        colors={[addOpacity(theme.colors.background, 0.75), addOpacity(theme.colors.background, 0)]}
+        style={[s.statusBarShade, { height: topInset + 20 }]}
+      />
+
       {!offlineScreen && (
-        <View testID="map-top-bar" style={s.topBar}>
+        <View testID="map-top-bar" style={[s.topBar, { top: topInset + SCREEN_PADDING }]}>
           <MapFilterMenu
             filter={filters}
             onChange={setFilters}
@@ -220,9 +231,14 @@ const s = StyleSheet.create({
   container: {
     flex: 1,
   },
+  statusBarShade: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+  },
   topBar: {
     position: "absolute",
-    top: SCREEN_PADDING,
     right: SCREEN_PADDING,
   },
 });

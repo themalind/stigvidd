@@ -13,7 +13,9 @@ import { ImageBackdrop } from "@/components/layout/image-backdrop";
 import ScreenHeader from "@/components/layout/screen-header";
 import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Image } from "expo-image";
+import AppIcon from "@/components/display/app-icon";
+import { addOpacity } from "@/utils/add-opacity";
+import { guardedNavigate } from "@/utils/navigation";
 import { loginReturnPathAtom } from "@/atoms/auth-atoms";
 import { Href, Link, router } from "expo-router";
 import { useStore } from "jotai";
@@ -22,7 +24,7 @@ import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { Button, TextInput, useTheme } from "react-native-paper";
+import { Button, IconButton, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { z } from "zod";
 import ResetPasswordModal from "./reset-password-modal";
@@ -30,12 +32,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 
 const HEIGHT = Dimensions.get("screen").height;
 const WIDTH = Dimensions.get("screen").width;
-
-const addOpacity = (color: string, opacity: number): string => {
-  if (color.startsWith("rgb(")) return color.replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
-  if (color.startsWith("hsl(")) return color.replace("hsl(", "hsla(").replace(")", `, ${opacity})`);
-  return color;
-};
 
 const loginFields = z.object({
   email: z.string({ error: "auth.validation.emailRequired" }).trim().pipe(z.email("auth.validation.emailInvalid")),
@@ -110,7 +106,7 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
           >
             <View style={s.logoContainer}>
               <Text style={[s.title, { color: theme.colors.onSurface }]}>Stigvidd</Text>
-              <Image source={require("../../assets/images/mammaapp.png")} style={s.logo} contentFit="contain" />
+              <AppIcon size={60} />
             </View>
             <View testID="login-field-column" style={s.textInputContainer}>
               <Text style={[s.text, { color: theme.colors.onSurface }]}>{t("auth.login")}</Text>
@@ -209,6 +205,15 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
               </Link>
             </View>
           </View>
+          <IconButton
+            testID="login-settings"
+            icon="cog"
+            size={24}
+            iconColor={theme.colors.onSurface}
+            style={s.settingsButton}
+            onPress={() => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/settings"))}
+            accessibilityLabel={t("settings.title")}
+          />
         </ImageBackdrop>
       </KeyboardAwareScrollView>
       <ResetPasswordModal visible={visible} onDismiss={() => setVisible(false)} />
@@ -239,10 +244,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 5,
   },
-  logo: {
-    width: 60,
-    height: 60,
-  },
   title: {
     fontSize: 40,
     fontWeight: "bold",
@@ -262,6 +263,11 @@ const s = StyleSheet.create({
     borderRadius: SURFACE_BORDER_RADIUS,
     alignItems: "center",
     width: WIDTH * 0.8,
+  },
+  settingsButton: {
+    position: "absolute",
+    top: 0,
+    right: 0,
   },
   linkText: {
     fontWeight: 600,

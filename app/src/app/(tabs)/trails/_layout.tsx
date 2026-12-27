@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { useTabStackOptions } from "@/hooks/useTabStackOptions";
 import { Stack } from "expo-router";
 
 export { default as ErrorBoundary } from "@/components/status/route-error-boundary";
@@ -13,8 +14,10 @@ export { default as ErrorBoundary } from "@/components/status/route-error-bounda
 export const unstable_settings = { anchor: "index" };
 
 export default function TrailsStackLayout() {
+  const screenOptions = useTabStackOptions();
+
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={screenOptions}>
       <Stack.Screen name="index" />
       <Stack.Screen name="trail/[identifier]" />
       <Stack.Screen name="follow/[identifier]" />

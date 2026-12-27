@@ -6,7 +6,6 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import HeroBanner from "@/components/home/hero-banner";
-import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
 import { act, screen, within } from "@testing-library/react-native";
@@ -139,33 +138,25 @@ it.each([
   expect(screen.getByTestId(icon).props.size).toBe(30);
 });
 
-// The card is tinted by the weather, so it reads before the numbers do.
-it.each([
-  [1, "primaryContainer", "primary"],
-  [2, "secondaryContainer", "secondary"],
-  [3, "secondaryContainer", "secondary"],
-  [6, "surfaceVariant", "onSurfaceVariant"],
-  [11, "tertiaryContainer", "tertiary"],
-  [16, "tertiaryContainer", "tertiary"],
-  [21, "tertiaryContainer", "tertiary"],
-  [26, "tertiaryContainer", "tertiary"],
-  [8, "surfaceVariant", "onSurfaceVariant"],
-  [7, "surfaceVariant", "onSurfaceVariant"],
-] as const)("tints the card for symbol %i", async (code, tint, accent) => {
+it.each([1, 2, 8, 11, 16])("keeps the same muted colours in weather %i", async (code) => {
   weatherIs(code);
   await show();
 
-  expect(banner()).toHaveStyle({ backgroundColor: AppDefaultTheme.colors[tint] });
-  expect(screen.getByTestId("icon-location-pin").props.color).toBe(AppDefaultTheme.colors[accent]);
+  expect(banner()).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.surfaceVariant });
+  expect(screen.getByTestId("icon-location-pin").props.color).toBe(AppDefaultTheme.colors.onSurfaceVariant);
 });
 
-it("stays on the plain surface until the forecast arrives", async () => {
+it("leaves the weather out until the forecast arrives", async () => {
   mockWeather.mockReturnValue({ data: undefined });
   await show();
 
-  expect(banner()).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.surfaceVariant });
   expect(screen.queryByTestId("hero-banner-weather")).not.toBeOnTheScreen();
-  expect(screen.getByTestId("icon-location-pin").props.color).toBe(AppDefaultTheme.colors.onSurfaceVariant);
+});
+
+it("shows the app's icon", async () => {
+  await show();
+
+  expect(screen.getByTestId("app-icon")).toHaveStyle({ width: 44, height: 44 });
 });
 
 it("names the place the walker is standing in", async () => {
@@ -210,22 +201,13 @@ it("says the place is unknown when only one half of the position arrived", async
   expect(screen.getByText("Plats okänd")).toBeOnTheScreen();
 });
 
-it("lays the greeting and the weather out on opposite sides of the card", async () => {
+it("lays the icon, the greeting and the weather out in a row", async () => {
   await show();
 
-  expect(banner()).toHaveStyle({
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderRadius: SURFACE_BORDER_RADIUS,
-    paddingVertical: 20,
-    paddingHorizontal: 18,
-    marginTop: 12,
-    marginHorizontal: 12,
-  });
+  expect(banner()).toHaveStyle({ flexDirection: "row", alignItems: "center", gap: 14 });
 });
 
-// The greeting takes the room that is left, so a long place name never pushes it out of the card.
+// The greeting takes the room that is left, so a long place name never pushes it out of the hero.
 it("gives the greeting the width the weather does not need", async () => {
   await show();
 
@@ -276,8 +258,8 @@ it("carries the dark theme's colours too", async () => {
   atHour(12);
   await show(AppDarkTheme);
 
-  expect(banner()).toHaveStyle({ backgroundColor: AppDarkTheme.colors.primaryContainer });
+  expect(banner()).toHaveStyle({ backgroundColor: AppDarkTheme.colors.surfaceVariant });
   expect(screen.getByText("Hej!")).toHaveStyle({ color: AppDarkTheme.colors.onSurface });
   expect(screen.getByText("Borås")).toHaveStyle({ color: AppDarkTheme.colors.onSurface });
-  expect(screen.getByTestId("icon-sunny").props.color).toBe(AppDarkTheme.colors.primary);
+  expect(screen.getByTestId("icon-sunny").props.color).toBe(AppDarkTheme.colors.onSurfaceVariant);
 });

@@ -53,7 +53,8 @@ export default function HomeScreen() {
   );
 
   return (
-    <TabScreen ref={screenRef} testID="home-scroll" contentContainerStyle={s.container}>
+    // No bounce, which on iOS would open a gap between the status bar's colour and the hero.
+    <TabScreen ref={screenRef} testID="home-scroll" bounces={false} contentContainerStyle={s.container}>
       <HeroBanner lat={latitude} lon={longitude} />
       {(latest.kind === "signedOut" || latest.kind === "empty") && (
         <GetStartedCard signedIn={latest.kind === "empty"} />

@@ -10,6 +10,7 @@ import { Stack } from "expo-router";
 import { act, renderRouter, type RenderRouterResult } from "expo-router/testing-library";
 import { useEffect, useState } from "react";
 import { settle } from "./flush";
+import { createProviders } from "./render";
 
 const STARTED = Promise.resolve();
 
@@ -24,6 +25,18 @@ export function GatedRoot({ startup = STARTED, onReady }: { startup?: Promise<vo
   }, [ready, onReady]);
   if (!ready) return null;
   return <Stack screenOptions={{ headerShown: false }} />;
+}
+
+// A root layout with the app's providers, for routes that read the theme, the insets or the network.
+export function createProvidedRoot() {
+  const { Providers } = createProviders({});
+  return function ProvidedRoot() {
+    return (
+      <Providers>
+        <Stack screenOptions={{ headerShown: false }} />
+      </Providers>
+    );
+  };
 }
 
 let renderedApp: RenderRouterResult | undefined;

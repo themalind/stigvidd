@@ -13,12 +13,7 @@ import { useTheme } from "react-native-paper";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type Props = {
-  // Without a header above it, the banner itself has to clear the status bar. keep-comment: layout constraint
-  clearStatusBar: boolean;
-};
-
-export default function OfflineBanner({ clearStatusBar }: Props) {
+export default function OfflineBanner() {
   const isOnline = useIsOnline();
   const theme = useTheme();
   const { t } = useTranslation();
@@ -33,10 +28,7 @@ export default function OfflineBanner({ clearStatusBar }: Props) {
       exiting={FadeOutUp.duration(120)}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      style={[
-        s.banner,
-        { backgroundColor: theme.colors.inverseSurface, paddingTop: (clearStatusBar ? insets.top : 0) + 4 },
-      ]}
+      style={[s.banner, { backgroundColor: theme.colors.inverseSurface, paddingTop: insets.top + 4 }]}
     >
       <MaterialIcons name="cloud-off" size={14} color={theme.colors.inverseOnSurface} />
       <Text style={[s.text, { color: theme.colors.inverseOnSurface }]}>{t("common.offline")}</Text>
