@@ -670,7 +670,7 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   drawing, so own-trail/walking-dot.tsx has none.
 - [In app/ jest tests style is assertable and geometry is not: `onLayout` never fires](app-component-testing-what-layout-can-be-asserted.md) —
   testing design, layout or position in `app/`: `jest-expo` runs no Yoga, so `onLayout` and
-  `measure()` give nothing and no px position, overlap or actual truncation can be checked —
+  `measure()` give nothing; px position, size and overlap come from `measureLayout` in `app/src/test/layout.ts` (yoga-layout) —
   but `toHaveStyle` over `flex`, `gap`, `maxWidth`, `borderRadius` tokens, `numberOfLines` and
   theme colours (pass `theme: AppDarkTheme` to `renderWithProviders`) catches the rules those
   bugs actually live in. Also: react-native-paper puts your `style` on derived testIDs —

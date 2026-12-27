@@ -17,8 +17,15 @@ import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 import RecordingInfoDialog from "./recording-info-dialog";
 import SaveHikeModal from "./save-hike-modal";
 
-// keep-comment: three buttons share a narrow row, so a large font size shrinks their text instead of cutting it
+// keep-comment: the paused buttons share a narrow row, so a large font size shrinks their text instead of cutting it
 const ONE_LINE = { numberOfLines: 1, adjustsFontSizeToFit: true } as const;
+
+interface Discard {
+  label: string;
+  title: string;
+  question: string;
+  keepLabel: string;
+}
 
 interface Props {
   hike: ActiveHike;
@@ -26,8 +33,12 @@ interface Props {
   hasData: boolean;
   startLabel: string;
   startBusy?: boolean;
-  // keep-comment: lower buttons, a lone one only as wide as its text, for a screen that is mostly map
+  // keep-comment: lower buttons for a screen that is mostly map: a lone one as wide as its text, the paused ones without icons
   slim?: boolean;
+  // keep-comment: moves throwing the recording away out of the row, to a small red text below it
+  discard?: Discard;
+  saveLabel?: string;
+  resumeLabel?: string;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -42,6 +53,9 @@ export default function RecordingControls({
   startLabel,
   startBusy = false,
   slim = false,
+  discard,
+  saveLabel,
+  resumeLabel,
   onStart,
   onPause,
   onResume,
@@ -53,6 +67,7 @@ export default function RecordingControls({
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showStartInfo, setShowStartInfo] = useState(false);
 
+  const paused = !isTracking && hasData;
   const height = slim ? 44 : 60;
   const iconSize = slim ? 22 : 28;
   const lone = slim ? s.ownWidth : s.sharedWidth;
@@ -73,69 +88,85 @@ export default function RecordingControls({
 
   return (
     <>
-      <View style={s.actions}>
-        {isTracking ? (
+      <View testID="recorder-controls" style={s.controls}>
+        <View style={s.actions}>
+          {isTracking ? (
+            <Pressable
+              testID="recorder-pause"
+              accessibilityRole="button"
+              style={[s.actionButton, lone, { height, backgroundColor: theme.colors.surface }]}
+              onPress={onPause}
+            >
+              <Ionicons name="pause" size={iconSize} color={theme.colors.onSurface} />
+              <Text style={s.buttonText}>{t("createHike.pause")}</Text>
+            </Pressable>
+          ) : !hasData ? (
+            <Pressable
+              testID="recorder-start"
+              accessibilityRole="button"
+              style={[s.actionButton, lone, { height, backgroundColor: theme.colors.primary }]}
+              disabled={startBusy}
+              onPress={handleStartPress}
+            >
+              {startBusy ? (
+                <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+              ) : (
+                <MaterialIcons name="hiking" size={iconSize} color={theme.colors.onPrimary} />
+              )}
+              <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{startLabel}</Text>
+            </Pressable>
+          ) : (
+            // keep-comment: the key gives these views of their own; a reused pause button keeps its width
+            <Fragment key="paused">
+              {!discard && (
+                <Pressable
+                  testID="recorder-reset"
+                  accessibilityRole="button"
+                  style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
+                  onPress={() => setShowDeleteDialog(true)}
+                >
+                  <MaterialIcons name="close" size={iconSize} color={theme.colors.error} />
+                  <Text {...ONE_LINE} style={s.buttonText}>
+                    {t("createHike.reset")}
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable
+                testID="recorder-save"
+                accessibilityRole="button"
+                style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.primary }]}
+                onPress={() => setShowSaveModal(true)}
+              >
+                {!slim && <MaterialIcons name="save" size={iconSize} color={theme.colors.onPrimary} />}
+                <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.onPrimary }]}>
+                  {saveLabel ?? t("common.save")}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="recorder-resume"
+                accessibilityRole="button"
+                style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
+                onPress={onResume}
+              >
+                {!slim && <MaterialIcons name="play-arrow" size={iconSize} color={theme.colors.onSurface} />}
+                <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.onSurface }]}>
+                  {resumeLabel ?? t("createHike.resume")}
+                </Text>
+              </Pressable>
+            </Fragment>
+          )}
+        </View>
+        {discard && paused && (
           <Pressable
-            testID="recorder-pause"
+            testID="recorder-discard"
             accessibilityRole="button"
-            style={[s.actionButton, lone, { height, backgroundColor: theme.colors.surface }]}
-            onPress={onPause}
+            style={s.discard}
+            onPress={() => setShowDeleteDialog(true)}
           >
-            <Ionicons name="pause" size={iconSize} color={theme.colors.onSurface} />
-            <Text style={s.buttonText}>{t("createHike.pause")}</Text>
+            <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.error }]}>
+              {discard.label}
+            </Text>
           </Pressable>
-        ) : !hasData ? (
-          <Pressable
-            testID="recorder-start"
-            accessibilityRole="button"
-            style={[s.actionButton, lone, { height, backgroundColor: theme.colors.primary }]}
-            disabled={startBusy}
-            onPress={handleStartPress}
-          >
-            {startBusy ? (
-              <ActivityIndicator size="small" color={theme.colors.onPrimary} />
-            ) : (
-              <MaterialIcons name="hiking" size={iconSize} color={theme.colors.onPrimary} />
-            )}
-            <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{startLabel}</Text>
-          </Pressable>
-        ) : (
-          // keep-comment: the key gives these views of their own; a reused pause button keeps its width
-          <Fragment key="paused">
-            <Pressable
-              testID="recorder-reset"
-              accessibilityRole="button"
-              style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
-              onPress={() => setShowDeleteDialog(true)}
-            >
-              <MaterialIcons name="close" size={iconSize} color={theme.colors.error} />
-              <Text {...ONE_LINE} style={s.buttonText}>
-                {t("createHike.reset")}
-              </Text>
-            </Pressable>
-            <Pressable
-              testID="recorder-save"
-              accessibilityRole="button"
-              style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.primary }]}
-              onPress={() => setShowSaveModal(true)}
-            >
-              <MaterialIcons name="save" size={iconSize} color={theme.colors.onPrimary} />
-              <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.onPrimary }]}>
-                {t("common.save")}
-              </Text>
-            </Pressable>
-            <Pressable
-              testID="recorder-resume"
-              accessibilityRole="button"
-              style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
-              onPress={onResume}
-            >
-              <MaterialIcons name="play-arrow" size={iconSize} color={theme.colors.onSurface} />
-              <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.onSurface }]}>
-                {t("createHike.resume")}
-              </Text>
-            </Pressable>
-          </Fragment>
         )}
       </View>
 
@@ -146,13 +177,13 @@ export default function RecordingControls({
           void onReset();
           setShowDeleteDialog(false);
         }}
-        title={t("createHike.cancelTitle")}
-        infoText={[t("createHike.cancelConfirm")]}
+        title={discard?.title ?? t("createHike.cancelTitle")}
+        infoText={[discard?.question ?? t("createHike.cancelConfirm")]}
         icon="stop-circle-outline"
         tone="danger"
         irreversible
-        cancelText={t("createHike.no")}
-        confirmText={t("createHike.yes")}
+        cancelText={discard?.keepLabel ?? t("createHike.no")}
+        confirmText={discard?.label ?? t("createHike.yes")}
       />
 
       <SaveHikeModal
@@ -172,6 +203,9 @@ export default function RecordingControls({
 }
 
 const s = StyleSheet.create({
+  controls: {
+    gap: 4,
+  },
   actions: {
     flexDirection: "row",
     justifyContent: "center",
@@ -190,6 +224,12 @@ const s = StyleSheet.create({
     alignItems: "center",
     borderRadius: BORDER_RADIUS,
     gap: 8,
+  },
+  discard: {
+    alignSelf: "center",
+    justifyContent: "center",
+    height: 44,
+    paddingHorizontal: 20,
   },
   buttonText: {
     flexShrink: 1,

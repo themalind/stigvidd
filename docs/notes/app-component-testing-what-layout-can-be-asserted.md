@@ -13,6 +13,13 @@ So the questions that can be answered are about the *style contract*, not the re
 | `numberOfLines`, `maxWidth: "70%"`, `flexShrink` — the rules that make text truncate | whether the text *did* truncate |
 | element order in the tree, conditional rendering, `pointerEvents` | anything needing a screen: use Maestro/Detox on a device |
 
+**A row of buttons can be measured.** `measureLayout(element, width, fontScale)` in
+[`app/src/test/layout.ts`](../../app/src/test/layout.ts) lays a rendered element out with `yoga-layout`, Yoga's
+own package for JavaScript, and answers `rect(testID)` and `text(content).fits`. `recording-controls.test.tsx` uses it at
+320, 360 and 430 px. Text widths are estimated (0.6 of the font size per letter), and a style key the helper does not
+know throws. It lays out from scratch, so it cannot show a size left over from a reused view: that is caught by
+asserting that the view is a new one (the paused buttons' `key`).
+
 That is not as thin as it sounds: the three layout bugs fixed on 2026-08-31 were each a wrong
 *rule* — a missing `flex: 1` that let a long menu label run under its badge, a hardcoded
 `borderRadius: 20` where the shared token is 5, a `textColor` with no fallback that drew

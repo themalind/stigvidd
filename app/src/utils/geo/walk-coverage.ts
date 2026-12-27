@@ -15,23 +15,35 @@ const JUMP_METRES = 100;
 const OFF_TRAIL_TAIL_METRES = 30;
 // keep-comment: farther than this the user has left the trail, not taken a path beside it
 const OFF_TRAIL_MAX_METRES = 150;
+// keep-comment: a trail's end is often a car park or a sign, not a point one stands on
+const ARRIVAL_METRES = 50;
 
 export type OffTrail = { metres: number; position: LatLng; nearest: LatLng };
 
-export type WalkReading = { covered: Set<number>; offTrail: OffTrail | null };
+export type WalkReading = { covered: Set<number>; offTrail: OffTrail | null; arrived: boolean };
 
 // keep-comment: the pieces a recording covers, fed its points as they come; each new step looks only at the pieces around it
 export class WalkCoverage {
   private runs: Metric[][] = [];
   private fed: { points: number; first: LatLng }[] = [];
   private nearest = new Map<number, { piece: Piece; best: Nearest }>();
+  // keep-comment: where the walk first came onto the trail
+  private entry: Metric | null = null;
 
   constructor(private readonly trail: TrailPieces) {}
 
   // keep-comment: a fresh reading per call; the React Compiler keys covered() on this instance (docs/notes/react-compiler-caches-method-calls-by-object-identity.md)
   measure(walk: readonly LatLng[][]): WalkReading {
     this.update(walk);
-    return { covered: this.covered(), offTrail: this.offTrail() };
+    return { covered: this.covered(), offTrail: this.offTrail(), arrived: this.arrived() };
+  }
+
+  // keep-comment: the walk now stands where a lap can end: where it came onto the trail, or at one of the trail's ends
+  arrived(): boolean {
+    const last = this.runs.at(-1)?.at(-1);
+    if (!last) return false;
+    const places = this.entry ? [this.entry, ...this.trail.ends] : this.trail.ends;
+    return places.some((place) => distance(place, last) <= ARRIVAL_METRES);
   }
 
   // keep-comment: the recording's segments so far; a segment that was dropped or replaced starts the count over
@@ -78,7 +90,13 @@ export class WalkCoverage {
     };
   }
 
+  private isOnTrail(point: Metric): boolean {
+    const nearest = this.trail.nearestOnTrail(point, TOLERANCE_METRES);
+    return nearest !== null && nearest.metres <= TOLERANCE_METRES;
+  }
+
   private add(point: Metric) {
+    if (!this.entry && this.isOnTrail(point)) this.entry = point;
     const run = this.runs.at(-1);
     const previous = run?.at(-1);
     if (!run || !previous || distance(previous, point) > JUMP_METRES) {
@@ -116,6 +134,7 @@ export class WalkCoverage {
     this.runs = [];
     this.fed = [];
     this.nearest = new Map();
+    this.entry = null;
   }
 }
 

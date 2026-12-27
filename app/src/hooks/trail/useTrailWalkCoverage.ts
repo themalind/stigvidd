@@ -14,7 +14,11 @@ import { OffTrail, WalkCoverage } from "@/utils/geo/walk-coverage";
 import { useMemo } from "react";
 import { useTrailCoordinates } from "./useTrailCoordinates";
 
-export type TrailWalkCoverage = TrailCoverageResult & { offTrail: OffTrail | null };
+// keep-comment: the backend's TrailProgress:CompletePercent
+const COMPLETE_PERCENT = 90;
+
+// keep-comment: finished: enough of the trail is covered, and the walk stands where a lap can end
+export type TrailWalkCoverage = TrailCoverageResult & { offTrail: OffTrail | null; finished: boolean };
 
 // keep-comment: how much of the trail this lap covers with the walk so far; null until the trail and its progress have loaded
 export function useTrailWalkCoverage(trailIdentifier: string, walk: readonly LatLng[][]): TrailWalkCoverage | null {
@@ -45,6 +49,11 @@ export function useTrailWalkCoverage(trailIdentifier: string, walk: readonly Lat
 
   return useMemo(() => {
     if (!pieces || !stored || !reading) return null;
-    return { ...pieces.result(new Set([...stored, ...reading.covered])), offTrail: reading.offTrail };
+    const result = pieces.result(new Set([...stored, ...reading.covered]));
+    return {
+      ...result,
+      offTrail: reading.offTrail,
+      finished: result.percent >= COMPLETE_PERCENT && reading.arrived,
+    };
   }, [pieces, stored, reading]);
 }

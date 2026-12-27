@@ -18,13 +18,26 @@ interface Props {
   // keep-comment: null until the moment to celebrate has come
   confetti: ConfettiSize | null;
   seeMore: { label: string; onPress: () => void };
+  doneLabel?: string;
   onDone: () => void;
+  // keep-comment: closed by a tap outside or the back button; the same as done unless given
+  onDismiss?: () => void;
   children: ReactNode;
   testID: string;
 }
 
 // keep-comment: a coloured dialog with confetti over it, for something the user has achieved; shown while it is mounted
-export default function CelebrationDialog({ title, colors, confetti, seeMore, onDone, children, testID }: Props) {
+export default function CelebrationDialog({
+  title,
+  colors,
+  confetti,
+  seeMore,
+  doneLabel,
+  onDone,
+  onDismiss = onDone,
+  children,
+  testID,
+}: Props) {
   const { t } = useTranslation();
 
   return (
@@ -32,12 +45,12 @@ export default function CelebrationDialog({ title, colors, confetti, seeMore, on
       <DialogFrame
         testID={testID}
         visible
-        onDismiss={onDone}
+        onDismiss={onDismiss}
         title={title}
         colors={colors}
         actions={[
           { ...seeMore, testID: `${testID}-see-more` },
-          { label: t("celebration.done"), onPress: onDone, variant: "text", testID: `${testID}-done` },
+          { label: doneLabel ?? t("celebration.done"), onPress: onDone, variant: "text", testID: `${testID}-done` },
         ]}
       >
         <View style={s.body}>{children}</View>

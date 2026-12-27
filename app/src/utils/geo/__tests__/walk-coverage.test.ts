@@ -151,6 +151,42 @@ describe("WalkCoverage", () => {
     expect(live.offTrail()).toBeNull();
   });
 
+  describe("arriving where a lap can end", () => {
+    // keep-comment: about 11 m between the points
+    const north = Array.from({ length: 101 }, (_, i) => ({ latitude: 57.7 + i / 10_000, longitude: 12.9 }));
+    const pathNorth = new TrailPieces(north);
+
+    function arrived(pieces: TrailPieces, ...walked: LatLng[][]): boolean {
+      return new WalkCoverage(pieces).measure(walked).arrived;
+    }
+
+    it("comes back to where it came onto a loop, midway along it", () => {
+      const lap = walk("wholeLap");
+      const fromMidway = [...lap.slice(435), ...lap.slice(0, 435)];
+
+      expect(arrived(trail, fromMidway)).toBe(true);
+      expect(arrived(trail, fromMidway.slice(0, 200))).toBe(false);
+    });
+
+    it("counts from where the walk met the trail, not from where the recording began", () => {
+      const lap = walk("wholeLap");
+      const start = defined(lap[435], "midway");
+      const farAway = { latitude: start.latitude + 0.02, longitude: start.longitude };
+
+      expect(arrived(trail, [farAway], lap.slice(435, 650), [farAway])).toBe(false);
+      expect(arrived(trail, [farAway], [...lap.slice(435), ...lap.slice(0, 435)])).toBe(true);
+    });
+
+    it("is at the far end of a trail from A to B, at 45 m from it but not at 67 m", () => {
+      expect(arrived(pathNorth, north.slice(0, 97))).toBe(true);
+      expect(arrived(pathNorth, north.slice(0, 95))).toBe(false);
+    });
+
+    it("is nowhere before the first point", () => {
+      expect(arrived(pathNorth, [])).toBe(false);
+    });
+  });
+
   it("waits for 30 m of walking before saying so", () => {
     const live = new WalkCoverage(trail);
     live.update([walk("parallelOutside40").slice(0, 3)]);

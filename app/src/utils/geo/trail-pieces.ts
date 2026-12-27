@@ -25,13 +25,17 @@ export type TrailCoverageResult = { percent: number; covered: LatLng[][]; metres
 // keep-comment: the trail cut into 5 m pieces in metres, as the backend's TrailCoverage, with a grid to find the pieces near a point
 export class TrailPieces {
   readonly projection: LocalMetricProjection;
+  // keep-comment: where the trail starts and stops; the same place for a loop and for a trail out and back
+  readonly ends: Metric[];
   private readonly pieces: Piece[];
   private readonly trailMetres: number;
   private readonly grid = new Map<number, number[]>();
 
   constructor(trail: readonly LatLng[]) {
     this.projection = LocalMetricProjection.centredOn(trail);
-    this.pieces = cut(dissolve(trail.map((point) => this.projection.project(point))));
+    const line = trail.map((point) => this.projection.project(point));
+    this.ends = [...line.slice(0, 1), ...line.slice(-1)];
+    this.pieces = cut(dissolve(line));
     this.trailMetres = this.pieces.reduce((sum, piece) => sum + piece.metres, 0);
     this.pieces.forEach((piece, index) => {
       const key = cellKey(cellOf(piece.middle.x), cellOf(piece.middle.y));

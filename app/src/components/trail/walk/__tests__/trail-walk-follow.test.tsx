@@ -12,7 +12,7 @@ import { getDialog, hideDialog } from "@/services/dialog";
 import { deferred } from "@/test/deferred";
 import { permission, position } from "@/test/location";
 import { renderWithProviders } from "@/test/render";
-import { act, screen } from "@testing-library/react-native";
+import { act, screen, userEvent } from "@testing-library/react-native";
 import {
   getCurrentPositionAsync,
   getLastKnownPositionAsync,
@@ -28,11 +28,15 @@ const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
 
 const mockStart = jest.fn();
 const mockStop = jest.fn();
+const mockStopAtEnd = jest.fn();
 const mockReset = jest.fn();
 let mockTracking: { isTracking: boolean; hike: ActiveHike; currentSegment: Segment | null };
 let mockCoverage: unknown = null;
 let mockControls: {
   startLabel: string;
+  discard?: { label: string; question: string };
+  saveLabel?: string;
+  resumeLabel?: string;
   slim?: boolean;
   startBusy?: boolean;
   onStart: () => void;
@@ -45,6 +49,7 @@ jest.mock("@/services/use-location-tracking", () => ({
     ...mockTracking,
     startTracking: mockStart,
     stopTracking: mockStop,
+    stopAtTrailEnd: mockStopAtEnd,
     resetTracking: mockReset,
     liveCoordinates: [],
     getActiveTime: () => 65_000,
@@ -95,6 +100,16 @@ jest.mock("@/components/hike/recorder/recording-controls", () => {
   };
 });
 
+jest.mock("@/components/hike/recorder/save-hike-form", () => {
+  const { Text } = jest.requireActual("react-native");
+  const ReactActual = jest.requireActual("react");
+  return {
+    __esModule: true,
+    default: ({ onSaveSuccess }: { onSaveSuccess: () => void }) =>
+      ReactActual.createElement(Text, { testID: "save-form", onPress: onSaveSuccess }, "form"),
+  };
+});
+
 const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
 
 function segment(): Segment {
@@ -119,8 +134,9 @@ const OFF_TRAIL = {
   nearest: { latitude: 57.7004, longitude: 12.9 },
 };
 
-function coverage(offTrail: typeof OFF_TRAIL | null = null) {
+function coverage(offTrail: typeof OFF_TRAIL | null = null, finished = false) {
   return {
+    finished,
     percent: 37.8,
     metres: 1000,
     trailMetres: 4000,
@@ -327,6 +343,105 @@ it("shows no controls over another trail's walk or a plain recording", async () 
   mockTracking = { ...walkingRya(), hike: { ...walkingRya().hike, trail: undefined } };
   await rerender(<TrailWalkFollow trail={RYA} path={[]} isLoading={false} />);
   expect(screen.queryByTestId("recording-controls")).not.toBeOnTheScreen();
+});
+
+describe("at the end of the trail", () => {
+  function walkEnded(trailEnd: ActiveHike["trailEnd"], isTracking = false): typeof mockTracking {
+    const walking = walkingRya(isTracking);
+    return { ...walking, hike: { ...walking.hike, trailEnd } };
+  }
+
+  it("stops the walk by itself, once", async () => {
+    mockTracking = walkingRya();
+    mockCoverage = coverage();
+    const { rerender } = await show();
+    expect(mockStopAtEnd).not.toHaveBeenCalled();
+
+    mockCoverage = coverage(null, true);
+    await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
+    mockCoverage = coverage(null, true);
+    await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
+
+    expect(mockStopAtEnd).toHaveBeenCalledTimes(1);
+    expect(mockStop).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { walk: "the user kept walking past the end", tracking: () => walkEnded("passed", true) },
+    { walk: "the walk is paused", tracking: () => walkingRya(false) },
+    {
+      walk: "the walk is of another trail",
+      tracking: () => ({ ...walkingRya(), hike: { ...walkingRya().hike, trail: { ...RYA, identifier: "toarp" } } }),
+    },
+    {
+      walk: "nothing worth saving has been walked",
+      tracking: () => ({ ...walkingRya(), hike: { ...walkingRya().hike, segments: [], totalDistance: 5 } }),
+    },
+  ])("does not stop when $walk", async ({ tracking }) => {
+    mockTracking = tracking();
+    mockCoverage = coverage(null, true);
+
+    await show();
+
+    expect(mockStopAtEnd).not.toHaveBeenCalled();
+  });
+
+  it("celebrates without promising a badge, and saves the walk", async () => {
+    mockTracking = walkEnded("reached");
+    mockReset.mockResolvedValue(undefined);
+    await show();
+
+    expect(screen.getByText("Snyggt gått!")).toBeOnTheScreen();
+    expect(screen.getByText("Du har gått Rya åsar. Spara turen så räknar vi ihop den.")).toBeOnTheScreen();
+
+    const user = userEvent.setup();
+    await user.press(screen.getByRole("button", { name: "Spara turen" }));
+    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    await user.press(await screen.findByTestId("save-form"));
+
+    expect(mockReset).toHaveBeenCalled();
+  });
+
+  it("keeps walking from the celebration", async () => {
+    mockTracking = walkEnded("reached");
+    await show();
+
+    await userEvent.setup().press(screen.getByRole("button", { name: "Fortsätt gå" }));
+
+    expect(mockStart).toHaveBeenCalledWith();
+  });
+
+  it("leaves the walk paused when the celebration is closed beside it", async () => {
+    mockTracking = walkEnded("reached");
+    await show();
+
+    await userEvent.setup().press(screen.getByTestId("trail-walk-finish-backdrop"));
+
+    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    expect(screen.getByTestId("recording-controls")).toBeOnTheScreen();
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it("does not celebrate again at a pause after the end", async () => {
+    mockTracking = walkEnded("passed");
+
+    await show();
+
+    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    expect(mockControls.saveLabel).toBe("Spara turen");
+  });
+});
+
+it("offers to save so far, keep walking or discard at a pause", async () => {
+  mockTracking = walkingRya(false);
+
+  await show();
+
+  expect(mockControls).toMatchObject({
+    discard: { label: "Släng turen", question: "Det du har gått sedan du startade sparas inte." },
+    saveLabel: "Spara så långt",
+    resumeLabel: "Fortsätt gå",
+  });
 });
 
 it("resets the walk from its controls", async () => {

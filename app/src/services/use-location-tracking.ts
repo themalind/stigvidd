@@ -53,6 +53,11 @@ export function setHikeRecoveryAttempted(attempted: boolean): void {
   recoveryAttempted = attempted;
 }
 
+// keep-comment: walking on after the trail's end, the walk is not stopped there again
+function resumedHike(hike: ActiveHike): ActiveHike {
+  return hike.trailEnd ? { ...hike, trailEnd: "passed" } : hike;
+}
+
 async function startLocationTask(options: Location.LocationTaskOptions): Promise<void> {
   try {
     await Location.startLocationUpdatesAsync(LOCATION_TASK_NAME, options);
@@ -324,7 +329,7 @@ export function useLocationTracking() {
         ? null
         : {
             isTracking: true,
-            hike: existing.hike.segments.length === 0 ? { ...existing.hike, trail } : existing.hike,
+            hike: existing.hike.segments.length === 0 ? { ...existing.hike, trail } : resumedHike(existing.hike),
             currentSegment: newSegment,
           },
     );
@@ -376,7 +381,12 @@ export function useLocationTracking() {
     applyState(newState);
   };
 
-  const stopTracking = async () => {
+  const stopTracking = () => stopRecording(false);
+
+  // keep-comment: its event and log say "user" as any other stop: "finished a trail" with the distance would tell which trail
+  const stopAtTrailEnd = () => stopRecording(true);
+
+  const stopRecording = async (atTrailEnd: boolean) => {
     try {
       if (useNativeRef.current) {
         // keep-comment: before the finalize, so the last buffered points join this segment
@@ -420,7 +430,7 @@ export function useLocationTracking() {
 
         return {
           isTracking: false,
-          hike: updatedHike,
+          hike: atTrailEnd ? { ...updatedHike, trailEnd: "reached" } : updatedHike,
           currentSegment: null,
         };
       });
@@ -479,6 +489,7 @@ export function useLocationTracking() {
   return {
     startTracking,
     stopTracking,
+    stopAtTrailEnd,
     resetTracking,
     isTracking,
     hike,

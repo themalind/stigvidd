@@ -343,7 +343,9 @@ describe("startTracking", () => {
 
         await act(async () => harness.hook().stopTracking());
 
-        expect((await readHikeState()).hike.trail).toEqual(RYA);
+        const { hike } = await readHikeState();
+        expect(hike.trail).toEqual(RYA);
+        expect(hike.trailEnd).toBeUndefined();
       });
 
       it("keeps the trail a hike started with when it is resumed", async () => {
@@ -355,6 +357,24 @@ describe("startTracking", () => {
         await act(async () => harness.hook().startTracking());
 
         expect((await readHikeState()).hike.trail).toEqual(RYA);
+      });
+
+      it("remembers that it stopped at the trail's end, and that the user then kept walking", async () => {
+        const walked = segment({ distance: MIN_SEGMENT_DISTANCE + 5 });
+        const harness = await mount(
+          storedHike({
+            isTracking: true,
+            hike: { segments: [], totalDistance: 15, totalTime: 0, trail: RYA },
+            currentSegment: walked,
+          }),
+        );
+
+        await act(async () => harness.hook().stopAtTrailEnd());
+        expect(harness.hook().isTracking).toBe(false);
+        expect((await readHikeState()).hike).toMatchObject({ trail: RYA, trailEnd: "reached" });
+
+        await act(async () => harness.hook().startTracking());
+        expect((await readHikeState()).hike.trailEnd).toBe("passed");
       });
 
       it("records a plain hike without a trail", async () => {

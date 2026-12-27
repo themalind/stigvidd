@@ -5,8 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { MeasuredLayout, measureLayout } from "@/test/layout";
 import { renderWithProviders } from "@/test/render";
-import { screen } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
+import { ComponentProps } from "react";
 import RecordingControls from "../recording-controls";
 
 jest.mock("../save-hike-modal", () => () => null);
@@ -17,7 +19,23 @@ interface State {
   slim?: boolean;
   isTracking?: boolean;
   hasData?: boolean;
+  discard?: ComponentProps<typeof RecordingControls>["discard"];
+  saveLabel?: string;
+  resumeLabel?: string;
+  onReset?: () => Promise<void>;
 }
+
+const TRAIL_WALK: State = {
+  slim: true,
+  saveLabel: "Spara så långt",
+  resumeLabel: "Fortsätt gå",
+  discard: {
+    label: "Släng turen",
+    title: "Vill du slänga turen?",
+    question: "Det du har gått sparas inte.",
+    keepLabel: "Behåll turen",
+  },
+};
 
 function controls(state: State) {
   return (
@@ -39,38 +57,17 @@ function show(state: State) {
   return renderWithProviders(controls(state));
 }
 
-it("fills the width with the start button", async () => {
-  await show({});
-
-  expect(screen.getByTestId("recorder-start")).toHaveStyle({ height: 60, flex: 1 });
-});
-
-it.each([
-  { button: "recorder-start", state: {} },
-  { button: "recorder-pause", state: { isTracking: true, hasData: true } },
-])("makes $button low and only as wide as its text when slim", async ({ button, state }) => {
-  await show({ slim: true, ...state });
-
-  expect(screen.getByTestId(button)).toHaveStyle({ height: 44 });
-  expect(screen.getByTestId(button)).not.toHaveStyle({ flex: 1 });
-});
-
-it("lets the three buttons of a paused recording share the width when slim", async () => {
-  await show({ slim: true, hasData: true });
-
-  for (const button of ["recorder-reset", "recorder-save", "recorder-resume"]) {
-    expect(screen.getByTestId(button)).toHaveStyle({ height: 44, flex: 1 });
-  }
-});
-
 // keep-comment: a reused view keeps the lone button's width on the phone, and the other two get too little room
-it("draws the paused buttons as new views, not the pause button's", async () => {
-  const { rerender } = await show({ slim: true, isTracking: true, hasData: true });
+it.each([
+  { recording: "a plain recording", state: {}, first: "recorder-reset" },
+  { recording: "a trail walk", state: TRAIL_WALK, first: "recorder-save" },
+])("draws the paused buttons of $recording as new views, not the pause button's", async ({ state, first }) => {
+  const { rerender } = await show({ ...state, isTracking: true, hasData: true });
   const pause = screen.getByTestId("recorder-pause");
 
-  await rerender(controls({ slim: true, hasData: true }));
+  await rerender(controls({ ...state, hasData: true }));
 
-  expect(screen.getByTestId("recorder-reset")).not.toBe(pause);
+  expect(screen.getByTestId(first)).not.toBe(pause);
 });
 
 it.each(["Nollställ", "Spara", "Återuppta"])("shrinks %s to fit its button when the font is large", async (label) => {
@@ -79,6 +76,93 @@ it.each(["Nollställ", "Spara", "Återuppta"])("shrinks %s to fit its button whe
   const text = screen.getByText(label);
   expect(text.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true });
   expect(text).toHaveStyle({ flexShrink: 1 });
+});
+
+describe("a trail walk's paused buttons", () => {
+  it("throws the walk away only after a yes", async () => {
+    const onReset = jest.fn().mockResolvedValue(undefined);
+    await show({ ...TRAIL_WALK, hasData: true, onReset });
+    const user = userEvent.setup();
+
+    await user.press(screen.getByRole("button", { name: "Släng turen" }));
+    expect(screen.getByText("Det du har gått sparas inte.")).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Behåll turen" }));
+    await waitFor(() => expect(screen.queryByText("Det du har gått sparas inte.")).not.toBeOnTheScreen());
+    expect(onReset).not.toHaveBeenCalled();
+
+    await user.press(screen.getByRole("button", { name: "Släng turen" }));
+    await user.press(screen.getByTestId("alert-dialog-confirm"));
+    expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { when: "before the start", state: {} },
+    { when: "while recording", state: { isTracking: true, hasData: true } },
+  ])("offers nothing to throw away $when", async ({ state }) => {
+    await show({ ...TRAIL_WALK, ...state });
+
+    expect(screen.queryByTestId("recorder-discard")).not.toBeOnTheScreen();
+  });
+});
+
+// keep-comment: the room the buttons get on a small, a common and a large phone, with the screen's 16 px at each side
+describe.each([320, 360, 430])("on a phone %i px wide", (phone) => {
+  const room = phone - 32;
+
+  async function measure(state: State, fontScale?: number): Promise<MeasuredLayout> {
+    await show(state);
+    return measureLayout(screen.getByTestId("recorder-controls"), room, fontScale);
+  }
+
+  it.each([
+    { size: "the usual text size", fontScale: 1 },
+    { size: "double text size", fontScale: 2 },
+  ])("puts save and keep walking side by side with discard below, at $size", async ({ fontScale }) => {
+    const { rect } = await measure({ ...TRAIL_WALK, hasData: true }, fontScale);
+    const save = rect("recorder-save");
+    const resume = rect("recorder-resume");
+    const discard = rect("recorder-discard");
+    const half = (room - 12) / 2;
+
+    expect(save).toMatchObject({ left: 0, top: 0, width: half, height: 44 });
+    expect(resume).toMatchObject({ left: half + 12, top: 0, width: half, height: 44 });
+    expect(discard).toMatchObject({ top: 48, height: 44 });
+    expect(discard.width).toBeLessThanOrEqual(room);
+    expect(Math.abs((discard.left + discard.right) / 2 - room / 2)).toBeLessThanOrEqual(1);
+    expect(rect("recorder-controls")).toMatchObject({ width: room, height: 92 });
+  });
+
+  it("has room for the whole text of a trail walk's paused buttons", async () => {
+    const { text } = await measure({ ...TRAIL_WALK, hasData: true });
+
+    expect(["Spara så långt", "Fortsätt gå", "Släng turen"].filter((label) => !text(label).fits)).toEqual([]);
+  });
+
+  it("shares the row evenly between a plain recording's three paused buttons", async () => {
+    const { rect } = await measure({ hasData: true });
+    const buttons = ["recorder-reset", "recorder-save", "recorder-resume"].map(rect);
+    const third = (room - 24) / 3;
+
+    buttons.forEach((button, index) => {
+      expect(button).toMatchObject({ top: 0, height: 60 });
+      expect(Math.abs(button.width - third)).toBeLessThanOrEqual(1);
+      expect(Math.abs(button.left - index * (third + 12))).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it.each([
+    { button: "recorder-start", state: {} },
+    { button: "recorder-pause", state: { isTracking: true, hasData: true } },
+  ])("centres a trail walk's $button, and fills the row with a plain recording's", async ({ button, state }) => {
+    const slim = (await measure({ ...TRAIL_WALK, ...state })).rect(button);
+    expect(slim).toMatchObject({ top: 0, height: 44 });
+    expect(slim.width).toBeLessThan(room / 2);
+    expect(Math.abs((slim.left + slim.right) / 2 - room / 2)).toBeLessThanOrEqual(1);
+
+    await screen.unmount();
+    const plain = (await measure(state)).rect(button);
+    expect(plain).toMatchObject({ left: 0, top: 0, width: room, height: 60 });
+  });
 });
 
 it("cannot be started while the start is busy", async () => {

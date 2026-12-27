@@ -39,6 +39,8 @@ export type ActiveHike = {
   totalTime: number;
   // keep-comment: kept on the hike, not beside it, since every write of the stored recording spreads the hike
   trail?: WalkedTrail;
+  // keep-comment: reached when the walk stopped by itself at the trail's end, passed when the user kept walking after that
+  trailEnd?: "reached" | "passed";
 };
 
 export type MapMarkerFilter = {

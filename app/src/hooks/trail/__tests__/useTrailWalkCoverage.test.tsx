@@ -45,7 +45,12 @@ function progress(coveredParts: LatLng[][] = []) {
 
 function Probe({ walk }: { walk: LatLng[][] }) {
   const coverage = useTrailWalkCoverage("rya", walk);
-  return <Text testID="coverage">{coverage ? `${coverage.percent}|${coverage.offTrail === null}` : "none"}</Text>;
+  return (
+    <>
+      <Text testID="coverage">{coverage ? `${coverage.percent}|${coverage.offTrail === null}` : "none"}</Text>
+      <Text testID="finished">{String(coverage?.finished)}</Text>
+    </>
+  );
 }
 
 function shown() {
@@ -109,5 +114,19 @@ describe("useTrailWalkCoverage", () => {
     await waitFor(() => expect(percent()).toBeGreaterThan(0));
 
     expect(percent()).toBeGreaterThan(45);
+  });
+
+  it.each([
+    { walked: "the whole trail", walk: [TRAIL], stored: [], finished: "true" },
+    { walked: "the rest of a trail begun before", walk: [SECOND_HALF], stored: [FIRST_HALF], finished: "true" },
+    { walked: "half the trail and back to the start", walk: [FIRST_HALF, north(0, 0)], stored: [], finished: "false" },
+    { walked: "over 90 % but not to the end", walk: [north(0, 0.0093)], stored: [], finished: "false" },
+  ])("is finished: $finished after $walked", async ({ walk, stored, finished }) => {
+    mockGetProgress.mockResolvedValue(progress(stored));
+
+    await renderWithProviders(<Probe walk={walk} />);
+    await waitFor(() => expect(shown()).not.toBe("none"));
+
+    expect(screen.getByTestId("finished")).toHaveTextContent(finished);
   });
 });
