@@ -11,8 +11,8 @@ import { renderWithProviders } from "@/test/render";
 import { onlineManager } from "@tanstack/react-query";
 import { act, screen } from "@testing-library/react-native";
 
-function show(clearStatusBar = false, theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTheme) {
-  return renderWithProviders(<OfflineBanner clearStatusBar={clearStatusBar} />, { theme });
+function show(theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTheme) {
+  return renderWithProviders(<OfflineBanner />, { theme });
 }
 
 it("stays out of the way while online", async () => {
@@ -49,22 +49,15 @@ it("announces itself to screen readers", async () => {
 
 it("uses the theme's inverse colours, in dark mode too", async () => {
   onlineManager.setOnline(false);
-  await show(false, AppDarkTheme);
+  await show(AppDarkTheme);
 
   expect(screen.getByTestId("offline-banner")).toHaveStyle({ backgroundColor: AppDarkTheme.colors.inverseSurface });
   expect(screen.getByText("Ingen anslutning")).toHaveStyle({ color: AppDarkTheme.colors.inverseOnSurface });
 });
 
-it("sits flush under the header", async () => {
+it("clears the status bar", async () => {
   onlineManager.setOnline(false);
-  await show(false);
-
-  expect(screen.getByTestId("offline-banner")).toHaveStyle({ paddingTop: 4 });
-});
-
-it("clears the status bar itself when there is no header above it", async () => {
-  onlineManager.setOnline(false);
-  await show(true);
+  await show();
 
   // renderWithProviders gives a 47 pt top inset. keep-comment: fixture value
   expect(screen.getByTestId("offline-banner")).toHaveStyle({ paddingTop: 47 + 4 });

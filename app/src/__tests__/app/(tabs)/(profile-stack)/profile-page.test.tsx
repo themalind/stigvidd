@@ -81,6 +81,9 @@ const MENU = [
   "Skapa en promenad",
   "Mina egna promenader",
   "Promenader delade med mig",
+  "Inställningar",
+  "Tema",
+  "Integritet",
   "Om Stigvidd",
 ];
 

@@ -18,6 +18,8 @@ interface MenuItemProps {
   route: Href;
   icon?: React.ReactNode;
   badge?: number;
+  // The current choice, shown before the chevron.
+  value?: string;
   testID?: string;
 }
 
@@ -25,7 +27,7 @@ const handlePress = (route: Href) => {
   guardedNavigate(() => router.navigate(route));
 };
 
-export default function ProfileMenuItem({ text, route, icon, badge, testID }: MenuItemProps) {
+export default function ProfileMenuItem({ text, route, icon, badge, value, testID }: MenuItemProps) {
   const theme = useTheme();
   return (
     <Pressable testID={testID} accessibilityRole="button" onPress={() => handlePress(route)}>
@@ -35,6 +37,7 @@ export default function ProfileMenuItem({ text, route, icon, badge, testID }: Me
           <Text style={s.choiceText}>{text}</Text>
         </View>
         <View testID="menu-item-actions" style={s.right}>
+          {!!value && <Text style={{ color: theme.colors.onSurfaceVariant }}>{value}</Text>}
           <CountBadge count={badge} centered />
           <MaterialIcons name="chevron-right" size={24} color={theme.colors.outline} />
         </View>

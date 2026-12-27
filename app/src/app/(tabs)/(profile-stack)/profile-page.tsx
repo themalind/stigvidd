@@ -11,6 +11,7 @@ import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AchievementsCard from "@/components/achievements/achievements-card";
 import { useAuth } from "@/components/auth/auth-provider";
 import DeleteAccountModal from "@/components/auth/delete-account-modal";
+import SettingsMenu from "@/components/settings/settings-menu";
 import ErrorView from "@/components/status/error-view";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import AccountBannedNotice from "@/components/user/profile-page/account-banned-notice";
@@ -131,12 +132,10 @@ export default function ProfilePageScreen() {
             icon={<Fontisto name="map" size={26} color={theme.colors.onSurfaceVariant} />}
             badge={incomingSharedHikeRequestCount}
           />
-          <ProfileMenuItem
-            testID="profile-about"
-            text={t("profile.about")}
-            route="/(tabs)/(profile-stack)/about"
-            icon={<MaterialIcons name="perm-device-info" size={30} color={theme.colors.onSurfaceVariant} />}
-          />
+          <Text accessibilityRole="header" style={s.sectionTitle}>
+            {t("settings.title")}
+          </Text>
+          <SettingsMenu />
           <View testID="profile-account-actions" style={s.accountActionsContainer}>
             <Pressable testID="profile-logout" accessibilityRole="button" hitSlop={24} onPress={handleSignOut}>
               <Text style={s.actionText}>{t("auth.logout")}</Text>
@@ -187,6 +186,11 @@ const s = StyleSheet.create({
   pressableChoicesContainer: {
     flexDirection: "column",
     gap: 15,
+  },
+  sectionTitle: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 16,
+    paddingTop: 15,
   },
   accountActionsContainer: {
     alignItems: "center",

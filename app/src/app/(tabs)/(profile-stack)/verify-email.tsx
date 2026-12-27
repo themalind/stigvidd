@@ -13,6 +13,7 @@ import { showSuccessAtom } from "@/atoms/snackbar-atoms";
 import { ImageBackdrop } from "@/components/layout/image-backdrop";
 import ScreenHeader from "@/components/layout/screen-header";
 import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
+import { addOpacity } from "@/utils/add-opacity";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, router, useLocalSearchParams } from "expo-router";
 import { useSetAtom } from "jotai";
@@ -45,12 +46,6 @@ const verifyFields = z.object({
 });
 
 type FormFields = z.infer<typeof verifyFields>;
-
-const addOpacity = (color: string, opacity: number): string => {
-  if (color.startsWith("rgb(")) return color.replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
-  if (color.startsWith("hsl(")) return color.replace("hsl(", "hsla(").replace(")", `, ${opacity})`);
-  return color;
-};
 
 function messageForCode(code: string): string {
   if (code === "invalid-code") return "auth.validation.codeIncorrect";

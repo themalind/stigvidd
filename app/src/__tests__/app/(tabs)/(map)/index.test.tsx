@@ -184,12 +184,19 @@ describe("MapScreen — the map and its cover", () => {
     expect(screen.getByTestId("map-screen")).toHaveStyle({ flex: 1 });
   });
 
-  it("floats the filter menu in the top-right corner", async () => {
+  it("shades the map behind the status bar, without taking its touches", async () => {
+    await show();
+
+    expect(screen.getByTestId("map-status-bar-shade")).toHaveStyle({ position: "absolute", top: 0, height: 47 + 20 });
+    expect(screen.getByTestId("map-status-bar-shade")).toHaveProp("pointerEvents", "none");
+  });
+
+  it("floats the filter menu in the top-right corner, below the status bar", async () => {
     await show();
 
     expect(screen.getByTestId("map-top-bar")).toHaveStyle({
       position: "absolute",
-      top: SCREEN_PADDING,
+      top: 47 + SCREEN_PADDING,
       right: SCREEN_PADDING,
     });
     expect(screen.getByTestId("map-filter-trigger")).toBeOnTheScreen();

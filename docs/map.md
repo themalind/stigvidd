@@ -91,8 +91,9 @@ decisions every map must share, so no screen re-derives them:
   credit is required by the data licence on every screen, so it defaults on here.
   It sits bottom-left (the one corner no custom control uses — recenter is
   bottom-right, filter top-right, back top-left), inset by `SCREEN_PADDING`. There is
-  **no safe-area offset**: fullscreen maps live inside the tab navigator, whose tab bar
-  already clears the home indicator. The embedded previews override
+  **no bottom safe-area offset**: fullscreen maps live inside the tab navigator, whose tab bar
+  already clears the home indicator. Only the map tab draws behind the status bar, so its top
+  controls are offset with `useTopInset()`. The embedded previews override
   `attributionPosition` to top-left, because their bottom corners hold the overlay pills.
 - **MapTiler logo** — the Free plan requires MapTiler's logo visibly in the UI; the text credit
   behind (i) is not enough (MapTiler support, 2026-10-11). `map.tsx` draws
@@ -312,7 +313,7 @@ current stack and **back returns where you came from**.
   `<Map>` is **false** here — this screen supplies its own puck instead of the passive
   built-in one.
 - Chrome: one back chip carrying the route name (top-left, no safe-area offset — the
-  app header already clears it), a loading spinner while coordinates fetch, and `CenterOnUserButton`. The recenter button is passed the
+  tab's stack already clears it), a loading spinner while coordinates fetch, and `CenterOnUserButton`. The recenter button is passed the
   puck's live position so it flies exactly to the dot rather than taking its own
   one-shot fix. Tapping the trailhead hands off to the device maps app for directions
   (`openDirectionsToStart`).

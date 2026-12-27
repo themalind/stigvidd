@@ -20,7 +20,8 @@ import {
   TERMS_OF_USE_URL,
 } from "@/constants/constants";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Image } from "expo-image";
+import AppIcon from "@/components/display/app-icon";
+import { addOpacity } from "@/utils/add-opacity";
 import { Link, router } from "expo-router";
 import { useSetAtom } from "jotai";
 import { useState } from "react";
@@ -61,12 +62,6 @@ const registerFields = z
   });
 
 type FormFields = z.infer<typeof registerFields>;
-
-const addOpacity = (color: string, opacity: number): string => {
-  if (color.startsWith("rgb(")) return color.replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
-  if (color.startsWith("hsl(")) return color.replace("hsl(", "hsla(").replace(")", `, ${opacity})`);
-  return color;
-};
 
 export default function RegisterScreen() {
   const { t } = useTranslation();
@@ -124,7 +119,7 @@ export default function RegisterScreen() {
           <View style={[s.surface, { backgroundColor: addOpacity(theme.colors.surface, 0.9) }]}>
             <View style={s.logoContainer}>
               <Text style={[s.title, { color: theme.colors.onSurface }]}>Stigvidd</Text>
-              <Image source={require("../../assets/images/mammaapp.png")} style={s.logo} contentFit="contain" />
+              <AppIcon size={60} />
             </View>
             <View style={s.textInputContainer}>
               <Text style={[s.text, { color: theme.colors.onSurface }]}>{t("auth.register")}</Text>
@@ -304,10 +299,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-  },
-  logo: {
-    width: 60,
-    height: 60,
   },
   title: {
     fontSize: 35,

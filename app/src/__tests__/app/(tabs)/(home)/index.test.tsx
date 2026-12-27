@@ -319,7 +319,7 @@ it("offers a retry when the walk could not be loaded", async () => {
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
-it("leaves the nature guide to the drawer", async () => {
+it("leaves the nature guide to the trail pages", async () => {
   await showLoaded();
 
   expect(screen.queryByTestId("home-guide-card")).not.toBeOnTheScreen();
@@ -331,6 +331,12 @@ it("starts at the top when the tab comes into view", async () => {
   await showLoaded();
 
   expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+});
+
+it("does not bounce, so the hero stays against the status bar", async () => {
+  await showLoaded();
+
+  expect(screen.getByTestId("home-scroll")).toHaveProp("bounces", false);
 });
 
 it("fills the screen and spaces its sections evenly", async () => {

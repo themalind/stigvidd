@@ -8,7 +8,6 @@
 import * as HomeStackLayout from "@/app/(tabs)/(home)/_layout";
 import * as MapLayout from "@/app/(tabs)/(map)/_layout";
 import * as ProfileStackLayout from "@/app/(tabs)/(profile-stack)/_layout";
-import * as SettingsLayout from "@/app/(tabs)/(settings)/_layout";
 import * as EventsStackLayout from "@/app/(tabs)/events/_layout";
 import * as TrailsStackLayout from "@/app/(tabs)/trails/_layout";
 import RouteErrorBoundary from "@/components/status/route-error-boundary";
@@ -68,7 +67,6 @@ it.each([
   ["(home)", HomeStackLayout],
   ["(map)", MapLayout],
   ["(profile-stack)", ProfileStackLayout],
-  ["(settings)", SettingsLayout],
   ["events", EventsStackLayout],
   ["trails", TrailsStackLayout],
 ])("the %s stack catches its screens' crashes", (_, layout) => {

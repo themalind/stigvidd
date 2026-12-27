@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppIcon from "@/components/display/app-icon";
 import ScreenHeader from "@/components/layout/screen-header";
 import TabScreen from "@/components/layout/tab-screen";
 import {
@@ -34,6 +35,9 @@ export default function AboutScreen() {
       showsVerticalScrollIndicator={false}
     >
       <View testID="about-content" style={s.content}>
+        <View style={s.icon}>
+          <AppIcon size={80} />
+        </View>
         <Text variant="titleMedium" style={[s.tagline, { color: theme.colors.onBackground }]}>
           {t("about.tagline")}
         </Text>
@@ -144,6 +148,9 @@ const s = StyleSheet.create({
   content: {
     paddingHorizontal: SCREEN_PADDING,
     gap: 16,
+  },
+  icon: {
+    alignItems: "center",
   },
   tagline: {
     fontFamily: "Inter_600SemiBold",

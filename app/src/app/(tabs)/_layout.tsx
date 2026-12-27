@@ -8,12 +8,11 @@
 import { pendingEventInvitationsCountAtom } from "@/atoms/event-atoms";
 import { pendingNotificationsCountAtom } from "@/atoms/friends-atoms";
 import { BADGE_FONT_FAMILY, BADGE_FONT_SIZE, BADGE_SIZE } from "@/components/display/count-badge";
-import Header from "@/components/layout/header";
 import OfflineBanner from "@/components/status/offline-banner";
 import RecordingBar from "@/components/hike/recording-bar";
 import { BottomTabBar } from "expo-router/tabs";
 import { FontAwesome, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { Tabs, usePathname, useSegments } from "expo-router";
+import { Tabs } from "expo-router";
 import { useAtomValue } from "jotai";
 import { View } from "react-native";
 import { useTheme } from "react-native-paper";
@@ -23,8 +22,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 export default function TabsLayout() {
   const theme = useTheme();
   const { t } = useTranslation();
-  const pathname = usePathname();
-  const segments = useSegments() as string[];
   const { isAuthenticated } = useAuth();
   const incomingCount = useAtomValue(pendingNotificationsCountAtom);
   const invitationCount = useAtomValue(pendingEventInvitationsCountAtom);
@@ -39,17 +36,9 @@ export default function TabsLayout() {
     fontFamily: BADGE_FONT_FAMILY,
   };
 
-  // keep-comment: usePathname() lags one transition behind Stack.Protected's swap on login,
-  // keep-comment: so the profile tab reads isAuthenticated instead
-  const onProfileTab = segments.includes("(profile-stack)");
-  const shouldShowHeader = onProfileTab
-    ? isAuthenticated
-    : !pathname.includes("/login") && !pathname.includes("/register");
-
   return (
     <>
-      {shouldShowHeader && <Header />}
-      <OfflineBanner clearStatusBar={!shouldShowHeader} />
+      <OfflineBanner />
       <Tabs
         tabBar={(props) => (
           <>
@@ -144,13 +133,6 @@ export default function TabsLayout() {
               ),
             tabBarBadge: incomingCount > 0 ? incomingCount : undefined,
             tabBarBadgeStyle: badgeStyle,
-          }}
-        />
-        <Tabs.Screen
-          name="(settings)"
-          options={{
-            // Off the bar only: a focused tab with href null redirects to the start tab. keep-comment: expo-router 58 behaviour
-            tabBarItemStyle: { display: "none" },
           }}
         />
       </Tabs>

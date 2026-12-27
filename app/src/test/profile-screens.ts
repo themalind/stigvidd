@@ -5,8 +5,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-// The routes in the profile stack, for tests that render its real layout.
-export const PROFILE_SCREENS = [
+import { page } from "./page";
+
+const PROFILE_SCREENS = [
   "login",
   "register",
   "verify-email",
@@ -32,4 +33,12 @@ export const PROFILE_SCREENS = [
   "user/shared-hikes",
   "user/friends",
   "user/friend/[identifier]",
+  "settings",
+  "theme",
+  "privacy",
 ];
+
+// A stand-in for every screen in the profile stack, for tests that render its real layout.
+export function profileRoutes() {
+  return Object.fromEntries(PROFILE_SCREENS.map((name) => [`(tabs)/(profile-stack)/${name}`, page(name)]));
+}

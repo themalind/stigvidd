@@ -15,10 +15,6 @@ import { screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import TabsLayout from "@/app/(tabs)/_layout";
 
-const mockPathname = jest.fn();
-const mockSegments = jest.fn();
-const mockIsAuthenticated = jest.fn();
-
 // The navigator is React Navigation's; the layout owns the options it hands it, which the double records.
 jest.mock("expo-router", () => {
   const ReactActual = jest.requireActual("react");
@@ -35,22 +31,10 @@ jest.mock("expo-router", () => {
   Tabs.Screen = Screen;
   return {
     Tabs,
-    usePathname: () => mockPathname(),
-    useSegments: () => mockSegments(),
     __options: {},
     __screens: {},
   };
 });
-
-jest.mock("@/components/layout/header", () => {
-  const ReactActual = jest.requireActual("react");
-  const { View } = jest.requireActual("react-native");
-  return { __esModule: true, default: () => ReactActual.createElement(View, { testID: "app-header" }) };
-});
-
-jest.mock("@/components/auth/auth-provider", () => ({
-  useAuth: () => ({ isAuthenticated: mockIsAuthenticated() }),
-}));
 
 // The real one is derived from two query atoms, which a test cannot write to.
 jest.mock("@/atoms/friends-atoms", () => {
@@ -68,9 +52,6 @@ const router = jest.requireMock("expo-router");
 beforeEach(() => {
   for (const key of Object.keys(router.__options)) delete router.__options[key];
   for (const key of Object.keys(router.__screens)) delete router.__screens[key];
-  mockPathname.mockReturnValue("/");
-  mockSegments.mockReturnValue(["(tabs)", "(home)"]);
-  mockIsAuthenticated.mockReturnValue(true);
 });
 
 function show(theme: typeof AppDefaultTheme | typeof AppDarkTheme = AppDefaultTheme, pending = 0) {
@@ -104,14 +85,7 @@ function icon(name: string, focused: boolean) {
 it("carries the five tabs a walker navigates by, in order", async () => {
   await show();
 
-  expect(Object.keys(router.__screens)).toEqual([
-    "(home)",
-    "(map)",
-    "trails",
-    "events",
-    "(profile-stack)",
-    "(settings)",
-  ]);
+  expect(Object.keys(router.__screens)).toEqual(["(home)", "(map)", "trails", "events", "(profile-stack)"]);
   expect(tab("(home)").title).toBe("Start");
   expect(tab("(map)").title).toBe("Karta");
   expect(tab("trails").title).toBe("Vandring");
@@ -147,84 +121,15 @@ it("shows no events badge without invitations", async () => {
   expect(tab("events").tabBarBadge).toBeUndefined();
 });
 
-// Settings is reached from the drawer, so it is registered without a tab of its own.
-it("keeps settings off the tab bar", async () => {
-  await show();
-
-  expect(tab("(settings)").tabBarItemStyle).toEqual({ display: "none" });
-  expect(tab("(settings)").tabBarIcon).toBeUndefined();
-});
-
-it("puts the offline banner under the header", async () => {
+it("shows the offline banner with the tabs", async () => {
   onlineManager.setOnline(false);
   await show();
 
-  expect(screen.getByTestId("offline-banner")).toHaveStyle({ paddingTop: 4 });
-});
-
-it("lets the offline banner clear the status bar where there is no header", async () => {
-  mockPathname.mockReturnValue("/settings/login");
-  mockSegments.mockReturnValue(["(tabs)", "(settings)"]);
-  onlineManager.setOnline(false);
-  await show();
-
-  expect(screen.getByTestId("offline-banner")).toHaveStyle({ paddingTop: 47 + 4 });
-});
-
-it("shows the app header above the tabs", async () => {
-  await show();
-
-  expect(screen.getByTestId("app-header")).toBeOnTheScreen();
+  expect(screen.getByTestId("offline-banner")).toBeOnTheScreen();
   expect(screen.getByTestId("tabs")).toBeOnTheScreen();
 });
 
-// Login and register are full-screen views, so they carry no header.
-it.each(["/settings/login", "/register", "/user/login"])("hides the header on %s", async (path) => {
-  mockPathname.mockReturnValue(path);
-  mockSegments.mockReturnValue(["(tabs)", "(settings)"]);
-  await show();
-
-  expect(screen.queryByTestId("app-header")).not.toBeOnTheScreen();
-});
-
-it("keeps the header on every other screen", async () => {
-  mockPathname.mockReturnValue("/trail/kvarnstigen");
-  mockSegments.mockReturnValue(["(tabs)", "trails"]);
-  await show();
-
-  expect(screen.getByTestId("app-header")).toBeOnTheScreen();
-});
-
-// On the profile tab the pathname lags the Stack.Protected swap, so the header follows who is signed in.
-it("hides the header on the profile tab while nobody is signed in", async () => {
-  mockSegments.mockReturnValue(["(tabs)", "(profile-stack)"]);
-  mockPathname.mockReturnValue("/user");
-  mockIsAuthenticated.mockReturnValue(false);
-  await show();
-
-  expect(screen.queryByTestId("app-header")).not.toBeOnTheScreen();
-});
-
-it("shows the header on the profile tab as soon as someone is", async () => {
-  mockSegments.mockReturnValue(["(tabs)", "(profile-stack)"]);
-  mockPathname.mockReturnValue("/user/login");
-  mockIsAuthenticated.mockReturnValue(true);
-  await show();
-
-  expect(screen.getByTestId("app-header")).toBeOnTheScreen();
-});
-
-// The other tabs keep the pathname check: the settings login is a screen of its own.
-it("leaves the other tabs' header to the path, not to who is signed in", async () => {
-  mockSegments.mockReturnValue(["(tabs)", "(home)"]);
-  mockPathname.mockReturnValue("/");
-  mockIsAuthenticated.mockReturnValue(false);
-  await show();
-
-  expect(screen.getByTestId("app-header")).toBeOnTheScreen();
-});
-
-it("draws its own header instead of the navigator's", async () => {
+it("shows no navigator header", async () => {
   await show();
 
   expect(options().headerShown).toBe(false);

@@ -7,7 +7,7 @@
 
 import { focusedTab, navigateOutsideAct, renderStartingApp, renderedNavigation } from "@/test/navigation";
 import { page } from "@/test/page";
-import { PROFILE_SCREENS } from "@/test/profile-screens";
+import { profileRoutes } from "@/test/profile-screens";
 import { NOTIFICATION_HANDLERS, type PushType } from "@/services/notifications";
 import { openPushRoute } from "@/services/open-push-route";
 import { Stack, Tabs, router } from "expo-router";
@@ -46,7 +46,7 @@ function renderApp(onReady?: () => void) {
       "(tabs)/(home)/_layout": () => <Stack />,
       "(tabs)/(home)/index": page("Start"),
       "(tabs)/(profile-stack)/_layout": { ...profileLayout, default: ProfileStackLayout },
-      ...Object.fromEntries(PROFILE_SCREENS.map((name) => [`(tabs)/(profile-stack)/${name}`, page(name)])),
+      ...profileRoutes(),
       "(tabs)/events/_layout": { ...eventsLayout, default: EventsStackLayout },
       ...Object.fromEntries(EVENT_SCREENS.map((name) => [`(tabs)/events/${name}`, page(name)])),
     },

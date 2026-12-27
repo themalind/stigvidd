@@ -53,9 +53,10 @@ beforeEach(() => {
   jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
 });
 
-it("says what the app is for", async () => {
+it("says what the app is for, under its icon", async () => {
   await show();
 
+  expect(screen.getByTestId("app-icon")).toBeOnTheScreen();
   expect(screen.getByText("Stigvidd")).toBeOnTheScreen();
   expect(screen.getByText("Upptäck leder nära dig")).toBeOnTheScreen();
   expect(screen.getByText(/vandringsapp skapad som ett hobbyprojekt/)).toBeOnTheScreen();
