@@ -540,7 +540,7 @@ it("centres the denied explanation and caps its width", async () => {
   await showDenied();
 
   expect(screen.getByText(/Du behöver dela din plats/)).toHaveStyle({ textAlign: "center", maxWidth: 320 });
-  expect(screen.getByText("Platsåtkomst behövs")).toHaveStyle({ textAlign: "center", fontSize: 18 });
+  expect(screen.getByText("Platsåtkomst behövs")).toHaveStyle({ textAlign: "center", fontSize: 16 });
 });
 
 it("offers the disclosure when the permission status cannot be read", async () => {

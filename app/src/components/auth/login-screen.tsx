@@ -211,7 +211,7 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
             size={24}
             iconColor={theme.colors.onSurface}
             style={s.settingsButton}
-            onPress={() => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/settings"))}
+            onPress={() => guardedNavigate(() => router.navigate("/(tabs)/(profile-stack)/guest/settings"))}
             accessibilityLabel={t("settings.title")}
           />
         </ImageBackdrop>

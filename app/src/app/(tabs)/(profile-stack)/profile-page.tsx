@@ -11,7 +11,9 @@ import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AchievementsCard from "@/components/achievements/achievements-card";
 import { useAuth } from "@/components/auth/auth-provider";
 import DeleteAccountModal from "@/components/auth/delete-account-modal";
+import Heading from "@/components/layout/heading";
 import SettingsMenu from "@/components/settings/settings-menu";
+import { PROFILE_SETTINGS_ROUTES } from "@/components/settings/settings-routes";
 import ErrorView from "@/components/status/error-view";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import AccountBannedNotice from "@/components/user/profile-page/account-banned-notice";
@@ -69,7 +71,7 @@ export default function ProfilePageScreen() {
   return (
     <>
       <TabScreen ref={screenRef} testID="profile-scroll" contentContainerStyle={s.container}>
-        <Text style={s.topTitle}>{t("profile.title")}</Text>
+        <Heading style={s.topTitle}>{t("profile.title")}</Heading>
         <View style={s.userInfoContainer}>
           <Image
             source={
@@ -132,10 +134,8 @@ export default function ProfilePageScreen() {
             icon={<Fontisto name="map" size={26} color={theme.colors.onSurfaceVariant} />}
             badge={incomingSharedHikeRequestCount}
           />
-          <Text accessibilityRole="header" style={s.sectionTitle}>
-            {t("settings.title")}
-          </Text>
-          <SettingsMenu />
+          <Heading style={s.sectionTitle}>{t("settings.title")}</Heading>
+          <SettingsMenu routes={PROFILE_SETTINGS_ROUTES} />
           <View testID="profile-account-actions" style={s.accountActionsContainer}>
             <Pressable testID="profile-logout" accessibilityRole="button" hitSlop={24} onPress={handleSignOut}>
               <Text style={s.actionText}>{t("auth.logout")}</Text>
@@ -163,8 +163,6 @@ const s = StyleSheet.create({
     gap: 10,
   },
   topTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
     alignSelf: "flex-start",
     paddingBottom: 10,
   },
@@ -188,8 +186,6 @@ const s = StyleSheet.create({
     gap: 15,
   },
   sectionTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
     paddingTop: 15,
   },
   accountActionsContainer: {

@@ -8,6 +8,7 @@
 import { ApiError } from "@/api/core/api-error";
 import { createHikeSubmission } from "@/api/hike-submissions";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
+import Heading from "@/components/layout/heading";
 import RouteTrimmer, { fullRange, TrimRange, trimIndices, trimmedPath } from "@/components/map/route-trimmer";
 import DialogSection, { DialogListItem } from "@/components/dialog/dialog-section";
 import Modal from "@/components/dialog/modal";
@@ -177,9 +178,7 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
         <View testID="publish-card" style={[s.inner, { backgroundColor: theme.colors.surface }, { maxHeight }]}>
           <View style={s.header}>
             <Icon source="upload" size={18} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={[s.title, { color: theme.colors.onSurface }]}>
-              {t("publish.title")}
-            </Text>
+            <Heading style={s.title}>{t("publish.title")}</Heading>
             <CloseButton testID="publish-close" onPress={onDismiss} />
           </View>
           <Divider />

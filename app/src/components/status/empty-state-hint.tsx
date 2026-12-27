@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import IconBadge from "@/components/display/icon-badge";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
@@ -26,9 +27,7 @@ export default function EmptyStateHint({ icon, title, body, action }: Props) {
     <View testID="empty-state-hint" style={s.hint}>
       <IconBadge icon={icon} />
       <View style={s.text}>
-        <Text accessibilityRole="header" style={s.title}>
-          {title}
-        </Text>
+        <Heading style={s.title}>{title}</Heading>
         <Text style={[s.body, { color: theme.colors.onSurfaceVariant }]}>{body}</Text>
       </View>
       <Button
@@ -53,9 +52,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 16,
     lineHeight: 22,
-    fontFamily: "Inter_600SemiBold",
     textAlign: "center",
   },
   body: {

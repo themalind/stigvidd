@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { Trail } from "@/data/types";
 import { StyleSheet, Text, View } from "react-native";
@@ -21,7 +22,7 @@ export default function TrailDescription({ trail }: TrailDescriptionProps) {
   return (
     <Surface testID="trail-description" elevation={0} style={[s.container, { backgroundColor: theme.colors.surface }]}>
       <View style={s.descriptionContainer}>
-        <Text style={[s.sectionTitle, { color: theme.colors.onSurface }]}>{t("trail.description")}</Text>
+        <Heading>{t("trail.description")}</Heading>
         <Text style={[s.description, { color: theme.colors.onSurface }]}>{trail.description}</Text>
       </View>
     </Surface>
@@ -36,10 +37,6 @@ const s = StyleSheet.create({
   },
   descriptionContainer: {
     gap: 5,
-  },
-  sectionTitle: {
-    fontWeight: "700",
-    fontSize: 15,
   },
   description: {
     flexDirection: "row",

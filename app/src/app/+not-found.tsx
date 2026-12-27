@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { router, Stack } from "expo-router";
 import { useTheme, Button } from "react-native-paper";
@@ -21,7 +22,7 @@ export default function NotFoundScreen() {
       <Stack.Screen options={{ title: t("notFound.title") }} />
       <View style={[s.container, { backgroundColor: theme.colors.background }]}>
         <MaterialIcons name="search-off" size={56} color={theme.colors.error} style={s.icon} />
-        <Text style={[s.title, { color: theme.colors.onBackground }]}>{t("notFound.title")}</Text>
+        <Heading style={s.title}>{t("notFound.title")}</Heading>
         <Text style={[s.message, { color: theme.colors.onSurfaceVariant }]}>{t("error.404.message")}</Text>
         <Button testID="not-found-home" mode="outlined" onPress={() => router.dismissTo("/")} style={s.button}>
           {t("notFound.goHome")}
@@ -43,8 +44,6 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   title: {
-    fontSize: 20,
-    fontWeight: "700",
     textAlign: "center",
   },
   message: {

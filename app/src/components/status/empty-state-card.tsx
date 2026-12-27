@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import IconBadge from "@/components/display/icon-badge";
+import Heading from "@/components/layout/heading";
 import SectionPanel from "@/components/layout/section-panel";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ParseKeys } from "i18next";
@@ -35,9 +36,7 @@ export default function EmptyStateCard({ icon, titleKey, bodyKey, stepKeys, acti
       <View style={s.intro}>
         <IconBadge icon={icon} />
         <View style={s.introText}>
-          <Text accessibilityRole="header" style={s.title}>
-            {t(titleKey)}
-          </Text>
+          <Heading style={s.title}>{t(titleKey)}</Heading>
           <Text style={[s.body, { color: theme.colors.onSurfaceVariant }]}>{t(bodyKey)}</Text>
         </View>
       </View>
@@ -90,9 +89,7 @@ const s = StyleSheet.create({
     gap: 6,
   },
   title: {
-    fontSize: 17,
     lineHeight: 23,
-    fontFamily: "Inter_600SemiBold",
   },
   body: {
     fontSize: 14,

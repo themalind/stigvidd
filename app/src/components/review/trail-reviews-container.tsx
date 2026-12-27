@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { getReviewsByTrailIdentifier } from "@/api/reviews";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { REVIEWS_STALE_TIME } from "@/constants/cache";
 import { queryKeys } from "@/constants/query-keys";
@@ -85,7 +86,7 @@ export default function TrailReviewsContainer({ trail, surfaceToScrollToRef, onR
       >
         <View style={{ flexDirection: "row" }}>
           <View style={s.ratingSection}>
-            <Text style={[s.title, { color: theme.colors.onSurface }]}>{t("review.title")}</Text>
+            <Heading>{t("review.title")}</Heading>
             <Text style={[s.ratingNumber, { color: theme.colors.onSurfaceVariant }]}>{`(${totalReviewsCount})`}</Text>
           </View>
           <View style={s.iconSection}>
@@ -140,10 +141,6 @@ const s = StyleSheet.create({
     justifyContent: "center",
     borderRadius: SURFACE_BORDER_RADIUS,
     padding: 25,
-  },
-  title: {
-    fontWeight: 700,
-    fontSize: 16,
   },
   iconSection: {
     gap: 15,

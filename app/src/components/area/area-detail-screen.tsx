@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { FACILITY_ICONS } from "@/constants/facility-icons";
 import { FacilityType, hasFacilityType } from "@/data/types";
@@ -139,20 +140,20 @@ export default function AreaDetailScreen({ routes }: Props) {
         <AreaMap
           area={area}
           style={s.section}
-          heading={<Text style={[s.sectionHeading, { color: theme.colors.onBackground }]}>{t("area.onTheMap")}</Text>}
+          heading={<Heading style={s.sectionHeading}>{t("area.onTheMap")}</Heading>}
           onOpen={() => openMap()}
         />
 
         {area.trails.length > 0 && (
           <View style={s.section}>
-            <Text style={[s.sectionHeading, { color: theme.colors.onBackground }]}>{t("area.trails")}</Text>
+            <Heading style={s.sectionHeading}>{t("area.trails")}</Heading>
             <AreaTrailSection trails={area.trails} trailRoute={routes.trail} />
           </View>
         )}
 
         {countedGroups.length + namedGroups.length > 0 && (
           <View style={s.section}>
-            <Text style={[s.sectionHeading, { color: theme.colors.onBackground }]}>{t("area.facilities")}</Text>
+            <Heading style={s.sectionHeading}>{t("area.facilities")}</Heading>
             <View style={s.countRows}>
               <FacilityList>
                 {countedGroups.map((group) => (
@@ -255,7 +256,5 @@ const s = StyleSheet.create({
   },
   sectionHeading: {
     paddingHorizontal: SCREEN_PADDING + 4,
-    fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
   },
 });

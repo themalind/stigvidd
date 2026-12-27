@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -16,7 +17,7 @@ export function InfoCard({ testID, title, children }: { testID?: string; title: 
 
   return (
     <Surface testID={testID} elevation={0} style={[s.container, { backgroundColor: theme.colors.surface }]}>
-      <Text style={[s.title, { color: theme.colors.onSurface }]}>{title}</Text>
+      <Heading>{title}</Heading>
       {children}
     </Surface>
   );
@@ -63,10 +64,6 @@ const s = StyleSheet.create({
     padding: 20,
     borderRadius: SURFACE_BORDER_RADIUS,
     gap: 12,
-  },
-  title: {
-    fontWeight: "700",
-    fontSize: 15,
   },
   grid: {
     flexDirection: "row",

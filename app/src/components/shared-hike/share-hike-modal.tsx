@@ -9,6 +9,7 @@ import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
 import SlimButton from "@/components/display/slim-button";
+import Heading from "@/components/layout/heading";
 import FriendPicker from "@/components/shared-hike/friend-picker";
 import NoFriendsHint from "@/components/shared-hike/no-friends-hint";
 import { BORDER_RADIUS } from "@/constants/constants";
@@ -123,9 +124,7 @@ export default function ShareHikeModal({
         >
           <View style={s.header}>
             <Icon source="share" size={18} color={theme.colors.primary} />
-            <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>
-              {t("hike.shareWithFriend")}
-            </Text>
+            <Heading>{t("hike.shareWithFriend")}</Heading>
             <CloseButton onPress={handleDismiss} />
           </View>
           <Divider />

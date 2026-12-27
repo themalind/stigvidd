@@ -8,6 +8,7 @@
 import { ApiError } from "@/api/core/api-error";
 import { isUnauthorized } from "@/api/core/unauthorized";
 import { useAuth } from "@/components/auth/auth-provider";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { isFetchFailure } from "@/services/fetch-failure";
@@ -70,7 +71,7 @@ export default function ErrorView({ error, onRetry, crashed = false, onBackToSta
   return (
     <View style={[s.container, { backgroundColor: theme.colors.background }]}>
       <MaterialIcons name={icon} size={56} color={theme.colors.error} style={s.icon} />
-      <Text style={[s.title, { color: theme.colors.onBackground }]}>{title}</Text>
+      <Heading style={s.title}>{title}</Heading>
       <Text style={[s.message, { color: theme.colors.onSurfaceVariant }]}>{message}</Text>
       {isAuthenticated && isUnauthorized(error) && (
         <Button testID="error-relogin" mode="contained" onPress={() => void logout()} style={s.button}>
@@ -103,8 +104,6 @@ const s = StyleSheet.create({
     marginBottom: 8,
   },
   title: {
-    fontSize: 20,
-    fontWeight: "700",
     textAlign: "center",
   },
   message: {

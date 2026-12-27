@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,7 +37,7 @@ export default function FilterSheet({ visible, title, onClear, onClose, children
           >
             <Text style={[s.headerButton, { color: theme.colors.onSecondary }]}>{t("filter.clear")}</Text>
           </Pressable>
-          <Text style={s.title}>{title}</Text>
+          <Heading>{title}</Heading>
           <Pressable
             testID="filter-sheet-done"
             accessibilityRole="button"
@@ -53,6 +54,10 @@ export default function FilterSheet({ visible, title, onClear, onClose, children
   );
 }
 
+export function FilterHeading({ children }: { children: ReactNode }) {
+  return <Heading style={s.sectionTitle}>{children}</Heading>;
+}
+
 type SectionProps = {
   // Left out when the content titles itself, as a slider showing its value does. keep-comment: when title is optional
   title?: string;
@@ -63,7 +68,7 @@ export function FilterSection({ title, children }: SectionProps) {
   return (
     <>
       <View style={s.section}>
-        {title ? <Text style={s.sectionTitle}>{title}</Text> : null}
+        {title ? <FilterHeading>{title}</FilterHeading> : null}
         {children}
       </View>
       <Divider />
@@ -80,10 +85,6 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     padding: 15,
-  },
-  title: {
-    fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
   },
   clearWrapper: {
     borderRadius: BORDER_RADIUS,
@@ -103,10 +104,6 @@ const s = StyleSheet.create({
     padding: 15,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontFamily: "Inter_600SemiBold",
     marginBottom: 10,
   },
 });
-
-export const filterSectionTitleStyle = s.sectionTitle;

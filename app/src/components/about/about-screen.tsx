@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import AppIcon from "@/components/display/app-icon";
+import Heading from "@/components/layout/heading";
 import ScreenHeader from "@/components/layout/screen-header";
 import TabScreen from "@/components/layout/tab-screen";
 import {
@@ -46,9 +47,9 @@ export default function AboutScreen() {
         </Text>
 
         <View testID="about-section-features" style={[s.section, { backgroundColor: theme.colors.secondaryContainer }]}>
-          <Text variant="titleSmall" style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
+          <Heading style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.featuresTitle")}
-          </Text>
+          </Heading>
           {features.map((f, i) => (
             <View key={i} style={s.featureRow}>
               <Text style={{ color: theme.colors.onSecondaryContainer }}>{"•"}</Text>
@@ -60,9 +61,9 @@ export default function AboutScreen() {
         </View>
 
         <View testID="about-section-contact" style={[s.section, { backgroundColor: theme.colors.secondaryContainer }]}>
-          <Text variant="titleSmall" style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
+          <Heading style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.contactTitle")}
-          </Text>
+          </Heading>
           <Text variant="bodyMedium" style={[s.featureText, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.contactText")}
           </Text>
@@ -76,9 +77,9 @@ export default function AboutScreen() {
         </View>
 
         <View testID="about-section-privacy" style={[s.section, { backgroundColor: theme.colors.secondaryContainer }]}>
-          <Text variant="titleSmall" style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
+          <Heading style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.privacyTitle")}
-          </Text>
+          </Heading>
           <Text variant="bodyMedium" style={[s.featureText, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.privacyText")}
           </Text>
@@ -102,9 +103,9 @@ export default function AboutScreen() {
           testID="about-section-data-source"
           style={[s.section, { backgroundColor: theme.colors.secondaryContainer }]}
         >
-          <Text variant="titleSmall" style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
+          <Heading style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.dataSourceTitle")}
-          </Text>
+          </Heading>
           <Text variant="bodyMedium" style={[s.featureText, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.dataSourceText")}
           </Text>
@@ -112,9 +113,9 @@ export default function AboutScreen() {
 
         {/* keep-comment: the AGPL section 13 source offer to the backend's users; not decoration */}
         <View testID="about-section-licence" style={[s.section, { backgroundColor: theme.colors.secondaryContainer }]}>
-          <Text variant="titleSmall" style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
+          <Heading style={[s.sectionTitle, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.licenceTitle")}
-          </Text>
+          </Heading>
           <Text variant="bodyMedium" style={[s.featureText, { color: theme.colors.onSecondaryContainer }]}>
             {t("about.licenceText")}
           </Text>
@@ -164,7 +165,6 @@ const s = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontWeight: "bold",
     marginBottom: 4,
   },
   featureRow: {

@@ -26,7 +26,7 @@ describe("on iOS", () => {
     expect(bar).toHaveStyle({ flexDirection: "row" });
     expect(within(bar).getByTestId("back-button")).toBeOnTheScreen();
     expect(within(bar).getByText("hjärta")).toBeOnTheScreen();
-    expect(within(bar).getByRole("header", { name: "Mina favoriter" })).toHaveStyle({ fontSize: 17 });
+    expect(within(bar).getByRole("header", { name: "Mina favoriter" })).toHaveStyle({ fontSize: 16 });
     expect(within(bar).getByText("sök")).toBeOnTheScreen();
   });
 
@@ -73,7 +73,7 @@ describe("on Android", () => {
     await renderWithProviders(<ScreenHeader title="Tema" />);
 
     expect(screen.queryByTestId("back-button")).not.toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Tema" })).toHaveStyle({ fontSize: 17 });
+    expect(screen.getByRole("header", { name: "Tema" })).toHaveStyle({ fontSize: 16 });
   });
 
   it("keeps the empty row on a screen with no title, so content starts where it does on iOS", async () => {

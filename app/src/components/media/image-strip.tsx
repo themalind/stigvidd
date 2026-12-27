@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import ImageViewer, { ViewerImage } from "@/components/media/image-viewer";
 import { BORDER_RADIUS, IMAGE_CHIP_BACKGROUND, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { Image } from "expo-image";
@@ -70,7 +71,7 @@ export default function ImageStrip({ images, title, variant = "card", onReport, 
     >
       {(title !== undefined || edit) && (
         <View style={s.headerRow}>
-          {title !== undefined && <Text style={[s.title, { color: theme.colors.onSurface }]}>{title}</Text>}
+          {title !== undefined && <Heading>{title}</Heading>}
           {edit && (
             <Text testID="image-strip-count" style={[s.count, { color: theme.colors.onSurfaceVariant }]}>
               {images.length}/{edit.max}
@@ -189,10 +190,6 @@ const s = StyleSheet.create({
     paddingLeft: 20,
     paddingRight: 8,
     minHeight: 36,
-  },
-  title: {
-    fontWeight: "700",
-    fontSize: 15,
   },
   count: {
     fontSize: 13,

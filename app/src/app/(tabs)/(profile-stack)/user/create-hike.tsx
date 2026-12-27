@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import ScreenHeader from "@/components/layout/screen-header";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import LocationDisclosureDialog from "@/components/hike/recorder/location-disclosure-dialog";
@@ -113,9 +114,7 @@ export default function CreateHikeScreen() {
           >
             <Icon source="map-marker-off-outline" size={40} color={theme.colors.onSecondaryContainer} />
           </View>
-          <Text style={[s.deniedTitle, { color: theme.colors.onBackground }]}>
-            {t("createHike.permissionDeniedTitle")}
-          </Text>
+          <Heading style={s.deniedTitle}>{t("createHike.permissionDeniedTitle")}</Heading>
           <Text variant="bodyMedium" style={[s.deniedBody, { color: theme.colors.onSurfaceVariant }]}>
             {t("createHike.locationRequired")}
           </Text>
@@ -199,8 +198,6 @@ const s = StyleSheet.create({
     marginBottom: 4,
   },
   deniedTitle: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 18,
     textAlign: "center",
   },
   deniedBody: {

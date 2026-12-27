@@ -10,6 +10,7 @@ import SignInPrompt from "@/components/auth/sign-in-prompt";
 import CountedTextInput from "@/components/form/counted-text-input";
 import FieldErrorBadge from "@/components/form/field-error-badge";
 import DateTimeField from "@/components/form/date-time-field";
+import Heading from "@/components/layout/heading";
 import PointPickerMap from "@/components/map/point-picker-map";
 import CoverFramer from "@/components/media/cover-framer";
 import SectionPanel from "@/components/layout/section-panel";
@@ -122,9 +123,7 @@ function EventForm({ original }: { original?: HikingEvent }) {
           accessibilityLabel={t("common.close")}
           onPress={leaveEventScreen}
         />
-        <Text style={[s.headerTitle, { color: theme.colors.onBackground }]}>
-          {isCreate ? t("events.form.newTitle") : t("events.form.editTitle")}
-        </Text>
+        <Heading>{isCreate ? t("events.form.newTitle") : t("events.form.editTitle")}</Heading>
       </View>
 
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" scrollEnabled={!draggingCover}>
@@ -572,10 +571,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     paddingRight: SCREEN_PADDING,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontFamily: "Inter_600SemiBold",
   },
   content: {
     gap: 12,

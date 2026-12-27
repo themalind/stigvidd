@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MaterialIcons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode } from "react";
@@ -34,7 +35,7 @@ export default function ScreenTitleBar({ title, leading, trailing, action, style
     <View testID="screen-title-bar" style={[s.row, style]}>
       <View style={s.titleRow}>
         {leading}
-        <Text style={[s.title, { color: theme.colors.onBackground }]}>{title}</Text>
+        <Heading>{title}</Heading>
       </View>
       <View testID="screen-title-bar-end" style={s.end}>
         {trailing}
@@ -71,10 +72,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 18,
-  },
-  title: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 16,
   },
   button: {
     minHeight: TITLE_BAR_ACTION_HEIGHT,

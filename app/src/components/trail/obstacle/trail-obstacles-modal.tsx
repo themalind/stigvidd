@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailObstacle } from "@/data/types";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -39,7 +40,7 @@ export default function TrailObstacleModal({ visible, onDismiss, obstacles, trai
         <View style={s.header}>
           <View style={s.headerLeft}>
             <MaterialIcons name="warning-amber" size={18} color={theme.colors.error} />
-            <Text style={s.title}>{t("obstacle.modalTitle")}</Text>
+            <Heading>{t("obstacle.modalTitle")}</Heading>
           </View>
           <CloseButton onPress={onDismiss} />
         </View>
@@ -82,11 +83,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: 5,
     alignItems: "center",
-  },
-  title: {
-    fontWeight: "700",
-    fontSize: 18,
-    letterSpacing: 0.4,
   },
   infoBox: {
     borderRadius: BORDER_RADIUS,

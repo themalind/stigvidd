@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import BackButton from "@/components/layout/back-button";
+import { headingStyle } from "@/components/layout/heading";
 import { ScreenTitleContext } from "@/components/layout/screen-title-context";
 import { SCREEN_PADDING } from "@/constants/constants";
 import { type ReactNode, use } from "react";
@@ -49,7 +50,7 @@ export default function ScreenHeader({
               ref={titleRef}
               accessibilityRole="header"
               numberOfLines={titleLines}
-              style={[s.title, { color: theme.colors.onBackground }]}
+              style={[headingStyle, s.title, { color: theme.colors.onBackground }]}
             >
               {title}
             </TitleText>
@@ -85,8 +86,6 @@ const s = StyleSheet.create({
     gap: 1,
   },
   title: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 17,
     lineHeight: 22,
   },
   actions: {

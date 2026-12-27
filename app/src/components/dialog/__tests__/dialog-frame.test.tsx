@@ -89,7 +89,7 @@ it("leads the title with a small icon in the accent colour", async () => {
 
   expect(icon("lock-outline").props.size).toBe(18);
   expect(icon("lock-outline").props.color).toBe(AppDefaultTheme.colors.primary);
-  expect(screen.getByText("Ta bort promenad")).toHaveStyle({ fontSize: 18, fontWeight: "700", letterSpacing: 0.4 });
+  expect(screen.getByText("Ta bort promenad")).toHaveStyle({ fontFamily: "Inter_600SemiBold", fontSize: 16 });
   expect(screen.getByTestId("dialog-header")).toHaveStyle({ flexDirection: "row", justifyContent: "space-between" });
 });
 

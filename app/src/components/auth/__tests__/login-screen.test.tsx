@@ -174,7 +174,7 @@ it("opens the settings from the gear", async () => {
 
   await user.press(screen.getByRole("button", { name: "Inställningar" }));
 
-  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/settings");
+  expect(mockNavigate).toHaveBeenCalledWith("/(tabs)/(profile-stack)/guest/settings");
 });
 
 it("keeps the error message inside the field column", async () => {

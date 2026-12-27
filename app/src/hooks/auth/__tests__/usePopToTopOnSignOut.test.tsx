@@ -6,33 +6,12 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { settle } from "@/test/flush";
-import * as auth from "@/components/auth/auth-provider";
 import { usePopToTopOnSignOut } from "@/hooks/auth/usePopToTopOnSignOut";
+import { mockSession, setSignedIn } from "@/test/session";
 import { screensInTab } from "@/utils/navigation";
 import { Stack, Tabs, router } from "expo-router";
 import { act, renderRouter, screen, type RenderRouterResult } from "expo-router/testing-library";
-import { useSyncExternalStore } from "react";
 import { Text } from "react-native";
-
-let signedIn = true;
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function useFakeAuth() {
-  const isAuthenticated = useSyncExternalStore(subscribe, () => signedIn);
-  return { isAuthenticated } as ReturnType<typeof auth.useAuth>;
-}
-
-function setSignedIn(value: boolean) {
-  signedIn = value;
-  listeners.forEach((listener) => listener());
-}
 
 // Whether or not the events tab is shown. keep-comment: the pathname only shows the focused tab
 function eventsStack(app: RenderRouterResult): string[] {
@@ -70,9 +49,7 @@ async function renderApp(initialUrl: string) {
 }
 
 beforeEach(() => {
-  signedIn = true;
-  listeners.clear();
-  jest.spyOn(auth, "useAuth").mockImplementation(useFakeAuth);
+  mockSession(true);
 });
 
 it("returns to the list when the user signs out on the screen", async () => {
@@ -94,7 +71,7 @@ it("returns the events tab to its list when the user signs out from another tab,
 });
 
 it("leaves the screen open for a user who was never signed in", async () => {
-  signedIn = false;
+  mockSession(false);
   const app = await renderApp("/events/board/ev1");
 
   await act(async () => setSignedIn(false));

@@ -9,12 +9,13 @@ import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import CloseButton from "@/components/display/close-button";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
+import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { MaterialIcons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Portal, Text, useTheme } from "react-native-paper";
+import { Button, Portal, useTheme } from "react-native-paper";
 
 interface Props {
   visible: boolean;
@@ -63,7 +64,7 @@ export default function FormModal({
           <View style={s.header}>
             <View style={s.headerLeft}>
               <MaterialIcons name={icon} size={iconSize} color={iconColor} />
-              <Text style={s.title}>{title}</Text>
+              <Heading>{title}</Heading>
             </View>
             <CloseButton onPress={onDismiss} />
           </View>
@@ -101,11 +102,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
     alignItems: "center",
-  },
-  title: {
-    fontWeight: "700",
-    fontSize: 18,
-    letterSpacing: 0.4,
   },
   scrollView: {
     flexGrow: 0,
