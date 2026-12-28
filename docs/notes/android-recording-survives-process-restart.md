@@ -13,7 +13,8 @@ Read from the installed native sources on 2026-11-17 (expo-location 58.0.20); no
 tap is identical to the launcher icon: no `useLastNotificationResponse`, no `+native-intent`, and
 the app shows whatever screen it had, or the start page if the activity was rebuilt. The app cannot
 tell the two apart from JS. `useOpenActiveRecording` (app/src/hooks/hike/) therefore opens the
-recorder on any start, or on a return after `AWAY_BEFORE_RECORDER_MS`, while `isTracking`. A tap-only
+recorder on any start, or on a return after `AWAY_BEFORE_RECORDER_MS`, while `isTracking` or once a trail
+walk has ended by itself (`trailEnd: "reached"`), and on a shorter return if the walk ended meanwhile. A tap-only
 route would need a patched contentIntent and a new build.
 
 **The restart.** `LocationTaskService.onStartCommand` returns `START_REDELIVER_INTENT`, and

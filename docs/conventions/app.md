@@ -35,7 +35,7 @@ test/         the test harness (render, flush, layout, measure, scroll, deferred
 | `components` | hooks, atoms, services, api, utils, data, constants, i18n, assets |
 | `hooks` | atoms, services, api, utils, data, constants, i18n, and `components/auth/auth-provider.tsx` (for `useAuth`) |
 | `atoms` | services, api, data, constants, and type-only imports from `components` |
-| `services` | atoms, api, data, constants, i18n, and type-only imports from `components` |
+| `services` | atoms, api, data, constants, i18n, type-only imports from `components`, and `utils/geo/trail-end.ts` and `utils/geo/recorded-walk.ts` (geometry the recording measures with) |
 | `api` | services, data, constants, i18n |
 | `utils` | services, data, constants, i18n, and `api/core/**` (error types) |
 | `@types` | i18n |

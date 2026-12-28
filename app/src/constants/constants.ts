@@ -39,6 +39,8 @@ export const MIN_NICKNAME_LENGTH = 2;
 export const MIN_USER_SEARCH_LENGTH = 2;
 // keep-comment: must match FriendNote.MaxLength in the backend
 export const FRIEND_NOTE_MAX_LENGTH = 60;
+// keep-comment: must match ExpoPushMessage.ChannelId in the backend
+export const DEFAULT_NOTIFICATION_CHANNEL = "default";
 // keep-comment: white text over a photo or map must stay legible on any bright patch beneath it
 export const OVERLAY_TEXT_SHADOW = {
   textShadowColor: "rgba(0,0,0,0.55)",

@@ -71,9 +71,14 @@ export class TrailPieces {
     );
   }
 
-  // keep-comment: the share of the trail the pieces make up, rounded as the backend does, and the pieces joined into lines for drawing
+  // keep-comment: the share of the trail the pieces make up, rounded as the backend does
+  percent(covered: ReadonlySet<number>): number {
+    if (this.trailMetres === 0) return 0;
+    return Math.round(Math.min(1, this.metresOf(covered) / this.trailMetres) * 10000) / 100;
+  }
+
+  // keep-comment: the covered pieces joined into lines for drawing, with their share and length
   result(covered: ReadonlySet<number>): TrailCoverageResult {
-    let metres = 0;
     const lines: Metric[][] = [];
     let line: Metric[] = [];
 
@@ -84,19 +89,21 @@ export class TrailPieces {
         line = [];
       }
       if (!covered.has(index)) return;
-      metres += piece.metres;
       if (line.length === 0) line.push(piece.start);
       line.push(piece.end);
     });
     if (line.length >= 2) lines.push(line);
 
-    const percent = this.trailMetres > 0 ? Math.round(Math.min(1, metres / this.trailMetres) * 10000) / 100 : 0;
     return {
-      percent,
+      percent: this.percent(covered),
       covered: lines.map((points) => points.map((point) => this.projection.unproject(point))),
-      metres,
+      metres: this.metresOf(covered),
       trailMetres: this.trailMetres,
     };
+  }
+
+  private metresOf(covered: ReadonlySet<number>): number {
+    return this.pieces.reduce((sum, piece, index) => (covered.has(index) ? sum + piece.metres : sum), 0);
   }
 
   nearestOnTrail(point: Metric, within: number): Nearest | null {

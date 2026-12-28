@@ -5,10 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-// The pure pipeline this hook drives (evaluatePoint, finalizeActiveSegment, the storage
-// state machine) has its own suite, so location-task runs for real here against the
-// AsyncStorage mock. What is faked is everything below it: permissions, the background
-// task, and the native engine.
+// keep-comment: location-task runs for real against the AsyncStorage mock; only what lies below it is faked
 
 import { permission } from "@/test/location";
 import {
@@ -28,7 +25,7 @@ import {
   watchPositionAsync,
 } from "expo-location";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
-import { Segment, WalkedTrail } from "@/data/types";
+import { Segment } from "@/data/types";
 import {
   LOCATION_TASK_NAME,
   MIN_SEGMENT_DISTANCE,
@@ -40,13 +37,13 @@ import { getDialog, hideDialog } from "@/services/dialog";
 import { setHikeRecoveryAttempted, useLocationTracking } from "@/services/use-location-tracking";
 import { defined } from "@/test/defined";
 import { fix, NOW, segment, storedHike } from "@/test/fixtures/recording";
+import { RYA } from "@/test/fixtures/trail";
 import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { act, waitFor } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 
-// location-task registers the background task at import; the registration itself is
-// covered by its own suite.
+// keep-comment: location-task registers its task at import
 jest.mock("expo-task-manager", () => ({ defineTask: jest.fn() }));
 
 const mockRequestForeground = jest.mocked(requestForegroundPermissionsAsync);
@@ -92,8 +89,7 @@ async function mount(seed?: StoredHikeState) {
 
   return {
     ...rendered,
-    // A function, not a getter: Babel's object-spread transform snapshots a getter
-    // declared in the same literal as a spread.
+    // keep-comment: a function, since Babel's object spread would snapshot a getter
     hook: () => hook,
   };
 }
@@ -160,8 +156,7 @@ describe("startTracking", () => {
       expect(mockRequestBackground).not.toHaveBeenCalled();
     });
 
-    // iOS only offers "When In Use" first and escalates later, so a refusal here must
-    // warn without blocking the recording.
+    // keep-comment: iOS never grants "Always" on the first request
     it("starts recording anyway when background access is not granted", async () => {
       mockRequestBackground.mockResolvedValue(permission({ granted: false }));
       const harness = await mount();
@@ -317,7 +312,7 @@ describe("startTracking", () => {
       const open = segment({ coordinates: [fix(NOW - 5_000)], distance: 12 });
       const harness = await mount(storedHike({ isTracking: true, currentSegment: open }));
 
-      await act(async () => harness.hook().startTracking({ identifier: "rya", name: "Rya åsar", stack: "map" }));
+      await act(async () => harness.hook().startTracking(RYA));
 
       const stored = await readHikeState();
       expect(stored.currentSegment).toEqual(open);
@@ -326,7 +321,15 @@ describe("startTracking", () => {
     });
 
     describe("a trail walk", () => {
-      const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "trails" };
+      const ENDED = storedHike({
+        hike: {
+          segments: [segment({ endTime: NOW })],
+          totalDistance: 120,
+          totalTime: 1,
+          trail: RYA,
+          trailEnd: "reached",
+        },
+      });
 
       it("stores the walked trail with a new hike", async () => {
         const harness = await mount();
@@ -359,21 +362,23 @@ describe("startTracking", () => {
         expect((await readHikeState()).hike.trail).toEqual(RYA);
       });
 
-      it("remembers that it stopped at the trail's end, and that the user then kept walking", async () => {
-        const walked = segment({ distance: MIN_SEGMENT_DISTANCE + 5 });
-        const harness = await mount(
-          storedHike({
-            isTracking: true,
-            hike: { segments: [], totalDistance: 15, totalTime: 0, trail: RYA },
-            currentSegment: walked,
-          }),
-        );
+      it("leaves a celebrated walk paused, for every screen that shows it", async () => {
+        const other = await mount(ENDED);
+        const harness = await mount();
 
-        await act(async () => harness.hook().stopAtTrailEnd());
+        await act(async () => harness.hook().passTrailEnd());
+        await settle();
+
         expect(harness.hook().isTracking).toBe(false);
-        expect((await readHikeState()).hike).toMatchObject({ trail: RYA, trailEnd: "reached" });
+        expect(harness.hook().hike.trailEnd).toBe("passed");
+        expect(other.hook().hike.trailEnd).toBe("passed");
+      });
+
+      it("counts the trail's end as passed when the user walks on", async () => {
+        const harness = await mount(ENDED);
 
         await act(async () => harness.hook().startTracking());
+
         expect((await readHikeState()).hike.trailEnd).toBe("passed");
       });
 
@@ -696,8 +701,7 @@ describe("getActiveTime", () => {
     expect(harness.hook().getActiveTime()).toBe(25_000);
   });
 
-  // A segment that starts in the future — a clock correction mid-hike — must not run the
-  // timer backwards.
+  // keep-comment: the phone's clock can be corrected during a hike
   it("never counts the open segment backwards", async () => {
     const harness = await mount(storedHike({ isTracking: true, currentSegment: segment({ startTime: NOW + 5_000 }) }));
 
@@ -781,8 +785,7 @@ describe("staying in step with the background task", () => {
 });
 
 describe("polling while recording", () => {
-  // Only setInterval is faked. The AsyncStorage mock resolves through setTimeout, so a
-  // full fake clock stalls every read the poll makes.
+  // keep-comment: only setInterval is faked; the AsyncStorage mock resolves through setTimeout
   function useTimers() {
     jest.useFakeTimers({
       doNotFake: ["setTimeout", "clearTimeout", "setImmediate", "clearImmediate", "nextTick", "queueMicrotask", "Date"],
@@ -840,6 +843,15 @@ describe("polling while recording", () => {
     expect(harness.hook().isTracking).toBe(false);
     expect(harness.hook().currentSegment).toBeNull();
   });
+});
+
+it("stops a native engine that still sends after the recording ended", async () => {
+  mockIsAvailable.mockReturnValue(true);
+  mockDrainLive.mockResolvedValueOnce([{ latitude: 57.72, longitude: 12.94, accuracy: 5, timestamp: NOW }]);
+
+  await mount(storedHike({ isTracking: false }));
+
+  expect(mockStopLive).toHaveBeenCalledTimes(1);
 });
 
 describe("the foreground watcher", () => {

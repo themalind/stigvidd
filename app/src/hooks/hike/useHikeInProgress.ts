@@ -13,9 +13,12 @@ import { usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
+// keep-comment: ended: a trail walk stopped by itself at the trail's end, and its celebration has not been seen yet
+export type HikeStatus = "recording" | "paused" | "ended";
+
 // keep-comment: walk is the recorded lines of a trail being walked, to show how much of it is covered; empty otherwise
 export type HikeInProgress = {
-  status: "recording" | "paused";
+  status: HikeStatus;
   distance: number;
   trail?: WalkedTrail;
   walk: LatLng[][];
@@ -28,6 +31,7 @@ async function readInProgress(): Promise<HikeInProgress> {
   const walk = hike.trail ? recordedWalk(hike, currentSegment) : [];
   const inProgress = { distance: hike.totalDistance, trail: hike.trail, walk };
   if (isTracking) return { status: "recording", ...inProgress };
+  if (hike.trailEnd === "reached") return { status: "ended", ...inProgress };
   if (currentSegment || hike.segments.length > 0) return { status: "paused", ...inProgress };
   return null;
 }

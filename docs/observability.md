@@ -541,8 +541,8 @@ account is the API side, so start there and match the app logs by time and devic
      means nothing was recorded while the screen was off. No key may contain `location`:
      `redact()` in `logger.ts` blanks it (asserted in `recording-diagnostics.test.ts`).
    - `Starting the background location task failed`: the recording never really started.
-   - `Hike recording segment ended` (reason `user`, `inactivity`, `max_duration`,
-     `recovery`): `fixesreceived`, `fixesperminute`, `rejected_*` per filter reason,
+   - `Hike recording segment ended` (reason `user`, which includes a trail walk that stopped by itself, `inactivity`,
+     `max_duration`, `recovery`): `fixesreceived`, `fixesperminute`, `rejected_*` per filter reason,
      `accuracy_*` histogram, `longestfixgapms` (the OS stopped delivering) against
      `longestgapms` (the filter dropped fixes), `mssincelastfix`.
    - `Hike recording interrupted: the app was restarted while recording`: the OS or the

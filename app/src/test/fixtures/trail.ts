@@ -5,7 +5,18 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { LatLng, Trail, TrailCard, TrailObstacle, TrailShortInfoResponse, UserFavoritesTrail } from "@/data/types";
+import {
+  LatLng,
+  Trail,
+  TrailCard,
+  TrailObstacle,
+  TrailShortInfoResponse,
+  UserFavoritesTrail,
+  WalkedTrail,
+} from "@/data/types";
+
+// keep-comment: a trail being walked with "Gå leden"
+export const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
 
 export function trail(overrides: Partial<Trail> = {}): Trail {
   return {

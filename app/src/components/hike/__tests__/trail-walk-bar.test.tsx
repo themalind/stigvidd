@@ -5,9 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { RYA } from "@/test/fixtures/trail";
 import TrailWalkBar from "@/components/hike/trail-walk-bar";
 import { AppDarkTheme } from "@/constants/theme";
-import { WalkedTrail } from "@/data/types";
+import { HikeStatus } from "@/hooks/hike/useHikeInProgress";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent } from "@testing-library/react-native";
 
@@ -27,10 +28,8 @@ jest.mock("@/hooks/trail/useTrailWalkCoverage", () => ({
   useTrailWalkCoverage: () => (mockPercent === null ? null : { percent: mockPercent }),
 }));
 
-const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
-
-function show(recording = true) {
-  return renderWithProviders(<TrailWalkBar trail={RYA} recording={recording} distance={2412} walk={[]} />, {
+function show(status: HikeStatus = "recording") {
+  return renderWithProviders(<TrailWalkBar trail={RYA} status={status} distance={2412} walk={[]} />, {
     theme: AppDarkTheme,
   });
 }
@@ -47,10 +46,13 @@ it("names the trail, the distance and the part covered, rounded down", async () 
   expect(screen.getByText("42 %")).toBeOnTheScreen();
 });
 
-it("says when the walk is paused", async () => {
-  await show(false);
+it.each([
+  { status: "paused" as const, text: "Pausad · Rya åsar" },
+  { status: "ended" as const, text: "Framme · Rya åsar" },
+])("says when the walk is $status", async ({ status, text }) => {
+  await show(status);
 
-  expect(screen.getByText("Pausad · Rya åsar")).toBeOnTheScreen();
+  expect(screen.getByText(text)).toBeOnTheScreen();
 });
 
 it("leaves the percent out until the trail is measured", async () => {

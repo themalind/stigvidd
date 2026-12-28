@@ -7,6 +7,7 @@
 
 import { registerPushToken, unregisterPushToken } from "@/api/notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { DEFAULT_NOTIFICATION_CHANNEL } from "@/constants/constants";
 import { queryKeys } from "@/constants/query-keys";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import * as Device from "expo-device";
@@ -180,7 +181,7 @@ let _tokenListener: EventSubscription | null = null;
 export async function registerForPushNotificationsAsync(): Promise<void> {
   // keep-comment: Android needs the channel before the permission request
   if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("default", {
+    await Notifications.setNotificationChannelAsync(DEFAULT_NOTIFICATION_CHANNEL, {
       name: "default",
       // eslint-disable-next-line import/namespace -- the rule cannot follow expo-notifications' re-exported enum
       importance: Notifications.AndroidImportance.MAX,

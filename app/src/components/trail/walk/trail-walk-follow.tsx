@@ -13,11 +13,10 @@ import { LatLng, WalkedTrail } from "@/data/types";
 import { useStartTrailWalk } from "@/hooks/trail/useStartTrailWalk";
 import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
 import { useTickingNow } from "@/hooks/useTickingNow";
-import { MIN_SEGMENT_DISTANCE } from "@/services/location-task";
 import { useLocationTracking } from "@/services/use-location-tracking";
 import FormattedTime from "@/utils/format/format-time-from-ms";
 import { hasRecordedPoints, recordedWalk } from "@/utils/geo/recorded-walk";
-import { useEffect, useEffectEvent, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
@@ -40,16 +39,8 @@ function position(point: LatLng): GeoJSON.Position {
 // keep-comment: the follow view of a trail being walked, or ready to be: the walked parts over the faded trail, the walk's state and its controls
 export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, obstacles }: Props) {
   const { t } = useTranslation();
-  const {
-    startTracking,
-    stopTracking,
-    stopAtTrailEnd,
-    resetTracking,
-    isTracking,
-    hike,
-    currentSegment,
-    getActiveTime,
-  } = useLocationTracking();
+  const { startTracking, stopTracking, passTrailEnd, resetTracking, isTracking, hike, currentSegment, getActiveTime } =
+    useLocationTracking();
 
   const { start, isLocating } = useStartTrailWalk(path, () => startTracking(trail));
 
@@ -70,18 +61,6 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
   const started = isTracking || hasData;
   // keep-comment: before the stored recording is read, another one can look like this walk; its controls are never shown here
   const foreign = (hike.segments.length > 0 || currentSegment !== null) && hike.trail?.identifier !== trail.identifier;
-
-  // keep-comment: once per walk, so whoever keeps walking after the end is not stopped again
-  const atTheEnd =
-    isTracking &&
-    !foreign &&
-    !hike.trailEnd &&
-    hike.totalDistance >= MIN_SEGMENT_DISTANCE &&
-    coverage?.finished === true;
-  const stopAtTheEnd = useEffectEvent(() => void stopAtTrailEnd());
-  useEffect(() => {
-    if (atTheEnd) stopAtTheEnd();
-  }, [atTheEnd]);
 
   return (
     <RouteFollowView
@@ -142,6 +121,7 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
               <TrailWalkFinish
                 trailName={trail.name}
                 hike={hike}
+                onClose={() => void passTrailEnd()}
                 onKeepWalking={() => void startTracking()}
                 onSaved={() => void resetTracking()}
               />

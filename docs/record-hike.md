@@ -17,7 +17,7 @@ _why_ the code does what it does so future changes don't quietly undo a fix.
 | Permission gate + screen chrome               | `src/app/(tabs)/(profile-stack)/user/create-hike.tsx`          |
 | Start, pause, save buttons (shared)           | `src/components/hike/recorder/recording-controls.tsx`          |
 | Start of a trail walk ("Gå leden")            | `src/hooks/trail/useStartTrailWalk.ts`                         |
-| A trail walk's end                            | `src/components/trail/walk/trail-walk-follow.tsx`, `src/utils/geo/walk-coverage.ts` |
+| A trail walk's end                            | `src/utils/geo/trail-end.ts`, `src/services/trail-goal.ts`, `src/services/trail-end-notification.ts` |
 | Pre-start info dialog                         | `src/components/hike/recorder/recording-info-dialog.tsx`       |
 | Save form (name, trim, submit)                | `src/components/hike/recorder/save-hike-form.tsx`              |
 | Trim/duration recompute                       | `src/components/hike/trim-hike.ts`                             |
@@ -34,7 +34,7 @@ ActiveHike {
   totalDistance: number      // meters, accumulated across all segments
   totalTime: number          // ms, sum of completed segment spans
   trail?: WalkedTrail        // the trail walked with "Gå leden"
-  trailEnd?: "reached" | "passed"  // the walk stopped by itself at the trail's end; the user kept walking after it
+  trailEnd?: "reached" | "passed"  // the walk stopped by itself at the trail's end; the user has closed the celebration or walked on
 }
 
 Segment {
@@ -311,14 +311,25 @@ recording info dialog.
 
 ## Auto-stop: the end of a trail walk
 
-A "Gå leden" walk pauses by itself (`stopAtTrailEnd()`, the same as Pause) once at least 90 % of the trail is covered,
+A "Gå leden" walk pauses by itself once at least 90 % of the trail is covered,
 earlier walks of the same lap included, **and** the user stands within 50 m of where they came onto the trail or of either
 of its ends. They must first have been more than 50 m from where they came onto it, so that someone finishing the last bit
 is not stopped at the first step. Whoever has less than that left pauses and saves by hand.
 
-It is measured on the trail's follow screen, so only while the app is open with that screen mounted. The stop is stored as
-`trailEnd: "reached"`, which shows the celebration once the screen is in view; Resume makes it `"passed"`, and the walk is
-not stopped again. The server decides whether the trail is done, so the celebration promises no badge.
+`ingestFixes` asks `TrailEnd.isReached` at each fix, so the rule is the same with the app open and in a pocket, and a
+batch handed over late (iOS suspended JS) ends where the trail does, without the way home. The trail's line and what
+earlier walks covered are the **trail goal** (`services/trail-goal.ts`), stored by the recording bar (`useStoreTrailGoal`)
+when the walk is under way, since the task cannot ask the API. Without it (the trail never loaded, achievements off)
+nothing stops by itself. If the trail loads after the user has arrived, the next fix ends the walk, even one too close to be kept.
+
+The stop is stored as `trailEnd: "reached"`. With the app in the background a local notification says so
+(`trail-end-notification.ts`), and the return opens the trail's follow screen (`useOpenActiveRecording`), however short the
+trip out was, if the walk ended during it. With the app open on another screen the recording bar says "Framme", and the
+follow screen waits to be opened. It celebrates only in view, in its tab and with the app visible (`useIsAppVisible`), and
+takes the notification away then. Closing the celebration or resuming makes the end `"passed"`, and the walk is neither
+stopped nor celebrated again. On iOS the notification needs JS to run in the background; if iOS suspended it, the
+celebration waits for the return. The server decides whether the trail is done, so the celebration promises no badge. The
+segment is logged as stopped by `user`.
 
 ## Cold-launch recovery (killed mid-hike)
 
@@ -404,6 +415,7 @@ than a transient snackbar, while still letting the recording start provisionally
 | App swiped away or OS-killed mid-hike       | Next launch recovers the hike as **PAUSED**, unless Android restarted the task within 10 min: then it goes on. |
 | iOS suspends JS in a pocket                 | Native engine (18+) buffers and is drained on resume; big-jump-over-long-gap fix accepted (plausible speed). |
 | User forgets to stop, stands still 60 min   | Auto-finalized (inactivity), time trimmed to last movement.                                                  |
+| Trail walk reaches the trail's end          | Paused there by itself; celebrated when the trail's screen is in view, with a notification if the app is not. |
 | Recording runs past 12 h                    | Auto-finalized at the hard cap.                                                                              |
 | Very short segment (< 10 m) on Pause        | Discarded as noise; its accumulated distance rolled back.                                                    |
 | GPS teleport / glitch fix                   | Rejected by speed / distance / accuracy gates.                                                               |

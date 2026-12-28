@@ -53,8 +53,8 @@ export function setHikeRecoveryAttempted(attempted: boolean): void {
   recoveryAttempted = attempted;
 }
 
-// keep-comment: walking on after the trail's end, the walk is not stopped there again
-function resumedHike(hike: ActiveHike): ActiveHike {
+// keep-comment: the end is seen to, so the walk is not stopped or celebrated there again
+function pastTrailEnd(hike: ActiveHike): ActiveHike {
   return hike.trailEnd ? { ...hike, trailEnd: "passed" } : hike;
 }
 
@@ -109,8 +109,8 @@ export function useLocationTracking() {
     if (!useNativeRef.current) return;
     const fixes = await drainLiveLocation();
     if (!fixes.length) return;
-    const { didFinalize } = await ingestFixes(fixes);
-    if (didFinalize) await stopLiveLocation();
+    const { isRecording } = await ingestFixes(fixes);
+    if (!isRecording) await stopLiveLocation();
   }, []);
 
   const stopBackgroundSource = useCallback(async () => {
@@ -329,7 +329,7 @@ export function useLocationTracking() {
         ? null
         : {
             isTracking: true,
-            hike: existing.hike.segments.length === 0 ? { ...existing.hike, trail } : resumedHike(existing.hike),
+            hike: existing.hike.segments.length === 0 ? { ...existing.hike, trail } : pastTrailEnd(existing.hike),
             currentSegment: newSegment,
           },
     );
@@ -381,12 +381,7 @@ export function useLocationTracking() {
     applyState(newState);
   };
 
-  const stopTracking = () => stopRecording(false);
-
-  // keep-comment: its event and log say "user" as any other stop: "finished a trail" with the distance would tell which trail
-  const stopAtTrailEnd = () => stopRecording(true);
-
-  const stopRecording = async (atTrailEnd: boolean) => {
+  const stopTracking = async () => {
     try {
       if (useNativeRef.current) {
         // keep-comment: before the finalize, so the last buffered points join this segment
@@ -430,7 +425,7 @@ export function useLocationTracking() {
 
         return {
           isTracking: false,
-          hike: atTrailEnd ? { ...updatedHike, trailEnd: "reached" } : updatedHike,
+          hike: updatedHike,
           currentSegment: null,
         };
       });
@@ -451,6 +446,15 @@ export function useLocationTracking() {
     } catch (error) {
       logger.error("Stopping the hike recording failed", { errorMessage: String(error) });
       setError(t("createHike.trackingError"));
+    }
+  };
+
+  // keep-comment: the user has closed the celebration, and the paused walk keeps its own buttons
+  const passTrailEnd = async () => {
+    try {
+      applyState(await mutateHikeState((state) => ({ ...state, hike: pastTrailEnd(state.hike) })));
+    } catch (error) {
+      logger.error("Closing the trail's end failed", { errorMessage: String(error) });
     }
   };
 
@@ -489,7 +493,7 @@ export function useLocationTracking() {
   return {
     startTracking,
     stopTracking,
-    stopAtTrailEnd,
+    passTrailEnd,
     resetTracking,
     isTracking,
     hike,

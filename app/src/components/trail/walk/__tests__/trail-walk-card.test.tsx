@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { trailProgress } from "@/test/fixtures/achievement";
+import { RYA } from "@/test/fixtures/trail";
 import TrailWalkCard from "@/components/trail/walk/trail-walk-card";
 import { TrailProgress, WalkedTrail } from "@/data/types";
 import { HikeInProgress } from "@/hooks/hike/useHikeInProgress";
@@ -134,8 +135,7 @@ it("leads to the walk under way on this trail", async () => {
 });
 
 it("will not start over a walk of another trail, and leads to that one instead", async () => {
-  const other: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
-  mockInProgress = walking(other);
+  mockInProgress = walking(RYA);
 
   await show();
   await user.press(button());
@@ -144,7 +144,7 @@ it("will not start over a walk of another trail, and leads to that one instead",
   expect(mockNavigate).not.toHaveBeenCalled();
 
   await user.press(screen.getByText("Till leden"));
-  expect(mockOpenWalkedTrail).toHaveBeenCalledWith(other);
+  expect(mockOpenWalkedTrail).toHaveBeenCalledWith(RYA);
 });
 
 it("will not start over a plain recording, and leads to the recorder instead", async () => {

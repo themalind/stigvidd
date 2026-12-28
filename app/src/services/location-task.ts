@@ -7,12 +7,15 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActiveHike, LocationData, Segment } from "@/data/types";
+import { recordedWalk } from "@/utils/geo/recorded-walk";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { getDistance } from "geolib";
 import { Platform } from "react-native";
 import type { RecordingStopReason } from "./event-catalogue";
 import { logger } from "./logger";
+import { notifyTrailEnd } from "./trail-end-notification";
+import { clearTrailGoal, readTrailEnd } from "./trail-goal";
 
 export const LOCATION_TASK_NAME = "stigvidd-background-location";
 export const HIKE_STORAGE_KEY = "@stigvidd_active_hike";
@@ -48,7 +51,7 @@ export const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
 // keep-comment: a hard cap, even while points keep arriving
 export const MAX_DURATION = 12 * 60 * 60 * 1000;
 // keep-comment: bump when the auto-stop rules change, so the info dialog shows again
-export const RECORDING_INFO_VERSION = 1;
+export const RECORDING_INFO_VERSION = 2;
 
 export type FilterStats = {
   accepted: number;
@@ -59,7 +62,7 @@ export type FilterStats = {
   longestFixGapMs?: number;
   lastFixAt?: number;
   longestStepM: number;
-  // Accepted steps the reported-speed rule this replaced would have dropped (Android). keep-comment: names the old rule
+  // keep-comment: accepted steps shorter than the accuracy while the phone reported standing still (Android)
   reportedStillButMoving: number;
 };
 
@@ -135,22 +138,27 @@ function withHikeStateLock<T>(fn: () => Promise<T>): Promise<T> {
   return result;
 }
 
-// keep-comment: a mutator returning null writes nothing
+// keep-comment: a mutator returning null writes nothing; it holds the lock, so calling mutateHikeState inside it would hang
 export async function mutateHikeState(
-  mutator: (state: StoredHikeState) => StoredHikeState | null,
+  mutator: (state: StoredHikeState) => StoredHikeState | null | Promise<StoredHikeState | null>,
 ): Promise<StoredHikeState> {
   return withHikeStateLock(async () => {
     const current = await readHikeState();
-    const next = mutator(current);
+    const next = await mutator(current);
     if (next) await writeHikeState(next);
-    // keep-comment: only on start, pause and resume, not on each GPS batch
-    if (next && next.isTracking !== current.isTracking) notifyHikeStateChange();
+    // keep-comment: only on start, pause, resume and a closed celebration, not on each GPS batch
+    if (next && (next.isTracking !== current.isTracking || next.hike.trailEnd !== current.hike.trailEnd))
+      notifyHikeStateChange();
     return next ?? current;
   });
 }
 
 export async function clearHikeState(): Promise<void> {
-  await withHikeStateLock(() => AsyncStorage.removeItem(HIKE_STORAGE_KEY));
+  // keep-comment: the trail first, so a failure leaves the hike to be cleared again
+  await withHikeStateLock(async () => {
+    await clearTrailGoal();
+    await AsyncStorage.removeItem(HIKE_STORAGE_KEY);
+  });
   notifyHikeStateChange();
 }
 
@@ -371,29 +379,27 @@ export type RawFix = {
   speed?: number | null;
 };
 
-export type IngestResult = {
-  notTracking: boolean;
-  didFinalize: boolean;
-  resultPts: number;
-};
-
 // keep-comment: the one write path for the Android task and the iOS drain, so both platforms behave alike
-export async function ingestFixes(fixes: RawFix[]): Promise<IngestResult> {
-  let notTracking = false;
-  let didFinalize = false;
-  let resultPts = 0;
+// keep-comment: with isRecording false the caller stops its GPS, also when an earlier stop failed and it still sends
+export async function ingestFixes(fixes: RawFix[]): Promise<{ isRecording: boolean }> {
+  const trailEnded: { name?: string } = {};
 
-  await mutateHikeState((state) => {
-    if (!state.isTracking || !state.currentSegment) {
-      notTracking = true;
-      return null;
-    }
+  const stored = await mutateHikeState(async (state) => {
+    if (!state.isTracking || !state.currentSegment) return null;
 
     let currentSegment = state.currentSegment;
     let totalDistance = state.hike.totalDistance;
     let filterStats = state.filterStats ?? emptyFilterStats();
 
+    // keep-comment: once per walk, so whoever keeps walking after the end is not stopped again
+    const { trail } = state.hike;
+    const end = trail && !state.hike.trailEnd ? await readTrailEnd(trail.identifier) : null;
+    const walk = end ? recordedWalk(state.hike, currentSegment) : [];
+    const hasArrived = () => currentSegment.distance >= MIN_SEGMENT_DISTANCE && end !== null && end.isReached(walk);
+
+    // keep-comment: asked before each fix, so a late batch ends at the trail and not on the way home, and a trail that loads after the arrival ends too
     for (const fix of fixes) {
+      if (hasArrived()) break;
       const newPoint: LocationData = {
         data: { latitude: fix.latitude, longitude: fix.longitude },
         timeStamp: fix.timestamp,
@@ -416,9 +422,9 @@ export async function ingestFixes(fixes: RawFix[]): Promise<IngestResult> {
       };
 
       totalDistance += distance;
-    }
 
-    resultPts = currentSegment.coordinates.length;
+      walk.at(-1)?.push(newPoint.data);
+    }
 
     const updated: StoredHikeState = {
       ...state,
@@ -428,16 +434,18 @@ export async function ingestFixes(fixes: RawFix[]): Promise<IngestResult> {
     };
 
     // keep-comment: the caller stops the source, after the lock releases
-    const finalized = maybeFinalizeStaleHike(updated, Date.now());
-    if (finalized) {
-      didFinalize = true;
-      return finalized;
+    if (trail && hasArrived()) {
+      trailEnded.name = trail.name;
+      // keep-comment: logged as any other stop: "finished a trail" with the distance would tell which trail
+      const ended = finalizeActiveSegment(updated, "user");
+      return { ...ended, hike: { ...ended.hike, trailEnd: "reached" } };
     }
-
-    return updated;
+    return maybeFinalizeStaleHike(updated, Date.now()) ?? updated;
   });
 
-  return { notTracking, didFinalize, resultPts };
+  if (trailEnded.name !== undefined) await notifyTrailEnd(trailEnded.name);
+
+  return { isRecording: stored.isTracking && stored.currentSegment !== null };
 }
 
 // keep-comment: native code fills this, so a wake-up can arrive without data or locations
@@ -468,10 +476,10 @@ TaskManager.defineTask(
         speed: location.coords.speed,
       }));
 
-      const { didFinalize } = await ingestFixes(fixes);
+      const { isRecording } = await ingestFixes(fixes);
 
       // keep-comment: safe now: the finalized state is stored, so a batch in flight no-ops
-      if (didFinalize) {
+      if (!isRecording) {
         const isRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK_NAME);
         if (isRunning) await Location.stopLocationUpdatesAsync(LOCATION_TASK_NAME);
       }

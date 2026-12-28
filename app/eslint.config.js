@@ -118,6 +118,7 @@ module.exports = defineConfig([
               allow: [
                 to("atom", "api", "data", "constant", "i18n"),
                 { ...to("component"), dependency: { kind: "type" } },
+                { to: { element: { type: "util", fileInternalPath: "geo/{trail-end,recorded-walk}.ts" } } },
               ],
             },
             {

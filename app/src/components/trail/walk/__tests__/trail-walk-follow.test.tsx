@@ -5,9 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { RYA } from "@/test/fixtures/trail";
 import TrailWalkFollow from "@/components/trail/walk/trail-walk-follow";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
-import { ActiveHike, Segment, WalkedTrail } from "@/data/types";
+import { ActiveHike, Segment } from "@/data/types";
 import { getDialog, hideDialog } from "@/services/dialog";
 import { deferred } from "@/test/deferred";
 import { permission, position } from "@/test/location";
@@ -20,6 +21,7 @@ import {
   requestForegroundPermissionsAsync,
 } from "expo-location";
 import { ReactNode } from "react";
+import { AppState } from "react-native";
 
 jest.mock("expo-location");
 
@@ -35,8 +37,9 @@ const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
 
 const mockStart = jest.fn();
 const mockStop = jest.fn();
-const mockStopAtEnd = jest.fn();
+const mockPassEnd = jest.fn();
 const mockReset = jest.fn();
+const mockDismissNotification = jest.fn().mockResolvedValue(undefined);
 let mockTracking: { isTracking: boolean; hike: ActiveHike; currentSegment: Segment | null };
 let mockCoverage: unknown = null;
 let mockControls: {
@@ -51,12 +54,16 @@ let mockControls: {
   onReset: () => Promise<void>;
 };
 
+jest.mock("@/services/trail-end-notification", () => ({
+  dismissTrailEndNotification: () => mockDismissNotification(),
+}));
+
 jest.mock("@/services/use-location-tracking", () => ({
   useLocationTracking: () => ({
     ...mockTracking,
     startTracking: mockStart,
     stopTracking: mockStop,
-    stopAtTrailEnd: mockStopAtEnd,
+    passTrailEnd: mockPassEnd,
     resetTracking: mockReset,
     liveCoordinates: [],
     getActiveTime: () => 65_000,
@@ -117,8 +124,6 @@ jest.mock("@/components/hike/recorder/save-hike-form", () => {
   };
 });
 
-const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
-
 function segment(): Segment {
   return { coordinates: [], distance: 0, startTime: 0 };
 }
@@ -141,9 +146,8 @@ const OFF_TRAIL = {
   nearest: { latitude: 57.7004, longitude: 12.9 },
 };
 
-function coverage(offTrail: typeof OFF_TRAIL | null = null, finished = false) {
+function coverage(offTrail: typeof OFF_TRAIL | null = null) {
   return {
-    finished,
     percent: 37.8,
     metres: 1000,
     trailMetres: 4000,
@@ -174,6 +178,7 @@ beforeEach(() => {
   mockTracking = idle();
   mockCoverage = null;
   mockFocused = true;
+  AppState.currentState = "active";
   hideDialog();
   mockRequestPermission.mockResolvedValue(permission({ granted: true }));
   mockLastKnown.mockResolvedValue(position(57.7201, 12.9401));
@@ -359,41 +364,6 @@ describe("at the end of the trail", () => {
     return { ...walking, hike: { ...walking.hike, trailEnd } };
   }
 
-  it("stops the walk by itself, once", async () => {
-    mockTracking = walkingRya();
-    mockCoverage = coverage();
-    const { rerender } = await show();
-    expect(mockStopAtEnd).not.toHaveBeenCalled();
-
-    mockCoverage = coverage(null, true);
-    await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
-    mockCoverage = coverage(null, true);
-    await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
-
-    expect(mockStopAtEnd).toHaveBeenCalledTimes(1);
-    expect(mockStop).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { walk: "the user kept walking past the end", tracking: () => walkEnded("passed", true) },
-    { walk: "the walk is paused", tracking: () => walkingRya(false) },
-    {
-      walk: "the walk is of another trail",
-      tracking: () => ({ ...walkingRya(), hike: { ...walkingRya().hike, trail: { ...RYA, identifier: "toarp" } } }),
-    },
-    {
-      walk: "nothing worth saving has been walked",
-      tracking: () => ({ ...walkingRya(), hike: { ...walkingRya().hike, segments: [], totalDistance: 5 } }),
-    },
-  ])("does not stop when $walk", async ({ tracking }) => {
-    mockTracking = tracking();
-    mockCoverage = coverage(null, true);
-
-    await show();
-
-    expect(mockStopAtEnd).not.toHaveBeenCalled();
-  });
-
   it("celebrates without promising a badge, and saves the walk", async () => {
     mockTracking = walkEnded("reached");
     mockReset.mockResolvedValue(undefined);
@@ -410,21 +380,37 @@ describe("at the end of the trail", () => {
     expect(mockReset).toHaveBeenCalled();
   });
 
-  it("stops while another tab is in view, and celebrates once the trail's screen is back", async () => {
+  it("celebrates once the trail's screen is in view, and takes the notification away", async () => {
     mockFocused = false;
-    mockTracking = walkingRya();
-    mockCoverage = coverage(null, true);
-    const { rerender } = await show();
-    expect(mockStopAtEnd).toHaveBeenCalledTimes(1);
-
     mockTracking = walkEnded("reached");
-    await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
+    const { rerender } = await show();
+    expect(mockDismissNotification).not.toHaveBeenCalled();
     expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
 
     mockFocused = true;
     mockTracking = walkEnded("reached");
     await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
     expect(screen.getByText("Snyggt gått!")).toBeOnTheScreen();
+    expect(mockDismissNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits with the celebration and leaves the notification while the phone is in the pocket", async () => {
+    let onAppState: () => void = () => undefined;
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      onAppState = () => listener("active");
+      return { remove: jest.fn() };
+    });
+    AppState.currentState = "background";
+    mockTracking = walkEnded("reached");
+    await show();
+    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    expect(mockDismissNotification).not.toHaveBeenCalled();
+
+    AppState.currentState = "active";
+    await act(async () => onAppState());
+
+    expect(screen.getByText("Snyggt gått!")).toBeOnTheScreen();
+    expect(mockDismissNotification).toHaveBeenCalledTimes(1);
   });
 
   it("keeps walking from the celebration", async () => {
@@ -442,26 +428,11 @@ describe("at the end of the trail", () => {
 
     await userEvent.setup().press(screen.getByTestId("trail-walk-finish-backdrop"));
 
-    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
-    expect(screen.getByTestId("recording-controls")).toBeOnTheScreen();
+    expect(mockPassEnd).toHaveBeenCalledTimes(1);
     expect(mockStart).not.toHaveBeenCalled();
   });
 
-  it("stays closed after a visit to another tab", async () => {
-    mockTracking = walkEnded("reached");
-    const { rerender } = await show();
-    await userEvent.setup().press(screen.getByTestId("trail-walk-finish-backdrop"));
-
-    for (const focused of [false, true]) {
-      mockFocused = focused;
-      mockTracking = walkEnded("reached");
-      await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
-    }
-
-    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
-  });
-
-  it("does not celebrate again at a pause after the end", async () => {
+  it("does not celebrate again once it is closed or walked past", async () => {
     mockTracking = walkEnded("passed");
 
     await show();

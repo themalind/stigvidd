@@ -20,7 +20,7 @@ const ARRIVAL_METRES = 50;
 
 export type OffTrail = { metres: number; position: LatLng; nearest: LatLng };
 
-export type WalkReading = { covered: Set<number>; offTrail: OffTrail | null; arrived: boolean };
+export type WalkReading = { covered: Set<number>; offTrail: OffTrail | null };
 
 // keep-comment: the pieces a recording covers, fed its points as they come; each new step looks only at the pieces around it
 export class WalkCoverage {
@@ -36,7 +36,7 @@ export class WalkCoverage {
   // keep-comment: a fresh reading per call; the React Compiler keys covered() on this instance (docs/notes/react-compiler-caches-method-calls-by-object-identity.md)
   measure(walk: readonly LatLng[][]): WalkReading {
     this.update(walk);
-    return { covered: this.covered(), offTrail: this.offTrail(), arrived: this.arrived() };
+    return { covered: this.covered(), offTrail: this.offTrail() };
   }
 
   // keep-comment: the walk stands where a lap can end, where it came onto the trail or at one of the trail's ends, and has been away from its start

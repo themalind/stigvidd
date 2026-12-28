@@ -7,6 +7,7 @@
 
 import { useHikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_PATH, RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
+import { useStoreTrailGoal } from "@/hooks/trail/useStoreTrailGoal";
 import { formatWalkedKm } from "@/utils/format/format-distance";
 import { isWalkedTrailFollow } from "@/utils/trail/trail-routes";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -26,17 +27,19 @@ export default function RecordingBar({ signedIn }: Props) {
   const pathname = usePathname();
   const segments = useSegments();
   const inProgress = useHikeInProgress(signedIn);
+  // keep-comment: here, since the bar is mounted for the whole walk, whichever screen is shown
+  useStoreTrailGoal(inProgress?.status === "recording" ? inProgress.trail?.identifier : undefined);
 
   if (!inProgress || pathname === RECORDER_PATH) return null;
 
-  const color = theme.colors.onPrimary;
-  const recording = inProgress.status === "recording";
-
-  const { trail } = inProgress;
+  const { trail, status, distance, walk } = inProgress;
   if (trail) {
     if (isWalkedTrailFollow(trail, pathname, segments)) return null;
-    return <TrailWalkBar trail={trail} recording={recording} distance={inProgress.distance} walk={inProgress.walk} />;
+    return <TrailWalkBar trail={trail} status={status} distance={distance} walk={walk} />;
   }
+
+  const color = theme.colors.onPrimary;
+  const recording = status === "recording";
 
   return (
     <Pressable
@@ -49,7 +52,7 @@ export default function RecordingBar({ signedIn }: Props) {
       <MaterialIcons name={recording ? "fiber-manual-record" : "pause"} size={14} color={color} />
       <Text style={[s.status, { color }]}>{t(recording ? "createHike.barRecording" : "createHike.barPaused")}</Text>
       <View style={s.distance}>
-        <Text style={{ color }}>{formatWalkedKm(inProgress.distance)}</Text>
+        <Text style={{ color }}>{formatWalkedKm(distance)}</Text>
       </View>
       <Text style={[s.status, { color }]}>{t("createHike.barOpen")}</Text>
     </Pressable>

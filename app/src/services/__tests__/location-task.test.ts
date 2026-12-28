@@ -57,6 +57,9 @@ jest.mock("expo-location", () => ({
   stopLocationUpdatesAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
+// keep-comment: its library needs a native module that the re-required react-native below has none of
+jest.mock("../trail-end-notification");
+
 jest.mock("geolib", () => ({
   getDistance: jest.fn(),
 }));
@@ -67,8 +70,7 @@ const mockGetDistance = jest.mocked(getDistance);
 const mockHasStarted = jest.mocked(Location.hasStartedLocationUpdatesAsync);
 const mockStopUpdates = jest.mocked(Location.stopLocationUpdatesAsync);
 
-// The synthetic timestamps below sit near this value, so an active test segment is never stale.
-// Tests of the auto-stop path move the clock forward.
+// keep-comment: the timestamps below sit near it, so a segment is stale only when a test moves the clock
 const NOW = 1_000_000;
 
 const rejected = (reason: RejectReason) => ({ accept: false, distance: 0, reason });
@@ -262,8 +264,7 @@ describe("location background task", () => {
       },
     };
     mockGetItem.mockResolvedValue(JSON.stringify(stateWithPoint));
-    // 170 m from the last point but 120 s elapsed (~1.4 m/s): the app was suspended in a pocket
-    // while the user kept walking, so this is legitimate travel, not a teleport.
+    // keep-comment: 170 m in 120 s is walking pace, over a gap where the app was suspended
     mockGetDistance.mockReturnValue(170);
 
     await runTask({
@@ -437,6 +438,15 @@ describe("location background task", () => {
     expect(written.currentSegment).toBeNull();
     expect(written.hike.segments).toHaveLength(1);
   });
+
+  it("stops a source that still sends after the recording ended", async () => {
+    mockGetItem.mockResolvedValue(JSON.stringify(defaultHikeState));
+    mockHasStarted.mockResolvedValue(true);
+
+    await runTask({ data: { locations: [makeLocation(57.7, 11.97, 10)] }, error: null });
+
+    expect(mockStopUpdates).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("maybeFinalizeStaleHike", () => {
@@ -520,9 +530,7 @@ describe("maybeFinalizeStaleHike", () => {
   });
 });
 
-// finalizeActiveSegment always closes the active segment, trimming to the last GPS point, where
-// maybeFinalizeStaleHike only does so when the session is stale. It is the cold-launch recovery
-// path: a killed recording comes back as a paused, completed segment.
+// keep-comment: closes the segment even when the session is not stale, as the cold-launch recovery needs
 describe("finalizeActiveSegment", () => {
   const point = (timeStamp: number) => ({ data: { latitude: 57.7, longitude: 11.97 }, timeStamp });
 
@@ -578,9 +586,7 @@ describe("finalizeActiveSegment", () => {
   });
 });
 
-// evaluatePoint is the filter shared by every recording path (Android task, iOS native drain,
-// foreground live tail). getDistance is mocked so each test sets the metres between two points.
-// Jest runs as iOS, so these cover the iOS tuning: 40 m gate, half-accuracy noise floor.
+// keep-comment: jest runs as iOS, so these cover its tuning; getDistance is mocked, so each test sets the metres
 describe("evaluatePoint", () => {
   const point = (timeStamp: number): LocationData => ({ data: { latitude: 57.7, longitude: 11.97 }, timeStamp });
 
@@ -715,8 +721,7 @@ describe("evaluatePoint", () => {
   });
 });
 
-// iOS relaxes the accuracy gate to 40 m and halves the noise floor. These load a fresh copy of the
-// module with Platform.OS forced to "android" and assert the same inputs decide differently.
+// keep-comment: a fresh copy of the module as Android, where the same inputs decide differently
 describe("evaluatePoint — Android platform divergence", () => {
   function loadAndroid() {
     let evaluatePointFn!: typeof evaluatePoint;
@@ -848,21 +853,21 @@ describe("ingestFixes — what it hands the filter", () => {
     JSON.stringify({ ...activeState, currentSegment: { ...baseSegment, startTime } });
 
   it("takes a mediocre first fix once the segment has waited out the stall window", async () => {
-    const { ingestFixes: ingest, getItem } = loadAndroid();
+    const { ingestFixes: ingest, getItem, setItem } = loadAndroid();
     getItem.mockResolvedValue(stateWithSegmentStart(NOW - WARMUP_MS - 1000));
 
-    const result = await ingest([poorFix]);
+    await ingest([poorFix]);
 
-    expect(result.resultPts).toBe(1);
+    expect(lastWritten(setItem).currentSegment?.coordinates).toHaveLength(1);
   });
 
   it("holds the strict gate for a segment that just started", async () => {
-    const { ingestFixes: ingest, getItem } = loadAndroid();
+    const { ingestFixes: ingest, getItem, setItem } = loadAndroid();
     getItem.mockResolvedValue(stateWithSegmentStart(NOW - 1000));
 
-    const result = await ingest([poorFix]);
+    await ingest([poorFix]);
 
-    expect(result.resultPts).toBe(0);
+    expect(lastWritten(setItem).currentSegment?.coordinates).toHaveLength(0);
   });
 
   const walked: StoredHikeState = {
@@ -874,13 +879,13 @@ describe("ingestFixes — what it hands the filter", () => {
   };
 
   it("keeps a walked 8m step even when the fix reports standing still", async () => {
-    const { ingestFixes: ingest, getItem, getDistance } = loadAndroid();
+    const { ingestFixes: ingest, getItem, setItem, getDistance } = loadAndroid();
     getItem.mockResolvedValue(JSON.stringify(walked));
     getDistance.mockReturnValue(8);
 
-    const result = await ingest([{ latitude: 57.7, longitude: 11.97, accuracy: 12, timestamp: NOW, speed: 0 }]);
+    await ingest([{ latitude: 57.7, longitude: 11.97, accuracy: 12, timestamp: NOW, speed: 0 }]);
 
-    expect(result.resultPts).toBe(2);
+    expect(lastWritten(setItem).currentSegment?.coordinates).toHaveLength(2);
   });
 
   it("counts fixes per reason and accuracy band into the stored state", async () => {
@@ -1002,8 +1007,6 @@ describe("ingestFixes — what it hands the filter", () => {
   });
 });
 
-// ingestFixes is the shared write path: a batch of raw fixes through evaluatePoint into stored
-// state, atomically. The Android task and the iOS native drain both go through it.
 describe("ingestFixes", () => {
   beforeEach(() => {
     jest.spyOn(Date, "now").mockReturnValue(NOW);
@@ -1020,16 +1023,16 @@ describe("ingestFixes", () => {
     timestamp,
   });
 
-  it("reports notTracking and writes nothing when no recording is active", async () => {
+  it("is not recording and writes nothing when no recording is active", async () => {
     mockGetItem.mockResolvedValue(JSON.stringify({ ...activeState, isTracking: false }));
 
     const result = await ingestFixes([fix(10)]);
 
-    expect(result.notTracking).toBe(true);
+    expect(result.isRecording).toBe(false);
     expect(mockSetItem).not.toHaveBeenCalled();
   });
 
-  it("ingests a batch, accumulating distance and reporting the point count", async () => {
+  it("stores a batch's points and distance, and goes on recording", async () => {
     const stateWithPoint: StoredHikeState = {
       ...activeState,
       currentSegment: {
@@ -1042,14 +1045,13 @@ describe("ingestFixes", () => {
 
     const result = await ingestFixes([fix(10, NOW + 6000), fix(10, NOW + 12000)]);
 
-    expect(result.notTracking).toBe(false);
-    expect(result.didFinalize).toBe(false);
-    expect(result.resultPts).toBe(3); // 1 existing + 2 accepted
+    expect(result.isRecording).toBe(true);
     const written = writtenState();
+    expect(written.currentSegment.coordinates).toHaveLength(3);
     expect(written.hike.totalDistance).toBe(80);
   });
 
-  it("finalizes and reports didFinalize when the batch leaves the session stale", async () => {
+  it("ends the recording when the batch leaves the session stale", async () => {
     const stateWithPoint: StoredHikeState = {
       ...activeState,
       currentSegment: {
@@ -1064,7 +1066,7 @@ describe("ingestFixes", () => {
     // Bad accuracy → no accepted movement, so the session goes stale and finalizes.
     const result = await ingestFixes([fix(45)]);
 
-    expect(result.didFinalize).toBe(true);
+    expect(result.isRecording).toBe(false);
     const written = writtenState();
     expect(written.isTracking).toBe(false);
     expect(written.hike.segments).toHaveLength(1);

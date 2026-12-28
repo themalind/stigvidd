@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { WalkedTrail } from "@/data/types";
+import { RYA } from "@/test/fixtures/trail";
 import { useOpenWalkedTrail } from "@/hooks/hike/useOpenWalkedTrail";
 import { logger } from "@/services/logger";
 import { openRouteBeneath } from "@/services/open-route-beneath";
@@ -22,8 +22,6 @@ jest.mock("expo-router", () => ({
   usePathname: () => "/",
   useNavigationContainerRef: () => ({ getRootState: () => undefined }),
 }));
-
-const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
 
 it("logs a walked trail that cannot be opened, and does not reject", async () => {
   mockOpenRouteBeneath.mockRejectedValue(new Error("no navigator"));

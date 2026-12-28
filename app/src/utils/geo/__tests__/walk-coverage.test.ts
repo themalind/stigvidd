@@ -157,7 +157,9 @@ describe("WalkCoverage", () => {
     const pathNorth = new TrailPieces(line);
 
     function arrived(pieces: TrailPieces, ...walked: LatLng[][]): boolean {
-      return new WalkCoverage(pieces).measure(walked).arrived;
+      const live = new WalkCoverage(pieces);
+      live.update(walked);
+      return live.arrived();
     }
 
     it("comes back to where it came onto a loop, midway along it", () => {

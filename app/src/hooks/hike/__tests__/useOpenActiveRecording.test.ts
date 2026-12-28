@@ -5,11 +5,11 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { storedHike } from "@/test/fixtures/recording";
-import { readHikeState } from "@/services/location-task";
+import { NOW, segment, storedHike } from "@/test/fixtures/recording";
+import { onHikeStateChange, readHikeState } from "@/services/location-task";
 import { drainTimers } from "@/test/flush";
 import { AWAY_BEFORE_RECORDER_MS, RECORDER_ROUTE, useOpenActiveRecording } from "@/hooks/hike/useOpenActiveRecording";
-import { WalkedTrail } from "@/data/types";
+import { ActiveHike, WalkedTrail } from "@/data/types";
 import { renderHook, waitFor } from "@testing-library/react-native";
 import { AppState, AppStateStatus } from "react-native";
 
@@ -37,13 +37,22 @@ jest.mock("@/services/open-route-beneath", () => ({
   },
 }));
 
-const NOW = 1_757_000_000_000;
+const RYA: WalkedTrail = { identifier: "rya åsar", name: "Rya åsar", stack: "home" };
 let clock = NOW;
 let onAppState: ((state: AppStateStatus) => void) | null = null;
+let onHikeState: () => void = () => undefined;
 
-function recording(isTracking: boolean, trail?: WalkedTrail) {
+function recording(isTracking: boolean, trail?: WalkedTrail, trailEnd?: ActiveHike["trailEnd"]) {
   mockReadHikeState.mockResolvedValue(
-    storedHike({ isTracking, hike: { segments: [], totalDistance: 0, totalTime: 0, trail } }),
+    storedHike({ isTracking, hike: { segments: [], totalDistance: 0, totalTime: 0, trail, trailEnd } }),
+  );
+}
+
+function walkEndedAt(endTime: number) {
+  mockReadHikeState.mockResolvedValue(
+    storedHike({
+      hike: { segments: [segment({ endTime })], totalDistance: 0, totalTime: 0, trail: RYA, trailEnd: "reached" },
+    }),
   );
 }
 
@@ -66,6 +75,10 @@ beforeEach(() => {
   mockIsReady.mockReturnValue(true);
   mockPathname.mockReturnValue("/");
   recording(true);
+  jest.mocked(onHikeStateChange).mockImplementation((listener) => {
+    onHikeState = listener;
+    return jest.fn();
+  });
   jest.spyOn(Date, "now").mockImplementation(() => clock);
   jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
     onAppState = listener;
@@ -80,7 +93,7 @@ it("opens the recorder on start while a hike is recording", async () => {
 });
 
 it("opens a walked trail's follow screen, in the tab it was started in, with the trail page beneath", async () => {
-  recording(true, { identifier: "rya åsar", name: "Rya åsar", stack: "home" });
+  recording(true, RYA);
 
   await renderHook(() => useOpenActiveRecording(true));
   await waitFor(() => expect(mockOpenRouteBeneath).toHaveBeenCalled());
@@ -92,6 +105,69 @@ it("opens a walked trail's follow screen, in the tab it was started in, with the
     "Walked trail route",
   );
   expect(mockNavigate).not.toHaveBeenCalled();
+});
+
+it("opens a walk that ended at its trail's end before the app was started", async () => {
+  walkEndedAt(NOW - AWAY_BEFORE_RECORDER_MS);
+
+  await mount();
+
+  expect(mockOpenRouteBeneath).toHaveBeenCalledTimes(1);
+});
+
+it("opens a walk that ended during a short trip out", async () => {
+  recording(false);
+  await mount();
+  walkEndedAt(NOW + 500);
+
+  await leaveFor(1_000);
+
+  expect(mockOpenRouteBeneath).toHaveBeenCalledTimes(1);
+});
+
+it("opens a walk whose end is stored only after the return from a short trip out", async () => {
+  recording(false);
+  await mount();
+  recording(true, RYA);
+  await leaveFor(1_000);
+  expect(mockOpenRouteBeneath).not.toHaveBeenCalled();
+
+  walkEndedAt(NOW + 500);
+  onHikeState();
+  await drainTimers();
+
+  expect(mockOpenRouteBeneath).toHaveBeenCalledTimes(1);
+});
+
+it("returns to the screen it left when the walk had ended before a short trip out", async () => {
+  recording(false);
+  await mount();
+  walkEndedAt(NOW - 1);
+
+  await leaveFor(1_000);
+
+  expect(mockOpenRouteBeneath).not.toHaveBeenCalled();
+});
+
+it("stays put when a walk ends while the app is in view", async () => {
+  recording(false);
+  await mount();
+  await leaveFor(1_000);
+
+  walkEndedAt(clock + 1);
+  onHikeState();
+  await drainTimers();
+
+  expect(mockOpenRouteBeneath).not.toHaveBeenCalled();
+});
+
+it("leaves a walk alone once its end has been celebrated", async () => {
+  recording(false, RYA, "passed");
+
+  await mount();
+  await leaveFor(AWAY_BEFORE_RECORDER_MS);
+
+  expect(mockOpenRouteBeneath).not.toHaveBeenCalled();
 });
 
 it("stays put when nothing is recording", async () => {

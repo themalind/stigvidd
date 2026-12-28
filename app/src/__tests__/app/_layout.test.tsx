@@ -7,6 +7,8 @@
 
 import { getAchievementSettings } from "@/api/achievements";
 import { track } from "@/services/analytics";
+import { onHikeStateChange, readHikeState } from "@/services/location-task";
+import { storedHike } from "@/test/fixtures/recording";
 import { setPlatform } from "@/test/platform";
 import { userThemeAtom } from "@/atoms/user-theme-atom";
 import { basemapAtom, saveBasemap } from "@/atoms/basemap-atom";
@@ -182,10 +184,7 @@ function tap(type: string | undefined, identifier = "notif-1") {
   mockLastResponse = { notification: { request: { identifier, content: { data: type ? { type } : {} } } } };
 }
 
-// The layout mounts the app's providers itself, so it gets only the insets expo-router's
-// SafeAreaProvider hands it — not the provider, a native view that would show up in the empty
-// tree the gate draws. The flush is part of mounting: the startup effects resolve a tick later,
-// and a late promise sets an atom outside act().
+// keep-comment: only the insets, since a SafeAreaProvider would show up in the empty tree the gate draws
 async function show() {
   const rendered = await render(
     <SafeAreaInsetsContext.Provider value={INSETS}>
@@ -219,6 +218,8 @@ beforeEach(async () => {
   mockLoadStoredLanguage.mockResolvedValue(undefined);
   mockRegisterPush.mockResolvedValue(undefined);
   jest.mocked(getAchievementSettings).mockResolvedValue({ enabled: false });
+  jest.mocked(readHikeState).mockResolvedValue(storedHike());
+  jest.mocked(onHikeStateChange).mockReturnValue(() => {});
   store.set(userThemeAtom, "auto");
   store.set(snackbarAtom, { visible: false, message: "", type: "success" });
   jest.spyOn(QueryClient.prototype, "invalidateQueries").mockResolvedValue(undefined);
@@ -754,8 +755,7 @@ it("carries the snackbar above the whole app", async () => {
   expect(screen.getByText("Sparat")).toBeOnTheScreen();
 });
 
-// React Native draws later siblings over earlier ones, so among views that do not contain each
-// other, the order of a depth-first walk is the order they are stacked in.
+// keep-comment: React Native draws later siblings on top, so a depth-first walk gives the stacking order
 function drawOrder(testIds: string[]) {
   const order: string[] = [];
   const walk = (node: unknown) => {
@@ -769,8 +769,7 @@ function drawOrder(testIds: string[]) {
   return order;
 }
 
-// Paper portals stack in mount order, and a modal is one. A message raised while a modal is open —
-// a report sent from the obstacle list — has to land on top of it.
+// keep-comment: Paper portals, modals included, stack in mount order
 it("draws the snackbar over a modal that is open on the screen", async () => {
   mockScreenContent = (
     <Portal>

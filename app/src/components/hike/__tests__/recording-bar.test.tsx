@@ -5,9 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { RYA } from "@/test/fixtures/trail";
 import RecordingBar from "@/components/hike/recording-bar";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
-import { WalkedTrail } from "@/data/types";
+import { ActiveHike } from "@/data/types";
 import { RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { drainTimers, settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
@@ -34,10 +35,15 @@ jest.mock("@/components/hike/trail-walk-bar", () => {
   const ReactActual = jest.requireActual("react");
   return {
     __esModule: true,
-    default: ({ trail, recording, walk }: { trail: { name: string }; recording: boolean; walk: unknown[] }) =>
-      ReactActual.createElement(Text, { testID: "trail-walk-bar" }, `${trail.name}|${recording}|${walk.length}`),
+    default: ({ trail, status, walk }: { trail: { name: string }; status: string; walk: unknown[] }) =>
+      ReactActual.createElement(Text, { testID: "trail-walk-bar" }, `${trail.name}|${status}|${walk.length}`),
   };
 });
+
+const mockStoreTrailGoal = jest.fn();
+jest.mock("@/hooks/trail/useStoreTrailGoal", () => ({
+  useStoreTrailGoal: (identifier: string | undefined) => mockStoreTrailGoal(identifier),
+}));
 
 const mockHikeStateListeners = new Set<() => void>();
 
@@ -56,11 +62,14 @@ function stored({
   segments = 0,
   totalDistance = 0,
   trail,
-}: { isTracking?: boolean; segments?: number; totalDistance?: number; trail?: WalkedTrail } = {}) {
+  trailEnd,
+}: { isTracking?: boolean; segments?: number } & Partial<
+  Pick<ActiveHike, "totalDistance" | "trail" | "trailEnd">
+> = {}) {
   mockReadHikeState.mockResolvedValue({
     isTracking,
     currentSegment: isTracking ? { coordinates: [], distance: 0, startTime: 0 } : null,
-    hike: { segments: Array.from({ length: segments }, () => SEGMENT), totalDistance, totalTime: 0, trail },
+    hike: { segments: Array.from({ length: segments }, () => SEGMENT), totalDistance, totalTime: 0, trail, trailEnd },
   });
 }
 
@@ -76,15 +85,13 @@ beforeEach(() => {
 });
 
 describe("a trail walk", () => {
-  const RYA: WalkedTrail = { identifier: "rya", name: "Rya åsar", stack: "map" };
-
   it("shows the trail's bar instead of the recording's", async () => {
     stored({ isTracking: true, totalDistance: 900, trail: RYA });
 
     await renderWithProviders(<RecordingBar signedIn />);
     await screen.findByTestId("trail-walk-bar");
 
-    expect(screen.getByTestId("trail-walk-bar").props.children).toBe("Rya åsar|true|1");
+    expect(screen.getByTestId("trail-walk-bar").props.children).toBe("Rya åsar|recording|1");
     expect(screen.queryByTestId("recording-bar")).not.toBeOnTheScreen();
   });
 
@@ -94,7 +101,18 @@ describe("a trail walk", () => {
     await renderWithProviders(<RecordingBar signedIn />);
     await screen.findByTestId("trail-walk-bar");
 
-    expect(screen.getByTestId("trail-walk-bar").props.children).toBe("Rya åsar|true|3");
+    expect(screen.getByTestId("trail-walk-bar").props.children).toBe("Rya åsar|recording|3");
+  });
+
+  it.each([
+    { trailEnd: "reached" as const, status: "ended" },
+    { trailEnd: "passed" as const, status: "paused" },
+  ])("is $status when the trail's end is $trailEnd", async ({ trailEnd, status }) => {
+    stored({ segments: 1, trail: RYA, trailEnd });
+
+    await renderWithProviders(<RecordingBar signedIn />);
+
+    expect((await screen.findByTestId("trail-walk-bar")).props.children).toBe(`Rya åsar|${status}|1`);
   });
 
   it("is not there on the walked trail's own follow screen", async () => {
@@ -106,6 +124,24 @@ describe("a trail walk", () => {
     await settle();
 
     expect(screen.queryByTestId("trail-walk-bar")).not.toBeOnTheScreen();
+  });
+
+  it("stores the trail's goal while recording, also on the screen where the bar is hidden", async () => {
+    stored({ isTracking: true, trail: RYA });
+    mockPathname.mockReturnValue("/follow/rya");
+    mockSegments.mockReturnValue(["(tabs)", "(map)", "follow", "[identifier]"]);
+
+    await show();
+
+    expect(mockStoreTrailGoal).toHaveBeenLastCalledWith("rya");
+  });
+
+  it("stores no goal for a paused walk", async () => {
+    stored({ segments: 1, trail: RYA });
+
+    await show();
+
+    expect(mockStoreTrailGoal).toHaveBeenLastCalledWith(undefined);
   });
 
   it("is there on the same trail's follow screen in another tab", async () => {
