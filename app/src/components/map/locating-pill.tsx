@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
+import { BORDER_RADIUS, MAP_CONTROL_HEIGHT, SCREEN_PADDING } from "@/constants/constants";
 import { useCurrentPosition } from "@maplibre/maplibre-react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -44,6 +44,7 @@ const s = StyleSheet.create({
   pill: {
     position: "absolute",
     left: SCREEN_PADDING,
+    minHeight: MAP_CONTROL_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
