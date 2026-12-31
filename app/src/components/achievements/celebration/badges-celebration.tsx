@@ -6,8 +6,8 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import BadgeIcon from "@/components/achievements/badge-icon";
-import { ownTrailColors } from "@/components/achievements/own-trail/own-trail-colors";
-import CelebrationDialog from "@/components/dialog/celebration-dialog";
+import CelebrationDialog, { CelebrationText } from "@/components/dialog/celebration-dialog";
+import Heading from "@/components/layout/heading";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
 import { Badge, families } from "@/utils/achievements/badges";
 import { useTranslation } from "react-i18next";
@@ -25,33 +25,25 @@ interface Props {
 // keep-comment: several badges at once, each family by its highest new level
 export default function BadgesCelebration({ badges, backdated, onDone, onOpenBadges }: Props) {
   const { t } = useTranslation();
-  const colors = ownTrailColors(useTheme());
   const count = badges.length;
 
   return (
     <CelebrationDialog
       testID="badge-celebration"
-      title={backdated ? t("celebration.alreadyHad", { count }) : t("celebration.newBadges", { count })}
-      colors={colors}
+      title={backdated ? t("celebration.alreadyHad", { count }) : undefined}
       confetti={backdated ? "small" : "big"}
       seeMore={{ label: t("badges.seeAll"), onPress: onOpenBadges }}
       onDone={onDone}
     >
-      {backdated && <Text style={[s.text, { color: colors.muted }]}>{t("celebration.alreadyHadText")}</Text>}
+      {backdated ? (
+        <CelebrationText>{t("celebration.alreadyHadText")}</CelebrationText>
+      ) : (
+        <Heading>{t("celebration.newBadges", { count })}</Heading>
+      )}
       <View style={s.row}>
         {families(badges).map((levels) => {
           const highest = levels.at(-1);
-          return (
-            highest && (
-              <Family
-                key={highest.key}
-                badge={highest}
-                levelCount={levels.length}
-                color={colors.text}
-                mutedColor={colors.muted}
-              />
-            )
-          );
+          return highest && <Family key={highest.key} badge={highest} levelCount={levels.length} />;
         })}
       </View>
     </CelebrationDialog>
@@ -61,34 +53,30 @@ export default function BadgesCelebration({ badges, backdated, onDone, onOpenBad
 interface FamilyProps {
   badge: Badge;
   levelCount: number;
-  color: string;
-  mutedColor: string;
 }
 
-function Family({ badge, levelCount, color, mutedColor }: FamilyProps) {
+function Family({ badge, levelCount }: FamilyProps) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const { name, label } = useBadgeText(badge);
 
   return (
     <View testID={`celebration-${badge.key}`} style={s.family}>
       <BadgeIcon iconKey={badge.iconKey} label={label} />
       {/* keep-comment: Android ignores the soft hyphens in a long name unless hyphenation is on */}
-      <Text android_hyphenationFrequency="normal" style={[s.name, { color }]}>
+      <Text android_hyphenationFrequency="normal" style={s.name}>
         {name}
       </Text>
       {levelCount > 1 && (
-        <Text style={[s.levels, { color: mutedColor }]}>{t("celebration.levelCount", { count: levelCount })}</Text>
+        <Text style={[s.levels, { color: colors.onSurfaceVariant }]}>
+          {t("celebration.levelCount", { count: levelCount })}
+        </Text>
       )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  text: {
-    fontSize: 14,
-    lineHeight: 20,
-    textAlign: "center",
-  },
   row: {
     flexDirection: "row",
     flexWrap: "wrap",

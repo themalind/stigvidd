@@ -247,6 +247,14 @@
     }
   },
   "celebration": {
+    "cheers": {
+      "yay": "Yay!",
+      "woho": "Woho!",
+      "hurra": "Hurra!",
+      "tjoho": "Tjoho!",
+      "whoop": "Whoop whoop!",
+      "wow": "Wow!"
+    },
     "newBadge": "Nytt märke!",
     "newLevel": "Ny nivå!",
     "topLevel": "Högsta nivån!",
@@ -1241,7 +1249,7 @@
     "discardTitle": "Vill du slänga turen?",
     "discardQuestion": "Det du har gått sedan du startade sparas inte.",
     "discardKeep": "Behåll turen",
-    "finishTitle": "Snyggt gått!",
+    "finishNotificationTitle": "Yay! Du är framme",
     "finishText": "Du har gått {{name}}. Spara turen så räknar vi ihop den.",
     "lockRecordTitle": "Du går en led just nu",
     "lockRecordText": "Avsluta Gå leden på {{name}} för att spela in en vanlig tur. Spara eller släng den i ledens vy.",

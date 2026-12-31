@@ -29,7 +29,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
-import { BACKDROP_OPACITY, ownTrailColors } from "./own-trail-colors";
+import { BACKDROP_OPACITY, OwnTrailColors, ownTrailColors } from "./own-trail-colors";
 import TrailFlag from "./trail-flag";
 import TrailMilestone from "./trail-milestone";
 import TrailScenery from "./trail-scenery";
@@ -92,13 +92,15 @@ interface Props {
   achievements: Achievement[];
   // keep-comment: set, the dot walks here from fromKm and lights the milestones it passes
   fromKm?: number;
+  // keep-comment: ownTrailColors unless given
+  colors?: OwnTrailColors;
 }
 
 // keep-comment: the user's total km as a winding trail: reached milestones filled, those ahead dashed, flags where badges were unlocked
-export default function OwnTrail({ variant, totalKm, achievements, fromKm }: Props) {
+export default function OwnTrail({ variant, totalKm, achievements, fromKm, colors: givenColors }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const colors = ownTrailColors(theme);
+  const colors = givenColors ?? ownTrailColors(theme);
   const reduceMotion = useReducedMotion();
   const shape = SHAPES[variant];
   const full = variant === "full";

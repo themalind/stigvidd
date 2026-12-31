@@ -247,6 +247,14 @@
     }
   },
   "celebration": {
+    "cheers": {
+      "yay": "Yay!",
+      "woho": "Woohoo!",
+      "hurra": "Hooray!",
+      "tjoho": "Yippee!",
+      "whoop": "Whoop whoop!",
+      "wow": "Wow!"
+    },
     "newBadge": "New badge!",
     "newLevel": "New level!",
     "topLevel": "The highest level!",
@@ -1241,7 +1249,7 @@
     "discardTitle": "Discard the walk?",
     "discardQuestion": "What you have walked since you started will not be saved.",
     "discardKeep": "Keep the walk",
-    "finishTitle": "Well walked!",
+    "finishNotificationTitle": "Yay! You made it",
     "finishText": "You have walked {{name}}. Save the walk and we will add it up.",
     "lockRecordTitle": "You are walking a trail",
     "lockRecordText": "Finish Walk the trail on {{name}} to record a regular hike. Save or discard it in the trail's view.",

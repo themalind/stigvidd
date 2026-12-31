@@ -10,7 +10,8 @@ import { BORDER_RADIUS, DIALOG_BORDER_RADIUS } from "@/constants/constants";
 import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import CloseButton from "@/components/display/close-button";
-import { ReactNode } from "react";
+import { Point } from "@/utils/achievements/winding-path";
+import { ComponentRef, ReactNode, useRef } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Button, Icon, Portal, useTheme } from "react-native-paper";
 
@@ -25,11 +26,6 @@ export interface DialogAction {
   loading?: boolean;
 }
 
-export interface DialogColors {
-  background: string;
-  text: string;
-}
-
 interface Props {
   visible: boolean;
   onDismiss: () => void;
@@ -38,8 +34,12 @@ interface Props {
   tone?: DialogTone;
   showClose?: boolean;
   dismissable?: boolean;
-  // keep-comment: instead of the theme's surface; the main button swaps the two
-  colors?: DialogColors;
+  // keep-comment: a picture above the title, from edge to edge
+  hero?: ReactNode;
+  // keep-comment: large and centred, for a celebration
+  largeTitle?: boolean;
+  // keep-comment: gets the middle of the icon in the window
+  onIconPlaced?: (middle: Point) => void;
   actions: DialogAction[];
   children?: ReactNode;
   testID?: string;
@@ -53,13 +53,16 @@ export default function DialogFrame({
   tone = "default",
   showClose = false,
   dismissable = true,
-  colors,
+  hero,
+  largeTitle = false,
+  onIconPlaced,
   actions,
   children,
   testID = "dialog",
 }: Props) {
   const theme = useTheme();
   const { height } = useWindowDimensions();
+  const iconRef = useRef<ComponentRef<typeof View>>(null);
   const accent = tone === "danger" ? theme.colors.error : theme.colors.primary;
 
   return (
@@ -70,50 +73,66 @@ export default function DialogFrame({
         visible={visible}
         onDismiss={onDismiss}
         dismissable={dismissable}
-        contentContainerStyle={[s.card, { backgroundColor: colors?.background ?? theme.colors.surface }]}
+        contentContainerStyle={[s.card, { backgroundColor: theme.colors.surface }]}
       >
-        <View style={[s.inner, { maxHeight: height * 0.85 }]}>
-          <View testID={`${testID}-header`} style={s.header}>
-            <View style={s.headerLeft}>
-              {icon && <Icon source={icon} size={18} color={accent} />}
-              <Heading style={[s.title, { color: colors?.text ?? theme.colors.onSurface }]}>{title}</Heading>
+        <View style={{ maxHeight: height * 0.85 }}>
+          {hero && <View style={s.hero}>{hero}</View>}
+          <View style={s.inner}>
+            <View testID={`${testID}-header`} style={[s.header, largeTitle && s.centred]}>
+              <View style={s.headerLeft}>
+                {icon && (
+                  <View
+                    testID={`${testID}-icon`}
+                    ref={iconRef}
+                    // keep-comment: Android drops a plain wrapper View, and measureInWindow needs it
+                    collapsable={false}
+                    onLayout={
+                      onIconPlaced &&
+                      (() =>
+                        iconRef.current?.measureInWindow((x, y, width, iconHeight) =>
+                          onIconPlaced({ x: x + width / 2, y: y + iconHeight / 2 }),
+                        ))
+                    }
+                  >
+                    <Icon source={icon} size={largeTitle ? 32 : 18} color={accent} />
+                  </View>
+                )}
+                <Heading large={largeTitle} style={[s.title, { color: theme.colors.onSurface }]}>
+                  {title}
+                </Heading>
+              </View>
+              {showClose && <CloseButton testID={`${testID}-close`} onPress={onDismiss} />}
             </View>
-            {showClose && <CloseButton testID={`${testID}-close`} onPress={onDismiss} />}
+
+            {children && (
+              <ScrollView style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled">
+                {children}
+              </ScrollView>
+            )}
+
+            {actions.length > 0 && (
+              <View style={s.actions}>
+                {actions.map((action) => (
+                  <DialogButton key={action.label} action={action} />
+                ))}
+              </View>
+            )}
           </View>
-
-          {children && (
-            <ScrollView style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled">
-              {children}
-            </ScrollView>
-          )}
-
-          {actions.length > 0 && (
-            <View style={s.actions}>
-              {actions.map((action) => (
-                <DialogButton key={action.label} action={action} colors={colors} />
-              ))}
-            </View>
-          )}
         </View>
       </Modal>
     </Portal>
   );
 }
 
-function DialogButton({ action, colors }: { action: DialogAction; colors?: DialogColors }) {
+function DialogButton({ action }: { action: DialogAction }) {
   const theme = useTheme();
   const variant = action.variant ?? "primary";
   const textOnly = variant === "text" || variant === "dangerText";
+  // keep-comment: undefined leaves the colour to Paper
   const textColors = {
     danger: theme.colors.onError,
     dangerText: theme.colors.error,
-    primary: colors?.background,
-    text: colors?.text,
-  };
-  const buttonColors = {
-    danger: theme.colors.error,
-    dangerText: undefined,
-    primary: colors?.text,
+    primary: undefined,
     text: undefined,
   };
 
@@ -124,7 +143,7 @@ function DialogButton({ action, colors }: { action: DialogAction; colors?: Dialo
       onPress={action.onPress}
       disabled={action.disabled}
       loading={action.loading}
-      buttonColor={buttonColors[variant]}
+      buttonColor={variant === "danger" ? theme.colors.error : undefined}
       textColor={textColors[variant]}
       style={s.button}
     >
@@ -138,7 +157,14 @@ const s = StyleSheet.create({
     marginHorizontal: 16,
     borderRadius: DIALOG_BORDER_RADIUS,
   },
+  // keep-comment: clips the picture, since clipping the card would cut off its shadow on iOS
+  hero: {
+    borderTopLeftRadius: DIALOG_BORDER_RADIUS,
+    borderTopRightRadius: DIALOG_BORDER_RADIUS,
+    overflow: "hidden",
+  },
   inner: {
+    flexShrink: 1,
     padding: 15,
     gap: 16,
   },
@@ -148,6 +174,9 @@ const s = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
     paddingTop: 4,
+  },
+  centred: {
+    justifyContent: "center",
   },
   headerLeft: {
     flexDirection: "row",

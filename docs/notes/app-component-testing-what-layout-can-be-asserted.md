@@ -42,6 +42,10 @@ Find the right handle by dumping `StyleSheet.flatten(el.props.style)` for each c
 rather than guessing; a `toHaveStyle` against the wrong layer fails with the expected key
 simply absent.
 
+**A `react-native-svg` shape keeps its colour as a number, not as the string you passed.** Assert it with
+`toHaveProp("stroke", { type: 0, payload: processColor(theme.colors.primary) })`, `processColor` from
+`react-native` (`badge-celebration.test.tsx`). Against the string the test is red whatever the colour is.
+
 Icons are mocked repo-wide ([app/\_\_mocks\_\_/@expo/vector-icons.js](../../app/__mocks__/@expo/vector-icons.js)),
 so an icon is `getByTestId("icon-<name>")` — the real sets load a font asynchronously and
 `setState` outside `act()`, which printed a warning in every test that drew one.

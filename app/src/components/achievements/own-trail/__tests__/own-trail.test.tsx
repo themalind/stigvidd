@@ -10,7 +10,7 @@ import { APP_THEMES, AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { renderWithProviders } from "@/test/render";
 import { screen } from "@testing-library/react-native";
 import OwnTrail from "../own-trail";
-import { ownTrailColors } from "../own-trail-colors";
+import { bandTrailColors, ownTrailColors } from "../own-trail-colors";
 
 const MILESTONES = [...MILESTONE_KM.map(milestone), LONG_JOURNEY];
 const UNLOCKED_AT = "2026-11-20T10:00:00Z";
@@ -93,7 +93,9 @@ it("walks on from an earlier total, ending with the new milestone reached and no
 });
 
 it.each(APP_THEMES)("takes every colour from the theme $id", ({ theme }) => {
-  expect(Object.values(theme.colors)).toEqual(expect.arrayContaining(Object.values(ownTrailColors(theme))));
+  const used = [ownTrailColors(theme), bandTrailColors(theme)].flatMap((colors) => Object.values(colors));
+
+  expect(Object.values(theme.colors)).toEqual(expect.arrayContaining(used));
 });
 
 it("sits on the primary colour in light, on the surface with a primary accent in dark", () => {

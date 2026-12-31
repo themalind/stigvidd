@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+appId: com.stigvidd.app
+name: Finish a trail with another tab open
+onFlowStart:
+  - runFlow: ../../subflows/start-trail-walk.yaml
+onFlowComplete:
+  - runFlow: ../../subflows/turn-off-achievements.yaml
+---
+- tapOn:
+    id: "tab-events"
+- runFlow: ../../subflows/walk-the-trail.yaml
+- extendedWaitUntil:
+    visible: "Framme · ${output.walk.name}"
+    timeout: 20000
+- assertNotVisible:
+    id: "trail-walk-finish"
+- tapOn:
+    id: "trail-walk-bar"
+- assertVisible:
+    id: "trail-walk-finish"

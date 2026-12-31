@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# Moves the phone along the rest of output.walk, place by place, also with the screen off.
+appId: com.stigvidd.app
+---
+- repeat:
+    while:
+      true: ${output.walk.next < output.walk.places.length}
+    commands:
+      - runScript: ../scripts/next-place.js
+      - setLocation:
+          latitude: ${output.walk.place.latitude}
+          longitude: ${output.walk.place.longitude}

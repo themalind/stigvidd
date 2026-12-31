@@ -23,7 +23,7 @@ export async function notifyTrailEnd(trailName: string): Promise<void> {
     await Notifications.scheduleNotificationAsync({
       identifier: TRAIL_END_NOTIFICATION,
       content: {
-        title: i18n.t("walkTrail.finishTitle"),
+        title: i18n.t("walkTrail.finishNotificationTitle"),
         body: i18n.t("walkTrail.finishText", { name: trailName }),
         sound: "default",
       },

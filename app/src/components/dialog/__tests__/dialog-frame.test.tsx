@@ -74,16 +74,6 @@ it("sits on the theme's surface with the shared radius, in both themes", async (
   expect(screen.getByTestId("dialog-surface")).toHaveStyle({ backgroundColor: AppDarkTheme.colors.surface });
 });
 
-it("takes its own colours, swapped on the main button", async () => {
-  await show({ colors: { background: "#123456", text: "#fedcba" } });
-
-  expect(screen.getByTestId("dialog-surface")).toHaveStyle({ backgroundColor: "#123456" });
-  expect(screen.getByText("Ta bort promenad")).toHaveStyle({ color: "#fedcba" });
-  expect(screen.getByTestId("confirm-container")).toHaveStyle({ backgroundColor: "#fedcba" });
-  expect(screen.getByText("Ta bort")).toHaveStyle({ color: "#123456" });
-  expect(screen.getByText("Avbryt")).toHaveStyle({ color: "#fedcba" });
-});
-
 it("leads the title with a small icon in the accent colour", async () => {
   await show({ icon: "lock-outline" });
 
@@ -91,6 +81,15 @@ it("leads the title with a small icon in the accent colour", async () => {
   expect(icon("lock-outline").props.color).toBe(AppDefaultTheme.colors.primary);
   expect(screen.getByText("Ta bort promenad")).toHaveStyle({ fontFamily: "Inter_600SemiBold", fontSize: 16 });
   expect(screen.getByTestId("dialog-header")).toHaveStyle({ flexDirection: "row", justifyContent: "space-between" });
+});
+
+it("centres a large title and its icon under the picture", async () => {
+  await show({ icon: "party-popper", largeTitle: true, hero: <Text>Bild</Text> });
+
+  expect(icon("party-popper").props.size).toBe(32);
+  expect(screen.getByText("Ta bort promenad")).toHaveStyle({ fontSize: 24 });
+  expect(screen.getByTestId("dialog-header")).toHaveStyle({ justifyContent: "center" });
+  expect(screen.getByText("Bild")).toBeOnTheScreen();
 });
 
 it("turns the icon red for a destructive dialog", async () => {

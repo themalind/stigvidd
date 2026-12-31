@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# Ends signed in, recording a walk of output.walk at its first place.
+appId: com.stigvidd.app
+---
+- runScript: ../scripts/staging-api.js
+# "Gå leden" is there only with achievements on.
+- runScript:
+    file: ../scripts/set-achievements.js
+    env:
+      ACHIEVEMENTS: "on"
+- runScript: ../scripts/prepare-walk.js
+- runFlow: start-signed-in.yaml
+- setLocation:
+    latitude: ${output.walk.place.latitude}
+    longitude: ${output.walk.place.longitude}
+- openLink: stigvidd://trail/${output.walk.identifier}
+- scrollUntilVisible:
+    element:
+      id: "trail-walk-button"
+    centerElement: true
+- tapOn:
+    id: "trail-walk-button"
+- tapOn:
+    id: "recorder-start"
+    enabled: true
+- tapOn:
+    id: "recording-info-start"
+- extendedWaitUntil:
+    visible:
+      id: "recorder-pause"
+    timeout: 20000
+# The first step waits as long as the others, or it is too fast for the app.
+- evalScript: ${output.walk.movedAt = new Date().getTime()}

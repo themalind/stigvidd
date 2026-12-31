@@ -5,14 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { AppDefaultTheme } from "@/constants/theme";
 import { Achievement } from "@/data/types";
 import { track } from "@/services/analytics";
 import { openRouteBeneath } from "@/services/open-route-beneath";
 import { achievement, achievements, milestone, SERVER_CATALOG, unlocked } from "@/test/fixtures/achievement";
 import { drainTimers } from "@/test/flush";
+import { stubMeasureInWindow } from "@/test/measure";
 import { renderWithProviders } from "@/test/render";
 import { focusManager } from "@tanstack/react-query";
-import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
+import { processColor } from "react-native";
 import BadgeCelebration from "../badge-celebration";
 
 const user = userEvent.setup();
@@ -71,8 +74,10 @@ async function show(...unseen: Achievement[]) {
   return rendered;
 }
 
+// keep-comment: the confetti waits for the place of the title's icon, which Jest never lays out
 async function untilShown() {
   await screen.findByTestId("badge-celebration");
+  await fireEvent(screen.getByTestId("badge-celebration-icon"), "layout");
 }
 
 async function pressDone() {
@@ -84,7 +89,8 @@ function confetti(size: "small" | "big") {
   return screen.queryByTestId(`confetti-${size}`, { includeHiddenElements: true });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await stubMeasureInWindow();
   mockEnabled = true;
   mockHikeInProgress = null;
   mockReduceMotion = false;
@@ -92,11 +98,12 @@ beforeEach(() => {
   mockOpenRoute.mockResolvedValue(undefined);
 });
 
-it("celebrates one new badge with what it took, what comes next and confetti", async () => {
+it("celebrates one new badge with its picture, what it took, what comes next and confetti", async () => {
   await show(WEEKS);
 
   await untilShown();
   expect(screen.getByText("Nytt märke!")).toBeOnTheScreen();
+  expect(within(screen.getByTestId("celebration-picture")).getByRole("image")).toBeOnTheScreen();
   expect(screen.getByText("Vecko\u00advandraren 4")).toBeOnTheScreen();
   expect(screen.getByText("Gå en tur under 4 olika veckor. De behöver inte komma i rad.")).toBeOnTheScreen();
   expect(screen.getByText("Nästa: Vecko\u00advandraren 10")).toBeOnTheScreen();
@@ -148,12 +155,17 @@ it("makes more of the highest level, which has no next", async () => {
   expect(screen.queryByTestId("celebration-next")).not.toBeOnTheScreen();
 });
 
-it("walks along the own trail to a new milestone, and leads on to it", async () => {
+it("walks along the own trail, in the band's colours, to a new milestone, and leads on to it", async () => {
   mockReduceMotion = true;
   await show({ ...milestone(150), unlockedAt: "2026-12-05T10:00:00Z", kmTotalAtUnlock: 151 });
 
   await untilShown();
-  expect(screen.getByTestId("milestone-150-reached")).toBeOnTheScreen();
+  const picture = within(screen.getByTestId("celebration-picture"));
+  expect(picture.getByTestId("milestone-150-reached")).toBeOnTheScreen();
+  expect(picture.getByTestId("own-trail-you")).toHaveProp("stroke", {
+    type: 0,
+    payload: processColor(AppDefaultTheme.colors.primary),
+  });
   expect(screen.getByText("150 km totalt")).toBeOnTheScreen();
 
   await user.press(screen.getByRole("button", { name: "Se din led" }));

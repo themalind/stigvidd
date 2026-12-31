@@ -120,7 +120,9 @@ export default function TrailWalkFollow({ trail, path, isLoading, errorMessage, 
             {hike.trailEnd === "reached" && !isTracking && (
               <TrailWalkFinish
                 trailName={trail.name}
+                path={path}
                 hike={hike}
+                activeMs={getActiveTime(now)}
                 onClose={() => void passTrailEnd()}
                 onKeepWalking={() => void startTracking()}
                 onSaved={() => void resetTracking()}

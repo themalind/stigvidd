@@ -38,3 +38,14 @@ export function ownTrailColors({ dark, colors }: MD3Theme): OwnTrailColors {
         onWalked: colors.onTertiary,
       };
 }
+
+// keep-comment: for the trail on a celebration's PictureBand
+export function bandTrailColors({ colors }: MD3Theme): OwnTrailColors {
+  return {
+    background: colors.primaryContainer,
+    text: colors.onPrimaryContainer,
+    muted: colors.onPrimaryContainer,
+    walked: colors.primary,
+    onWalked: colors.onPrimary,
+  };
+}

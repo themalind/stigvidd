@@ -7,15 +7,17 @@
 
 import BadgeIcon from "@/components/achievements/badge-icon";
 import OwnTrail, { WALK_ARRIVES_MS } from "@/components/achievements/own-trail/own-trail";
-import { ownTrailColors } from "@/components/achievements/own-trail/own-trail-colors";
-import CelebrationDialog from "@/components/dialog/celebration-dialog";
+import { bandTrailColors } from "@/components/achievements/own-trail/own-trail-colors";
+import CelebrationDialog, { CelebrationText } from "@/components/dialog/celebration-dialog";
+import PictureBand from "@/components/dialog/picture-band";
+import Heading from "@/components/layout/heading";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
 import { useCountUp } from "@/hooks/achievements/useCountUp";
 import { Badge } from "@/utils/achievements/badges";
 import { LevelClimb, levelClimb, milestoneWalk } from "@/utils/achievements/celebration";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 
@@ -33,7 +35,7 @@ interface Props {
 // keep-comment: one badge, counted up through its new levels; a km milestone is walked to along the own trail
 export default function LevelCelebration({ gained, all, onDone, onOpenTrail, onOpenBadges }: Props) {
   const { t } = useTranslation();
-  const colors = ownTrailColors(useTheme());
+  const trailColors = bandTrailColors(useTheme());
   const climb = levelClimb(gained, all);
   const walk = milestoneWalk(gained, all);
   const lastIndex = climb.steps.length - 1;
@@ -44,7 +46,7 @@ export default function LevelCelebration({ gained, all, onDone, onOpenTrail, onO
 
   if (!shown) return null;
 
-  const titleOf = ({ isTop, isUpgrade }: LevelClimb) => {
+  const headingOf = ({ isTop, isUpgrade }: LevelClimb) => {
     if (isTop) return t("celebration.topLevel");
     if (gained.length > 1) return t("celebration.levelsInOneWalk", { count: gained.length });
     return isUpgrade ? t("celebration.newLevel") : t("celebration.newBadge");
@@ -53,8 +55,21 @@ export default function LevelCelebration({ gained, all, onDone, onOpenTrail, onO
   return (
     <CelebrationDialog
       testID="badge-celebration"
-      title={titleOf(climb)}
-      colors={colors}
+      hero={
+        <PictureBand testID="celebration-picture" style={s.picture}>
+          {walk ? (
+            <OwnTrail
+              variant="mini"
+              totalKm={walk.totalKm}
+              fromKm={walk.fromKm}
+              achievements={all}
+              colors={trailColors}
+            />
+          ) : (
+            <ShownIcon badge={shown} />
+          )}
+        </PictureBand>
+      }
       confetti={arrived ? (climb.isTop || gained.length > 1 ? "big" : "small") : null}
       seeMore={
         walk
@@ -63,27 +78,21 @@ export default function LevelCelebration({ gained, all, onDone, onOpenTrail, onO
       }
       onDone={onDone}
     >
-      {walk && (
-        <View style={s.trail}>
-          <OwnTrail variant="mini" totalKm={walk.totalKm} fromKm={walk.fromKm} achievements={all} />
-        </View>
-      )}
-      <ShownBadge badge={shown} withIcon={!walk} color={colors.text} mutedColor={colors.muted} />
-      {climb.next && <NextLevel badge={climb.next} color={colors.muted} />}
+      <Heading>{headingOf(climb)}</Heading>
+      <ShownBadge badge={shown} />
+      {climb.next && <NextLevel badge={climb.next} />}
     </CelebrationDialog>
   );
 }
 
-interface ShownBadgeProps {
-  badge: Badge;
-  withIcon: boolean;
-  color: string;
-  mutedColor: string;
+function ShownIcon({ badge }: { badge: Badge }) {
+  const { label } = useBadgeText(badge);
+  return <BadgeIcon iconKey={badge.iconKey} label={label} size={96} />;
 }
 
 // keep-comment: the name jumps a little each time the count reaches a new level
-function ShownBadge({ badge, withIcon, color, mutedColor }: ShownBadgeProps) {
-  const { name, condition, label } = useBadgeText(badge);
+function ShownBadge({ badge }: { badge: Badge }) {
+  const { name, condition } = useBadgeText(badge);
   const scale = useSharedValue(1);
 
   useEffect(() => {
@@ -94,41 +103,32 @@ function ShownBadge({ badge, withIcon, color, mutedColor }: ShownBadgeProps) {
 
   return (
     <>
-      {withIcon && <BadgeIcon iconKey={badge.iconKey} label={label} size={96} />}
       <Animated.View style={jump}>
-        <Text testID="celebration-name" style={[s.name, { color }]}>
+        <Text testID="celebration-name" style={s.name}>
           {name}
         </Text>
       </Animated.View>
-      <Text style={[s.text, { color: mutedColor }]}>{condition}</Text>
+      <CelebrationText>{condition}</CelebrationText>
     </>
   );
 }
 
-function NextLevel({ badge, color }: { badge: Badge; color: string }) {
+function NextLevel({ badge }: { badge: Badge }) {
   const { t } = useTranslation();
   const { name } = useBadgeText(badge);
 
-  return (
-    <Text testID="celebration-next" style={[s.text, { color }]}>
-      {t("celebration.next", { name })}
-    </Text>
-  );
+  return <CelebrationText testID="celebration-next">{t("celebration.next", { name })}</CelebrationText>;
 }
 
 const s = StyleSheet.create({
-  trail: {
-    alignSelf: "stretch",
+  picture: {
+    paddingVertical: 24,
+    paddingHorizontal: 15,
   },
   name: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 22,
-    lineHeight: 28,
-    textAlign: "center",
-  },
-  text: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 20,
+    lineHeight: 26,
     textAlign: "center",
   },
 });

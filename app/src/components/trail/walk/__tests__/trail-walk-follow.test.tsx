@@ -13,7 +13,7 @@ import { getDialog, hideDialog } from "@/services/dialog";
 import { deferred } from "@/test/deferred";
 import { permission, position } from "@/test/location";
 import { renderWithProviders } from "@/test/render";
-import { act, screen, userEvent } from "@testing-library/react-native";
+import { act, screen, userEvent, within } from "@testing-library/react-native";
 import {
   getCurrentPositionAsync,
   getLastKnownPositionAsync,
@@ -369,12 +369,12 @@ describe("at the end of the trail", () => {
     mockReset.mockResolvedValue(undefined);
     await show();
 
-    expect(screen.getByText("Snyggt gått!")).toBeOnTheScreen();
+    expect(screen.getByTestId("trail-walk-finish")).toBeOnTheScreen();
     expect(screen.getByText("Du har gått Rya åsar. Spara turen så räknar vi ihop den.")).toBeOnTheScreen();
 
     const user = userEvent.setup();
     await user.press(screen.getByRole("button", { name: "Spara turen" }));
-    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("trail-walk-finish")).not.toBeOnTheScreen();
     await user.press(await screen.findByTestId("save-form"));
 
     expect(mockReset).toHaveBeenCalled();
@@ -385,12 +385,12 @@ describe("at the end of the trail", () => {
     mockTracking = walkEnded("reached");
     const { rerender } = await show();
     expect(mockDismissNotification).not.toHaveBeenCalled();
-    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("trail-walk-finish")).not.toBeOnTheScreen();
 
     mockFocused = true;
     mockTracking = walkEnded("reached");
     await rerender(<TrailWalkFollow trail={RYA} path={PATH} isLoading={false} />);
-    expect(screen.getByText("Snyggt gått!")).toBeOnTheScreen();
+    expect(screen.getByTestId("trail-walk-finish")).toBeOnTheScreen();
     expect(mockDismissNotification).toHaveBeenCalledTimes(1);
   });
 
@@ -403,14 +403,24 @@ describe("at the end of the trail", () => {
     AppState.currentState = "background";
     mockTracking = walkEnded("reached");
     await show();
-    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("trail-walk-finish")).not.toBeOnTheScreen();
     expect(mockDismissNotification).not.toHaveBeenCalled();
 
     AppState.currentState = "active";
     await act(async () => onAppState());
 
-    expect(screen.getByText("Snyggt gått!")).toBeOnTheScreen();
+    expect(screen.getByTestId("trail-walk-finish")).toBeOnTheScreen();
     expect(mockDismissNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the trail, how far the walk was and how long it took", async () => {
+    mockTracking = walkEnded("reached");
+    await show();
+
+    const dialog = within(screen.getByTestId("trail-walk-finish"));
+    expect(dialog.getByTestId("trail-picture", { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(dialog.getByText("1.50 km")).toBeOnTheScreen();
+    expect(dialog.getByText("1 min")).toBeOnTheScreen();
   });
 
   it("keeps walking from the celebration", async () => {
@@ -437,7 +447,7 @@ describe("at the end of the trail", () => {
 
     await show();
 
-    expect(screen.queryByText("Snyggt gått!")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("trail-walk-finish")).not.toBeOnTheScreen();
     expect(mockControls.saveLabel).toBe("Spara turen");
   });
 });

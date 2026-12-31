@@ -12,7 +12,7 @@ import { StyleSheet } from "react-native";
 import Confetti from "../confetti";
 
 it.each(APP_THEMES)("falls in the colours of the theme $id", async ({ theme }) => {
-  await renderWithProviders(<Confetti size="small" />, { theme });
+  await renderWithProviders(<Confetti size="small" from={{ x: 100, y: 200 }} />, { theme });
 
   const pieces = screen.getByTestId("confetti-small", { includeHiddenElements: true }).children;
   expect(pieces).toHaveLength(18);

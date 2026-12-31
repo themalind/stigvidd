@@ -32,7 +32,7 @@ it("names the trail, with sound, on the channel the app has made", async () => {
   expect(mockNotify).toHaveBeenCalledWith(
     expect.objectContaining({
       content: {
-        title: "Snyggt gått!",
+        title: "Yay! Du är framme",
         body: "Du har gått Rya åsar. Spara turen så räknar vi ihop den.",
         sound: "default",
       },
@@ -46,7 +46,7 @@ it("is written in the stored language, before the app itself has loaded it", asy
 
   await notifyTrailEnd("Rya åsar");
 
-  expect(mockNotify.mock.calls[0]?.[0].content.title).toBe("Well walked!");
+  expect(mockNotify.mock.calls[0]?.[0].content.title).toBe("Yay! You made it");
 });
 
 it.each(["active", "inactive"] as const)("stays away while the app is in view, %s", async (state) => {

@@ -49,4 +49,10 @@ The compiler now keys on `walk`. The instance still mutates inside, but that is 
 cache: the same walk gives the same reading. Do not opt out with `"use no memo"`; the app has
 no such opt-outs.
 
+## The same caching can hide a broken version from a test
+
+`useCheer` picks a random word once with `useState`. With the `useState` taken away, its test "keeps to it"
+stayed green, since the compiler cached the `Math.random()` pick between renders. To prove that such a test
+bites, add `"use no memo"` to the broken version, only while proving it.
+
 Related: the existing CLAUDE.md line on compiled children skipping re-renders with equal props.

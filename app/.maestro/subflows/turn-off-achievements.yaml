@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# The other flows expect the test account without achievements, whose dialogs would cover their screens.
+appId: com.stigvidd.app
+---
+- runScript: ../scripts/staging-api.js
+- runScript:
+    file: ../scripts/set-achievements.js
+    env:
+      ACHIEVEMENTS: "off"

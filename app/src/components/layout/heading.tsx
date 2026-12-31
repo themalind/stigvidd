@@ -13,12 +13,14 @@ type Props = {
   children: ReactNode;
   // For the room around it, its alignment, and its colour on a coloured background.
   style?: StyleProp<TextStyle>;
+  // For the title of a celebration.
+  large?: boolean;
 };
 
 // The heading of a page, a panel or a group of rows, which a screen reader can jump to.
-export default function Heading({ children, style }: Props) {
+export default function Heading({ children, style, large = false }: Props) {
   return (
-    <Text accessibilityRole="header" style={[s.heading, style]}>
+    <Text accessibilityRole="header" style={[s.heading, large && s.large, style]}>
       {children}
     </Text>
   );
@@ -28,6 +30,10 @@ const s = StyleSheet.create({
   heading: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 16,
+  },
+  large: {
+    fontSize: 24,
+    lineHeight: 30,
   },
 });
 

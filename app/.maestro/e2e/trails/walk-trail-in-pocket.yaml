@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+# SPDX-License-Identifier: MPL-2.0
+
+# The phone needs a lock screen, which shows the notification without opening the app beneath it.
+appId: com.stigvidd.app
+name: Walk a trail with the phone in the pocket
+onFlowStart:
+  - runFlow: ../../subflows/start-trail-walk.yaml
+onFlowComplete:
+  # A failed flow leaves the phone locked, and the next one cannot start on it.
+  - runFlow:
+      when:
+        visible:
+          id: "com.android.systemui:id/keyguard_root_view"
+      commands:
+        - swipe:
+            start: "50%, 80%"
+            end: "50%, 20%"
+  - runFlow: ../../subflows/turn-off-achievements.yaml
+---
+- pressKey: lock
+- runFlow: ../../subflows/walk-the-trail.yaml
+- pressKey: power
+- assertVisible:
+    id: "com.android.systemui:id/keyguard_root_view"
+- extendedWaitUntil:
+    visible: "Yay! Du är framme"
+    timeout: 20000
+- tapOn: "Yay! Du är framme"
+- extendedWaitUntil:
+    visible:
+      id: "trail-walk-finish"
+    timeout: 20000
+- assertVisible: "Du har gått ${output.walk.name}. Spara turen så räknar vi ihop den."

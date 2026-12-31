@@ -11,6 +11,7 @@ import { formatWalkedKm } from "@/utils/format/format-distance";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
+import WalkStat from "./walk-stat";
 
 interface Props {
   recording: boolean;
@@ -40,20 +41,10 @@ export default function TrailWalkHeader({ recording, percent, walkedMetres, left
       </View>
       <ProgressBar progress={(percent ?? 0) / 100} />
       <View style={s.row}>
-        <Stat label={t("walkTrail.walkedLabel")} value={formatWalkedKm(walkedMetres)} />
-        <Stat label={t("walkTrail.timeLabel")} value={time} />
-        {leftMetres !== null && <Stat label={t("walkTrail.leftLabel")} value={formatWalkedKm(leftMetres)} />}
+        <WalkStat label={t("walkTrail.walkedLabel")} value={formatWalkedKm(walkedMetres)} />
+        <WalkStat label={t("walkTrail.timeLabel")} value={time} />
+        {leftMetres !== null && <WalkStat label={t("walkTrail.leftLabel")} value={formatWalkedKm(leftMetres)} />}
       </View>
-    </View>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  const theme = useTheme();
-  return (
-    <View style={s.stat}>
-      <Text style={s.value}>{value}</Text>
-      <Text style={[s.label, { color: theme.colors.onSurfaceVariant }]}>{label}</Text>
     </View>
   );
 }
@@ -79,15 +70,5 @@ const s = StyleSheet.create({
   percent: {
     fontFamily: "Inter_600SemiBold",
     fontSize: 20,
-  },
-  stat: {
-    flex: 1,
-  },
-  value: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 15,
-  },
-  label: {
-    fontSize: 12,
   },
 });

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { Point } from "@/utils/achievements/winding-path";
 import { useEffect } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { MD3Theme, useTheme } from "react-native-paper";
@@ -19,8 +20,7 @@ import Animated, {
 
 const FALL_MS = 2800;
 const PIECES = { small: 18, big: 44 };
-// keep-comment: shares of the screen's height: where the burst starts, and how hard it rises and falls
-const START = 0.35;
+// keep-comment: shares of the screen's height: how hard the burst rises and falls
 const RISE = 0.5;
 const FALL = 1.3;
 const FADE_FROM = 0.8;
@@ -36,10 +36,12 @@ function confettiColors({ dark, colors }: MD3Theme): string[] {
 
 interface Props {
   size: ConfettiSize;
+  // keep-comment: where in the window the burst starts
+  from: Point;
 }
 
 // keep-comment: one burst over the whole screen, then nothing; left out when the phone asks for less motion
-export default function Confetti({ size }: Props) {
+export default function Confetti({ size, from }: Props) {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(0);
 
@@ -59,7 +61,7 @@ export default function Confetti({ size }: Props) {
       style={StyleSheet.absoluteFill}
     >
       {Array.from({ length: count }, (_, index) => (
-        <Piece key={index} index={index} count={count} progress={progress} />
+        <Piece key={index} index={index} count={count} from={from} progress={progress} />
       ))}
     </View>
   );
@@ -68,12 +70,14 @@ export default function Confetti({ size }: Props) {
 interface PieceProps {
   index: number;
   count: number;
+  from: Point;
   progress: SharedValue<number>;
 }
 
-function Piece({ index, count, progress }: PieceProps) {
+function Piece({ index, count, from, progress }: PieceProps) {
   const { width, height } = useWindowDimensions();
-  const side = (index / (count - 1) - 0.5) * width * 1.1;
+  // keep-comment: spread over the whole width, wherever the burst starts
+  const landingX = width / 2 + (index / (count - 1) - 0.5) * width * 1.1;
   // keep-comment: neighbours differ in speed, turn and shape, so the burst does not look like a row
   const speed = 0.8 + ((index * 7) % 10) / 20;
   const turns = (index % 2 === 0 ? 1 : -1) * (1 + (index % 3));
@@ -83,8 +87,8 @@ function Piece({ index, count, progress }: PieceProps) {
     return {
       opacity: t < FADE_FROM ? 1 : (1 - t) / (1 - FADE_FROM),
       transform: [
-        { translateX: width / 2 + side * Math.min(1, t * 2) },
-        { translateY: height * (START + speed * (FALL * t * t - RISE * t)) },
+        { translateX: from.x + (landingX - from.x) * Math.min(1, t * 2) },
+        { translateY: from.y + height * speed * (FALL * t * t - RISE * t) },
         { rotate: `${turns * 360 * t}deg` },
       ],
     };

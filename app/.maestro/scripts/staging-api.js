@@ -33,7 +33,7 @@ function signIn(email, password) {
   return {
     read: (path) => json(check(http.get(API + path, { headers }), "GET " + path).body),
     create: (path, body) => check(http.post(API + path, { headers, body: JSON.stringify(body) }), "POST " + path),
-    update: (path) => check(http.put(API + path, { headers, body: "{}" }), "PUT " + path),
+    update: (path, body = {}) => check(http.put(API + path, { headers, body: JSON.stringify(body) }), "PUT " + path),
     remove: (path) => check(http.delete(API + path, { headers }), "DELETE " + path),
   };
 }
