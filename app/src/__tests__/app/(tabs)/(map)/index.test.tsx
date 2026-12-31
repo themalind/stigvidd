@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import MapScreen from "@/app/(tabs)/(map)/index";
-import { SCREEN_PADDING } from "@/constants/constants";
+import { SCREEN_PADDING, SCREEN_TOP_GAP } from "@/constants/constants";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { MapMarkerFilter } from "@/data/types";
 import { UserLocation } from "@/hooks/location/useUserLocation";
@@ -195,7 +195,7 @@ describe("MapScreen — the map and its cover", () => {
   it("keeps the locating message below the status bar", async () => {
     await show();
 
-    expect(map().locatingTop).toBe(47 + SCREEN_PADDING);
+    expect(map().locatingTop).toBe(47 + SCREEN_TOP_GAP);
   });
 
   it("floats the filter menu in the top-right corner, below the status bar", async () => {
@@ -203,7 +203,7 @@ describe("MapScreen — the map and its cover", () => {
 
     expect(screen.getByTestId("map-top-bar")).toHaveStyle({
       position: "absolute",
-      top: 47 + SCREEN_PADDING,
+      top: 47 + SCREEN_TOP_GAP,
       right: SCREEN_PADDING,
     });
     expect(screen.getByTestId("map-filter-trigger")).toBeOnTheScreen();

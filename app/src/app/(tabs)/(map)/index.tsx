@@ -11,7 +11,7 @@ import CenterOnUserButton from "@/components/map/center-on-user-button";
 import MapFilterMenu, { MAP_TAB_FILTER_ITEMS } from "@/components/map/map-filter-menu";
 import TrailCardCarousel from "@/components/map/trail-card-carousel";
 import TrailMarkersMap, { type MapHighlight } from "@/components/map/trail-markers-map";
-import { SCREEN_PADDING } from "@/constants/constants";
+import { SCREEN_PADDING, SCREEN_TOP_GAP } from "@/constants/constants";
 import { MapMarkerFilter } from "@/data/types";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { useTopInset } from "@/hooks/useTopInset";
@@ -32,7 +32,7 @@ export default function MapScreen() {
   const navigation = useNavigation();
   const isOnline = useIsOnline();
   const topInset = useTopInset();
-  const controlsTop = topInset + SCREEN_PADDING;
+  const controlsTop = topInset + SCREEN_TOP_GAP;
 
   const cameraRef = useRef<CameraRef>(null);
   // The map unmounts when the tab is left and this screen does not, so the camera is re-seeded from here; a ref so panning never re-renders. keep-comment: hidden lifecycle
