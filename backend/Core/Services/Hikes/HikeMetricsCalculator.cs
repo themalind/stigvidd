@@ -26,13 +26,16 @@ public static class HikeMetricsCalculator
         }
 
         var offsets = times.PointOffsetsSeconds;
+        var endedAt = times.StartedAt.AddSeconds(offsets.Count == 0 ? 0 : offsets[^1]);
+        // keep-comment: only the day is corrected; StartedAt and EndedAt stay as recorded, to find a duplicate
+        var dayStart = HikeStart.ByServerClock(times.StartedAt, endedAt, savedAtUtc);
 
         return new HikeMetrics
         {
             StartedAt = times.StartedAt,
-            EndedAt = times.StartedAt.AddSeconds(offsets.Count == 0 ? 0 : offsets[^1]),
+            EndedAt = endedAt,
             UtcOffsetMinutes = times.UtcOffsetMinutes,
-            LocalDate = DateOnly.FromDateTime(times.StartedAt.AddMinutes(times.UtcOffsetMinutes ?? 0)),
+            LocalDate = DateOnly.FromDateTime(dayStart.AddMinutes(times.UtcOffsetMinutes ?? 0)),
             PathFingerprint = fingerprint,
             CountedKm = ToKm(WalkedDistance.Metres(PathMetrics.StepMetres(path), times, limits)),
         };

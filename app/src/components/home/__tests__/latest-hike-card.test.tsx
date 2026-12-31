@@ -7,6 +7,7 @@
 
 import { hike as baseHike } from "@/test/fixtures/hike";
 import { Hike } from "@/data/types";
+import { trackAppState } from "@/test/app-state";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent } from "@testing-library/react-native";
 import LatestHikeCard from "../latest-hike-card";
@@ -41,6 +42,17 @@ it("renders name, distance, duration and how long ago the walk was", async () =>
 
   expect(screen.getByText("Kvällspromenad")).toBeOnTheScreen();
   expect(screen.getByText("4,2 km · 1,5 h · idag")).toBeOnTheScreen();
+});
+
+it("says yesterday once the app comes back the day after", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 28, 20) });
+  const comeBack = trackAppState();
+  await renderWithProviders(<LatestHikeCard hike={hike()} />);
+
+  jest.setSystemTime(new Date(2026, 11, 29, 8));
+  await comeBack();
+
+  expect(screen.getByText("4,2 km · 1,5 h · igår")).toBeOnTheScreen();
 });
 
 it("falls back to the absolute date once the walk is older than a month", async () => {

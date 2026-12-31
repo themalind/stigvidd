@@ -9,6 +9,7 @@ namespace UnitTests.ServiceTests;
 public class HikeCountingRulesTests
 {
     private static readonly HikeMetricsLimits Limits = new();
+    private static readonly DateOnly Day = new(2026, 12, 5);
 
     private static DateTime At(int hour, int minute = 0)
     {
@@ -17,12 +18,12 @@ public class HikeCountingRulesTests
 
     private static HikeMetrics NewHike(decimal km, DateTime? start = null, DateTime? end = null)
     {
-        return new HikeMetrics { StartedAt = start, EndedAt = end, CountedKm = km, PathFingerprint = "new" };
+        return new HikeMetrics { LocalDate = Day, StartedAt = start, EndedAt = end, CountedKm = km, PathFingerprint = "new" };
     }
 
-    private static HikeCountingContext Earlier(params CountedHike[] sameDay)
+    private static HikeCountingContext Earlier(params CountedHike[] others)
     {
-        return new HikeCountingContext(false, sameDay);
+        return new HikeCountingContext(false, others);
     }
 
     [Fact]
@@ -49,7 +50,7 @@ public class HikeCountingRulesTests
     public void CountedKm_ForTheSameWalkRecordedTwice_IsZero()
     {
         // Arrange: the same walk from the app and from a watch, a minute apart at each end
-        var app = new CountedHike(At(9), At(11), 8m);
+        var app = new CountedHike(Day, At(9), At(11), 8m);
 
         // Act
         var counted = HikeCountingRules.CountedKm(NewHike(8.2m, At(9, 1), At(11, 1)), Earlier(app), Limits);
@@ -59,10 +60,49 @@ public class HikeCountingRulesTests
     }
 
     [Fact]
+    public void CountedKm_ForTheSameWalkDatedOnAnotherDay_IsZero()
+    {
+        // Arrange
+        var other = new CountedHike(Day.AddDays(1), At(9), At(11), 8m);
+
+        // Act
+        var counted = HikeCountingRules.CountedKm(NewHike(8m, At(9), At(11)), Earlier(other), Limits);
+
+        // Assert
+        counted.Should().Be(0m);
+    }
+
+    [Fact]
+    public void CountedKm_ForAWalkInsideARecordingLeftRunningSinceTheDayBefore_CountsIt()
+    {
+        // Arrange
+        var leftRunning = new CountedHike(Day.AddDays(-1), At(18).AddDays(-1), At(9).AddDays(1), 7m);
+
+        // Act
+        var counted = HikeCountingRules.CountedKm(NewHike(6m, At(10), At(12)), Earlier(leftRunning), Limits);
+
+        // Assert
+        counted.Should().Be(6m);
+    }
+
+    [Fact]
+    public void CountedKm_LeavesAnotherDaysKmOutOfTheDailyCap()
+    {
+        // Arrange
+        var dayBefore = new CountedHike(Day.AddDays(-1), At(6).AddDays(-1), At(20).AddDays(-1), 100m);
+
+        // Act
+        var counted = HikeCountingRules.CountedKm(NewHike(5m, At(12), At(15)), Earlier(dayBefore), Limits);
+
+        // Assert
+        counted.Should().Be(5m);
+    }
+
+    [Fact]
     public void CountedKm_ForTwoWalksTheSameDayWithASimilarStart_CountsBoth()
     {
         // Arrange: the same start and route, morning and evening
-        var morning = new CountedHike(At(7), At(8), 5m);
+        var morning = new CountedHike(Day, At(7), At(8), 5m);
 
         // Act
         var counted = HikeCountingRules.CountedKm(NewHike(5m, At(18), At(19)), Earlier(morning), Limits);
@@ -75,7 +115,7 @@ public class HikeCountingRulesTests
     public void CountedKm_WithASmallOverlap_CountsIt()
     {
         // Arrange: the first recording was stopped ten minutes late
-        var first = new CountedHike(At(9), At(10, 10), 5m);
+        var first = new CountedHike(Day, At(9), At(10, 10), 5m);
 
         // Act
         var counted = HikeCountingRules.CountedKm(NewHike(5m, At(10), At(11)), Earlier(first), Limits);
@@ -90,7 +130,7 @@ public class HikeCountingRulesTests
     public void CountedKm_ForAHikeWithNoLengthInTime_IsTheSameWalkOnlyInsideAnother(int hour, decimal expected)
     {
         // Arrange: a single timed point, inside or outside an earlier walk
-        var earlier = new CountedHike(At(9), At(11), 5m);
+        var earlier = new CountedHike(Day, At(9), At(11), 5m);
 
         // Act
         var counted = HikeCountingRules.CountedKm(NewHike(3m, At(hour), At(hour)), Earlier(earlier), Limits);
@@ -103,7 +143,7 @@ public class HikeCountingRulesTests
     public void CountedKm_WithoutTimes_IsNeverTakenForTheSameWalkByTime()
     {
         // Arrange
-        var earlier = new CountedHike(null, null, 5m);
+        var earlier = new CountedHike(Day, null, null, 5m);
 
         // Act
         var counted = HikeCountingRules.CountedKm(NewHike(5m), Earlier(earlier), Limits);
@@ -119,7 +159,7 @@ public class HikeCountingRulesTests
     public void CountedKm_CountsOnlyUpToTheDailyCap(decimal earlierKm, decimal newKm, decimal expected)
     {
         // Arrange
-        var earlier = new CountedHike(At(6), At(8), earlierKm);
+        var earlier = new CountedHike(Day, At(6), At(8), earlierKm);
 
         // Act
         var counted = HikeCountingRules.CountedKm(NewHike(newKm, At(12), At(15)), Earlier(earlier), Limits);

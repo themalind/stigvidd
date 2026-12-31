@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using Infrastructure.Data.Entities;
 using NetTopologySuite.Geometries;
 
 namespace UnitTests.ServiceTests;
@@ -61,6 +62,23 @@ public class HikeMetricsBackfillTests
 
         // Assert
         created.Single().CountedKm.Should().Be(0m);
+    }
+
+    [Fact]
+    public void Calculate_LeavesOutTheSameWalkDatedOnAnotherDay()
+    {
+        // Arrange: an hour from 23:55 on 1 March, and its copy started five minutes past midnight
+        var start = new DateTime(2026, 3, 1, 23, 55, 0, DateTimeKind.Utc);
+        var saved = new SavedHikeMetrics(new DateOnly(2026, 3, 1), "other path", start, start.AddHours(1), 1m);
+        var times = new HikeTrackTimes { StartedAt = start.AddMinutes(10), UtcOffsetMinutes = 0, PointOffsetsSeconds = [0, 3000], SegmentStarts = [0] };
+
+        // Act
+        var created = HikeMetricsBackfill.Calculate([Hike(1, Path(57.70), 1m, 2) with { TrackTimes = times }], [saved], Limits);
+
+        // Assert
+        var metrics = created.Should().ContainSingle().Subject;
+        metrics.LocalDate.Should().Be(new DateOnly(2026, 3, 2));
+        metrics.CountedKm.Should().Be(0m);
     }
 
     [Fact]

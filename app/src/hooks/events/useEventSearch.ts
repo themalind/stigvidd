@@ -7,6 +7,7 @@
 
 import { EventSearchParams } from "@/data/types";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useToday } from "@/hooks/useToday";
 import { useRealUserLocation } from "@/hooks/location/useUserLocation";
 import {
   activeFilterCount,
@@ -39,15 +40,15 @@ export function useEventSearch(showingPast: boolean): EventSearch {
   const [filters, setFilters] = useState<EventFilters>(DEFAULT_EVENT_FILTERS);
   const settledText = useDebouncedValue(text, SEARCH_DEBOUNCE_MS);
   const location = useRealUserLocation();
+  const today = useToday();
 
-  // "Now" is read when the search changes, not per render, so the query key stays put. keep-comment: why the windows are memoised
-  const { upcoming, past } = useMemo(() => {
-    const now = new Date();
-    return {
-      upcoming: toSearchParams(settledText, filters, location, now),
-      past: toSearchParams(settledText, filters, location, now, true),
-    };
-  }, [settledText, filters, location]);
+  const { upcoming, past } = useMemo(
+    () => ({
+      upcoming: toSearchParams(settledText, filters, location, today),
+      past: toSearchParams(settledText, filters, location, today, true),
+    }),
+    [settledText, filters, location, today],
+  );
 
   const activeCount = activeFilterCount(filters, showingPast);
 

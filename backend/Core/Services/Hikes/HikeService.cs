@@ -96,7 +96,7 @@ public class HikeService : IHikeService
 
         try
         {
-            var earlier = await _hikeRepository.GetCountingContextAsync(userId, metrics.LocalDate, metrics.PathFingerprint, ctoken);
+            var earlier = await _hikeRepository.GetCountingContextAsync(userId, metrics, ctoken);
             metrics.CountedKm = HikeCountingRules.CountedKm(metrics, earlier, _metricsLimits);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ctoken.IsCancellationRequested)

@@ -226,6 +226,16 @@
       "name": "Vecko\u00advandraren {{count}}",
       "condition": "Gå en tur under {{count}} olika veckor. De behöver inte komma i rad."
     },
+    "thisWeek": "Den här veckan",
+    "thisWeekLeft": "Den här veckan: ingen tur än",
+    "stepDone": "{{step}}, klar",
+    "stepLeft": "{{step}}, kvar",
+    "season": {
+      "Winter": "Vinter",
+      "Spring": "Vår",
+      "Summer": "Sommar",
+      "Autumn": "Höst"
+    },
     "seasonsAll": {
       "name": "Årstids\u00advandraren",
       "condition": "Gå en tur på vintern, våren, sommaren och hösten. Det behöver inte vara samma år."

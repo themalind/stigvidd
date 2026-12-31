@@ -15,11 +15,11 @@ public static class HikeFacts
 
     public static AchievementHikeFact Hike(decimal km, DateTime saved)
     {
-        return new AchievementHikeFact(km, null, null, saved, DateOnly.FromDateTime(saved));
+        return new AchievementHikeFact(km, null, null, null, saved, DateOnly.FromDateTime(saved));
     }
 
     public static AchievementHikeFact StartedUtc(DateTime started, int? offsetMinutes = 0)
     {
-        return new AchievementHikeFact(3m, started, offsetMinutes, started, DateOnly.FromDateTime(started.AddMinutes(offsetMinutes ?? 0)));
+        return new AchievementHikeFact(3m, started, started, offsetMinutes, started, DateOnly.FromDateTime(started.AddMinutes(offsetMinutes ?? 0)));
     }
 }

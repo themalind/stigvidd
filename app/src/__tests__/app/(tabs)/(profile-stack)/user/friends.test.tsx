@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { getBlockedUsers, getOutgoingRequests } from "@/api/friends";
+import { trackAppState } from "@/test/app-state";
 import { drainTimers } from "@/test/flush";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { AppDefaultTheme } from "@/constants/theme";
@@ -247,6 +248,22 @@ it("sets each incoming request on its own plate, with who asked and when, and co
   });
   expect(screen.getByText("vill bli din vän · igår")).toBeOnTheScreen();
   expect(screen.getByText("vill bli din vän · 2026-09-18")).toBeOnTheScreen();
+});
+
+it("says yesterday for a request and a shared walk once the app comes back the day after", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 28, 20) });
+  const comeBack = trackAppState();
+  const today = new Date().toISOString();
+  mockIncoming = { data: [incomingRequest("erik", today)], isPending: false, isError: false };
+  mockShares = [sharedHike("Rya åsar", "id-bertil", today)];
+  await show();
+  expect(screen.getByText("vill bli din vän · idag")).toBeOnTheScreen();
+
+  jest.setSystemTime(new Date(2026, 11, 29, 8));
+  await comeBack();
+
+  expect(screen.getByText("vill bli din vän · igår")).toBeOnTheScreen();
+  expect(screen.getByText(/Rya åsar.*igår/)).toBeOnTheScreen();
 });
 
 describe("a banned account", () => {

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trackAppState } from "@/test/app-state";
 import { renderWithProviders } from "@/test/render";
 import { screen } from "@testing-library/react-native";
 import MonthKmRow from "../month-km-row";
@@ -47,4 +48,16 @@ it("shows 0 km before the first walk of the month", async () => {
   await show();
 
   expect(screen.getByTestId("month-km")).toHaveTextContent("Den här månaden: 0 km");
+});
+
+it("starts over when the app comes back into view in a new month", async () => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 31, 12) });
+  const comeBack = trackAppState();
+  await show({ year: 2026, month: 12, km: 32 });
+  expect(screen.getByText("Den här månaden: 32 km")).toBeOnTheScreen();
+
+  jest.setSystemTime(new Date(2027, 0, 1, 8));
+  await comeBack();
+
+  expect(screen.getByText("Den här månaden: 0 km")).toBeOnTheScreen();
 });

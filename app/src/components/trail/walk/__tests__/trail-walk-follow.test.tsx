@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { trackAppState } from "@/test/app-state";
 import { RYA } from "@/test/fixtures/trail";
 import TrailWalkFollow from "@/components/trail/walk/trail-walk-follow";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
@@ -395,11 +396,7 @@ describe("at the end of the trail", () => {
   });
 
   it("waits with the celebration and leaves the notification while the phone is in the pocket", async () => {
-    let onAppState: () => void = () => undefined;
-    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
-      onAppState = () => listener("active");
-      return { remove: jest.fn() };
-    });
+    const comeBack = trackAppState();
     AppState.currentState = "background";
     mockTracking = walkEnded("reached");
     await show();
@@ -407,7 +404,7 @@ describe("at the end of the trail", () => {
     expect(mockDismissNotification).not.toHaveBeenCalled();
 
     AppState.currentState = "active";
-    await act(async () => onAppState());
+    await comeBack();
 
     expect(screen.getByTestId("trail-walk-finish")).toBeOnTheScreen();
     expect(mockDismissNotification).toHaveBeenCalledTimes(1);

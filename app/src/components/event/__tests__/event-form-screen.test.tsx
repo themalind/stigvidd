@@ -12,12 +12,17 @@ import { userAtom } from "@/atoms/auth-atoms";
 import EventFormScreen from "@/components/event/event-form-screen";
 import { HikingEvent } from "@/data/types";
 import { settle } from "@/test/flush";
+import { trackAppState } from "@/test/app-state";
 import { renderWithProviders } from "@/test/render";
 import { act, fireEvent, screen, userEvent, waitFor } from "@testing-library/react-native";
 
 const user = userEvent.setup();
 
-type DateProps = { visible: boolean; onConfirm: (value: { date: Date }) => void };
+type DateProps = {
+  visible: boolean;
+  validRange?: { startDate: Date };
+  onConfirm: (value: { date: Date }) => void;
+};
 type TimeProps = { visible: boolean; onConfirm: (value: { hours: number; minutes: number }) => void };
 let mockDateProps: DateProps | null = null;
 let mockTimeProps: TimeProps | null = null;
@@ -168,6 +173,18 @@ describe("EventFormScreen", () => {
     expect(screen.getByText("Välj när evenemanget börjar.")).toBeOnTheScreen();
     expect(screen.getByText("Välj en led, en promenad eller en samlingsplats.")).toBeOnTheScreen();
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("no longer offers yesterday as the start once the app comes back the day after", async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 28, 20) });
+    const comeBack = trackAppState();
+    await render();
+
+    jest.setSystemTime(new Date(2026, 11, 29, 8));
+    await comeBack();
+    await user.press(screen.getByRole("button", { name: "Start" }));
+
+    expect(mockDateProps?.validRange?.startDate).toEqual(new Date(2026, 11, 29));
   });
 
   it("creates an open event at a tapped meeting point and opens it in place of the form", async () => {

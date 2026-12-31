@@ -13,6 +13,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Icon, IconButton, Text, useTheme } from "react-native-paper";
 import { DatePickerModal, TimePickerModal } from "react-native-paper-dates";
 import { paperDatesLocale } from "@/utils/format/paper-dates-locale";
+import { startOfDay } from "@/utils/start-of-day";
 
 type Props = {
   label: string;
@@ -31,10 +32,6 @@ export function formatFieldValue(value: Date, mode: "datetime" | "date", languag
   const day = value.toLocaleDateString(language, { weekday: "short", day: "numeric", month: "short" });
   if (mode === "date") return day;
   return `${day} · ${value.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })}`;
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 export default function DateTimeField({

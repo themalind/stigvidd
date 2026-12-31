@@ -40,6 +40,15 @@ public class SinceConditionTests
     }
 
     [Fact]
+    public void Progress_LeavesOutAHikeSavedBeforeThenByAPhoneWithItsClockAhead()
+    {
+        var progress = new SinceCondition(new TotalKmCondition(10m), Since).Progress(
+            [Hike(3m, startedAt: Since.AddHours(5), savedAt: Since.AddHours(-1))]);
+
+        progress.Current.Should().Be(0m);
+    }
+
+    [Fact]
     public void Progress_WrapsAnyCondition()
     {
         var progress = new SinceCondition(new HikeCountCondition(2, 0.5m), Since).Progress(

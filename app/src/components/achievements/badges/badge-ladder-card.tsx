@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 import BadgeProgressBar from "./badge-progress-bar";
+import BadgeSteps from "./badge-steps";
 
 interface Props {
   ladder: BadgeLadder;
@@ -69,14 +70,11 @@ export default function BadgeLadderCard({ ladder }: Props) {
 function Level({ badge }: { badge: Badge }) {
   const theme = useTheme();
   const colors = isUnlocked(badge)
-    ? {
-        tile: [s.unlocked, { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }],
-        text: theme.colors.onPrimary,
-      }
-    : { tile: { borderColor: theme.colors.outline }, text: theme.colors.onSurfaceVariant };
+    ? { tile: theme.colors.primary, text: theme.colors.onPrimary }
+    : { tile: theme.colors.surfaceVariant, text: theme.colors.onSurfaceVariant };
 
   return (
-    <View testID={`badge-level-${badge.key}`} style={[s.level, colors.tile]}>
+    <View testID={`badge-level-${badge.key}`} style={[s.level, { backgroundColor: colors.tile }]}>
       <Text style={[s.levelText, { color: colors.text }]}>{badge.level}</Text>
     </View>
   );
@@ -93,6 +91,7 @@ function NextLevel({ badge }: { badge: Badge }) {
         <Text style={[s.condition, { color: theme.colors.onSurfaceVariant }]}>{condition}</Text>
         <Text style={[s.small, { color: theme.colors.onSurfaceVariant }]}>{progress}</Text>
       </View>
+      <BadgeSteps badge={badge} />
     </View>
   );
 }
@@ -113,11 +112,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: BORDER_RADIUS,
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-  },
-  unlocked: {
-    borderStyle: "solid",
   },
   levelText: {
     fontFamily: "Inter_600SemiBold",

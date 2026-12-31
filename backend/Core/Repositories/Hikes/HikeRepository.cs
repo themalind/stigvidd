@@ -51,19 +51,19 @@ public class HikeRepository : IHikeRepository
         return hike;
     }
 
-    public async Task<HikeCountingContext> GetCountingContextAsync(int userId, DateOnly localDate, string pathFingerprint, CancellationToken ctoken)
+    public async Task<HikeCountingContext> GetCountingContextAsync(int userId, HikeMetrics metrics, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
         var own = context.HikeMetrics.Where(m => m.Hike != null && m.Hike.UserId == userId);
 
-        var samePathSaved = await own.AnyAsync(m => m.PathFingerprint == pathFingerprint, ctoken);
-        var sameDay = await own
-            .Where(m => m.LocalDate == localDate)
-            .Select(m => new CountedHike(m.StartedAt, m.EndedAt, m.CountedKm))
+        var samePathSaved = await own.AnyAsync(m => m.PathFingerprint == metrics.PathFingerprint, ctoken);
+        var others = await own
+            .Where(m => m.LocalDate == metrics.LocalDate || (m.StartedAt <= metrics.EndedAt && m.EndedAt >= metrics.StartedAt))
+            .Select(m => new CountedHike(m.LocalDate, m.StartedAt, m.EndedAt, m.CountedKm))
             .ToListAsync(ctoken);
 
-        return new HikeCountingContext(samePathSaved, sameDay);
+        return new HikeCountingContext(samePathSaved, others);
     }
 
     public async Task<IReadOnlyList<UncountedHike>> GetUncountedHikesAsync(int userId, CancellationToken ctoken)

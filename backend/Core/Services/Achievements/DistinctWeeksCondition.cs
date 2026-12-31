@@ -20,10 +20,15 @@ public sealed class DistinctWeeksCondition : IAchievementCondition
         var weeks = hikes
             .Select(HikeLocalTime.StartOf)
             .OfType<DateTime>()
-            .Select(start => (ISOWeek.GetYear(start), ISOWeek.GetWeekOfYear(start)))
+            .Select(MondayOf)
             .Distinct()
-            .Count();
+            .ToList();
 
-        return new AchievementProgress(weeks, TargetWeeks);
+        return new AchievementProgress(weeks.Count, TargetWeeks, LatestWeek: weeks.Count > 0 ? weeks.Max() : null);
+    }
+
+    private static DateOnly MondayOf(DateTime start)
+    {
+        return DateOnly.FromDateTime(ISOWeek.ToDateTime(ISOWeek.GetYear(start), ISOWeek.GetWeekOfYear(start), DayOfWeek.Monday));
     }
 }

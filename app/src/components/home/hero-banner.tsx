@@ -9,10 +9,11 @@ import AppIcon from "@/components/display/app-icon";
 import { SCREEN_TOP_GAP } from "@/constants/constants";
 import { useCityName } from "@/hooks/location/useCityName";
 import { useWeather } from "@/hooks/location/useWeather";
+import { subscribeToAppState } from "@/services/app-visibility";
 import { MaterialIcons } from "@expo/vector-icons";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useState } from "react";
-import { AppState, StyleSheet, View } from "react-native";
+import { useSyncExternalStore } from "react";
+import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 
@@ -31,6 +32,8 @@ interface Props {
   lon?: number;
 }
 
+const currentHour = () => new Date().getHours();
+
 export default function HeroBanner({ lat, lon }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -40,14 +43,8 @@ export default function HeroBanner({ lat, lon }: Props) {
   // keep-comment: null hides the row while geocoding, so the pin never sits there without a caption
   const locationLabel = hasLocation && cityPending ? null : (cityName ?? t("home.locationUnknown"));
 
-  // Nothing else re-renders the banner when the app returns from the background, so the hour is re-read then. keep-comment: why the AppState listener exists
-  const [h, setHour] = useState(() => new Date().getHours());
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (status) => {
-      if (status === "active") setHour(new Date().getHours());
-    });
-    return () => subscription.remove();
-  }, []);
+  // keep-comment: read again when the app comes back, since nothing else re-renders the banner then
+  const h = useSyncExternalStore(subscribeToAppState, currentHour);
 
   function getGreeting(): string {
     if (h >= 5 && h < 10) return t("home.greetingMorning");

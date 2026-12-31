@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { EventRouteKind, EventSearchParams, EventSort, LatLng } from "@/data/types";
+import { startOfDay } from "@/utils/start-of-day";
 
 export type EventWhen = "today" | "weekend" | "week" | "month" | "custom";
 export type EventLength = "short" | "mid" | "long";
@@ -45,10 +46,6 @@ export const LENGTH_BOUNDS: Record<EventLength, { minLengthKm?: number; maxLengt
 
 // About 100 m, so a walking user does not start a new query on every fix. keep-comment: why the position is rounded
 const POSITION_DECIMALS = 3;
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);

@@ -88,10 +88,25 @@ public class HikeMetricsCalculatorTests
         times.StartedAt = new DateTime(2026, 12, 5, 23, 30, 0, DateTimeKind.Utc);
 
         // Act
-        var metrics = HikeMetricsCalculator.Calculate(TwoWalksAndARide, times, 7m, SavedAt, Limits);
+        var metrics = HikeMetricsCalculator.Calculate(TwoWalksAndARide, times, 7m, SavedAt.AddHours(1), Limits);
 
         // Assert
         metrics.LocalDate.Should().Be(new DateOnly(2026, 12, 6));
+    }
+
+    [Fact]
+    public void Calculate_WithThePhonesClockAhead_CorrectsTheDay_AndKeepsTheRecordedStart()
+    {
+        // Arrange: 40 minutes saved as they ended, 00:30 at UTC+1, so the walk began the evening before
+        var times = Times(0, 2);
+        times.StartedAt = SavedAt.AddDays(2).AddMinutes(-40);
+
+        // Act
+        var metrics = HikeMetricsCalculator.Calculate(TwoWalksAndARide, times, 7m, SavedAt, Limits);
+
+        // Assert
+        metrics.LocalDate.Should().Be(new DateOnly(2026, 12, 5));
+        metrics.StartedAt.Should().Be(SavedAt.AddDays(2).AddMinutes(-40));
     }
 
     [Fact]

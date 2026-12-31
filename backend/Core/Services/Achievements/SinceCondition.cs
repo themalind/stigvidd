@@ -17,6 +17,6 @@ public sealed class SinceCondition : IAchievementCondition
 
     public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
-        return Inner.Progress(hikes.Where(h => (h.StartedAt ?? h.SavedAt) >= Since).ToList());
+        return Inner.Progress(hikes.Where(h => (HikeLocalTime.UtcStartOf(h) ?? h.SavedAt) >= Since).ToList());
     }
 }

@@ -27,7 +27,7 @@ public class HikeServiceTests
         ILogger<HikeService>? logger = null)
     {
         var hikes = hikeRepo ?? new Mock<IHikeRepository>();
-        hikes.Setup(r => r.GetCountingContextAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        hikes.Setup(r => r.GetCountingContextAsync(It.IsAny<int>(), It.IsAny<HikeMetrics>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HikeCountingContext(false, []));
 
         return new(
@@ -93,7 +93,7 @@ public class HikeServiceTests
             .ReturnsAsync(Utilities.Stubs.Hike());
         var logger = new RecordingLogger<HikeService>();
         var service = Build(hikeRepo, UserExistsRepo(), logger: logger);
-        hikeRepo.Setup(r => r.GetCountingContextAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        hikeRepo.Setup(r => r.GetCountingContextAsync(It.IsAny<int>(), It.IsAny<HikeMetrics>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("boom"));
 
         // Act
@@ -117,7 +117,7 @@ public class HikeServiceTests
             .Callback<Hike, string?, CancellationToken>((h, _, _) => saved = h)
             .ReturnsAsync(Utilities.Stubs.Hike());
         var service = Build(hikeRepo, UserExistsRepo());
-        hikeRepo.Setup(r => r.GetCountingContextAsync(1, It.IsAny<DateOnly>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        hikeRepo.Setup(r => r.GetCountingContextAsync(1, It.IsAny<HikeMetrics>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HikeCountingContext(true, []));
 
         // Act

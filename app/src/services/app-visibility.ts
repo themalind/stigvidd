@@ -7,6 +7,11 @@
 
 import { AppState } from "react-native";
 
+export function subscribeToAppState(onChange: () => void): () => void {
+  const subscription = AppState.addEventListener("change", onChange);
+  return () => subscription.remove();
+}
+
 // keep-comment: iOS is "inactive" under the notification centre or a call, with the app still in view
 export function isAppVisible(): boolean {
   return AppState.currentState !== "background";

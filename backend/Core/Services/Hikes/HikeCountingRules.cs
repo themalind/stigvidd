@@ -11,16 +11,18 @@ public static class HikeCountingRules
 {
     public static decimal CountedKm(HikeMetrics metrics, HikeCountingContext earlier, HikeMetricsLimits limits)
     {
-        if (earlier.SamePathSaved || earlier.SameDay.Any(other => IsSameWalk(metrics, other, limits)))
+        if (earlier.SamePathSaved || earlier.Others.Any(other => IsSameWalk(metrics, other, limits)))
         {
             return 0m;
         }
 
-        var leftToday = Math.Max(0m, limits.DailyCapKm - earlier.SameDay.Sum(other => other.CountedKm));
+        var sameDayKm = earlier.Others.Where(other => other.LocalDate == metrics.LocalDate).Sum(other => other.CountedKm);
+        var leftToday = Math.Max(0m, limits.DailyCapKm - sameDayKm);
         return Math.Min(metrics.CountedKm, leftToday);
     }
 
-    // keep-comment: one person cannot walk two hikes at once, so a large overlap in time is one walk sent twice
+    // keep-comment: one person cannot walk two hikes at once, so a large overlap in time is one walk sent twice; on different days
+    // keep-comment: the longer hike decides, so a recording left running does not swallow the walks of the days after
     private static bool IsSameWalk(HikeMetrics metrics, CountedHike other, HikeMetricsLimits limits)
     {
         if (metrics.StartedAt is not DateTime start || metrics.EndedAt is not DateTime end
@@ -30,9 +32,11 @@ public static class HikeCountingRules
         }
 
         var overlap = (Min(end, otherEnd) - Max(start, otherStart)).TotalSeconds;
-        var shorter = Math.Min((end - start).TotalSeconds, (otherEnd - otherStart).TotalSeconds);
+        var length = (end - start).TotalSeconds;
+        var otherLength = (otherEnd - otherStart).TotalSeconds;
+        var compared = metrics.LocalDate == other.LocalDate ? Math.Min(length, otherLength) : Math.Max(length, otherLength);
 
-        return shorter <= 0 ? overlap >= 0 : overlap >= shorter * limits.DuplicateOverlapShare;
+        return compared <= 0 ? overlap >= 0 : overlap >= compared * limits.DuplicateOverlapShare;
     }
 
     private static DateTime Min(DateTime a, DateTime b)

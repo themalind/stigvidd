@@ -14,6 +14,7 @@ import { formatDate } from "@/utils/format/format-date";
 import { formatDistanceKm } from "@/utils/format/format-distance";
 import { formatTotalDuration } from "@/utils/hike-stats";
 import { guardedNavigate } from "@/utils/navigation";
+import { useToday } from "@/hooks/useToday";
 import { relativeDay } from "@/utils/format/relative-day";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -49,7 +50,7 @@ export default function LatestHikeCard({ hike }: Props) {
       router.navigate({ pathname: "/(tabs)/(home)/hike/[identifier]", params: { identifier: hike.identifier } }),
     );
 
-  const when = relativeDay(hike.createdAt);
+  const when = relativeDay(hike.createdAt, useToday());
   // keep-comment: relativeDay returns null past a month, where the absolute date takes over
   const whenLabel = when ? t(when.key, { count: when.count }) : formatDate(hike.createdAt);
 

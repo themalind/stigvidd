@@ -24,7 +24,7 @@ constants/    constants (colours, BORDER_RADIUS, ...)
 i18n/         translations
 assets/       images and fonts
 @types/       ambient type declarations
-test/         the test harness (render, flush, layout, measure, scroll, deferred, fetch, location, platform, maplibre, navigation, refetch, session, fixtures/)
+test/         the test harness (render, app-state, flush, layout, measure, scroll, deferred, fetch, location, platform, maplibre, navigation, refetch, session, fixtures/)
 ```
 
 ## Who may import whom
@@ -95,6 +95,8 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
   `contentStyle` in the stack's `_layout.tsx` and offsets its controls with `useTopInset()` (the map tab).
 - Modals use `Modal` from `components/dialog/modal` (never Paper's own, whose backdrop has an English name) and
   `ModalScrim`, never a blur. Dialogs live in `components/dialog/`.
+- The named parts of a badge (the seasons, this week) come from `useBadgeSteps` and are always shown with `BadgeSteps`
+  (`components/achievements/badges/badge-steps.tsx`): a tick for done, greyed out for left.
 - One border radius: `BORDER_RADIUS` (5) from the constants.
 - An icon name is typed `keyof typeof MaterialCommunityIcons.glyphMap`, never `string`, or `tsc` lets a
   missing glyph through (Paper's `Icon` is MCI). Facility icons come from `constants/facility-icons.ts`.

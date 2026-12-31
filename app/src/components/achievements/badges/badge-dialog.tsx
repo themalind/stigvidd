@@ -13,6 +13,7 @@ import { Badge, badgeState } from "@/utils/achievements/badges";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import BadgeProgressBar from "./badge-progress-bar";
+import BadgeSteps from "./badge-steps";
 
 interface Props {
   badge: Badge;
@@ -20,7 +21,7 @@ interface Props {
   onDismiss: () => void;
 }
 
-// keep-comment: what a badge takes, and when it was unlocked or how far it is; a backdated one has no true date to show
+// keep-comment: what a badge takes, which parts are done, and when it was unlocked or how far it is; a backdated one has no true date to show
 export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
   const { t, i18n } = useTranslation();
   const { name, condition, progress, label } = useBadgeText(badge);
@@ -34,6 +35,7 @@ export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
         <BadgeIcon iconKey={badge.iconKey} label={label} size={96} state={badgeState(badge)} />
       </View>
       <DialogText>{condition}</DialogText>
+      <BadgeSteps badge={badge} />
       {unlockedOn && (
         <DialogText>
           {badge.backdated ? t("badges.fromEarlierWalks") : t("badges.unlockedOn", { date: unlockedOn })}

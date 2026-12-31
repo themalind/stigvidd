@@ -7,6 +7,7 @@
 
 import Tag from "@/components/display/tag";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
@@ -64,18 +65,29 @@ export default function DialogSection({
 }
 
 interface ListItemProps {
-  icon: string;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   color: string;
   text: string;
+  // keep-comment: greyed out, for something not done yet
+  muted?: boolean;
 }
 
-export function DialogListItem({ icon, color, text }: ListItemProps) {
+export function DialogListItem({ icon, color, text, muted = false }: ListItemProps) {
   const theme = useTheme();
 
   return (
     <View style={s.listItem}>
-      <Icon source={icon} size={18} color={color} />
-      <Text style={[s.text, s.listText, { color: theme.colors.onSurface }]}>{text}</Text>
+      {icon && <Icon source={icon} size={18} color={color} />}
+      <Text
+        style={[
+          s.text,
+          s.listText,
+          { color: muted ? theme.colors.onSurfaceVariant : theme.colors.onSurface },
+          muted && s.muted,
+        ]}
+      >
+        {text}
+      </Text>
     </View>
   );
 }
@@ -126,6 +138,9 @@ const s = StyleSheet.create({
   },
   listText: {
     flex: 1,
+  },
+  muted: {
+    opacity: 0.8,
   },
   body: {
     fontSize: 15,

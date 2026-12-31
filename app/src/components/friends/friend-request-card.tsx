@@ -11,6 +11,7 @@ import SlimButton from "@/components/display/slim-button";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { FriendRequest } from "@/data/types";
 import { formatDate } from "@/utils/format/format-date";
+import { useToday } from "@/hooks/useToday";
 import { relativeDay } from "@/utils/format/relative-day";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -29,7 +30,7 @@ type Props = {
 export default function FriendRequestCard({ request, busy, onAccept, onReject, onBlock }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const rel = relativeDay(request.createdAt);
+  const rel = relativeDay(request.createdAt, useToday());
   const when = rel ? t(rel.key, { count: rel.count }) : formatDate(request.createdAt);
   const name = request.requesterNickName;
 

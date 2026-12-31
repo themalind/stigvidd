@@ -18,6 +18,7 @@ import { BORDER_RADIUS, EVENT_COVER_ASPECT, SCREEN_PADDING } from "@/constants/c
 import { EVENT_REQUEST_LIMITS } from "@/constants/event-limits";
 import { EventVisibility, HikingEvent } from "@/data/types";
 import { usePopToTopOnSignOut } from "@/hooks/auth/usePopToTopOnSignOut";
+import { useToday } from "@/hooks/useToday";
 import { CoverChange, useSaveEvent } from "@/hooks/events/useSaveEvent";
 import {
   clampDeadline,
@@ -55,6 +56,7 @@ export default function EventFormScreen() {
 function EventForm({ original }: { original?: HikingEvent }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const today = useToday();
   const [values, setValues] = useState<EventFormValues>(() =>
     original ? eventFormFromEvent(original) : emptyEventForm(),
   );
@@ -176,7 +178,7 @@ function EventForm({ original }: { original?: HikingEvent }) {
                 label={t("events.form.startsAt")}
                 value={values.startsAt}
                 onChange={(date) => set("startsAt", date)}
-                minimumDate={new Date()}
+                minimumDate={today}
                 error={error("startsAt")}
               />
               <DateTimeField
@@ -184,7 +186,7 @@ function EventForm({ original }: { original?: HikingEvent }) {
                 label={t("events.form.endsAt")}
                 value={values.endsAt}
                 onChange={(date) => set("endsAt", date)}
-                minimumDate={values.startsAt ?? new Date()}
+                minimumDate={values.startsAt ?? today}
                 clearable
                 error={error("endsAt")}
               />
@@ -196,7 +198,7 @@ function EventForm({ original }: { original?: HikingEvent }) {
               placeholder={t("events.form.chooseDate")}
               value={values.registrationDeadline}
               onChange={(date) => set("registrationDeadline", clampDeadline(date, values.startsAt))}
-              minimumDate={new Date()}
+              minimumDate={today}
               clearable
               error={error("registrationDeadline")}
             />

@@ -24,7 +24,7 @@ public sealed class HikeMetricsLimits
     // keep-comment: well above the highest daily badge (a marathon, 42.2 km), so only farming reaches it
     public decimal DailyCapKm { get; set; } = 100;
 
-    // keep-comment: two hikes overlapping in time by this share of the shorter one are the same walk recorded twice
+    // keep-comment: two hikes overlapping in time by this share of the shorter one (of the longer one on different days) are the same walk recorded twice
     public double DuplicateOverlapShare { get; set; } = 0.5;
 
     // keep-comment: a bad value stops the API at start instead of falling back silently

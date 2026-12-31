@@ -93,6 +93,27 @@ public class AchievementBadgesIntegrationTests : IClassFixture<StigViddWebApplic
     }
 
     [Fact]
+    public async Task TheSeasonsAndWeeksBadges_TellWhichSeasonAndWeekAWalkCountedIn()
+    {
+        // Arrange
+        await _host.TurnOnAsync();
+        var hike = await _host.WalkAsync(2);
+        await _host.ProcessEventsAsync();
+
+        // Act
+        var json = await _host.Client().GetStringAsync(AchievementsUrl, TestContext.Current.CancellationToken);
+
+        // Assert
+        using var db = _host.Db();
+        var day = await db.Hikes.Where(h => h.Identifier == hike).Select(h => h.Metrics!.LocalDate).SingleAsync(TestContext.Current.CancellationToken);
+        var monday = day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+        var season = day.Month switch { 12 or 1 or 2 => "Winter", <= 5 => "Spring", <= 8 => "Summer", _ => "Autumn" };
+        // keep-comment: read as text, since the app matches the season by its name
+        json.Should().Contain($"\"seasons\":[\"{season}\"]");
+        json.Should().Contain($"\"latestWeek\":\"{monday:yyyy-MM-dd}\"");
+    }
+
+    [Fact]
     public async Task ALockedSecretBadge_HasNoProgress()
     {
         // Arrange

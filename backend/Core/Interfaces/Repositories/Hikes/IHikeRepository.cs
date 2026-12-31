@@ -10,7 +10,7 @@ public interface IHikeRepository
 {
     // keep-comment: trailIdentifier is not stored on the hike, only carried in its HikeSaved event
     Task<Hike> CreateHikeAsync(Hike hike, string? trailIdentifier, CancellationToken ctoken);
-    Task<HikeCountingContext> GetCountingContextAsync(int userId, DateOnly localDate, string pathFingerprint, CancellationToken ctoken);
+    Task<HikeCountingContext> GetCountingContextAsync(int userId, HikeMetrics metrics, CancellationToken ctoken);
     Task<IReadOnlyList<UncountedHike>> GetUncountedHikesAsync(int userId, CancellationToken ctoken);
     Task<IReadOnlyList<SavedHikeMetrics>> GetSavedMetricsAsync(int userId, CancellationToken ctoken);
     Task<RepositoryResult<Hike>> GetHikeByIdentifierAsync(string identifier, CancellationToken ctoken);

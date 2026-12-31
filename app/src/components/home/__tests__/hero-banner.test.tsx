@@ -7,9 +7,9 @@
 
 import HeroBanner from "@/components/home/hero-banner";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
+import { trackAppState } from "@/test/app-state";
 import { renderWithProviders } from "@/test/render";
-import { act, screen, within } from "@testing-library/react-native";
-import { AppState, type AppStateStatus } from "react-native";
+import { screen, within } from "@testing-library/react-native";
 
 const mockWeather = jest.fn();
 const mockCityName = jest.fn();
@@ -24,14 +24,10 @@ const LAT = 57.72;
 const LON = 12.94;
 
 let hours: jest.SpyInstance;
-let onAppState: ((status: AppStateStatus) => void) | undefined;
+let comeBack: () => Promise<void>;
 
 beforeEach(() => {
-  onAppState = undefined;
-  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
-    onAppState = listener;
-    return { remove: jest.fn() };
-  });
+  comeBack = trackAppState();
   hours = jest.spyOn(Date.prototype, "getHours").mockReturnValue(12);
   mockWeather.mockReturnValue({ data: { temperature: 14, symbolCode: 1 } });
   mockCityName.mockReturnValue({ data: "Borås", isPending: false });
@@ -85,7 +81,7 @@ it("greets by the new hour when the app returns from the background", async () =
   expect(screen.getByText("God natt!")).toBeOnTheScreen();
 
   atHour(10);
-  await act(() => onAppState?.("active"));
+  await comeBack();
 
   expect(screen.getByText("Hej!")).toBeOnTheScreen();
 });

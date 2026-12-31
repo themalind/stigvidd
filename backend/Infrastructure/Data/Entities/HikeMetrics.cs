@@ -14,7 +14,8 @@ public class HikeMetrics
     public DateTime? EndedAt { get; set; }
     public int? UtcOffsetMinutes { get; set; }
 
-    // keep-comment: the walker's calendar day for the daily cap; the UTC day of saving when the hike has no times
+    // keep-comment: the walker's calendar day, for the daily cap and the km per month; corrected when the phone's
+    // keep-comment: clock is ahead (HikeStart), and the UTC day of saving when the hike has no times
     public DateOnly LocalDate { get; set; }
 
     // keep-comment: GeometryFingerprint of the path, to find the same hike sent twice

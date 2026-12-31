@@ -3,6 +3,7 @@
 
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
+using WebDataContracts.Enums;
 using WebDataContracts.ResponseModels.Achievement;
 using static UnitTests.TestData.HikeFacts;
 
@@ -95,7 +96,30 @@ public class AchievementsResponseFactoryTests
         badge.UnlockedAt.Should().BeNull();
         badge.KmTotalAtUnlock.Should().BeNull();
         badge.Backdated.Should().BeFalse();
-        badge.Progress.Should().BeEquivalentTo(new AchievementProgressResponse { Current = 5m, Target = 10m });
+        badge.Progress.Should().BeEquivalentTo(new AchievementProgressResponse { Current = 5m, Target = 10m, Seasons = null, LatestWeek = null });
+    }
+
+    [Fact]
+    public void ALockedWeeksBadge_GivesTheLatestWeekCounted()
+    {
+        var weeks = new AchievementDefinition("weeks.4", "weeks", new DistinctWeeksCondition(4));
+        var monday = new DateOnly(2026, 12, 28);
+
+        var badge = Single(new AchievementStatus(weeks, null, new AchievementProgress(3m, 4m, LatestWeek: monday)));
+
+        badge.Progress.Should().NotBeNull();
+        badge.Progress.LatestWeek.Should().Be(monday);
+    }
+
+    [Fact]
+    public void ALockedSeasonsBadge_NamesTheSeasonsWalked()
+    {
+        var seasons = new AchievementDefinition("seasons.all", "seasons-all", new AllSeasonsCondition());
+
+        var badge = Single(new AchievementStatus(seasons, null, new AchievementProgress(2m, 4m, [Season.Winter, Season.Spring])));
+
+        badge.Progress.Should().NotBeNull();
+        badge.Progress.Seasons.Should().Equal(Season.Winter, Season.Spring);
     }
 
     [Fact]

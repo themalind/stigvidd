@@ -191,6 +191,7 @@ export * from "./saveCityAreaBoundaryRequest";
 export * from "./saveFacilityRequest";
 export * from "./saveUserMappingRequest";
 export * from "./searchFriendResultResponse";
+export * from "./season";
 export * from "./sendFriendRequestRequest";
 export * from "./setCityAreaMunicipalityRequest";
 export * from "./setFriendNoteRequest";

@@ -1,0 +1,39 @@
+// SPDX-FileCopyrightText: 2026 The Stigvidd Authors
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public License,
+// v. 2.0. If a copy of the MPL was not distributed with this file, You can
+// obtain one at https://mozilla.org/MPL/2.0/.
+
+import { SEASONS } from "@/data/types";
+import { useToday } from "@/hooks/useToday";
+import { Badge, isWeekCounted, walkedSeasons } from "@/utils/achievements/badges";
+import { useTranslation } from "react-i18next";
+
+export interface BadgeStep {
+  key: string;
+  name: string;
+  done: boolean;
+  // keep-comment: the name with whether it is done, for a screen reader
+  label: string;
+}
+
+// keep-comment: the named parts of a badge; empty for one without any, and while the server does not say which are done
+export function useBadgeSteps(badge: Badge): BadgeStep[] {
+  const { t } = useTranslation();
+  const today = useToday();
+
+  const seasons = walkedSeasons(badge);
+  if (seasons) {
+    return SEASONS.map((season) => {
+      const name = t(`badges.season.${season}`);
+      const done = seasons.includes(season);
+      return { key: season, name, done, label: t(done ? "badges.stepDone" : "badges.stepLeft", { step: name }) };
+    });
+  }
+
+  const done = isWeekCounted(badge, today);
+  if (done === null) return [];
+  const name = t(done ? "badges.thisWeek" : "badges.thisWeekLeft");
+  return [{ key: "week", name, done, label: done ? t("badges.stepDone", { step: name }) : name }];
+}

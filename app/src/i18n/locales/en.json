@@ -226,6 +226,16 @@
       "name": "Weekly walker {{count}}",
       "condition": "Go for a walk in {{count}} different weeks. They do not have to be in a row."
     },
+    "thisWeek": "This week",
+    "thisWeekLeft": "This week: no walk yet",
+    "stepDone": "{{step}}, done",
+    "stepLeft": "{{step}}, still to do",
+    "season": {
+      "Winter": "Winter",
+      "Spring": "Spring",
+      "Summer": "Summer",
+      "Autumn": "Autumn"
+    },
     "seasonsAll": {
       "name": "Walker of all seasons",
       "condition": "Go for a walk in winter, spring, summer and autumn. It does not have to be the same year."

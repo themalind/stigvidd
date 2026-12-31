@@ -31,8 +31,6 @@ public static class HikeMetricsBackfill
     {
         return new HikeCountingContext(
             counted.Exists(c => c.PathFingerprint == metrics.PathFingerprint),
-            [.. counted
-                .Where(c => c.LocalDate == metrics.LocalDate)
-                .Select(c => new CountedHike(c.StartedAt, c.EndedAt, c.CountedKm))]);
+            [.. counted.Select(c => new CountedHike(c.LocalDate, c.StartedAt, c.EndedAt, c.CountedKm))]);
     }
 }

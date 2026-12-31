@@ -26,6 +26,7 @@ import { useSharedHikes } from "@/hooks/shared-hikes/useSharedHikes";
 import { useCanWrite } from "@/hooks/auth/useCanWrite";
 import { formatDate } from "@/utils/format/format-date";
 import { guardedNavigate } from "@/utils/navigation";
+import { useToday } from "@/hooks/useToday";
 import { relativeDay } from "@/utils/format/relative-day";
 import { latestShareBySender } from "@/utils/share/shares-by-sender";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -46,9 +47,9 @@ function openProfile(identifier: string) {
   );
 }
 
-function latestShareSubtitle(t: TFunction, share: SharedHike | undefined) {
+function latestShareSubtitle(t: TFunction, share: SharedHike | undefined, today: Date) {
   if (!share) return { subtitle: t("friends.noSharesYet"), recent: false };
-  const rel = relativeDay(share.sharedAt);
+  const rel = relativeDay(share.sharedAt, today);
   const when = rel ? t(rel.key, { count: rel.count }) : formatDate(share.sharedAt);
   return {
     subtitle: t("friends.latestShare", { hike: share.hikeName, when }),
@@ -58,6 +59,7 @@ function latestShareSubtitle(t: TFunction, share: SharedHike | undefined) {
 
 export default function FriendsScreen() {
   const [query, setQuery] = useState("");
+  const today = useToday();
   const { acceptMutation, rejectMutation, sendRequestMutation, withdrawRequestMutation } = useFriendMutations();
   const { blockMutation, unblockMutation } = useBlockMutations();
   const theme = useTheme();
@@ -189,7 +191,7 @@ export default function FriendsScreen() {
           errorText={t("friends.friendsError")}
           onRetry={() => friends.refetch()}
           renderItem={(friend) => {
-            const { subtitle, recent } = latestShareSubtitle(t, latestShares?.get(friend.identifier));
+            const { subtitle, recent } = latestShareSubtitle(t, latestShares?.get(friend.identifier), today);
             return (
               <PersonRow
                 testID="friend-row"

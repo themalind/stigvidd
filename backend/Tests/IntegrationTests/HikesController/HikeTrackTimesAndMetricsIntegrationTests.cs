@@ -183,6 +183,25 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
     }
 
     [Fact]
+    public async Task CreateHike_TheSameWalkStartedOnEachSideOfMidnight_CountsItOnce()
+    {
+        // Arrange: midnight at UTC+1 falls between the phone's start and the watch's
+        var midnight = new DateTimeOffset(2026, 11, 20, 23, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        var phone = await SaveAsync(TrackFrom(midnight - 5_000, (100, 10, 7)));
+
+        // Act
+        var watch = await SaveAsync(TrackFrom(midnight + 5_000, (101, 9.9, 7)));
+
+        // Assert
+        var phoneMetrics = phone.Metrics;
+        var watchMetrics = watch.Metrics;
+        phoneMetrics.Should().NotBeNull();
+        watchMetrics.Should().NotBeNull();
+        watchMetrics.LocalDate.Should().Be(phoneMetrics.LocalDate.AddDays(1));
+        watchMetrics.CountedKm.Should().Be(0m);
+    }
+
+    [Fact]
     public async Task CreateHike_TwoHikesTheSameDay_CountsBoth()
     {
         // Arrange: the same route walked again in the afternoon; GPS never gives the same points twice

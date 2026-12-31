@@ -3,5 +3,6 @@
 
 namespace Core.Interfaces.Repositories.Hikes.Models;
 
-// keep-comment: the user's earlier hikes that decide how much of a new one counts
-public record HikeCountingContext(bool SamePathSaved, IReadOnlyList<CountedHike> SameDay);
+// keep-comment: the user's earlier hikes that decide how much of a new one counts; Others holds at least those of the same day
+// keep-comment: and those overlapping it in time
+public record HikeCountingContext(bool SamePathSaved, IReadOnlyList<CountedHike> Others);

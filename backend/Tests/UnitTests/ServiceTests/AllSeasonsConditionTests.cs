@@ -3,6 +3,7 @@
 
 using AwesomeAssertions;
 using UnitTests.TestData;
+using WebDataContracts.Enums;
 
 namespace UnitTests.ServiceTests;
 
@@ -14,12 +15,15 @@ public class AllSeasonsConditionTests
     }
 
     [Fact]
-    public void Progress_ThreeSeasons_IsNotReached()
+    public void Progress_ThreeSeasons_NamesThemInOrder_AndIsNotReached()
     {
         var progress = new AllSeasonsCondition().Progress(
-            [StartedUtc(2026, 1, 10), StartedUtc(2026, 4, 10), StartedUtc(2026, 7, 10)]);
+            [StartedUtc(2026, 7, 10), StartedUtc(2026, 1, 10), StartedUtc(2026, 10, 10), StartedUtc(2026, 7, 11)]);
 
-        progress.Should().Be(new AchievementProgress(3, 4));
+        progress.Should().BeEquivalentTo(
+            new AchievementProgress(3, 4, [Season.Winter, Season.Summer, Season.Autumn]),
+            options => options.WithStrictOrdering());
+        progress.Reached.Should().BeFalse();
     }
 
     [Fact]

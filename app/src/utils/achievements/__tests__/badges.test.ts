@@ -6,8 +6,9 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { Achievement } from "@/data/types";
+import { defined } from "@/test/defined";
 import { achievement, SERVER_CATALOG, hiddenSecret, locked, unlocked } from "@/test/fixtures/achievement";
-import { Badge, badgeOverview, isHidden, knownBadges, previewBadges, progressShare } from "../badges";
+import { Badge, badgeOverview, isHidden, isWeekCounted, knownBadges, previewBadges, progressShare } from "../badges";
 
 const hikes = (count: number, current: number) => locked(`hikes.count.${count}`, "hikes-count", current, count);
 const keys = (badges: Badge[]) => badges.map((badge) => badge.key);
@@ -19,6 +20,29 @@ function overview(...achievements: Achievement[]) {
 function preview(count: number, ...achievements: Achievement[]) {
   return keys(previewBadges(knownBadges(achievements), count));
 }
+
+describe("isWeekCounted", () => {
+  function counted(latestWeek: string | null, now: Date, key = "weeks.4", iconKey = "weeks") {
+    const [badge] = knownBadges([achievement({ key, iconKey, progress: { current: 1, target: 4, latestWeek } })]);
+    return isWeekCounted(defined(badge, "badge"), now);
+  }
+
+  it.each([
+    { day: "the Monday", now: new Date(2026, 11, 28, 0, 0), expected: true },
+    { day: "the Sunday, in the new year", now: new Date(2027, 0, 3, 23, 59), expected: true },
+    { day: "the Monday after", now: new Date(2027, 0, 4, 0, 0), expected: false },
+  ])("is $expected on $day", ({ now, expected }) => {
+    expect(counted("2026-12-28", now)).toBe(expected);
+  });
+
+  it("is false before the first week", () => {
+    expect(counted(null, new Date(2026, 11, 28))).toBe(false);
+  });
+
+  it("is null for a badge that takes no weeks", () => {
+    expect(counted(null, new Date(2026, 11, 28), "seasons.all", "seasons-all")).toBeNull();
+  });
+});
 
 describe("knownBadges", () => {
   it("knows every badge in the server's catalog", () => {

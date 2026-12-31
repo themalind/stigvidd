@@ -7,7 +7,7 @@
 
 import { BADGE_FAMILIES, BadgeFamily, LadderFamily } from "@/constants/badge-families";
 import { BadgeIconKey, isBadgeIconKey } from "@/constants/badge-icons";
-import { Achievement } from "@/data/types";
+import { Achievement, Season, SEASONS } from "@/data/types";
 
 // keep-comment: locked badges the preview always leaves room for, so there is something to walk towards
 const PREVIEW_UPCOMING = 2;
@@ -75,6 +75,24 @@ export function progressShare(badge: Badge): number {
   if (isUnlocked(badge)) return 1;
   if (!badge.progress || badge.progress.target <= 0) return 0;
   return Math.min(1, badge.progress.current / badge.progress.target);
+}
+
+// keep-comment: null for a badge that takes no seasons, and while the server does not say which
+export function walkedSeasons(badge: Badge): readonly Season[] | null {
+  if (badge.family.text !== "seasonsAll") return null;
+  return isUnlocked(badge) ? SEASONS : (badge.progress?.seasons ?? null);
+}
+
+function mondayOf(date: Date): string {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
+  const twoDigits = (value: number) => String(value).padStart(2, "0");
+  return `${monday.getFullYear()}-${twoDigits(monday.getMonth() + 1)}-${twoDigits(monday.getDate())}`;
+}
+
+// keep-comment: null for a badge that takes no weeks, once it is unlocked, and while the server does not say
+export function isWeekCounted(badge: Badge, now: Date): boolean | null {
+  if (badge.family.text !== "weeks" || badge.progress?.latestWeek === undefined) return null;
+  return badge.progress.latestWeek === mondayOf(now);
 }
 
 export function badgeOverview(badges: Badge[]): BadgeOverview {

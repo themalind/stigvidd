@@ -6,9 +6,11 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { BADGE_ICONS } from "@/constants/badge-icons";
-import { Achievement } from "@/data/types";
+import { AppDefaultTheme } from "@/constants/theme";
+import { Achievement, Season } from "@/data/types";
+import { trackAppState } from "@/test/app-state";
 import { getAllByType } from "@/test/composites";
-import { achievements, hiddenSecret, locked, unlocked } from "@/test/fixtures/achievement";
+import { achievement, achievements, hiddenSecret, locked, unlocked } from "@/test/fixtures/achievement";
 import { drainTimers } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
@@ -84,6 +86,59 @@ it("tells what a badge takes, and when it was unlocked, when it is pressed", asy
   await waitFor(() => expect(screen.queryByTestId("badge-dialog")).not.toBeOnTheScreen());
 });
 
+describe("the badge for all four seasons", () => {
+  function seasonsBadge(seasons?: Season[]) {
+    return achievement({ key: "seasons.all", iconKey: "seasons-all", progress: { current: 2, target: 4, seasons } });
+  }
+
+  async function open(badge: Achievement) {
+    await show(badge);
+    await user.press(screen.getByTestId("badge-seasons.all"));
+    return within(screen.getByTestId("badge-dialog"));
+  }
+
+  it("tells which seasons are walked and which are left", async () => {
+    const dialog = await open(seasonsBadge(["Winter", "Summer"]));
+
+    for (const name of ["Vinter, klar", "Vår, kvar", "Sommar, klar", "Höst, kvar"]) {
+      expect(dialog.getByLabelText(name)).toBeOnTheScreen();
+    }
+    expect(dialog.getAllByTestId("icon-check", { includeHiddenElements: true })).toHaveLength(2);
+    expect(dialog.getAllByTestId("icon-blank", { includeHiddenElements: true })).toHaveLength(2);
+    expect(dialog.getByText("Vinter")).toHaveStyle({ color: AppDefaultTheme.colors.onSurface });
+    expect(dialog.getByText("Vår")).toHaveStyle({ color: AppDefaultTheme.colors.onSurfaceVariant, opacity: 0.8 });
+    expect(dialog.getByText("2 av 4")).toBeOnTheScreen();
+  });
+
+  it("has every season walked once it is unlocked", async () => {
+    const dialog = await open(unlocked("seasons.all", "seasons-all"));
+
+    expect(dialog.getAllByLabelText(/, klar$/)).toHaveLength(4);
+  });
+
+  it("leaves no room for a tick while no season is walked", async () => {
+    const dialog = await open(seasonsBadge([]));
+
+    expect(dialog.getAllByLabelText(/, kvar$/)).toHaveLength(4);
+    expect(dialog.queryByTestId("icon-blank", { includeHiddenElements: true })).not.toBeOnTheScreen();
+  });
+
+  it("shows only the count while the server does not say which", async () => {
+    const dialog = await open(seasonsBadge());
+
+    expect(dialog.queryByTestId("badge-steps")).not.toBeOnTheScreen();
+    expect(dialog.getByText("2 av 4")).toBeOnTheScreen();
+  });
+});
+
+it("shows no steps for a badge without any", async () => {
+  await show(unlocked("distance.journey", "distance-journey"));
+
+  await user.press(screen.getByTestId("badge-distance.journey"));
+
+  expect(within(screen.getByTestId("badge-dialog")).queryByTestId("badge-steps")).not.toBeOnTheScreen();
+});
+
 it("gives no date for a badge from earlier walks", async () => {
   await show({ ...unlocked("seasons.all", "seasons-all"), backdated: true });
 
@@ -130,6 +185,57 @@ it.each([
   expect(card.getByRole("button", { name: "Visa 1 nivå till" })).toBeOnTheScreen();
   expect(screen.queryByTestId("badges-unlocked")).not.toBeOnTheScreen();
   expect(screen.queryByTestId("badges-upcoming")).not.toBeOnTheScreen();
+});
+
+describe("the weeks ladder", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 31, 12) });
+  });
+
+  async function showWeeks(latestWeek?: string | null) {
+    await show(achievement({ key: "weeks.4", iconKey: "weeks", progress: { current: 2, target: 4, latestWeek } }));
+    return within(screen.getByTestId("badge-ladder-weeks"));
+  }
+
+  it("ticks this week once it is counted", async () => {
+    const card = await showWeeks("2026-12-28");
+
+    expect(card.getByLabelText("Den här veckan, klar")).toBeOnTheScreen();
+    expect(card.getByTestId("icon-check", { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it("leaves this week open until a walk counts", async () => {
+    const card = await showWeeks("2026-12-21");
+
+    expect(card.getByLabelText("Den här veckan: ingen tur än")).toBeOnTheScreen();
+    expect(card.queryByTestId("icon-check", { includeHiddenElements: true })).not.toBeOnTheScreen();
+  });
+
+  it("leaves the new week open when the app comes back into view after Sunday", async () => {
+    const comeBack = trackAppState();
+    const card = await showWeeks("2026-12-28");
+
+    jest.setSystemTime(new Date(2027, 0, 4, 8));
+    await comeBack();
+
+    expect(card.getByLabelText("Den här veckan: ingen tur än")).toBeOnTheScreen();
+  });
+
+  it("says nothing about this week while the server does not", async () => {
+    const card = await showWeeks();
+
+    expect(card.queryByTestId("badge-steps")).not.toBeOnTheScreen();
+  });
+});
+
+it("fills the levels done with colour and greys out the next", async () => {
+  await show(...TOTAL);
+
+  const { primary, surfaceVariant } = AppDefaultTheme.colors;
+  expect(screen.getByTestId("badge-level-distance.total.5", { includeHiddenElements: true })).toHaveStyle({
+    backgroundColor: primary,
+  });
+  expect(screen.getByTestId("badge-level-distance.total.10")).toHaveStyle({ backgroundColor: surfaceVariant });
 });
 
 it("says so when every level of a ladder is done", async () => {

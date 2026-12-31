@@ -14,12 +14,13 @@ public class DistinctWeeksConditionTests
     }
 
     [Fact]
-    public void Progress_JustUnderTheTarget_IsNotReached()
+    public void Progress_JustUnderTheTarget_IsNotReached_AndGivesTheLatestWeek()
     {
         var progress = new DistinctWeeksCondition(4).Progress(
-            [StartedUtc(Utc(2026, 11, 2)), StartedUtc(Utc(2026, 11, 9)), StartedUtc(Utc(2026, 11, 16))]);
+            [StartedUtc(Utc(2026, 11, 2)), StartedUtc(Utc(2026, 11, 22)), StartedUtc(Utc(2026, 11, 9))]);
 
-        progress.Should().Be(new AchievementProgress(3, 4));
+        progress.Should().Be(new AchievementProgress(3, 4, LatestWeek: new DateOnly(2026, 11, 16)));
+        progress.Reached.Should().BeFalse();
     }
 
     [Fact]
@@ -54,7 +55,8 @@ public class DistinctWeeksConditionTests
     {
         // keep-comment: 2026-12-31 and 2027-01-01 are both in ISO week 53 of 2026
         new DistinctWeeksCondition(4).Progress(
-            [StartedUtc(Utc(2026, 12, 31)), StartedUtc(Utc(2027, 1, 1))]).Current.Should().Be(1);
+            [StartedUtc(Utc(2026, 12, 31)), StartedUtc(Utc(2027, 1, 1))])
+            .Should().Be(new AchievementProgress(1, 4, LatestWeek: new DateOnly(2026, 12, 28)));
     }
 
     [Fact]
@@ -62,6 +64,6 @@ public class DistinctWeeksConditionTests
     {
         var saved = Utc(2026, 11, 2);
         new DistinctWeeksCondition(4).Progress([Hike(3m, saved)])
-            .Current.Should().Be(0);
+            .Should().Be(new AchievementProgress(0, 4));
     }
 }

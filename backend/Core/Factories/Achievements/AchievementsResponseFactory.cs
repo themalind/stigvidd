@@ -47,7 +47,13 @@ public class AchievementsResponseFactory
             KmTotalAtUnlock = unlocked?.KmTotalAtUnlock,
             Backdated = unlocked?.Backdated ?? false,
             Progress = unlocked is null && !hidden && status.Progress is { } progress
-                ? new AchievementProgressResponse { Current = progress.Current, Target = progress.Target }
+                ? new AchievementProgressResponse
+                {
+                    Current = progress.Current,
+                    Target = progress.Target,
+                    Seasons = progress.Seasons?.ToList(),
+                    LatestWeek = progress.LatestWeek,
+                }
                 : null,
             TargetKm = !hidden && status.Definition.Condition is TotalKmCondition total ? total.TargetKm : null,
         };

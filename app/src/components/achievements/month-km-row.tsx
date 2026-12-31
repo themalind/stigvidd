@@ -7,10 +7,10 @@
 
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MonthKm } from "@/data/types";
+import { useToday } from "@/hooks/useToday";
 import { monthSummary } from "@/utils/achievements/month-km";
 import { formatFloored } from "@/utils/format/format-distance";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
@@ -28,8 +28,7 @@ interface Props {
 export default function MonthKmRow({ kmPerMonth }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const [now] = useState(() => new Date());
-  const { km, praise } = monthSummary(kmPerMonth, now);
+  const { km, praise } = monthSummary(kmPerMonth, useToday());
 
   return (
     <View testID="month-km" style={[s.row, { backgroundColor: theme.colors.surface }]}>

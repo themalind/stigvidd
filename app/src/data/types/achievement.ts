@@ -11,9 +11,17 @@ export interface AchievementSettings {
   enabled: boolean;
 }
 
+// keep-comment: in the order the server counts them, from December
+export const SEASONS = ["Winter", "Spring", "Summer", "Autumn"] as const;
+export type Season = (typeof SEASONS)[number];
+
 export interface AchievementProgress {
   current: number;
   target: number;
+  // keep-comment: the seasons walked so far, for a badge that takes all four; missing from an older server
+  seasons?: Season[] | null;
+  // keep-comment: the Monday (yyyy-MM-dd) of the last week counted, for a badge that takes weeks; missing from an older server
+  latestWeek?: string | null;
 }
 
 // keep-comment: a key and never a text; the app holds names, conditions and hints, and hides a key it does not know

@@ -3,4 +3,4 @@
 
 namespace Core.Interfaces.Repositories.Hikes.Models;
 
-public record CountedHike(DateTime? StartedAt, DateTime? EndedAt, decimal CountedKm);
+public record CountedHike(DateOnly LocalDate, DateTime? StartedAt, DateTime? EndedAt, decimal CountedKm);

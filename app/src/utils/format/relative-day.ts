@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { startOfDay } from "@/utils/start-of-day";
+
 // keep-comment: older walks fall back to formatDate at the call site
 const MAX_RELATIVE_DAYS = 30;
 
@@ -15,17 +17,13 @@ export interface RelativeDay {
   count: number;
 }
 
-// keep-comment: calendar days, so an evening walk is still "yesterday" the next morning
-function startOfDay(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
 // keep-comment: null when unparseable, in the future or too old
-export function relativeDay(dateString: string, now: Date = new Date()): RelativeDay | null {
+export function relativeDay(dateString: string, now: Date): RelativeDay | null {
   const parsed = Date.parse(dateString);
   if (Number.isNaN(parsed)) return null;
 
-  const days = Math.round((startOfDay(now) - startOfDay(new Date(parsed))) / 86400000);
+  // keep-comment: calendar days, so an evening walk is still "yesterday" the next morning
+  const days = Math.round((startOfDay(now).getTime() - startOfDay(new Date(parsed)).getTime()) / 86400000);
 
   if (days < 0 || days > MAX_RELATIVE_DAYS) return null;
   if (days === 0) return { key: "hike.today", count: 0 };

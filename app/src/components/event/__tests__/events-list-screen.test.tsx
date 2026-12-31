@@ -11,6 +11,7 @@ import { loginReturnPathAtom, userAtom } from "@/atoms/auth-atoms";
 import EventsListScreen from "@/components/event/events-list-screen";
 import { EventSummary } from "@/data/types";
 import { drainTimers } from "@/test/flush";
+import { trackAppState } from "@/test/app-state";
 import { renderWithProviders } from "@/test/render";
 import { FAR_DOWN, scrollTo } from "@/test/scroll";
 import { BORDER_RADIUS } from "@/constants/constants";
@@ -21,7 +22,9 @@ const user = userEvent.setup();
 // Explicit, so the component and requireMock share one instance of the root manual mock. keep-comment: why the explicit mock
 jest.mock("react-native-paper-dates");
 const { mockPickers } = jest.requireMock<{
-  mockPickers: { date: { onConfirm: (range: { startDate?: Date; endDate?: Date }) => void } | null };
+  mockPickers: {
+    date: { onConfirm: (range: { startDate?: Date; endDate?: Date }) => void; validRange?: { startDate: Date } } | null;
+  };
 }>("react-native-paper-dates");
 
 const mockGetEvents = jest.mocked(getEvents);
@@ -466,6 +469,19 @@ describe("EventsListScreen", () => {
       for (const name of ["Alla, När", "Alla, Längd på rutten", "Alla, Rutt"]) {
         expect(screen.getByRole("button", { name })).toBeOnTheScreen();
       }
+    });
+
+    it("no longer offers yesterday in the date range once the app comes back the day after", async () => {
+      jest.useFakeTimers({ now: new Date(2026, 11, 28, 20) });
+      const comeBack = trackAppState();
+      await show();
+
+      jest.setSystemTime(new Date(2026, 11, 29, 8));
+      await comeBack();
+      await user.press(screen.getByRole("button", { name: "Filter" }));
+      await user.press(screen.getByRole("button", { name: "Välj datum…, När" }));
+
+      expect(mockPickers.date?.validRange?.startDate).toEqual(new Date(2026, 11, 29));
     });
 
     it("sends a picked date range with its last day included", async () => {

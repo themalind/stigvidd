@@ -11,6 +11,7 @@ import ReleasedSlider from "@/components/filter/released-slider";
 import SwitchRow from "@/components/filter/switch-row";
 import { EventRouteKind, EventSort } from "@/data/types";
 import { EventSearch } from "@/hooks/events/useEventSearch";
+import { useToday } from "@/hooks/useToday";
 import { EventLength, EventWhen, RADIUS_KM } from "@/utils/event/event-search";
 import { paperDatesLocale } from "@/utils/format/paper-dates-locale";
 import { useState } from "react";
@@ -30,6 +31,7 @@ function formatDay(date: Date, language: string): string {
 }
 
 export default function EventFilterSheet({ visible, onClose, search, showWhen }: Props) {
+  const today = useToday();
   const { t, i18n } = useTranslation();
   const [pickingRange, setPickingRange] = useState(false);
   const { filters, update, clearFilters, hasLocation } = search;
@@ -151,7 +153,7 @@ export default function EventFilterSheet({ visible, onClose, search, showWhen }:
         visible={pickingRange}
         startDate={range?.from}
         endDate={range?.to}
-        validRange={{ startDate: new Date() }}
+        validRange={{ startDate: today }}
         label={t("events.search.pickRange")}
         saveLabel={t("common.done")}
         onDismiss={() => setPickingRange(false)}
