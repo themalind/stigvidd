@@ -5,12 +5,13 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { resolveTheme, type ThemeChoice } from "@/constants/theme";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, useColorScheme, View } from "react-native";
-import { Button, Chip, Text } from "react-native-paper";
+import { Chip, Text } from "react-native-paper";
 
 export default function ThemePreview({ choice }: { choice: ThemeChoice }) {
   const { t } = useTranslation();
@@ -44,12 +45,12 @@ export default function ThemePreview({ choice }: { choice: ThemeChoice }) {
         </Chip>
       </View>
       <View style={s.row}>
-        <Button theme={theme} mode="contained" style={s.radius}>
+        <AppButton theme={theme} mode="contained">
           {t("themes.preview.start")}
-        </Button>
-        <Button theme={theme} mode="outlined" style={s.radius}>
+        </AppButton>
+        <AppButton theme={theme} mode="outlined">
           {t("themes.preview.save")}
-        </Button>
+        </AppButton>
       </View>
     </View>
   );

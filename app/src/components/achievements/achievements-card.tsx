@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import AchievementsInfo from "@/components/achievements/achievements-info";
 import OwnTrailCard from "@/components/achievements/own-trail-card";
 import Heading from "@/components/layout/heading";
@@ -13,7 +14,7 @@ import { useAchievementSettings } from "@/hooks/achievements/useAchievementSetti
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 // keep-comment: the profile's achievements entry: an invitation while off, the mini trail while on
 export default function AchievementsCard() {
@@ -38,7 +39,7 @@ export default function AchievementsCard() {
         <AchievementsInfo />
       </View>
       <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{t("achievements.cardText")}</Text>
-      <Button
+      <AppButton
         testID="achievements-turn-on"
         mode="contained"
         loading={setEnabled.isPending}
@@ -47,7 +48,7 @@ export default function AchievementsCard() {
         style={s.turnOn}
       >
         {t("achievements.turnOn")}
-      </Button>
+      </AppButton>
     </View>
   );
 }
@@ -72,6 +73,5 @@ const s = StyleSheet.create({
   },
   turnOn: {
     alignSelf: "flex-start",
-    borderRadius: BORDER_RADIUS,
   },
 });

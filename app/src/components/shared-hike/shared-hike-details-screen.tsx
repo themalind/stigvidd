@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { ApiError } from "@/api/core/api-error";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
@@ -13,10 +14,8 @@ import { useAuth } from "@/components/auth/auth-provider";
 import HikeDetailLayout, { HikeDetailFallback } from "@/components/hike/hike-detail-layout";
 import ImageStrip from "@/components/media/image-strip";
 import LoadingIndicator from "@/components/status/loading-indicator";
-import SlimButton from "@/components/display/slim-button";
 import ReportContentForm from "@/components/report/report-content-form";
 import ReshareHikeModal from "@/components/shared-hike/reshare-hike-modal";
-import { BORDER_RADIUS } from "@/constants/constants";
 import { queryKeys } from "@/constants/query-keys";
 import { SharedHike } from "@/data/types";
 import { useSharedHikeMutations } from "@/hooks/shared-hikes/useSharedHikeMutations";
@@ -129,17 +128,18 @@ export default function SharedHikeDetailsScreen() {
             </Text>
           )}
           {sharedHike.allowResharing && (
-            <SlimButton
+            <AppButton
+              slim
               testID="shared-hike-share"
-              style={s.button}
               mode="contained"
               icon="share"
               onPress={() => setDialog({ name: reason === "banned" ? "banned" : "share" })}
             >
               {t("hike.reshare")}
-            </SlimButton>
+            </AppButton>
           )}
-          <SlimButton
+          <AppButton
+            slim
             testID="shared-hike-delete"
             style={s.removeButton}
             mode="text"
@@ -149,7 +149,7 @@ export default function SharedHikeDetailsScreen() {
             onPress={() => setDialog({ name: "delete" })}
           >
             {t("hike.removeShared")}
-          </SlimButton>
+          </AppButton>
         </View>
       }
     >
@@ -196,12 +196,8 @@ const s = StyleSheet.create({
     flex: 1,
     gap: 6,
   },
-  button: {
-    borderRadius: BORDER_RADIUS,
-  },
   removeButton: {
     alignSelf: "center",
-    borderRadius: BORDER_RADIUS,
   },
   resharingNote: {
     textAlign: "center",

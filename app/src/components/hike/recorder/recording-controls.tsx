@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ActiveHike } from "@/data/types";
@@ -13,7 +14,7 @@ import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 import RecordingInfoDialog from "./recording-info-dialog";
 import SaveHikeModal from "./save-hike-modal";
 
@@ -157,7 +158,7 @@ export default function RecordingControls({
           )}
         </View>
         {discard && paused && (
-          <Button
+          <AppButton
             testID="recorder-discard"
             mode="text"
             textColor={theme.colors.error}
@@ -165,7 +166,7 @@ export default function RecordingControls({
             onPress={() => setShowDeleteDialog(true)}
           >
             {discard.label}
-          </Button>
+          </AppButton>
         )}
       </View>
 
@@ -226,7 +227,6 @@ const s = StyleSheet.create({
   },
   discard: {
     alignSelf: "center",
-    borderRadius: BORDER_RADIUS,
   },
   buttonText: {
     flexShrink: 1,

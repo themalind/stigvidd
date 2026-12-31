@@ -5,11 +5,11 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import FormTextField from "@/components/form/form-text-field";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
-import SlimButton from "@/components/display/slim-button";
 import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { Hike } from "@/data/types";
@@ -110,8 +110,7 @@ export default function EditHikeModal({ hike, onDismiss, onSave, isPending }: Pr
             />
           </ModalFormScrollView>
           <View style={s.buttonContainer}>
-            <SlimButton
-              style={s.button}
+            <AppButton
               testID="edit-hike-save"
               mode="contained"
               icon="content-save"
@@ -120,7 +119,7 @@ export default function EditHikeModal({ hike, onDismiss, onSave, isPending }: Pr
               onPress={() => handleSubmit(submit)()}
             >
               {t("common.save")}
-            </SlimButton>
+            </AppButton>
           </View>
         </View>
       </Modal>
@@ -156,9 +155,5 @@ const s = StyleSheet.create({
   },
   buttonContainer: {
     padding: 16,
-    alignItems: "center",
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

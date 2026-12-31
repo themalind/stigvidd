@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { ApiError } from "@/api/core/api-error";
 import { resendVerification, verifyEmailCode } from "@/api/auth";
 import { asTranslationKey } from "@/i18n";
@@ -12,7 +13,7 @@ import FieldErrorBadge from "@/components/form/field-error-badge";
 import { showSuccessAtom } from "@/atoms/snackbar-atoms";
 import { ImageBackdrop } from "@/components/layout/image-backdrop";
 import ScreenHeader from "@/components/layout/screen-header";
-import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
+import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { addOpacity } from "@/utils/add-opacity";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, router, useLocalSearchParams } from "expo-router";
@@ -22,7 +23,7 @@ import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Dimensions, StyleSheet, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { Button, TextInput, useTheme } from "react-native-paper";
+import { TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { z } from "zod";
 
@@ -173,7 +174,7 @@ export default function VerifyEmailScreen() {
               </View>
 
               <View style={s.actionContainer}>
-                <Button
+                <AppButton
                   testID="verify-email-submit"
                   mode="contained"
                   style={s.button}
@@ -181,16 +182,16 @@ export default function VerifyEmailScreen() {
                   disabled={isSubmitting}
                 >
                   {isSubmitting ? t("auth.verifying") : t("auth.verify")}
-                </Button>
+                </AppButton>
 
-                <Button
+                <AppButton
                   testID="verify-email-resend"
                   mode="text"
                   onPress={onResend}
                   disabled={cooldown > 0 || resending || !email}
                 >
                   {cooldown > 0 ? t("auth.resendInSeconds", { seconds: cooldown }) : t("auth.resendVerification")}
-                </Button>
+                </AppButton>
 
                 {verifyError && <Text style={[s.errorText, { color: theme.colors.error }]}>{verifyError}</Text>}
 
@@ -254,7 +255,6 @@ const s = StyleSheet.create({
   },
   button: {
     width: WIDTH * 0.5,
-    borderRadius: BORDER_RADIUS,
   },
   linkText: {
     fontWeight: 600,

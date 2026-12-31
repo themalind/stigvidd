@@ -37,6 +37,13 @@ const paperModalImport = {
   message: "Use Modal from components/dialog/modal, whose backdrop has a translated name.",
 };
 
+const paperButtonImport = {
+  name: "react-native-paper",
+  importNames: ["Button"],
+  message:
+    "Use AppButton (components/display/app-button), so every button has the same corners and one of two heights.",
+};
+
 module.exports = defineConfig([
   expoConfig,
   {
@@ -180,7 +187,10 @@ module.exports = defineConfig([
             "Pass a translated label: overlayAccessibilityLabel (Menu), closeIconAccessibilityLabel (Chip), searchAccessibilityLabel and clearAccessibilityLabel (Searchbar).",
         },
       ],
-      "no-restricted-imports": ["error", { paths: [paperModalImport], patterns: [backButtonImport] }],
+      "no-restricted-imports": [
+        "error",
+        { paths: [paperModalImport, paperButtonImport], patterns: [backButtonImport] },
+      ],
     },
   },
   {
@@ -207,6 +217,7 @@ module.exports = defineConfig([
           patterns: [backButtonImport],
           paths: [
             paperModalImport,
+            paperButtonImport,
             {
               name: "react-native",
               importNames: ["ScrollView", "FlatList", "SectionList"],
@@ -223,7 +234,11 @@ module.exports = defineConfig([
     rules: { "no-console": "off" },
   },
   {
-    files: ["src/components/layout/screen-header.tsx", "src/components/dialog/modal.tsx"],
+    files: [
+      "src/components/layout/screen-header.tsx",
+      "src/components/dialog/modal.tsx",
+      "src/components/display/app-button.tsx",
+    ],
     rules: { "no-restricted-imports": "off" },
   },
   {

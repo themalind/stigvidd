@@ -5,15 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import Heading from "@/components/layout/heading";
-import { BORDER_RADIUS, DIALOG_BORDER_RADIUS } from "@/constants/constants";
+import { DIALOG_BORDER_RADIUS } from "@/constants/constants";
 import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import CloseButton from "@/components/display/close-button";
 import { Point } from "@/utils/achievements/winding-path";
 import { ComponentRef, ReactNode, useRef } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { Button, Icon, Portal, useTheme } from "react-native-paper";
+import { Icon, Portal, useTheme } from "react-native-paper";
 
 export type DialogTone = "default" | "danger";
 
@@ -137,7 +138,7 @@ function DialogButton({ action }: { action: DialogAction }) {
   };
 
   return (
-    <Button
+    <AppButton
       testID={action.testID}
       mode={textOnly ? "text" : "contained"}
       onPress={action.onPress}
@@ -145,10 +146,9 @@ function DialogButton({ action }: { action: DialogAction }) {
       loading={action.loading}
       buttonColor={variant === "danger" ? theme.colors.error : undefined}
       textColor={textColors[variant]}
-      style={s.button}
     >
       {action.label}
-    </Button>
+    </AppButton>
   );
 }
 
@@ -196,8 +196,5 @@ const s = StyleSheet.create({
   },
   actions: {
     gap: 4,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

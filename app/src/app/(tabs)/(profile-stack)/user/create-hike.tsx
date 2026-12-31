@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import Heading from "@/components/layout/heading";
 import ScreenHeader from "@/components/layout/screen-header";
 import LoadingIndicator from "@/components/status/loading-indicator";
@@ -18,9 +19,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { BORDER_RADIUS, SCREEN_PADDING } from "@/constants/constants";
+import { SCREEN_PADDING } from "@/constants/constants";
 import { AppState, Linking, Platform, StyleSheet, View } from "react-native";
-import { Button, Icon, IconButton, Text, useTheme } from "react-native-paper";
+import { Icon, IconButton, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 
 type PermissionPhase = "checking" | "disclosure" | "granted" | "denied";
@@ -119,22 +120,27 @@ export default function CreateHikeScreen() {
             {t("createHike.locationRequired")}
           </Text>
           {canAskAgain ? (
-            <Button testID="location-permission-retry" mode="contained" style={s.deniedButton} onPress={handleContinue}>
+            <AppButton
+              testID="location-permission-retry"
+              mode="contained"
+              style={s.deniedButton}
+              onPress={handleContinue}
+            >
               {t("createHike.permissionRetry")}
-            </Button>
+            </AppButton>
           ) : (
             <>
               <Text variant="bodySmall" style={[s.deniedBody, { color: theme.colors.onSurfaceVariant }]}>
                 {t("createHike.permissionSettingsHint")}
               </Text>
-              <Button
+              <AppButton
                 testID="location-permission-settings"
                 mode="contained"
                 style={s.deniedButton}
                 onPress={handleOpenSettings}
               >
                 {t("createHike.bgPermissionOpenSettings")}
-              </Button>
+              </AppButton>
             </>
           )}
         </View>
@@ -206,6 +212,5 @@ const s = StyleSheet.create({
   },
   deniedButton: {
     marginTop: 8,
-    borderRadius: BORDER_RADIUS,
   },
 });

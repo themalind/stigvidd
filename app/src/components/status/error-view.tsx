@@ -5,17 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { ApiError } from "@/api/core/api-error";
 import { isUnauthorized } from "@/api/core/unauthorized";
 import { useAuth } from "@/components/auth/auth-provider";
 import Heading from "@/components/layout/heading";
-import { BORDER_RADIUS } from "@/constants/constants";
 import { useIsOnline } from "@/hooks/useIsOnline";
 import { isFetchFailure } from "@/services/fetch-failure";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, Text, View } from "react-native";
-import { Button, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 
 type IconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
@@ -74,19 +74,19 @@ export default function ErrorView({ error, onRetry, crashed = false, onBackToSta
       <Heading style={s.title}>{title}</Heading>
       <Text style={[s.message, { color: theme.colors.onSurfaceVariant }]}>{message}</Text>
       {isAuthenticated && isUnauthorized(error) && (
-        <Button testID="error-relogin" mode="contained" onPress={() => void logout()} style={s.button}>
+        <AppButton testID="error-relogin" mode="contained" onPress={() => void logout()} style={s.button}>
           {t("error.401.relogin")}
-        </Button>
+        </AppButton>
       )}
       {onRetry && (
-        <Button testID="error-retry" mode="outlined" onPress={onRetry} style={s.button}>
+        <AppButton testID="error-retry" mode="outlined" onPress={onRetry} style={s.button}>
           {t("error.retry")}
-        </Button>
+        </AppButton>
       )}
       {onBackToStart && (
-        <Button testID="error-back-to-start" mode="text" onPress={onBackToStart}>
+        <AppButton testID="error-back-to-start" mode="text" onPress={onBackToStart}>
           {t("error.backToStart")}
-        </Button>
+        </AppButton>
       )}
     </View>
   );
@@ -113,6 +113,5 @@ const s = StyleSheet.create({
   },
   button: {
     marginTop: 16,
-    borderRadius: BORDER_RADIUS,
   },
 });

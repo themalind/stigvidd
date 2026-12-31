@@ -5,10 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import Heading from "@/components/layout/heading";
-import { BORDER_RADIUS } from "@/constants/constants";
 import { router, Stack } from "expo-router";
-import { useTheme, Button } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import { MaterialIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -24,9 +24,9 @@ export default function NotFoundScreen() {
         <MaterialIcons name="search-off" size={56} color={theme.colors.error} style={s.icon} />
         <Heading style={s.title}>{t("notFound.title")}</Heading>
         <Text style={[s.message, { color: theme.colors.onSurfaceVariant }]}>{t("error.404.message")}</Text>
-        <Button testID="not-found-home" mode="outlined" onPress={() => router.dismissTo("/")} style={s.button}>
+        <AppButton testID="not-found-home" mode="outlined" onPress={() => router.dismissTo("/")} style={s.button}>
           {t("notFound.goHome")}
-        </Button>
+        </AppButton>
       </View>
     </>
   );
@@ -53,6 +53,5 @@ const s = StyleSheet.create({
   },
   button: {
     marginTop: 16,
-    borderRadius: BORDER_RADIUS,
   },
 });

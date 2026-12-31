@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { HikeInfoRows, HikeStatsCard } from "@/components/hike/hike-detail-sections";
 import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { SharedHike } from "@/data/types";
@@ -17,7 +18,6 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Dimensions, ScrollView, StyleSheet, View } from "react-native";
 import CloseButton from "@/components/display/close-button";
-import SlimButton from "@/components/display/slim-button";
 import { Portal, Text, useTheme } from "react-native-paper";
 import RoutePreviewMap from "../map/route-preview-map";
 
@@ -93,7 +93,8 @@ export default function IncomingSharedHikeModal({
               <HikeInfoRows {...sharedHike} />
             </ScrollView>
             <View style={s.buttonGroup}>
-              <SlimButton
+              <AppButton
+                slim
                 testID="incoming-hike-modal-accept"
                 style={s.button}
                 mode="contained"
@@ -103,8 +104,9 @@ export default function IncomingSharedHikeModal({
                 loading={isPending}
               >
                 {t("hike.accept")}
-              </SlimButton>
-              <SlimButton
+              </AppButton>
+              <AppButton
+                slim
                 testID="incoming-hike-modal-reject"
                 style={s.button}
                 mode="outlined"
@@ -113,7 +115,7 @@ export default function IncomingSharedHikeModal({
                 disabled={isPending}
               >
                 {t("hike.reject")}
-              </SlimButton>
+              </AppButton>
             </View>
           </>
         )}
@@ -184,7 +186,6 @@ const s = StyleSheet.create({
   },
   button: {
     flex: 1,
-    borderRadius: BORDER_RADIUS,
   },
   loadingContainer: {
     minHeight: HEIGHT * 0.5,

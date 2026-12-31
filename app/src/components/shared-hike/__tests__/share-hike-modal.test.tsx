@@ -200,3 +200,9 @@ it("returns to the form when it is closed", async () => {
   await rerender(<ShareHikeModal visible onDismiss={onDismiss} onShare={onShare} />);
   expect(screen.getByText("Nästa")).toBeOnTheScreen();
 });
+
+it("lets the next button fill the width", async () => {
+  await show();
+
+  expect(screen.getByTestId("share-hike-next-container-outer-layer").parent).not.toHaveStyle({ alignItems: "center" });
+});

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import EventRoleChip from "@/components/event/event-role-chip";
 import OverflowMenu from "@/components/layout/overflow-menu";
@@ -13,7 +14,7 @@ import { EventInvitee, EventParticipant, EventParticipants, EventPermissions } f
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { IconButton, Text, useTheme } from "react-native-paper";
 
 // The API sends every participant (at most 500), so the list grows here rather than paging the request. keep-comment: why paging is client-side
 export const PARTICIPANTS_PAGE = 10;
@@ -69,7 +70,7 @@ export default function EventParticipantsPanel({
         />
       ))}
       {hiddenCount > 0 ? (
-        <Button
+        <AppButton
           testID="event-participants-more"
           mode="text"
           compact
@@ -77,7 +78,7 @@ export default function EventParticipantsPanel({
           style={s.more}
         >
           {t("events.showMoreParticipants", { count: hiddenCount })}
-        </Button>
+        </AppButton>
       ) : null}
 
       {invited.length > 0 ? (

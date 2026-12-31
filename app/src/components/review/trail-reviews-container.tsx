@@ -5,9 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { getReviewsByTrailIdentifier } from "@/api/reviews";
 import Heading from "@/components/layout/heading";
-import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
+import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { REVIEWS_STALE_TIME } from "@/constants/cache";
 import { queryKeys } from "@/constants/query-keys";
 import { Review, Trail } from "@/data/types";
@@ -15,7 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { type ComponentRef, RefObject, useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Button, Surface, Text, useTheme } from "react-native-paper";
+import { Surface, Text, useTheme } from "react-native-paper";
 import { useTranslation } from "react-i18next";
 import EmptyStateHint from "@/components/status/empty-state-hint";
 import ErrorView from "@/components/status/error-view";
@@ -117,16 +118,15 @@ export default function TrailReviewsContainer({ trail, surfaceToScrollToRef, onR
           <>
             <ReviewSection reviews={reviews} onEditOwn={() => void editor.openOwn()} />
             {(hasNextPage || isFetchingNextPage) && (
-              <Button
+              <AppButton
                 testID="reviews-load-more"
-                style={{ borderRadius: BORDER_RADIUS }}
                 mode="outlined"
                 onPress={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
                 labelStyle={{ color: theme.colors.onSurface }}
               >
                 {isFetchingNextPage ? t("review.loadingMore") : t("review.loadMore")}
-              </Button>
+              </AppButton>
             )}
           </>
         )}

@@ -92,3 +92,11 @@ it("says the search failed rather than that nobody was found", async () => {
   expect(await screen.findByText("Något gick fel vid sökning")).toBeOnTheScreen();
   expect(screen.queryByText("Inga användare hittades")).not.toBeOnTheScreen();
 });
+
+it("lets the submit button fill the width", async () => {
+  await renderWithProviders(picker());
+
+  expect(screen.getByTestId("user-picker-submit-container-outer-layer").parent).not.toHaveStyle({
+    alignItems: "center",
+  });
+});

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { ApiError } from "@/api/core/api-error";
 import { createHikeSubmission } from "@/api/hike-submissions";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
@@ -17,7 +18,6 @@ import CloseButton from "@/components/display/close-button";
 import InfoButton from "@/components/display/info-button";
 import InfoHeading from "@/components/layout/info-heading";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
-import SlimButton from "@/components/display/slim-button";
 import DifficultyInfoModal from "@/components/trail/difficulty-info-modal";
 import { BORDER_RADIUS, MAX_PENDING_SUBMISSIONS } from "@/constants/constants";
 import { DIFFICULTIES } from "@/data/trail-content";
@@ -395,9 +395,8 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
             </View>
           </ModalFormScrollView>
           <View style={s.footer}>
-            <SlimButton
+            <AppButton
               testID="publish-submit"
-              style={s.button}
               mode="contained"
               icon="send"
               loading={mutation.isPending}
@@ -405,7 +404,7 @@ export default function PublishHikeModal({ hike, nickName, onDismiss }: Props) {
               onPress={() => submit()}
             >
               {t("publish.submit")}
-            </SlimButton>
+            </AppButton>
           </View>
         </View>
       </Modal>
@@ -507,8 +506,5 @@ const s = StyleSheet.create({
   },
   footer: {
     padding: 16,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

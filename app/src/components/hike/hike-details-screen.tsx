@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { ApiError } from "@/api/core/api-error";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
@@ -14,12 +15,11 @@ import { useAuth } from "@/components/auth/auth-provider";
 import HikeDetailLayout, { HikeDetailFallback } from "@/components/hike/hike-detail-layout";
 import ImageStrip from "@/components/media/image-strip";
 import LoadingIndicator from "@/components/status/loading-indicator";
-import SlimButton from "@/components/display/slim-button";
 import ShareHikeModal, { ShareHikeFormFields } from "@/components/shared-hike/share-hike-modal";
 import ShareRecipientsDialog from "@/components/shared-hike/share-recipients-dialog";
 import ShareRecipientsRow from "@/components/shared-hike/share-recipients-row";
 import EditHikeModal, { EditHikeFormFields } from "@/components/hike/edit-hike-modal";
-import { BORDER_RADIUS, MAX_HIKE_IMAGES, MAX_PENDING_SUBMISSIONS } from "@/constants/constants";
+import { MAX_HIKE_IMAGES, MAX_PENDING_SUBMISSIONS } from "@/constants/constants";
 import { queryKeys } from "@/constants/query-keys";
 import PublishHikeCard from "@/components/hike/publish-hike-card";
 import PublishHikeModal from "@/components/hike/publish-hike-modal";
@@ -250,7 +250,8 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
       }
       actions={
         <>
-          <SlimButton
+          <AppButton
+            slim
             testID="hike-share"
             style={s.button}
             mode="contained"
@@ -258,8 +259,9 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
             onPress={unlessBanned(() => setDialog({ name: "share" }))}
           >
             {t("hike.share")}
-          </SlimButton>
-          <SlimButton
+          </AppButton>
+          <AppButton
+            slim
             testID="hike-delete"
             style={s.button}
             mode="outlined"
@@ -268,7 +270,7 @@ export default function HikeDetailsScreen({ hikeFollowRoute }: { hikeFollowRoute
             onPress={() => setDialog({ name: "delete" })}
           >
             {t("hike.delete")}
-          </SlimButton>
+          </AppButton>
         </>
       }
     >
@@ -341,6 +343,5 @@ const s = StyleSheet.create({
   },
   button: {
     flex: 1,
-    borderRadius: BORDER_RADIUS,
   },
 });

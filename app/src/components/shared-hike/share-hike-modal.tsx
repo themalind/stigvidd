@@ -5,10 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
-import SlimButton from "@/components/display/slim-button";
 import Heading from "@/components/layout/heading";
 import FriendPicker from "@/components/shared-hike/friend-picker";
 import NoFriendsHint from "@/components/shared-hike/no-friends-hint";
@@ -188,16 +188,15 @@ export default function ShareHikeModal({
                 />
               </ModalFormScrollView>
               <View style={s.buttonContainer}>
-                <SlimButton
+                <AppButton
                   testID="share-hike-next"
                   mode="contained"
                   icon="arrow-right"
-                  style={s.button}
                   contentStyle={s.buttonContent}
                   onPress={() => handleSubmit(onSubmit)()}
                 >
                   {t("common.next")}
-                </SlimButton>
+                </AppButton>
               </View>
             </>
           ) : (
@@ -255,10 +254,6 @@ const s = StyleSheet.create({
   },
   buttonContainer: {
     padding: 16,
-    alignItems: "center",
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
   buttonContent: {
     flexDirection: "row-reverse",

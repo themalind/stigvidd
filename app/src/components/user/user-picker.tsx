@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { searchUsers } from "@/api/friends";
 import { userAtom } from "@/atoms/auth-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
@@ -18,7 +19,7 @@ import { useAtomValue } from "jotai";
 import { useDeferredValue, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Checkbox, Chip, Divider, Icon, Text, TextInput, useTheme } from "react-native-paper";
+import { Checkbox, Chip, Divider, Icon, Text, TextInput, useTheme } from "react-native-paper";
 
 interface Props {
   enabled: boolean;
@@ -182,17 +183,16 @@ export default function UserPicker({
       <Divider />
       <View style={s.buttonContainer}>
         {atLimit && <Text style={[s.limitHint, { color: theme.colors.onSurfaceVariant }]}>{limitText}</Text>}
-        <Button
+        <AppButton
           testID="user-picker-submit"
           mode="contained"
           icon={submitIcon}
-          style={s.button}
           onPress={() => onSubmit(selected)}
           disabled={selected.length === 0 || isPending}
           loading={isPending}
         >
           {submitLabel(selected.length)}
-        </Button>
+        </AppButton>
       </View>
     </>
   );
@@ -227,10 +227,6 @@ const s = StyleSheet.create({
   },
   buttonContainer: {
     padding: 16,
-    alignItems: "center",
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
   limitHint: {
     marginBottom: 8,

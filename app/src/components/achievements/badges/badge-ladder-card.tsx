@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import SectionPanel from "@/components/layout/section-panel";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
@@ -12,7 +13,7 @@ import { Badge, BadgeLadder, isUnlocked } from "@/utils/achievements/badges";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 import BadgeProgressBar from "./badge-progress-bar";
 import BadgeSteps from "./badge-steps";
 
@@ -51,7 +52,7 @@ export default function BadgeLadderCard({ ladder }: Props) {
       </View>
       {next ? <NextLevel badge={next} /> : <Text>{t("badges.allLevelsDone")}</Text>}
       {more > 0 && (
-        <Button
+        <AppButton
           testID={`badge-ladder-${family.text}-more`}
           mode="text"
           compact
@@ -61,7 +62,7 @@ export default function BadgeLadderCard({ ladder }: Props) {
           style={s.more}
         >
           {expanded ? t("badges.showFewerLevels") : t("badges.showMoreLevels", { count: more })}
-        </Button>
+        </AppButton>
       )}
     </SectionPanel>
   );
@@ -134,6 +135,5 @@ const s = StyleSheet.create({
   },
   more: {
     alignSelf: "flex-start",
-    borderRadius: BORDER_RADIUS,
   },
 });

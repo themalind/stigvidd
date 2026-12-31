@@ -5,13 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { asTranslationKey } from "@/i18n";
 import FieldErrorBadge from "@/components/form/field-error-badge";
 import { AccountNotVerifiedError, InvalidCredentialsError } from "@/services/keycloak-auth";
 import PasswordInputField from "@/components/auth/password-input-field";
 import { ImageBackdrop } from "@/components/layout/image-backdrop";
 import ScreenHeader from "@/components/layout/screen-header";
-import { BORDER_RADIUS, SURFACE_BORDER_RADIUS } from "@/constants/constants";
+import { SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { zodResolver } from "@hookform/resolvers/zod";
 import AppIcon from "@/components/display/app-icon";
 import { addOpacity } from "@/utils/add-opacity";
@@ -24,7 +25,7 @@ import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { Button, IconButton, TextInput, useTheme } from "react-native-paper";
+import { IconButton, TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { z } from "zod";
 import ResetPasswordModal from "./reset-password-modal";
@@ -164,7 +165,7 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
               </View>
             </View>
             <View style={s.actionContainer}>
-              <Button
+              <AppButton
                 testID="login-submit"
                 mode="contained"
                 style={s.button}
@@ -172,7 +173,7 @@ export default function LoginScreen({ showBackButton = false }: { showBackButton
                 disabled={isSubmitting}
               >
                 {isSubmitting ? t("auth.loggingIn") : t("auth.login")}
-              </Button>
+              </AppButton>
               {loginError ? (
                 <Text testID="login-error" style={[s.errorText, { color: theme.colors.error }]}>
                   {loginError}
@@ -287,7 +288,6 @@ const s = StyleSheet.create({
   },
   button: {
     width: WIDTH * 0.5,
-    borderRadius: BORDER_RADIUS,
   },
   errorContainer: {
     // keep-comment: doubles as the gap between fields, growing only when there is a message

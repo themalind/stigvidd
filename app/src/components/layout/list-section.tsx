@@ -5,13 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import CountBadge, { BADGE_FONT_SIZE, BADGE_SIZE } from "@/components/display/count-badge";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Fragment, ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { ActivityIndicator, Button, Text, useTheme } from "react-native-paper";
+import { ActivityIndicator, Text, useTheme } from "react-native-paper";
 
 const DEFAULT_PREVIEW_COUNT = 5;
 
@@ -95,9 +96,9 @@ export default function ListSection<T>({
           <>
             {errorText && <EmptyText text={errorText} />}
             {onRetry && (
-              <Button testID="list-section-retry" mode="text" onPress={onRetry} style={s.footerButton}>
+              <AppButton testID="list-section-retry" mode="text" onPress={onRetry} style={s.footerButton}>
                 {t("friends.retry")}
-              </Button>
+              </AppButton>
             )}
           </>
         ) : count === 0 ? (
@@ -111,14 +112,14 @@ export default function ListSection<T>({
               </Fragment>
             ))}
             {count > previewCount && (
-              <Button
+              <AppButton
                 testID="list-section-show-all"
                 mode="text"
                 onPress={() => setExpanded((v) => !v)}
                 style={s.footerButton}
               >
                 {expanded ? t("friends.showLess") : t("friends.showAll", { count })}
-              </Button>
+              </AppButton>
             )}
           </>
         )}

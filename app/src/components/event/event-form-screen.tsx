@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { useAuth } from "@/components/auth/auth-provider";
 import SignInPrompt from "@/components/auth/sign-in-prompt";
 import CountedTextInput from "@/components/form/counted-text-input";
@@ -36,7 +37,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Chip, Icon, IconButton, Switch, Text, TextInput, useTheme } from "react-native-paper";
+import { Chip, Icon, IconButton, Switch, Text, TextInput, useTheme } from "react-native-paper";
 import EventInviteModal from "./event-invite-modal";
 import EventGate from "./event-gate";
 import EventRoutePicker from "./event-route-picker";
@@ -316,32 +317,30 @@ function EventForm({ original }: { original?: HikingEvent }) {
               ) : (
                 <Text style={[s.help, { color: theme.colors.onSurfaceVariant }]}>{t("events.form.inviteHelp")}</Text>
               )}
-              <Button
+              <AppButton
                 testID="event-form-choose-invitees"
                 mode="outlined"
                 icon="account-plus-outline"
                 onPress={() => setPickingInvitees(true)}
-                style={{ borderRadius: BORDER_RADIUS }}
               >
                 {t("events.form.chooseInvitees")}
-              </Button>
+              </AppButton>
             </View>
           </SectionPanel>
         ) : null}
       </ScrollView>
 
       <View style={[s.footer, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant }]}>
-        <Button
+        <AppButton
           testID="event-form-submit"
           mode="contained"
           loading={save.isPending}
           disabled={save.isPending}
           onPress={submit}
-          style={{ borderRadius: BORDER_RADIUS }}
           contentStyle={s.submit}
         >
           {submitLabel}
-        </Button>
+        </AppButton>
       </View>
 
       <EventRoutePicker
@@ -381,24 +380,12 @@ function CoverPicker({ picked, savedUri, onFocusChange, onDragChange, onPick, on
 
   const actions = (
     <View style={s.coverActions}>
-      <Button
-        testID="event-form-cover-change"
-        mode="contained-tonal"
-        compact
-        onPress={onPick}
-        style={{ borderRadius: BORDER_RADIUS }}
-      >
+      <AppButton testID="event-form-cover-change" mode="contained-tonal" compact onPress={onPick}>
         {t("events.form.changeCover")}
-      </Button>
-      <Button
-        testID="event-form-cover-remove"
-        mode="contained-tonal"
-        compact
-        onPress={onRemove}
-        style={{ borderRadius: BORDER_RADIUS }}
-      >
+      </AppButton>
+      <AppButton testID="event-form-cover-remove" mode="contained-tonal" compact onPress={onRemove}>
         {t("common.delete")}
-      </Button>
+      </AppButton>
     </View>
   );
 
@@ -460,15 +447,9 @@ function RouteRow({
     return (
       <View style={s.fieldGap}>
         <Text style={[s.label, { color: theme.colors.onSurface }]}>{t("events.form.route")}</Text>
-        <Button
-          testID="event-form-choose-route"
-          mode="outlined"
-          icon="map-marker-path"
-          onPress={onChoose}
-          style={{ borderRadius: BORDER_RADIUS }}
-        >
+        <AppButton testID="event-form-choose-route" mode="outlined" icon="map-marker-path" onPress={onChoose}>
           {t("events.form.chooseRoute")}
-        </Button>
+        </AppButton>
       </View>
     );
 

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import Modal from "@/components/dialog/modal";
 import ModalScrim from "@/components/dialog/modal-scrim";
 import CloseButton from "@/components/display/close-button";
@@ -15,7 +16,7 @@ import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { MaterialIcons } from "@expo/vector-icons";
 import { ComponentProps, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Portal, useTheme } from "react-native-paper";
+import { Portal, useTheme } from "react-native-paper";
 
 interface Props {
   visible: boolean;
@@ -75,9 +76,9 @@ export default function FormModal({
             {children}
           </ModalFormScrollView>
 
-          <Button testID={submitTestID} onPress={onSubmit} mode="contained" style={s.button} disabled={isPending}>
+          <AppButton testID={submitTestID} onPress={onSubmit} mode="contained" disabled={isPending}>
             {submitLabel}
-          </Button>
+          </AppButton>
         </View>
       </Modal>
     </Portal>
@@ -109,8 +110,5 @@ const s = StyleSheet.create({
   },
   scrollContent: {
     gap: 25,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

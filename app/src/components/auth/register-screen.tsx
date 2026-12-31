@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { ApiError } from "@/api/core/api-error";
 import { asTranslationKey } from "@/i18n";
 import FieldErrorBadge from "@/components/form/field-error-badge";
@@ -13,7 +14,6 @@ import PasswordInputField from "@/components/auth/password-input-field";
 import { ImageBackdrop } from "@/components/layout/image-backdrop";
 import ScreenHeader from "@/components/layout/screen-header";
 import {
-  BORDER_RADIUS,
   MIN_NICKNAME_LENGTH,
   PRIVACY_POLICY_URL,
   SURFACE_BORDER_RADIUS,
@@ -29,7 +29,7 @@ import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Dimensions, Linking, StyleSheet, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { Button, TextInput, useTheme } from "react-native-paper";
+import { TextInput, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { z } from "zod";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -227,7 +227,7 @@ export default function RegisterScreen() {
                 />
               </View>
               <View style={s.actionContainer}>
-                <Button
+                <AppButton
                   testID="register-submit"
                   mode="contained"
                   style={s.button}
@@ -235,7 +235,7 @@ export default function RegisterScreen() {
                   disabled={isSubmitting}
                 >
                   {isSubmitting ? t("auth.registering") : t("auth.register")}
-                </Button>
+                </AppButton>
                 <Text style={[s.consentText, { color: theme.colors.onSurfaceVariant }]}>
                   {t("auth.consentBefore")}{" "}
                   <Text
@@ -334,7 +334,6 @@ const s = StyleSheet.create({
   },
   button: {
     width: WIDTH * 0.5,
-    borderRadius: BORDER_RADIUS,
   },
   linkText: {
     fontWeight: 600,

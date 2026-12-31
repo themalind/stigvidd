@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { createContentReport, getReportReasons } from "@/api/content-reports";
 import { ApiError } from "@/api/core/api-error";
 import { showErrorAtom, showSuccessAtom } from "@/atoms/snackbar-atoms";
@@ -29,7 +30,7 @@ import { useSetAtom } from "jotai";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Dimensions, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Portal, Surface, Text, useTheme } from "react-native-paper";
+import { Portal, Surface, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 const reportFields = z.object({
@@ -200,15 +201,14 @@ export default function ReportContentForm({
             </View>
           </ScrollView>
 
-          <Button
+          <AppButton
             testID="report-submit"
             onPress={() => handleSubmit(onSubmit)()}
             mode="contained"
-            style={s.button}
             disabled={isPending}
           >
             {isPending ? t("common.sending") : t("common.send")}
-          </Button>
+          </AppButton>
         </View>
       </Modal>
     </Portal>
@@ -281,8 +281,5 @@ const s = StyleSheet.create({
   privacyInfo: {
     fontSize: 12,
     lineHeight: 18,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

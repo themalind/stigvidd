@@ -5,7 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { BORDER_RADIUS, OVERLAY_TEXT_SHADOW, SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/constants/constants";
+import AppButton from "@/components/display/app-button";
+import { OVERLAY_TEXT_SHADOW, SCREEN_PADDING, SURFACE_BORDER_RADIUS } from "@/constants/constants";
 import { buildDecorativeRoute } from "@/utils/geo/decorative-route";
 import { useOpenTabStart } from "@/hooks/useOpenTabStart";
 import { guardedNavigate } from "@/utils/navigation";
@@ -15,7 +16,7 @@ import { router } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
-import { Button, Text } from "react-native-paper";
+import { Text } from "react-native-paper";
 import Animated, { Easing, useAnimatedProps, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 
@@ -101,7 +102,7 @@ export default function GetStartedCard({ signedIn }: Props) {
       <View testID="get-started-content" style={s.content}>
         <Text style={s.title}>{signedIn ? t("home.getStartedNoHikesTitle") : t("home.getStartedSignedOutTitle")}</Text>
         <Text style={s.body}>{signedIn ? t("home.getStartedNoHikesBody") : t("home.getStartedSignedOutBody")}</Text>
-        <Button
+        <AppButton
           testID="get-started-action"
           mode="contained"
           icon={signedIn ? "record-circle-outline" : "login"}
@@ -109,7 +110,7 @@ export default function GetStartedCard({ signedIn }: Props) {
           onPress={() => guardedNavigate(openTarget)}
         >
           {signedIn ? t("home.getStartedNoHikesAction") : t("home.getStartedSignedOutAction")}
-        </Button>
+        </AppButton>
       </View>
     </View>
   );
@@ -149,6 +150,5 @@ const s = StyleSheet.create({
   action: {
     alignSelf: "flex-start",
     marginTop: 8,
-    borderRadius: BORDER_RADIUS,
   },
 });

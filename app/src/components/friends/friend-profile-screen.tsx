@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { friendsAtom } from "@/atoms/friends-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import EventCard from "@/components/event/event-card";
@@ -42,7 +43,7 @@ import { useAtomValue } from "jotai";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Button, Icon, Text, useTheme } from "react-native-paper";
+import { Icon, Text, useTheme } from "react-native-paper";
 
 const PROFILE_AVATAR_SIZE = 88;
 
@@ -118,21 +119,20 @@ export default function FriendProfileScreen() {
                   <Icon source="pencil-outline" size={16} color={theme.colors.onSurfaceVariant} />
                 </Pressable>
               ) : (
-                <Button testID="add-note" mode="text" icon="note-plus-outline" onPress={() => setDialog("note")}>
+                <AppButton testID="add-note" mode="text" icon="note-plus-outline" onPress={() => setDialog("note")}>
                   {t("friends.addNote")}
-                </Button>
+                </AppButton>
               )}
             </View>
 
-            <Button
+            <AppButton
               testID="share-hike-with"
               mode="contained"
               icon="share-variant-outline"
               onPress={() => setDialog("pickHike")}
-              style={s.shareButton}
             >
               {t("friends.shareHikeWith", { name: friend.nickName })}
-            </Button>
+            </AppButton>
 
             <TogetherCard name={friend.nickName} fromFriend={fromFriend} fromYou={fromYou} />
 
@@ -222,7 +222,7 @@ export default function FriendProfileScreen() {
             />
 
             <View style={s.dangerZone}>
-              <Button
+              <AppButton
                 testID="remove-friend"
                 mode="text"
                 icon="account-remove-outline"
@@ -231,8 +231,8 @@ export default function FriendProfileScreen() {
                 disabled={removeFriendMutation.isPending}
               >
                 {t("friends.removeFriend")}
-              </Button>
-              <Button
+              </AppButton>
+              <AppButton
                 testID="block-friend"
                 mode="text"
                 icon="cancel"
@@ -241,7 +241,7 @@ export default function FriendProfileScreen() {
                 disabled={blockMutation.isPending}
               >
                 {t("friends.block")}
-              </Button>
+              </AppButton>
             </View>
           </View>
         )}
@@ -323,9 +323,6 @@ const s = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
-  },
-  shareButton: {
-    borderRadius: BORDER_RADIUS,
   },
   notFriend: {
     textAlign: "center",

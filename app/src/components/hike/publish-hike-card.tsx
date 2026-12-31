@@ -5,12 +5,12 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { BORDER_RADIUS, MAX_PENDING_SUBMISSIONS } from "@/constants/constants";
 import { formatDate } from "@/utils/format/format-date";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import SlimButton from "@/components/display/slim-button";
 import { Icon, List, Text, useTheme } from "react-native-paper";
 
 interface Props {
@@ -87,9 +87,9 @@ export default function PublishHikeCard({ isPending, published, atPendingLimit, 
               </Text>
             </View>
           ))}
-          <SlimButton testID="hike-publish" style={s.button} mode="outlined" onPress={onPublish}>
+          <AppButton slim testID="hike-publish" style={s.button} mode="outlined" onPress={onPublish}>
             {t("publish.button")}
-          </SlimButton>
+          </AppButton>
         </View>
       </List.Accordion>
     </View>
@@ -120,7 +120,6 @@ const s = StyleSheet.create({
   },
   button: {
     marginTop: 4,
-    borderRadius: BORDER_RADIUS,
   },
   card: {
     flexDirection: "row",

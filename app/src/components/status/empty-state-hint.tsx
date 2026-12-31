@@ -5,12 +5,12 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import IconBadge from "@/components/display/icon-badge";
 import Heading from "@/components/layout/heading";
-import { BORDER_RADIUS } from "@/constants/constants";
 import { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 interface Props {
   icon: ComponentProps<typeof IconBadge>["icon"];
@@ -30,14 +30,9 @@ export default function EmptyStateHint({ icon, title, body, action }: Props) {
         <Heading style={s.title}>{title}</Heading>
         <Text style={[s.body, { color: theme.colors.onSurfaceVariant }]}>{body}</Text>
       </View>
-      <Button
-        testID="empty-state-hint-action"
-        mode={action.mode ?? "contained"}
-        style={s.button}
-        onPress={action.onPress}
-      >
+      <AppButton testID="empty-state-hint-action" mode={action.mode ?? "contained"} onPress={action.onPress}>
         {action.label}
-      </Button>
+      </AppButton>
     </View>
   );
 }
@@ -59,8 +54,5 @@ const s = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     textAlign: "center",
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

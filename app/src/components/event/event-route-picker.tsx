@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import SheetModal from "@/components/dialog/sheet-modal";
 import RouteTrimmer, {
   fullRange,
@@ -14,7 +15,6 @@ import RouteTrimmer, {
   trimmedPath,
 } from "@/components/map/route-trimmer";
 import SegmentedControl from "@/components/form/segmented-control";
-import { BORDER_RADIUS } from "@/constants/constants";
 import { Hike } from "@/data/types";
 import { useMyHikes } from "@/hooks/hike/useMyHikes";
 import { useTrailFilters } from "@/hooks/trail/useTrailFilters";
@@ -25,7 +25,7 @@ import { formatDistanceKm } from "@/utils/format/format-distance";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
-import { Button, Icon, Text, TextInput, useTheme } from "react-native-paper";
+import { Icon, Text, TextInput, useTheme } from "react-native-paper";
 
 type Source = "trail" | "hike";
 
@@ -191,18 +191,12 @@ function HikeTrim({
       <Text style={s.hint}>{t("events.form.trimHint")}</Text>
       <RouteTrimmer idPrefix="event-trim" path={path} trim={trim} onTrimChange={setTrim} />
       <View style={s.actions}>
-        <Button testID="event-trim-back" mode="text" onPress={onBack}>
+        <AppButton testID="event-trim-back" mode="text" onPress={onBack}>
           {t("common.back")}
-        </Button>
-        <Button
-          testID="event-trim-use"
-          mode="contained"
-          disabled={keptPoints < 2}
-          onPress={use}
-          style={{ borderRadius: BORDER_RADIUS }}
-        >
+        </AppButton>
+        <AppButton testID="event-trim-use" mode="contained" disabled={keptPoints < 2} onPress={use}>
           {t("events.form.useRoute")}
-        </Button>
+        </AppButton>
       </View>
     </View>
   );

@@ -59,3 +59,9 @@ it("caps the card's height with no keyboard up, so the form scrolls instead of o
   const { maxHeight } = StyleSheet.flatten(screen.getByTestId("edit-hike-card").props.style);
   expect(maxHeight).toBe(Dimensions.get("window").height * 0.85);
 });
+
+it("lets the save button fill the width", async () => {
+  await renderWithProviders(<EditHikeModal hike={HIKE} onDismiss={jest.fn()} onSave={jest.fn()} />);
+
+  expect(screen.getByTestId("edit-hike-save-container-outer-layer").parent).not.toHaveStyle({ alignItems: "center" });
+});

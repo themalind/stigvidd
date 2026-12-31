@@ -70,6 +70,10 @@ folder are free. Tests (`__tests__/`, `*.test.ts(x)`, `__mocks__/`, `src/test/`)
 - Every React Query key comes from `queryKeys` (`constants/query-keys.ts`); lint refuses a hand-written one. Tests write
   the key out, so a changed value shows up red.
 - UI is a reusable component in `components/<domain>/`. Look for an existing one first.
+- Paper's `Button` is used only through `AppButton` (`components/display/app-button.tsx`); lint refuses it elsewhere. A
+  button that sends a form has the regular height and fills the width, except on the sign-in pages (half the width) and
+  in the event form (48 px). `slim` is for small buttons in cards and rows. Some places
+  draw their own with `Pressable`, for example the recorder, the filter sheets and the map cards.
 - The title of a page, dialog, sheet, panel or section is `Heading` (`components/layout/heading.tsx`), which a screen reader
   can jump to. The caller never passes a size or a font; only a celebration's title is `large`.
   `ScreenHeader` draws its own Text with `headingStyle`.

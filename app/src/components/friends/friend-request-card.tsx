@@ -5,9 +5,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import UserAvatar from "@/components/friends/user-avatar";
 import OverflowMenu from "@/components/layout/overflow-menu";
-import SlimButton from "@/components/display/slim-button";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { FriendRequest } from "@/data/types";
 import { formatDate } from "@/utils/format/format-date";
@@ -65,7 +65,8 @@ export default function FriendRequestCard({ request, busy, onAccept, onReject, o
         />
       </View>
       <View style={s.answers}>
-        <SlimButton
+        <AppButton
+          slim
           testID="friend-request-reject"
           mode="text"
           compact
@@ -74,8 +75,9 @@ export default function FriendRequestCard({ request, busy, onAccept, onReject, o
           disabled={busy}
         >
           {t("friends.rejectShort")}
-        </SlimButton>
-        <SlimButton
+        </AppButton>
+        <AppButton
+          slim
           testID="friend-request-accept"
           mode="contained"
           compact
@@ -86,7 +88,7 @@ export default function FriendRequestCard({ request, busy, onAccept, onReject, o
           disabled={busy}
         >
           {t("friends.acceptShort")}
-        </SlimButton>
+        </AppButton>
       </View>
     </View>
   );
@@ -124,7 +126,6 @@ const s = StyleSheet.create({
     gap: 8,
   },
   accept: {
-    borderRadius: BORDER_RADIUS,
     paddingHorizontal: 6,
   },
 });

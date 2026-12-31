@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import Heading from "@/components/layout/heading";
 import ImageViewer, { ViewerImage } from "@/components/media/image-viewer";
 import { BORDER_RADIUS, IMAGE_CHIP_BACKGROUND, SURFACE_BORDER_RADIUS } from "@/constants/constants";
@@ -12,7 +13,7 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, Icon, Surface, useTheme } from "react-native-paper";
+import { Icon, Surface, useTheme } from "react-native-paper";
 
 const THUMB_WIDTH = 104;
 const REMOVE_SIZE = 28;
@@ -79,7 +80,7 @@ export default function ImageStrip({ images, title, variant = "card", onReport, 
           )}
           <View style={s.spacer} />
           {canAddMore && (
-            <Button
+            <AppButton
               testID="image-strip-add"
               mode="text"
               icon="plus"
@@ -88,7 +89,7 @@ export default function ImageStrip({ images, title, variant = "card", onReport, 
               disabled={uploadingCount > 0}
             >
               {t("images.add")}
-            </Button>
+            </AppButton>
           )}
         </View>
       )}

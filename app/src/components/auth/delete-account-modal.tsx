@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { useAuth } from "@/components/auth/auth-provider";
 import Heading from "@/components/layout/heading";
 import { asTranslationKey } from "@/i18n";
@@ -20,7 +21,7 @@ import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Dimensions, StyleSheet, View } from "react-native";
-import { Button, Portal, Text, useTheme } from "react-native-paper";
+import { Portal, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import PasswordInputField from "./password-input-field";
@@ -110,16 +111,15 @@ export default function DeleteAccountModal({ visible, onDismiss }: Props) {
               </View>
             )}
           </View>
-          <Button
+          <AppButton
             testID="delete-account-submit"
             mode="contained"
-            style={s.button}
             disabled={isDeleting}
             loading={isDeleting}
             onPress={() => handleSubmit(onSubmit)()}
           >
             {isDeleting ? t("auth.deletingAccount") : t("common.send")}
-          </Button>
+          </AppButton>
           {deleteError && <Text style={[s.errorText, { color: theme.colors.error }]}>{deleteError}</Text>}
         </View>
       </Modal>
@@ -165,8 +165,5 @@ const s = StyleSheet.create({
   errorText: {
     fontSize: 15,
     fontWeight: 600,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

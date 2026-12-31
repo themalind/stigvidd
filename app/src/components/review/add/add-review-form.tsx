@@ -5,13 +5,14 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import CountedTextInput from "@/components/form/counted-text-input";
 import InfoHeading from "@/components/layout/info-heading";
 import { imageEdit, newImageUris, storedFormImages } from "@/utils/image/form-images";
 import { asTranslationKey } from "@/i18n";
-import { BORDER_RADIUS, MAX_REVIEW_IMAGES, MAX_REVIEW_LENGTH } from "@/constants/constants";
+import { MAX_REVIEW_IMAGES, MAX_REVIEW_LENGTH } from "@/constants/constants";
 import { Review } from "@/data/types";
 import { useCreateReview } from "@/hooks/review/useCreateReview";
 import { useDeleteReview } from "@/hooks/review/useDeleteReview";
@@ -22,7 +23,7 @@ import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, Divider, Text, useTheme } from "react-native-paper";
+import { Divider, Text, useTheme } from "react-native-paper";
 import { z } from "zod";
 import AddReviewImages from "./add-review-images";
 import StarInput from "./star-input";
@@ -165,17 +166,16 @@ export default function AddReviewForm({ trailIdentifier, review, onSuccess }: Re
       </View>
       <Divider />
       <View>
-        <Button
+        <AppButton
           testID="review-submit"
           mode="contained"
-          style={s.button}
           onPress={() => handleSubmit(onSubmit)()}
           disabled={isSubmitting || isPending}
         >
           {isPending ? t("common.saving") : t("common.save")}
-        </Button>
+        </AppButton>
         {review && (
-          <Button
+          <AppButton
             testID="delete-own-review"
             mode="text"
             icon="delete-outline"
@@ -185,7 +185,7 @@ export default function AddReviewForm({ trailIdentifier, review, onSuccess }: Re
             disabled={isPending}
           >
             {t("review.deleteTitle")}
-          </Button>
+          </AppButton>
         )}
       </View>
       {review && (
@@ -222,9 +222,6 @@ const s = StyleSheet.create({
   },
   gap: {
     gap: 20,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
   deleteButton: {
     alignSelf: "center",

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import IconBadge from "@/components/display/icon-badge";
 import Heading from "@/components/layout/heading";
 import SectionPanel from "@/components/layout/section-panel";
@@ -13,7 +14,7 @@ import { ParseKeys } from "i18next";
 import { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 // Splitting on it puts the bold parts at the odd indexes.
 const BOLD = /<b>(.*?)<\/b>/;
@@ -64,9 +65,9 @@ export default function EmptyStateCard({ icon, titleKey, bodyKey, stepKeys, acti
         ))}
       </View>
       {action && (
-        <Button testID="empty-state-action" mode="contained" style={s.button} onPress={action.onPress}>
+        <AppButton testID="empty-state-action" mode="contained" onPress={action.onPress}>
           {t(action.labelKey)}
-        </Button>
+        </AppButton>
       )}
     </SectionPanel>
   );
@@ -125,8 +126,5 @@ const s = StyleSheet.create({
   },
   bold: {
     fontFamily: "Inter_600SemiBold",
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

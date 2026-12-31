@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { userPasswordReset } from "@/api/auth";
 import Heading from "@/components/layout/heading";
 import { asTranslationKey } from "@/i18n";
@@ -21,7 +22,7 @@ import { useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Dimensions, StyleSheet, View } from "react-native";
-import { Button, Portal, Text, TextInput, useTheme } from "react-native-paper";
+import { Portal, Text, TextInput, useTheme } from "react-native-paper";
 import { z } from "zod";
 
 interface Props {
@@ -108,15 +109,14 @@ export default function ResetPasswordModal({ visible, onDismiss }: Props) {
               </View>
             )}
           </View>
-          <Button
+          <AppButton
             testID="reset-password-submit"
             mode="contained"
-            style={s.button}
             disabled={isSubmitting}
             onPress={() => handleSubmit(onSubmit)()}
           >
             {isSubmitting ? t("common.sending") : t("common.send")}
-          </Button>
+          </AppButton>
           {resetError && <Text style={[s.errorText, { color: theme.colors.error }]}>{resetError}</Text>}
           <Text style={{ textAlign: "center" }}>{t("auth.checkSpam")}</Text>
         </View>
@@ -149,8 +149,5 @@ const s = StyleSheet.create({
   errorText: {
     fontSize: 15,
     fontWeight: 600,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

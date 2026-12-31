@@ -5,8 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import SlimButton from "@/components/display/slim-button";
-import { BORDER_RADIUS } from "@/constants/constants";
+import AppButton from "@/components/display/app-button";
 import { HikingEvent } from "@/data/types";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -47,7 +46,8 @@ export default function EventActionBar({ event, busy, onJoin, onLeave, onInteres
       style={[s.bar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.outlineVariant }]}
     >
       {actions.markInterested || actions.unmarkInterested ? (
-        <SlimButton
+        <AppButton
+          slim
           testID="event-interested"
           mode="outlined"
           icon={({ size, color }) =>
@@ -63,22 +63,22 @@ export default function EventActionBar({ event, busy, onJoin, onLeave, onInteres
           style={s.button}
         >
           {t("events.interested")}
-        </SlimButton>
+        </AppButton>
       ) : null}
       {actions.leave ? (
-        <SlimButton testID="event-leave" mode="outlined" disabled={busy} onPress={onLeave} style={s.button}>
+        <AppButton slim testID="event-leave" mode="outlined" disabled={busy} onPress={onLeave} style={s.button}>
           {t("events.leave")}
-        </SlimButton>
+        </AppButton>
       ) : null}
       {actions.join ? (
-        <SlimButton testID="event-join" mode="contained" disabled={busy} onPress={onJoin} style={s.button}>
+        <AppButton slim testID="event-join" mode="contained" disabled={busy} onPress={onJoin} style={s.button}>
           {t("events.join")}
-        </SlimButton>
+        </AppButton>
       ) : null}
       {actions.full && !actions.join ? (
-        <SlimButton testID="event-full" mode="contained" disabled style={s.button}>
+        <AppButton slim testID="event-full" mode="contained" disabled style={s.button}>
           {t("events.full")}
-        </SlimButton>
+        </AppButton>
       ) : null}
     </View>
   );
@@ -93,6 +93,5 @@ const s = StyleSheet.create({
   },
   button: {
     flex: 1,
-    borderRadius: BORDER_RADIUS,
   },
 });

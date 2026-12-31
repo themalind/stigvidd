@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import { getBlockedUsers, getOutgoingRequests } from "@/api/friends";
 import { friendsAtom, incomingRequestsAtom, userSearchAtomFamily } from "@/atoms/friends-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
@@ -37,7 +38,7 @@ import { useAtom } from "jotai";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
-import { Button, IconButton, Searchbar, useTheme } from "react-native-paper";
+import { IconButton, Searchbar, useTheme } from "react-native-paper";
 
 const RECENT_SHARE_DAYS = 7;
 
@@ -228,7 +229,7 @@ export default function FriendsScreen() {
               name={req.receiverNickName}
               identifier={req.receiverIdentifier}
               trailing={
-                <Button
+                <AppButton
                   testID="cancel-friend-request"
                   mode="text"
                   compact
@@ -239,14 +240,14 @@ export default function FriendsScreen() {
                   disabled={withdrawRequestMutation.isPending}
                 >
                   {t("friends.withdrawShort")}
-                </Button>
+                </AppButton>
               }
             />
           )}
         />
 
         {(blocked.isError || (blocked.data?.length ?? 0) > 0) && (
-          <Button
+          <AppButton
             testID="toggle-blocked"
             mode="text"
             textColor={theme.colors.onSurfaceVariant}
@@ -256,7 +257,7 @@ export default function FriendsScreen() {
             {blocked.isError
               ? t("friends.blockedTitle")
               : t("friends.blockedCount", { count: blocked.data?.length ?? 0 })}
-          </Button>
+          </AppButton>
         )}
         {blockedVisible && (
           <ListSection
@@ -276,7 +277,7 @@ export default function FriendsScreen() {
                   date: new Date(user.blockedAt).toLocaleDateString(i18n.language),
                 })}
                 trailing={
-                  <Button
+                  <AppButton
                     testID="unblock-user"
                     mode="text"
                     compact
@@ -284,7 +285,7 @@ export default function FriendsScreen() {
                     disabled={unblockMutation.isPending}
                   >
                     {t("friends.unblock")}
-                  </Button>
+                  </AppButton>
                 }
               />
             )}

@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import IconBadge from "@/components/display/icon-badge";
 import { BORDER_RADIUS, EVENT_COVER_ASPECT } from "@/constants/constants";
 import { Image, ImageSource } from "expo-image";
@@ -12,7 +13,7 @@ import { ParseKeys } from "i18next";
 import { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { Text, useTheme } from "react-native-paper";
 
 type Props =
   { variant: "explore"; onCreate: () => void } | { variant: "mine"; onCreate: () => void; onExplore: () => void };
@@ -61,19 +62,13 @@ export default function EventsEmptyCard(props: Props) {
           <Text style={[s.meta, { color: theme.colors.onSurfaceVariant }]}>{t(variant.bodyKey)}</Text>
           <View style={s.actions}>
             {props.variant === "mine" ? (
-              <Button testID="events-empty-explore-button" mode="outlined" style={s.button} onPress={props.onExplore}>
+              <AppButton testID="events-empty-explore-button" mode="outlined" onPress={props.onExplore}>
                 {t("events.emptyCard.explore")}
-              </Button>
+              </AppButton>
             ) : null}
-            <Button
-              testID="events-empty-create-button"
-              mode="contained"
-              icon="plus"
-              style={s.button}
-              onPress={props.onCreate}
-            >
+            <AppButton testID="events-empty-create-button" mode="contained" icon="plus" onPress={props.onCreate}>
               {t(variant.createKey)}
-            </Button>
+            </AppButton>
           </View>
         </View>
       </View>
@@ -118,8 +113,5 @@ const s = StyleSheet.create({
     flexWrap: "wrap",
     gap: 8,
     marginTop: 6,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });

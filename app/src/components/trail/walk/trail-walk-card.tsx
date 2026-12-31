@@ -5,11 +5,11 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import AppButton from "@/components/display/app-button";
 import AchievementsInfo from "@/components/achievements/achievements-info";
 import { useAuth } from "@/components/auth/auth-provider";
 import RecordingLockDialog, { RecordingLock } from "@/components/dialog/recording-lock-dialog";
 import ProgressBar from "@/components/display/progress-bar";
-import SlimButton from "@/components/display/slim-button";
 import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { TrailStack } from "@/data/types";
@@ -103,9 +103,9 @@ export default function TrailWalkCard({ trail, stack }: Props) {
           </View>
           <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{text}</Text>
         </View>
-        <SlimButton testID="trail-walk-button" mode="contained" onPress={press} style={s.button}>
+        <AppButton slim testID="trail-walk-button" mode="contained" onPress={press}>
           {label}
-        </SlimButton>
+        </AppButton>
       </View>
       {started && !walkingThis && <ProgressBar progress={progress.coveragePercent / 100} />}
       <RecordingLockDialog lock={lock} onDismiss={() => setLock(null)} onOpen={openLocked} />
@@ -136,8 +136,5 @@ const s = StyleSheet.create({
   text: {
     fontSize: 12,
     lineHeight: 16,
-  },
-  button: {
-    borderRadius: BORDER_RADIUS,
   },
 });
