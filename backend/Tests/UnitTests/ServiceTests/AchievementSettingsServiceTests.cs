@@ -13,6 +13,7 @@ public class AchievementSettingsServiceTests
     private const int UserId = 7;
 
     private readonly Mock<IAchievementSettingsRepository> _settings = new();
+    private readonly Mock<IUserAchievementRepository> _achievements = new();
     private readonly Mock<IHikeRepository> _hikes = new();
     private readonly Mock<IUserRepository> _users = new();
 
@@ -32,6 +33,7 @@ public class AchievementSettingsServiceTests
     {
         return new AchievementSettingsService(
             _settings.Object,
+            _achievements.Object,
             _hikes.Object,
             _users.Object,
             new AchievementSettingsResponseFactory(),
@@ -55,11 +57,13 @@ public class AchievementSettingsServiceTests
         // Act
         var get = await service.GetAsync("me", ctoken);
         var update = await service.UpdateAsync("me", Request(true), ctoken);
+        var title = await service.ChooseTitleAsync("me", new ChooseAchievementTitleRequest { TitleKey = null }, ctoken);
         var delete = await service.DeleteAllAsync("me", ctoken);
 
         // Assert
         ShouldFailWith(get, 404);
         ShouldFailWith(update, 404);
+        ShouldFailWith(title, 404);
         ShouldFailWith(delete, 404);
         _settings.VerifyNoOtherCalls();
     }

@@ -91,6 +91,16 @@ public class AchievementsController : StigViddController
         return OkOr(await _settingsService.UpdateAsync(_currentUser.Identifier, request, ctoken));
     }
 
+    // keep-comment: 404 for a title the caller has not unlocked, 409 while achievements are off
+    [HttpPut]
+    [Route("title")]
+    public async Task<ActionResult<AchievementSettingsResponse>> ChooseTitleAsync(
+        [FromBody] ChooseAchievementTitleRequest request,
+        CancellationToken ctoken)
+    {
+        return OkOr(await _settingsService.ChooseTitleAsync(_currentUser.Identifier, request, ctoken));
+    }
+
     // keep-comment: turns achievements off and deletes all of the caller's achievements data; their hikes stay
     [HttpDelete]
     public async Task<ActionResult> DeleteAllAsync(CancellationToken ctoken)

@@ -57,6 +57,7 @@ export * from "./areaSuggestionReason";
 export * from "./authorStatisticResponse";
 export * from "./banUserRequest";
 export * from "./blockedUserResponse";
+export * from "./chooseAchievementTitleRequest";
 export * from "./cityAreaResponse";
 export * from "./cityAreasGetAllParams";
 export * from "./cityAreaTrailResponse";

@@ -114,7 +114,7 @@ public class UserAchievementRepository : IUserAchievementRepository
             .ToListAsync(ctoken);
     }
 
-    public async Task AddUnlockedAsync(int userId, IReadOnlyCollection<UserAchievement> unlocked, CancellationToken ctoken)
+    public async Task AddUnlockedAsync(int userId, IReadOnlyCollection<UserAchievement> unlocked, string? firstTitleKey, CancellationToken ctoken)
     {
         if (unlocked.Count == 0)
         {
@@ -148,6 +148,14 @@ public class UserAchievementRepository : IUserAchievementRepository
             }));
 
         await context.SaveChangesAsync(ctoken);
+
+        if (firstTitleKey is not null)
+        {
+            await context.UserAchievementSettings
+                .Where(s => s.UserId == userId && s.SelectedTitleKey == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.SelectedTitleKey, firstTitleKey), ctoken);
+        }
+
         await transaction.CommitAsync(ctoken);
     }
 

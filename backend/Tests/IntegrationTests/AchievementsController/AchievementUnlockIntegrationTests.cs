@@ -195,12 +195,29 @@ public class AchievementUnlockIntegrationTests : IClassFixture<StigViddWebApplic
         (await _host.AchievementsOf(NaturElskarenId)).Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task ATitleAnotherRunAlreadyChose_IsKept()
+    {
+        // Arrange
+        await _host.TurnOnAsync();
+        await AddUnlockedAsync("distance.total.1");
+
+        // Act
+        await AddUnlockedAsync("distance.total.50");
+
+        // Assert
+        using var db = _host.Db();
+        var settings = await db.UserAchievementSettings.SingleAsync(s => s.UserId == NaturElskarenId, TestContext.Current.CancellationToken);
+        settings.SelectedTitleKey.Should().Be("distance.total.1");
+    }
+
+    // keep-comment: as a run does that found these badges, with the first one as the user's first title
     private async Task AddUnlockedAsync(params string[] keys)
     {
         using var scope = _factory.Services.CreateScope();
         var badges = keys.Select(key => new UserAchievement { UserId = NaturElskarenId, Key = key, UnlockedAt = DateTime.UtcNow, KmTotalAtUnlock = 5m });
         await scope.ServiceProvider.GetRequiredService<IUserAchievementRepository>()
-            .AddUnlockedAsync(NaturElskarenId, [.. badges], TestContext.Current.CancellationToken);
+            .AddUnlockedAsync(NaturElskarenId, [.. badges], firstTitleKey: keys[0], TestContext.Current.CancellationToken);
     }
 
     [Fact]

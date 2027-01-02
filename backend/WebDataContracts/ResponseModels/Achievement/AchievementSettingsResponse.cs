@@ -6,4 +6,7 @@ namespace WebDataContracts.ResponseModels.Achievement;
 public class AchievementSettingsResponse
 {
     public required bool Enabled { get; set; }
+
+    // keep-comment: the TitleKey of the title the user shows; null for none
+    public required string? SelectedTitleKey { get; set; }
 }

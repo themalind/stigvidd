@@ -43,6 +43,7 @@ public class AchievementsResponseFactory
             Key = status.Definition.Key,
             IconKey = status.Definition.IconKey,
             Secret = status.Definition.Secret,
+            TitleKey = hidden ? null : AchievementTitles.KeyFor(status.Definition.Key),
             UnlockedAt = unlocked?.UnlockedAt,
             KmTotalAtUnlock = unlocked?.KmTotalAtUnlock,
             Backdated = unlocked?.Backdated ?? false,

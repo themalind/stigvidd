@@ -12,7 +12,8 @@ public interface IUserAchievementRepository
     Task<IReadOnlyList<UserAchievement>> GetUnlockedAsync(int userId, CancellationToken ctoken);
 
     // keep-comment: a badge the user already has is skipped, so a run that races another adds nothing twice; adds nothing while achievements are off
-    Task AddUnlockedAsync(int userId, IReadOnlyCollection<UserAchievement> unlocked, CancellationToken ctoken);
+    // keep-comment: firstTitleKey becomes the user's title unless they already have one
+    Task AddUnlockedAsync(int userId, IReadOnlyCollection<UserAchievement> unlocked, string? firstTitleKey, CancellationToken ctoken);
 
     // keep-comment: sets SeenAt only where it is still null, so a repeat keeps the first time; unknown keys are ignored
     Task MarkSeenAsync(int userId, IReadOnlyCollection<string> keys, DateTime seenAt, CancellationToken ctoken);

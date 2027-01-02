@@ -14,6 +14,8 @@ export interface AchievementResponse {
   iconKey: string;
   secret: boolean;
   /** @nullable */
+  titleKey: string | null;
+  /** @nullable */
   unlockedAt: string | null;
   /** @nullable */
   kmTotalAtUnlock: number | null;

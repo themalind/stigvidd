@@ -12,4 +12,7 @@ public class UserAchievementSettings
 
     // keep-comment: set the first time achievements are turned on and never moved, so the admin dashboard can count new ones
     public DateTime? FirstEnabledAt { get; set; }
+
+    // keep-comment: the title shown under the user's name; null for none
+    public string? SelectedTitleKey { get; set; }
 }

@@ -13,6 +13,8 @@ public class UserAchievementSettingsConfiguration : IEntityTypeConfiguration<Use
     {
         builder.HasKey(s => s.UserId);
 
+        builder.Property(s => s.SelectedTitleKey).HasMaxLength(UserAchievement.MaxKeyLength);
+
         builder.HasOne(s => s.User)
             .WithOne()
             .HasForeignKey<UserAchievementSettings>(s => s.UserId)

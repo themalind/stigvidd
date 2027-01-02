@@ -24,6 +24,7 @@ public class BannedUserWriteTests : IClassFixture<StigViddWebApplicationFactory<
         // else, and a banned user is still entitled to leave and to take their data with them.
         "DELETE /api/v1/Users/delete",
         "PUT /api/v1/Achievements/settings",
+        "PUT /api/v1/Achievements/title",
         "POST /api/v1/Achievements/seen",
         "DELETE /api/v1/Achievements",
         "DELETE /api/v1/Users/favorites/{trailIdentifier}",

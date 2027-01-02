@@ -67,6 +67,17 @@ public class AchievementSettingsRepository : IAchievementSettingsRepository
         }
     }
 
+    public async Task<bool> SetTitleAsync(int userId, string? titleKey, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var updated = await context.UserAchievementSettings
+            .Where(s => s.UserId == userId && s.Enabled)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.SelectedTitleKey, titleKey), ctoken);
+
+        return updated > 0;
+    }
+
     public async Task DeleteAllAsync(int userId, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);

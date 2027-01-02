@@ -14,6 +14,7 @@ public class AchievementSettingsResponseFactory
         return new AchievementSettingsResponse
         {
             Enabled = settings?.Enabled ?? false,
+            SelectedTitleKey = settings?.SelectedTitleKey,
         };
     }
 }

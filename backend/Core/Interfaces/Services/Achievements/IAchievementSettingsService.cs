@@ -10,5 +10,6 @@ public interface IAchievementSettingsService
 {
     Task<Result<AchievementSettingsResponse>> GetAsync(string userIdentifier, CancellationToken ctoken);
     Task<Result<AchievementSettingsResponse>> UpdateAsync(string userIdentifier, UpdateAchievementSettingsRequest request, CancellationToken ctoken);
+    Task<Result<AchievementSettingsResponse>> ChooseTitleAsync(string userIdentifier, ChooseAchievementTitleRequest request, CancellationToken ctoken);
     Task<Result> DeleteAllAsync(string userIdentifier, CancellationToken ctoken);
 }

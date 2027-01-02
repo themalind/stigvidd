@@ -27,16 +27,16 @@ public class AchievementService : IAchievementService
 
     public async Task EvaluateAsync(int userId, bool backdated, CancellationToken ctoken)
     {
-        var newlyUnlocked = await NewlyUnlockedAsync(userId, backdated, ctoken);
+        var (newlyUnlocked, firstTitleKey) = await NewlyUnlockedAsync(userId, backdated, ctoken);
         if (newlyUnlocked.Count > 0)
         {
-            await _achievementRepository.AddUnlockedAsync(userId, newlyUnlocked, ctoken);
+            await _achievementRepository.AddUnlockedAsync(userId, newlyUnlocked, firstTitleKey, ctoken);
         }
     }
 
     public async Task RecountAsync(int userId, CancellationToken ctoken)
     {
-        var newlyUnlocked = await NewlyUnlockedAsync(userId, backdated: true, ctoken);
+        var (newlyUnlocked, firstTitleKey) = await NewlyUnlockedAsync(userId, backdated: true, ctoken);
 
         // keep-comment: asked after the hikes are read, so a walk saved meanwhile is either not among them or seen here
         if (newlyUnlocked.Count == 0 || await _eventRepository.HasUnsettledAsync(DomainEventKeys.ForUser(userId), ctoken))
@@ -44,15 +44,16 @@ public class AchievementService : IAchievementService
             return;
         }
 
-        await _achievementRepository.AddUnlockedAsync(userId, newlyUnlocked, ctoken);
+        await _achievementRepository.AddUnlockedAsync(userId, newlyUnlocked, firstTitleKey, ctoken);
     }
 
-    private async Task<IReadOnlyCollection<UserAchievement>> NewlyUnlockedAsync(int userId, bool backdated, CancellationToken ctoken)
+    private async Task<(IReadOnlyList<UserAchievement> Badges, string? FirstTitleKey)> NewlyUnlockedAsync(
+        int userId, bool backdated, CancellationToken ctoken)
     {
         var settings = await _settingsRepository.GetAsync(userId, ctoken);
         if (!settings.IsSuccess || !settings.Value.Enabled)
         {
-            return [];
+            return ([], null);
         }
 
         // keep-comment: a block hides what others have shared, but takes no badge away, so nobody is hidden here
@@ -60,7 +61,9 @@ public class AchievementService : IAchievementService
         var unlocked = await _achievementRepository.GetUnlockedAsync(userId, ctoken);
 
         var unlockedKeys = unlocked.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
-        return AchievementEvaluator.NewlyUnlocked(
+        var newlyUnlocked = AchievementEvaluator.NewlyUnlocked(
             AchievementCatalog.For(facts.Areas), facts, unlockedKeys, userId, _timeProvider.GetUtcNow().UtcDateTime, backdated);
+
+        return (newlyUnlocked, AchievementTitles.First(unlockedKeys, [.. newlyUnlocked.Select(a => a.Key)]));
     }
 }

@@ -17,6 +17,7 @@ public class AchievementServiceTests
     private readonly Mock<IUserAchievementRepository> _achievements = new();
     private readonly Mock<IDomainEventRepository> _events = new();
     private IReadOnlyCollection<UserAchievement> _saved = [];
+    private string? _firstTitle;
 
     public AchievementServiceTests()
     {
@@ -26,8 +27,12 @@ public class AchievementServiceTests
             .ReturnsAsync(Hiked(Hike(3m), Hike(3m)));
         _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync([Unlocked("distance.total.1")]);
-        _achievements.Setup(r => r.AddUnlockedAsync(UserId, It.IsAny<IReadOnlyCollection<UserAchievement>>(), It.IsAny<CancellationToken>()))
-            .Callback((int _, IReadOnlyCollection<UserAchievement> unlocked, CancellationToken _) => _saved = unlocked);
+        _achievements.Setup(r => r.AddUnlockedAsync(UserId, It.IsAny<IReadOnlyCollection<UserAchievement>>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Callback((int _, IReadOnlyCollection<UserAchievement> unlocked, string? firstTitle, CancellationToken _) =>
+            {
+                _saved = unlocked;
+                _firstTitle = firstTitle;
+            });
     }
 
     private AchievementService Build()
@@ -55,6 +60,19 @@ public class AchievementServiceTests
             badge.KmTotalAtUnlock.Should().Be(6m);
             badge.Backdated.Should().Be(backdated);
         });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheFirstBadgesWithATitle_GiveTheUserTheirFirstTitle_AlsoInARecount(bool recount)
+    {
+        _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var ctoken = TestContext.Current.CancellationToken;
+        await (recount ? Build().RecountAsync(UserId, ctoken) : Build().EvaluateAsync(UserId, backdated: false, ctoken));
+
+        _firstTitle.Should().Be("distance.total.1");
     }
 
     [Fact]

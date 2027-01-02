@@ -8,4 +8,6 @@
 
 export interface AchievementSettingsResponse {
   enabled: boolean;
+  /** @nullable */
+  selectedTitleKey: string | null;
 }

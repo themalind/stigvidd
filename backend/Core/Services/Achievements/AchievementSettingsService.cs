@@ -11,6 +11,7 @@ namespace Core.Services.Achievements;
 public class AchievementSettingsService : IAchievementSettingsService
 {
     private readonly IAchievementSettingsRepository _settingsRepository;
+    private readonly IUserAchievementRepository _achievementRepository;
     private readonly IHikeRepository _hikeRepository;
     private readonly IUserRepository _userRepository;
     private readonly AchievementSettingsResponseFactory _factory;
@@ -18,12 +19,14 @@ public class AchievementSettingsService : IAchievementSettingsService
 
     public AchievementSettingsService(
         IAchievementSettingsRepository settingsRepository,
+        IUserAchievementRepository achievementRepository,
         IHikeRepository hikeRepository,
         IUserRepository userRepository,
         AchievementSettingsResponseFactory factory,
         IOptions<HikeMetricsLimits> metricsLimits)
     {
         _settingsRepository = settingsRepository;
+        _achievementRepository = achievementRepository;
         _hikeRepository = hikeRepository;
         _userRepository = userRepository;
         _factory = factory;
@@ -58,6 +61,24 @@ public class AchievementSettingsService : IAchievementSettingsService
         return Result.Ok(await CurrentAsync(user.Value, ctoken));
     }
 
+    public async Task<Result<AchievementSettingsResponse>> ChooseTitleAsync(string userIdentifier, ChooseAchievementTitleRequest request, CancellationToken ctoken)
+    {
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
+        {
+            return Result.Fail<AchievementSettingsResponse>(user.Message);
+        }
+
+        if (request.TitleKey is not null && !await HasTitleAsync(user.Value, request.TitleKey, ctoken))
+        {
+            return Result.Fail<AchievementSettingsResponse>(new Message(404, "The user does not have that title."));
+        }
+
+        return await _settingsRepository.SetTitleAsync(user.Value, request.TitleKey, ctoken)
+            ? Result.Ok(await CurrentAsync(user.Value, ctoken))
+            : Result.Fail<AchievementSettingsResponse>(new Message(409, "Achievements are turned off."));
+    }
+
     public async Task<Result> DeleteAllAsync(string userIdentifier, CancellationToken ctoken)
     {
         var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
@@ -69,6 +90,13 @@ public class AchievementSettingsService : IAchievementSettingsService
         await _settingsRepository.DeleteAllAsync(user.Value, ctoken);
 
         return Result.Ok();
+    }
+
+    private async Task<bool> HasTitleAsync(int userId, string titleKey, CancellationToken ctoken)
+    {
+        var unlocked = await _achievementRepository.GetUnlockedAsync(userId, ctoken);
+
+        return unlocked.Any(badge => AchievementTitles.KeyFor(badge.Key) == titleKey);
     }
 
     // keep-comment: hikes saved before HikeMetrics existed get their row on turning on, so old hikes count from the start

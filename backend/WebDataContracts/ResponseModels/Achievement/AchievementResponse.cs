@@ -10,6 +10,9 @@ public class AchievementResponse
     public required string IconKey { get; set; }
     public required bool Secret { get; set; }
 
+    // keep-comment: the title the badge gives, which several badges may share; null for one without, and for a locked secret one
+    public required string? TitleKey { get; set; }
+
     // keep-comment: null while locked
     public required DateTime? UnlockedAt { get; set; }
     public required decimal? KmTotalAtUnlock { get; set; }

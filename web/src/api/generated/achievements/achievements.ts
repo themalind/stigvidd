@@ -26,6 +26,7 @@ import type {
 import type {
   AchievementSettingsResponse,
   AchievementsResponse,
+  ChooseAchievementTitleRequest,
   MarkAchievementsSeenRequest,
   TrailProgressResponse,
   UpdateAchievementSettingsRequest,
@@ -1252,4 +1253,79 @@ export const useAchievementsUpdateSettings = <TError = unknown, TContext = unkno
   TContext
 > => {
   return useMutation(getAchievementsUpdateSettingsMutationOptions(options), queryClient);
+};
+export const getAchievementsChooseTitleUrl = () => {
+  return `/api/v1/Achievements/title`;
+};
+
+export const achievementsChooseTitle = async (
+  chooseAchievementTitleRequest: ChooseAchievementTitleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AchievementSettingsResponse> => {
+  return customFetch<AchievementSettingsResponse>(getAchievementsChooseTitleUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(chooseAchievementTitleRequest),
+  });
+};
+
+export const getAchievementsChooseTitleMutationKey = () => ["achievementsChooseTitle"] as const;
+
+export const getAchievementsChooseTitleMutationOptions = <TError = unknown, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof achievementsChooseTitle>>,
+    TError,
+    AchievementsChooseTitleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof achievementsChooseTitle>>,
+  TError,
+  AchievementsChooseTitleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAchievementsChooseTitleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof achievementsChooseTitle>>,
+    AchievementsChooseTitleMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return achievementsChooseTitle(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AchievementsChooseTitleMutationResult = NonNullable<Awaited<ReturnType<typeof achievementsChooseTitle>>>;
+export type AchievementsChooseTitleMutationBody = ChooseAchievementTitleRequest;
+export type AchievementsChooseTitleMutationError = unknown;
+export type AchievementsChooseTitleMutationVariables = { data: ChooseAchievementTitleRequest };
+
+export const useAchievementsChooseTitle = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof achievementsChooseTitle>>,
+      TError,
+      AchievementsChooseTitleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof achievementsChooseTitle>>,
+  TError,
+  AchievementsChooseTitleMutationVariables,
+  TContext
+> => {
+  return useMutation(getAchievementsChooseTitleMutationOptions(options), queryClient);
 };

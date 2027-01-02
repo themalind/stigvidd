@@ -88,6 +88,13 @@ public class AchievementsResponseFactoryTests
     }
 
     [Fact]
+    public void ASecretBadge_HidesItsTitle_UntilUnlocked()
+    {
+        Single(new AchievementStatus(Secret, null, null)).TitleKey.Should().BeNull();
+        Single(new AchievementStatus(Secret, UnlockedBadge(Secret.Key), null)).TitleKey.Should().Be("time.morning.1");
+    }
+
+    [Fact]
     public void ALockedBadge_HasItsProgressAndNoUnlock()
     {
         var badge = Single(new AchievementStatus(Plain, null, HalfWay));
