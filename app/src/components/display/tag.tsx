@@ -11,7 +11,7 @@ import { ComponentProps } from "react";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
-export type TagTone = "primary" | "secondary";
+export type TagTone = "primary" | "secondary" | "tertiary";
 
 type Props = {
   label: string;
@@ -25,12 +25,15 @@ export default function Tag({ label, tone = "primary", icon, testID }: Props) {
   const palette = {
     primary: { background: colors.primaryContainer, color: colors.onPrimaryContainer },
     secondary: { background: colors.secondaryContainer, color: colors.onSecondaryContainer },
+    tertiary: { background: colors.tertiaryContainer, color: colors.onTertiaryContainer },
   }[tone];
 
   return (
     <View testID={testID} style={[s.tag, { backgroundColor: palette.background }]}>
       {icon ? <MaterialCommunityIcons name={icon} size={12} color={palette.color} /> : null}
-      <Text style={[s.label, { color: palette.color }]}>{label}</Text>
+      <Text numberOfLines={1} style={[s.label, { color: palette.color }]}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -46,6 +49,7 @@ const s = StyleSheet.create({
     borderRadius: BORDER_RADIUS,
   },
   label: {
+    flexShrink: 1,
     fontSize: 12,
     fontFamily: "Inter_600SemiBold",
   },

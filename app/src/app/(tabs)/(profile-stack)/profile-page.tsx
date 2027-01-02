@@ -17,12 +17,12 @@ import SettingsMenu from "@/components/settings/settings-menu";
 import { PROFILE_SETTINGS_ROUTES } from "@/components/settings/settings-routes";
 import ErrorView from "@/components/status/error-view";
 import LoadingIndicator from "@/components/status/loading-indicator";
+import ProfileAvatar from "@/components/user/profile-avatar";
 import AccountBannedNotice from "@/components/user/profile-page/account-banned-notice";
 import ProfileMenuItem from "@/components/user/profile-page/profile-menu-item";
 import { SCREEN_TOP_GAP } from "@/constants/constants";
 import { useAchievements } from "@/hooks/achievements/useAchievements";
 import { Fontisto, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import TabScreen, { type TabScreenHandle } from "@/components/layout/tab-screen";
@@ -79,15 +79,7 @@ export default function ProfilePageScreen() {
       <TabScreen ref={screenRef} testID="profile-scroll" contentContainerStyle={s.container}>
         <Heading style={s.topTitle}>{t("profile.title")}</Heading>
         <View style={s.userInfoContainer}>
-          <Image
-            source={
-              theme.dark
-                ? require("../../../assets/images/wizard-darkmode.png")
-                : require("../../../assets/images/wizard-lightmode.png")
-            }
-            testID="profile-avatar"
-            style={[s.image, { borderColor: theme.colors.outline }]}
-          />
+          <ProfileAvatar size={80} />
           <View style={s.userProfileInfoText}>
             <Text>{user?.nickName}</Text>
             <TitleButton achievements={achievements} />
@@ -178,12 +170,6 @@ const s = StyleSheet.create({
     flexDirection: "row",
     gap: 20,
     paddingBottom: 20,
-  },
-  image: {
-    height: 80,
-    width: 80,
-    borderWidth: 1,
-    borderRadius: 50,
   },
   userProfileInfoText: {
     flex: 1,

@@ -5,27 +5,30 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import CelebrationDialog, { CelebrationText } from "@/components/dialog/celebration-dialog";
+import CelebrationDialog, { CelebrationName, CelebrationText } from "@/components/dialog/celebration-dialog";
 import PictureBand from "@/components/dialog/picture-band";
 import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
 import { Badge, isUnlocked } from "@/utils/achievements/badges";
 import { BoxBadge, BoxGrid, boxGrid } from "@/utils/achievements/box-grid";
+import { Title } from "@/utils/achievements/titles";
 import { formatFloored } from "@/utils/format/format-distance";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
+import FirstTitle from "./first-title";
 
 interface Props {
   box: BoxBadge;
   all: Badge[];
+  firstTitle?: Title;
   onDone: () => void;
   onOpenBadges: () => void;
 }
 
 // keep-comment: one new box in the grid, lit up among the others
-export default function BoxCelebration({ box, all, onDone, onOpenBadges }: Props) {
+export default function BoxCelebration({ box, all, firstTitle, onDone, onOpenBadges }: Props) {
   const { t } = useTranslation();
   const { name } = useBadgeText(box);
   // keep-comment: all can have been read before the walk was counted
@@ -47,8 +50,9 @@ export default function BoxCelebration({ box, all, onDone, onOpenBadges }: Props
     >
       <Heading>{t("celebration.newBox", { name })}</Heading>
       {walked && !another && (
-        <Text style={s.walked}>{t("celebration.inOneGo", { km: formatFloored(walked.lengthKm) })}</Text>
+        <CelebrationName>{t("celebration.inOneGo", { km: formatFloored(walked.lengthKm) })}</CelebrationName>
       )}
+      {firstTitle && <FirstTitle title={firstTitle} />}
       {/* keep-comment: a secret box is not in the count */}
       {!box.secret && (
         <CelebrationText>{t("badges.progressBoxes", { current: grid.filled, target: grid.total })}</CelebrationText>
@@ -97,11 +101,5 @@ const s = StyleSheet.create({
     borderWidth: 2,
     borderColor: "transparent",
     borderRadius: BORDER_RADIUS,
-  },
-  walked: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 20,
-    lineHeight: 26,
-    textAlign: "center",
   },
 });

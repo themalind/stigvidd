@@ -17,8 +17,37 @@ export type Title = TitleTexts & {
 
 // keep-comment: the titles the user can choose, each once
 export function unlockedTitles(achievements: Achievement[]): Title[] {
+  return titlesOf(knownBadges(achievements));
+}
+
+interface Celebrated {
+  badges: Badge[];
+  // keep-comment: these badges and those still waiting to be celebrated
+  unseen: Badge[];
+  all: Badge[];
+  selectedKey: string | null;
+}
+
+// keep-comment: the title to celebrate with the badges: the first ever, which the server chose by itself, or one to ask about
+export function gainedTitle({ badges, unseen, all, selectedKey }: Celebrated) {
+  const unseenKeys = new Set(unseen.map(({ key }) => key));
+  const earlier = titlesOf(all.filter(({ key }) => !unseenKeys.has(key)));
+  const gained = titlesOf(badges).filter(({ key }) => !earlier.some((title) => title.key === key));
+  const [first, ...others] = gained;
+  if (!first) return null;
+
+  const shown = gained.find(({ key }) => key === selectedKey);
+  if (shown) return earlier.length === 0 ? { title: shown, isFirst: true } : null;
+
+  // keep-comment: the longest distance is the highest
+  const kmOf = ({ badge }: Title) => badge.targetKm ?? 0;
+  const highest = others.reduce((best, other) => (kmOf(other) > kmOf(best) ? other : best), first);
+  return { title: highest, isFirst: false };
+}
+
+function titlesOf(badges: Badge[]): Title[] {
   const titles = new Map<string, Title>();
-  for (const badge of knownBadges(achievements)) {
+  for (const badge of badges) {
     const texts = badge.titleKey && isUnlocked(badge) ? titleTexts(badge.titleKey) : null;
     if (texts && badge.titleKey && !titles.has(badge.titleKey)) {
       titles.set(badge.titleKey, { ...texts, key: badge.titleKey, badge });

@@ -164,6 +164,13 @@
     "change": "Din titel: {{title}}. Byt titel",
     "intro": "Titeln står vid ditt namn på profilen.",
     "none": "Ingen titel",
+    "new": "Ny titel!",
+    "offer": "Vill du ha den vid ditt namn? Du kan byta när du vill på profilen.",
+    "use": "Använd titeln",
+    "keep": "Behåll {{title}}",
+    "notNow": "Inte nu",
+    "first": "Din första titel:",
+    "firstPlace": "Den står vid ditt namn på profilen.",
     "groups": {
       "how": "Hur du går",
       "places": "Platser",

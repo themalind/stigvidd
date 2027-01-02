@@ -8,18 +8,20 @@
 import BadgeIcon from "@/components/achievements/badge-icon";
 import OwnTrail, { WALK_ARRIVES_MS } from "@/components/achievements/own-trail/own-trail";
 import { bandTrailColors } from "@/components/achievements/own-trail/own-trail-colors";
-import CelebrationDialog, { CelebrationText } from "@/components/dialog/celebration-dialog";
+import CelebrationDialog, { CelebrationName, CelebrationText } from "@/components/dialog/celebration-dialog";
 import PictureBand from "@/components/dialog/picture-band";
 import Heading from "@/components/layout/heading";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
 import { useCountUp } from "@/hooks/achievements/useCountUp";
 import { Badge } from "@/utils/achievements/badges";
 import { LevelClimb, levelClimb, milestoneWalk } from "@/utils/achievements/celebration";
+import { Title } from "@/utils/achievements/titles";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
-import { Text, useTheme } from "react-native-paper";
+import { useTheme } from "react-native-paper";
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
+import FirstTitle from "./first-title";
 
 const STEP_MS = 450;
 
@@ -27,13 +29,14 @@ interface Props {
   // keep-comment: the new levels of one family, lowest first; a badge without levels is one level
   gained: Badge[];
   all: Badge[];
+  firstTitle?: Title;
   onDone: () => void;
   onOpenTrail: () => void;
   onOpenBadges: () => void;
 }
 
 // keep-comment: one badge, counted up through its new levels; a km milestone is walked to along the own trail
-export default function LevelCelebration({ gained, all, onDone, onOpenTrail, onOpenBadges }: Props) {
+export default function LevelCelebration({ gained, all, firstTitle, onDone, onOpenTrail, onOpenBadges }: Props) {
   const { t } = useTranslation();
   const trailColors = bandTrailColors(useTheme());
   const climb = levelClimb(gained, all);
@@ -80,6 +83,7 @@ export default function LevelCelebration({ gained, all, onDone, onOpenTrail, onO
     >
       <Heading>{headingOf(climb)}</Heading>
       <ShownBadge badge={shown} />
+      {firstTitle && <FirstTitle title={firstTitle} />}
       {climb.next && <NextLevel badge={climb.next} />}
     </CelebrationDialog>
   );
@@ -104,9 +108,7 @@ function ShownBadge({ badge }: { badge: Badge }) {
   return (
     <>
       <Animated.View style={jump}>
-        <Text testID="celebration-name" style={s.name}>
-          {name}
-        </Text>
+        <CelebrationName testID="celebration-name">{name}</CelebrationName>
       </Animated.View>
       <CelebrationText>{condition}</CelebrationText>
     </>
@@ -124,11 +126,5 @@ const s = StyleSheet.create({
   picture: {
     paddingVertical: 24,
     paddingHorizontal: 15,
-  },
-  name: {
-    fontFamily: "Inter_600SemiBold",
-    fontSize: 20,
-    lineHeight: 26,
-    textAlign: "center",
   },
 });

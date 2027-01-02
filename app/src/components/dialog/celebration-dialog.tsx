@@ -22,6 +22,8 @@ interface Props {
   // keep-comment: null until the moment to celebrate has come
   confetti: ConfettiSize | null;
   seeMore?: { label: string; onPress: () => void };
+  // keep-comment: "Done" unless given
+  doneLabel?: string;
   // keep-comment: also on a tap outside and the back button
   onDone: () => void;
   children: ReactNode;
@@ -29,7 +31,16 @@ interface Props {
 }
 
 // keep-comment: a dialog with confetti shot from the icon beside its title, for something the user has achieved; shown while it is mounted
-export default function CelebrationDialog({ title, hero, confetti, seeMore, onDone, children, testID }: Props) {
+export default function CelebrationDialog({
+  title,
+  hero,
+  confetti,
+  seeMore,
+  doneLabel,
+  onDone,
+  children,
+  testID,
+}: Props) {
   const { t } = useTranslation();
   const cheer = useCheer();
   const [cannon, setCannon] = useState<Point>();
@@ -49,7 +60,7 @@ export default function CelebrationDialog({ title, hero, confetti, seeMore, onDo
         actions={[
           ...(seeMore ? [{ ...seeMore, testID: `${testID}-see-more` }] : []),
           {
-            label: t("celebration.done"),
+            label: doneLabel ?? t("celebration.done"),
             onPress: onDone,
             variant: seeMore ? ("text" as const) : undefined,
             testID: `${testID}-done`,
@@ -67,6 +78,15 @@ export default function CelebrationDialog({ title, hero, confetti, seeMore, onDo
   );
 }
 
+// keep-comment: what is celebrated, such as the badge's name
+export function CelebrationName({ children, testID }: { children: ReactNode; testID?: string }) {
+  return (
+    <Text testID={testID} style={s.name}>
+      {children}
+    </Text>
+  );
+}
+
 export function CelebrationText({ children, testID }: { children: ReactNode; testID?: string }) {
   const { colors } = useTheme();
   return (
@@ -80,6 +100,12 @@ const s = StyleSheet.create({
   body: {
     alignItems: "center",
     gap: 12,
+  },
+  name: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 20,
+    lineHeight: 26,
+    textAlign: "center",
   },
   text: {
     fontSize: 14,

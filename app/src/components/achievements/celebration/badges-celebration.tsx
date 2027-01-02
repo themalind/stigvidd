@@ -10,20 +10,23 @@ import CelebrationDialog, { CelebrationText } from "@/components/dialog/celebrat
 import Heading from "@/components/layout/heading";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
 import { Badge, families } from "@/utils/achievements/badges";
+import { Title } from "@/utils/achievements/titles";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
+import FirstTitle from "./first-title";
 
 interface Props {
   badges: Badge[];
   // keep-comment: given for earlier walks, by turning achievements on or a recount, not for a walk just saved
   backdated: boolean;
+  firstTitle?: Title;
   onDone: () => void;
   onOpenBadges: () => void;
 }
 
 // keep-comment: several badges at once, each family by its highest new level
-export default function BadgesCelebration({ badges, backdated, onDone, onOpenBadges }: Props) {
+export default function BadgesCelebration({ badges, backdated, firstTitle, onDone, onOpenBadges }: Props) {
   const { t } = useTranslation();
   const count = badges.length;
 
@@ -46,6 +49,7 @@ export default function BadgesCelebration({ badges, backdated, onDone, onOpenBad
           return highest && <Family key={highest.key} badge={highest} levelCount={levels.length} />;
         })}
       </View>
+      {firstTitle && <FirstTitle title={firstTitle} />}
     </CelebrationDialog>
   );
 }

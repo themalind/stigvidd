@@ -164,6 +164,13 @@
     "change": "Your title: {{title}}. Change title",
     "intro": "The title is shown by your name on your profile.",
     "none": "No title",
+    "new": "New title!",
+    "offer": "Would you like it by your name? You can change it on your profile any time.",
+    "use": "Use the title",
+    "keep": "Keep {{title}}",
+    "notNow": "Not now",
+    "first": "Your first title:",
+    "firstPlace": "It is shown by your name on your profile.",
     "groups": {
       "how": "How you walk",
       "places": "Places",

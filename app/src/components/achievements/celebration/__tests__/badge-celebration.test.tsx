@@ -9,7 +9,15 @@ import { AppDefaultTheme } from "@/constants/theme";
 import { Achievement } from "@/data/types";
 import { track } from "@/services/analytics";
 import { openRouteBeneath } from "@/services/open-route-beneath";
-import { achievement, achievements, boxBadge, milestone, SERVER_CATALOG, unlocked } from "@/test/fixtures/achievement";
+import {
+  achievement,
+  achievements,
+  boxBadge,
+  milestone,
+  SERVER_CATALOG,
+  titled,
+  unlocked,
+} from "@/test/fixtures/achievement";
 import { drainTimers } from "@/test/flush";
 import { stubMeasureInWindow } from "@/test/measure";
 import { renderWithProviders } from "@/test/render";
@@ -22,13 +30,23 @@ const user = userEvent.setup();
 
 const mockGetUnseen = jest.fn();
 const mockMarkSeen = jest.fn();
+const mockChooseTitle = jest.fn();
 let mockEnabled: boolean;
+let mockSelectedTitle: string | null;
+// keep-comment: badges the user had before the ones to celebrate
+let mockEarlier: Achievement[];
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: mockEnabled }),
+  getAchievementSettings: () => Promise.resolve({ enabled: mockEnabled, selectedTitleKey: mockSelectedTitle }),
+  chooseAchievementTitle: (...args: unknown[]) => mockChooseTitle(...args),
   getAchievements: () => Promise.resolve(mockCatalog()),
   getUnseenAchievements: () => mockGetUnseen(),
   markAchievementsSeen: (...args: unknown[]) => mockMarkSeen(...args),
 }));
+
+jest.mock("@/atoms/user-atoms", () => {
+  const { atom } = jest.requireActual("jotai");
+  return { stigviddUserAtom: atom({ data: { nickName: "stigfinnaren" } }) };
+});
 
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: true }),
@@ -56,8 +74,10 @@ jest.mock("react-native-reanimated", () => ({
 function mockCatalog() {
   return achievements({
     achievements: Object.entries(SERVER_CATALOG).flatMap(([iconKey, keys]) =>
-      keys.map((key) =>
-        iconKey === "distance-total" ? milestone(Number(key.split(".").at(-1))) : achievement({ key, iconKey }),
+      keys.map(
+        (key) =>
+          mockEarlier.find((badge) => badge.key === key) ??
+          (iconKey === "distance-total" ? milestone(Number(key.split(".").at(-1))) : achievement({ key, iconKey })),
       ),
     ),
   });
@@ -66,6 +86,8 @@ function mockCatalog() {
 const longest = (km: number) => unlocked(`distance.longest.${km}`, "distance-longest");
 const HIKES = unlocked("hikes.count.1", "hikes-count");
 const WEEKS = unlocked("weeks.4", "weeks");
+const NIGHT = titled("time.night", "time-night");
+const TRAIL = titled("trails.distinct.1", "trails-distinct");
 
 async function show(...unseen: Achievement[]) {
   mockGetUnseen.mockResolvedValue(achievements({ achievements: unseen }));
@@ -92,6 +114,8 @@ function confetti(size: "small" | "big") {
 beforeEach(async () => {
   await stubMeasureInWindow();
   mockEnabled = true;
+  mockSelectedTitle = null;
+  mockEarlier = [];
   mockHikeInProgress = null;
   mockReduceMotion = false;
   mockMarkSeen.mockResolvedValue(undefined);
@@ -281,6 +305,107 @@ it("leaves a badge this version does not know unseen, for an updated app to cele
   await pressDone();
 
   expect(mockMarkSeen.mock.calls).toEqual([[["weeks.4"]]]);
+});
+
+describe("a new title", () => {
+  // keep-comment: a user who shows Ledsamlaren walks at night
+  async function showQuestion() {
+    mockEarlier = [TRAIL];
+    await show(NIGHT);
+    await pressDone();
+    await screen.findByTestId("title-celebration");
+  }
+
+  it("is asked about after its badge, and shown by the user's name", async () => {
+    mockSelectedTitle = TRAIL.key;
+    await showQuestion();
+
+    expect(screen.queryByTestId("badge-celebration")).not.toBeOnTheScreen();
+    expect(screen.getByText("Ny titel!")).toBeOnTheScreen();
+    const preview = within(screen.getByTestId("title-preview"));
+    expect(preview.getByText("stigfinnaren")).toBeOnTheScreen();
+    expect(preview.getByText("Nattugglan")).toBeOnTheScreen();
+  });
+
+  it("is used when the user says so", async () => {
+    mockSelectedTitle = TRAIL.key;
+    mockChooseTitle.mockResolvedValue({ enabled: true, selectedTitleKey: NIGHT.key });
+    await showQuestion();
+
+    await user.press(screen.getByRole("button", { name: "Använd titeln" }));
+
+    await waitFor(() => expect(mockChooseTitle.mock.calls).toEqual([["time.night"]]));
+    expect(screen.queryByTestId("title-celebration")).not.toBeOnTheScreen();
+  });
+
+  it.each([
+    ["the one shown is kept", TRAIL.key, "Behåll Ledsamlaren"],
+    ["the user without a title waits", null, "Inte nu"],
+  ])("changes nothing when %s", async (_case, selected, button) => {
+    mockSelectedTitle = selected;
+    await showQuestion();
+
+    await user.press(screen.getByRole("button", { name: button }));
+
+    expect(screen.queryByTestId("title-celebration")).not.toBeOnTheScreen();
+    expect(mockChooseTitle).not.toHaveBeenCalled();
+  });
+
+  it("is asked about also when the user goes on to the badges", async () => {
+    mockEarlier = [TRAIL];
+    await show(NIGHT);
+    await untilShown();
+
+    await user.press(screen.getByRole("button", { name: "Se alla märken" }));
+
+    expect(await screen.findByTestId("title-celebration")).toBeOnTheScreen();
+    expect(mockOpenRoute).toHaveBeenCalled();
+  });
+
+  it("is not asked about when the user already shows it", async () => {
+    mockEarlier = [TRAIL];
+    mockSelectedTitle = NIGHT.key;
+    await show(NIGHT);
+    await pressDone();
+
+    expect(screen.queryByTestId("title-celebration")).not.toBeOnTheScreen();
+  });
+
+  const EXTREME_BOX = {
+    ...boxBadge("hard.extreme", { Norra: 42 }, "2026-12-05T10:00:00Z"),
+    titleKey: "oneshot.extreme",
+  };
+
+  it.each([
+    ["one badge", [NIGHT], "Nattugglan"],
+    ["several badges", [NIGHT, HIKES], "Nattugglan"],
+    ["a box", [EXTREME_BOX], "Den uthålliga"],
+  ])("is told of but not asked about when it is the first, with %s", async (_case, badges: Achievement[], name) => {
+    mockSelectedTitle = badges[0]?.titleKey ?? null;
+    await show(...badges);
+    await untilShown();
+
+    expect(within(screen.getByTestId("first-title")).getByText(name)).toBeOnTheScreen();
+    await user.press(screen.getByRole("button", { name: "Klar" }));
+
+    expect(screen.queryByTestId("title-celebration")).not.toBeOnTheScreen();
+  });
+
+  it("is asked about when the user has no other but the server chose none", async () => {
+    await show(NIGHT);
+    await pressDone();
+
+    expect(await screen.findByTestId("title-celebration")).toBeOnTheScreen();
+  });
+
+  it("is not called the first when the user has others", async () => {
+    mockEarlier = [TRAIL];
+    mockSelectedTitle = NIGHT.key;
+    await show(NIGHT);
+    await untilShown();
+
+    expect(screen.queryByTestId("first-title")).not.toBeOnTheScreen();
+  });
 });
 
 it("asks nothing while achievements are off", async () => {

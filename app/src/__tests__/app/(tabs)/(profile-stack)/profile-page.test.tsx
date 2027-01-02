@@ -305,7 +305,7 @@ it("draws the avatar as a bordered circle", async () => {
   expect(screen.getByTestId("profile-avatar")).toHaveStyle({
     height: 80,
     width: 80,
-    borderRadius: 50,
+    borderRadius: 40,
     borderWidth: 1,
     borderColor: AppDefaultTheme.colors.outline,
   });

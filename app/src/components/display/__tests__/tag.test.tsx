@@ -18,6 +18,19 @@ describe("Tag", () => {
     expect(screen.getByText("Arrangör")).toHaveStyle({ color: AppDefaultTheme.colors.onPrimaryContainer });
   });
 
+  it("draws the tertiary tone on the tertiary container", async () => {
+    await renderWithProviders(<Tag testID="tag" label="Nattugglan" tone="tertiary" />);
+
+    expect(screen.getByTestId("tag")).toHaveStyle({ backgroundColor: AppDefaultTheme.colors.tertiaryContainer });
+    expect(screen.getByText("Nattugglan")).toHaveStyle({ color: AppDefaultTheme.colors.onTertiaryContainer });
+  });
+
+  it("keeps a long label on one line", async () => {
+    await renderWithProviders(<Tag label="Hemma på Rya åsar och Kypemarken" />);
+
+    expect(screen.getByText("Hemma på Rya åsar och Kypemarken")).toHaveProp("numberOfLines", 1);
+  });
+
   it("draws the secondary tone with its icon in the same colour as the label", async () => {
     await renderWithProviders(<Tag testID="tag" label="Privat" tone="secondary" icon="lock-outline" />);
 
