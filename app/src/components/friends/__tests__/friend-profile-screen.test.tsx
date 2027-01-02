@@ -7,6 +7,7 @@
 
 import { resetNavigationGuard } from "@/utils/navigation";
 import { SCREEN_PADDING } from "@/constants/constants";
+import { FriendTitle } from "@/data/types";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent, within, waitFor } from "@testing-library/react-native";
 import FriendProfileScreen from "../friend-profile-screen";
@@ -19,7 +20,7 @@ const mockBack = jest.fn();
 const mockSetNote = jest.fn();
 const mockNavigate = jest.fn();
 let mockFriends: {
-  data?: { identifier: string; nickName: string; note?: string | null; friendsSince?: string }[];
+  data?: { identifier: string; nickName: string; note?: string | null; friendsSince?: string; title?: FriendTitle }[];
   isPending: boolean;
   isError: boolean;
 };
@@ -283,6 +284,18 @@ it("shows how long you have been friends", async () => {
   await show();
 
   expect(screen.getByText("Vänner sedan mars 2026")).toBeOnTheScreen();
+});
+
+it("shows the friend's title, and nothing for one the app does not know", async () => {
+  const anna = { identifier: "id-anna", nickName: "anna" };
+  mockFriends.data = [{ ...anna, title: { titleKey: "time.night", areaName: null } }];
+  await show();
+  expect(screen.getByText("Nattugglan")).toBeOnTheScreen();
+  await screen.unmount();
+
+  mockFriends.data = [{ ...anna, title: { titleKey: "moon.walk", areaName: null } }];
+  await show();
+  expect(screen.queryByText(/moon|titles\./)).not.toBeOnTheScreen();
 });
 
 it("lists the friend's published trails and reviews, each opening the trail", async () => {

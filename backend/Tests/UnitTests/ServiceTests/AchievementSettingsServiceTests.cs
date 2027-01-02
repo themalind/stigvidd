@@ -58,12 +58,14 @@ public class AchievementSettingsServiceTests
         var get = await service.GetAsync("me", ctoken);
         var update = await service.UpdateAsync("me", Request(true), ctoken);
         var title = await service.ChooseTitleAsync("me", new ChooseAchievementTitleRequest { TitleKey = null }, ctoken);
+        var show = await service.ShowTitleToFriendsAsync("me", new ShowAchievementTitleRequest { ShowTitleToFriends = true }, ctoken);
         var delete = await service.DeleteAllAsync("me", ctoken);
 
         // Assert
         ShouldFailWith(get, 404);
         ShouldFailWith(update, 404);
         ShouldFailWith(title, 404);
+        ShouldFailWith(show, 404);
         ShouldFailWith(delete, 404);
         _settings.VerifyNoOtherCalls();
     }

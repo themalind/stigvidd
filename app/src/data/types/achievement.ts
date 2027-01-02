@@ -11,6 +11,8 @@ export interface AchievementSettings {
   enabled: boolean;
   // keep-comment: the titleKey of the title the user shows; null for none, missing from an older server
   selectedTitleKey?: string | null;
+  // keep-comment: missing from an older server
+  showTitleToFriends?: boolean;
 }
 
 // keep-comment: in the order the server counts them, from December

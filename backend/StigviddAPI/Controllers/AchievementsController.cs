@@ -101,6 +101,16 @@ public class AchievementsController : StigViddController
         return OkOr(await _settingsService.ChooseTitleAsync(_currentUser.Identifier, request, ctoken));
     }
 
+    // keep-comment: 409 while achievements are off
+    [HttpPut]
+    [Route("title/visibility")]
+    public async Task<ActionResult<AchievementSettingsResponse>> ShowTitleToFriendsAsync(
+        [FromBody] ShowAchievementTitleRequest request,
+        CancellationToken ctoken)
+    {
+        return OkOr(await _settingsService.ShowTitleToFriendsAsync(_currentUser.Identifier, request, ctoken));
+    }
+
     // keep-comment: turns achievements off and deletes all of the caller's achievements data; their hikes stay
     [HttpDelete]
     public async Task<ActionResult> DeleteAllAsync(CancellationToken ctoken)

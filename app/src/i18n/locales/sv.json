@@ -164,6 +164,8 @@
     "change": "Din titel: {{title}}. Byt titel",
     "intro": "Titeln står vid ditt namn på profilen.",
     "none": "Ingen titel",
+    "showToFriends": "Visa min titel för vänner",
+    "showToFriendsHint": "Vänner som också valt det ser din titel, och du deras.",
     "new": "Ny titel!",
     "offer": "Vill du ha den vid ditt namn? Du kan byta när du vill på profilen.",
     "use": "Använd titeln",

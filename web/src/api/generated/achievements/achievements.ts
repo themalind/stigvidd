@@ -28,6 +28,7 @@ import type {
   AchievementsResponse,
   ChooseAchievementTitleRequest,
   MarkAchievementsSeenRequest,
+  ShowAchievementTitleRequest,
   TrailProgressResponse,
   UpdateAchievementSettingsRequest,
 } from "../model";
@@ -1328,4 +1329,81 @@ export const useAchievementsChooseTitle = <TError = unknown, TContext = unknown>
   TContext
 > => {
   return useMutation(getAchievementsChooseTitleMutationOptions(options), queryClient);
+};
+export const getAchievementsShowTitleToFriendsUrl = () => {
+  return `/api/v1/Achievements/title/visibility`;
+};
+
+export const achievementsShowTitleToFriends = async (
+  showAchievementTitleRequest: ShowAchievementTitleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<AchievementSettingsResponse> => {
+  return customFetch<AchievementSettingsResponse>(getAchievementsShowTitleToFriendsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(showAchievementTitleRequest),
+  });
+};
+
+export const getAchievementsShowTitleToFriendsMutationKey = () => ["achievementsShowTitleToFriends"] as const;
+
+export const getAchievementsShowTitleToFriendsMutationOptions = <TError = unknown, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof achievementsShowTitleToFriends>>,
+    TError,
+    AchievementsShowTitleToFriendsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof achievementsShowTitleToFriends>>,
+  TError,
+  AchievementsShowTitleToFriendsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAchievementsShowTitleToFriendsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof achievementsShowTitleToFriends>>,
+    AchievementsShowTitleToFriendsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return achievementsShowTitleToFriends(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AchievementsShowTitleToFriendsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof achievementsShowTitleToFriends>>
+>;
+export type AchievementsShowTitleToFriendsMutationBody = ShowAchievementTitleRequest;
+export type AchievementsShowTitleToFriendsMutationError = unknown;
+export type AchievementsShowTitleToFriendsMutationVariables = { data: ShowAchievementTitleRequest };
+
+export const useAchievementsShowTitleToFriends = <TError = unknown, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof achievementsShowTitleToFriends>>,
+      TError,
+      AchievementsShowTitleToFriendsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof achievementsShowTitleToFriends>>,
+  TError,
+  AchievementsShowTitleToFriendsMutationVariables,
+  TContext
+> => {
+  return useMutation(getAchievementsShowTitleToFriendsMutationOptions(options), queryClient);
 };

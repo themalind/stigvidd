@@ -12,9 +12,13 @@ import { act, waitFor } from "@testing-library/react-native";
 
 const mockSetEnabled = jest.fn();
 const mockDeleteAll = jest.fn();
+const mockShowTitle = jest.fn();
+const mockChooseTitle = jest.fn();
 jest.mock("@/api/achievements", () => ({
   getAchievementSettings: () => new Promise(() => {}),
   setAchievementsEnabled: (...args: unknown[]) => mockSetEnabled(...args),
+  chooseAchievementTitle: (...args: unknown[]) => mockChooseTitle(...args),
+  showTitleToFriends: (...args: unknown[]) => mockShowTitle(...args),
   deleteAllAchievements: (...args: unknown[]) => mockDeleteAll(...args),
 }));
 
@@ -27,6 +31,7 @@ jest.mock("@/hooks/achievements/unseen-badges", () => ({
 }));
 
 const BADGES = ["achievements", "badges"] as const;
+const FRIENDS = ["friends", "me"] as const;
 const PROGRESS = ["achievements", "trails", "rya", "progress"] as const;
 
 async function setup() {
@@ -75,6 +80,44 @@ it("asks for the badges of earlier walks when turned on, and not when turned off
     await result.current.setEnabled.mutateAsync(true);
   });
   expect(mockRefetchUnseen).toHaveBeenCalledWith(queryClient);
+});
+
+it.each([
+  ["achievements are turned on", "setEnabled", true],
+  ["achievements are turned off", "setEnabled", false],
+  ["the user's own title is shown to friends", "showTitle", true],
+  ["the user's own title is hidden from friends", "showTitle", false],
+] as const)("reads the friends' titles again when %s", async (_case, name, value) => {
+  const { result, queryClient } = await setup();
+  queryClient.setQueryDefaults(["friends"], { gcTime: Infinity });
+  queryClient.setQueryData(FRIENDS, []);
+  mockSetEnabled.mockResolvedValue({ enabled: value });
+  mockShowTitle.mockResolvedValue({ enabled: true });
+
+  await act(async () => {
+    await result.current[name].mutateAsync(value);
+  });
+
+  expect(queryClient.getQueryState(FRIENDS)?.isInvalidated).toBe(true);
+});
+
+it("stays off when a title saved before the turning off is answered after it", async () => {
+  const { result, queryClient } = await setup();
+  mockSetEnabled.mockResolvedValue({ enabled: false });
+  mockShowTitle.mockResolvedValue({ enabled: true, showTitleToFriends: true });
+  mockChooseTitle.mockResolvedValue({ enabled: true, selectedTitleKey: "time.night" });
+
+  await act(async () => {
+    await result.current.setEnabled.mutateAsync(false);
+    await result.current.showTitle.mutateAsync(true);
+    await result.current.chooseTitle.mutateAsync("time.night");
+  });
+
+  expect(queryClient.getQueryData(["achievements", "settings"])).toEqual({
+    enabled: false,
+    selectedTitleKey: "time.night",
+    showTitleToFriends: true,
+  });
 });
 
 it("counts nothing when the change fails", async () => {

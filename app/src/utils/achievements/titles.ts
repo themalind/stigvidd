@@ -13,6 +13,7 @@ export type Title = TitleTexts & {
   key: string;
   // keep-comment: the badge that gave it, the first one when several give the same title
   badge: Badge;
+  areaName: string | null;
 };
 
 // keep-comment: the titles the user can choose, each once
@@ -50,7 +51,7 @@ function titlesOf(badges: Badge[]): Title[] {
   for (const badge of badges) {
     const texts = badge.titleKey && isUnlocked(badge) ? titleTexts(badge.titleKey) : null;
     if (texts && badge.titleKey && !titles.has(badge.titleKey)) {
-      titles.set(badge.titleKey, { ...texts, key: badge.titleKey, badge });
+      titles.set(badge.titleKey, { ...texts, key: badge.titleKey, badge, areaName: badge.area?.name ?? null });
     }
   }
   return [...titles.values()];

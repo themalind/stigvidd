@@ -23,6 +23,7 @@ import { queryKeys } from "@/constants/query-keys";
 import { SharedHike } from "@/data/types";
 import { useBlockMutations } from "@/hooks/friends/useBlockMutations";
 import { useFriendMutations } from "@/hooks/friends/useFriendMutations";
+import { useFriendTitleName } from "@/hooks/friends/useFriendTitleName";
 import { useSharedHikes } from "@/hooks/shared-hikes/useSharedHikes";
 import { useCanWrite } from "@/hooks/auth/useCanWrite";
 import { formatDate } from "@/utils/format/format-date";
@@ -63,6 +64,7 @@ export default function FriendsScreen() {
   const today = useToday();
   const { acceptMutation, rejectMutation, sendRequestMutation, withdrawRequestMutation } = useFriendMutations();
   const { blockMutation, unblockMutation } = useBlockMutations();
+  const friendTitleName = useFriendTitleName();
   const theme = useTheme();
   const { t, i18n } = useTranslation();
   const [userToBlock, setUserToBlock] = useState<UserRef | null>(null);
@@ -199,6 +201,7 @@ export default function FriendsScreen() {
                 name={friend.nickName}
                 identifier={friend.identifier}
                 note={friend.note}
+                title={friendTitleName(friend.title)}
                 subtitle={subtitle}
                 subtitleTone={recent ? "accent" : "muted"}
                 onPress={() => openProfile(friend.identifier)}

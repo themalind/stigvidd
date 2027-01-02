@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import TitleDialog from "@/components/achievements/titles/title-dialog";
+import TitleDialog, { TitleChanges } from "@/components/achievements/titles/title-dialog";
 import AppButton from "@/components/display/app-button";
 import { Achievement } from "@/data/types";
 import { useAchievementSettings } from "@/hooks/achievements/useAchievementSettings";
@@ -25,7 +25,7 @@ export default function TitleButton({ achievements }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const titleName = useTitleName();
-  const { settingsQuery, chooseTitle } = useAchievementSettings();
+  const { settingsQuery, chooseTitle, showTitle } = useAchievementSettings();
   const [open, setOpen] = useState(false);
 
   const titles = unlockedTitles(achievements);
@@ -33,12 +33,15 @@ export default function TitleButton({ achievements }: Props) {
 
   const storedKey = settingsQuery.data?.selectedTitleKey ?? null;
   const selectedKey = chooseTitle.isPending ? chooseTitle.variables : storedKey;
+  const shownToFriends = showTitle.isPending ? showTitle.variables : settingsQuery.data?.showTitleToFriends;
   // keep-comment: undefined also for a stored title the app cannot name, such as that of a removed area
   const selected = titles.find(({ key }) => key === selectedKey);
 
-  const save = (titleKey: string | null) => {
+  const save = ({ titleKey, showToFriends }: TitleChanges) => {
     setOpen(false);
-    chooseTitle.mutate(titleKey);
+    // keep-comment: first, since signing out drops what still waits, and this one decides who sees the title
+    if (showToFriends !== undefined) showTitle.mutate(showToFriends);
+    if (titleKey !== undefined) chooseTitle.mutate(titleKey);
   };
 
   return (
@@ -58,7 +61,15 @@ export default function TitleButton({ achievements }: Props) {
       >
         {selected ? titleName(selected) : t("titles.choose")}
       </AppButton>
-      {open && <TitleDialog titles={titles} selectedKey={selectedKey} onDismiss={() => setOpen(false)} onSave={save} />}
+      {open && (
+        <TitleDialog
+          titles={titles}
+          selectedKey={selectedKey}
+          shownToFriends={shownToFriends ?? false}
+          onDismiss={() => setOpen(false)}
+          onSave={save}
+        />
+      )}
     </>
   );
 }

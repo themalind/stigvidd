@@ -14,8 +14,11 @@ public interface IAchievementSettingsRepository
     // keep-comment: one save; only a change from off to on stores the backfill and an AchievementsEnabled event
     Task UpdateAsync(int userId, bool enabled, IReadOnlyCollection<HikeMetrics> backfill, CancellationToken ctoken);
 
-    // keep-comment: false when achievements are off, and then nothing is stored; a null showToFriends keeps the stored choice
-    Task<bool> SetTitleAsync(int userId, string? titleKey, bool? showToFriends, CancellationToken ctoken);
+    // keep-comment: false when achievements are off, and then nothing is stored
+    Task<bool> SetTitleAsync(int userId, string? titleKey, CancellationToken ctoken);
+
+    // keep-comment: false when achievements are off, and then nothing is stored
+    Task<bool> SetShowTitleToFriendsAsync(int userId, bool show, CancellationToken ctoken);
 
     Task DeleteAllAsync(int userId, CancellationToken ctoken);
 }

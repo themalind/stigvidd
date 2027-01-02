@@ -164,6 +164,8 @@
     "change": "Your title: {{title}}. Change title",
     "intro": "The title is shown by your name on your profile.",
     "none": "No title",
+    "showToFriends": "Show my title to friends",
+    "showToFriendsHint": "Friends who have also chosen this see your title, and you see theirs.",
     "new": "New title!",
     "offer": "Would you like it by your name? You can change it on your profile any time.",
     "use": "Use the title",

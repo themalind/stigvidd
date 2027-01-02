@@ -84,6 +84,16 @@ export function chooseAchievementTitle(titleKey: string | null): Promise<Achieve
   });
 }
 
+export function showTitleToFriends(show: boolean): Promise<AchievementSettings> {
+  return sendForJson({
+    name: "showTitleToFriends",
+    method: "PUT",
+    path: "/achievements/title/visibility",
+    endpoint: "/achievements/title/visibility",
+    body: { showTitleToFriends: show },
+  });
+}
+
 export async function deleteAllAchievements(): Promise<void> {
   await send({
     name: "deleteAllAchievements",

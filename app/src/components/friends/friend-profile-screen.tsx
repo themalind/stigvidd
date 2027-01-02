@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import AppButton from "@/components/display/app-button";
+import Tag from "@/components/display/tag";
 import { friendsAtom } from "@/atoms/friends-atoms";
 import AlertDialog from "@/components/dialog/alert-dialog";
 import EventCard from "@/components/event/event-card";
@@ -33,6 +34,7 @@ import { OutgoingSharedHike, SharedHike } from "@/data/types";
 import { useBlockMutations } from "@/hooks/friends/useBlockMutations";
 import { useFriendMutations } from "@/hooks/friends/useFriendMutations";
 import { useFriendProfile } from "@/hooks/friends/useFriendProfile";
+import { useFriendTitleName } from "@/hooks/friends/useFriendTitleName";
 import { useOutgoingShares } from "@/hooks/shared-hikes/useOutgoingShares";
 import { useSharedHikes } from "@/hooks/shared-hikes/useSharedHikes";
 import { guardedNavigate } from "@/utils/navigation";
@@ -73,10 +75,12 @@ export default function FriendProfileScreen() {
   const [direction, setDirection] = useState<ShareDirection>("from");
   const [dialog, setDialog] = useState<FriendDialog | null>(null);
   const closeDialog = () => setDialog(null);
+  const friendTitleName = useFriendTitleName();
   const { removeFriendMutation, setNoteMutation } = useFriendMutations();
   const { blockMutation } = useBlockMutations();
 
   const friend = friends?.find((f) => f.identifier === identifier);
+  const title = friendTitleName(friend?.title);
   const fromFriend = useMemo(() => tally((shares.data ?? []).map((h) => h.hikeLength)), [shares.data]);
   const fromYou = useMemo(() => tally((sent.data ?? []).map((share) => share.hike.hikeLength)), [sent.data]);
 
@@ -102,6 +106,11 @@ export default function FriendProfileScreen() {
               <Text variant="headlineSmall" style={s.name}>
                 {friend.nickName}
               </Text>
+              {title && (
+                <View>
+                  <Tag tone="tertiary" label={title} />
+                </View>
+              )}
               {friend.friendsSince && <FriendsSince since={friend.friendsSince} />}
               {friend.note ? (
                 <Pressable

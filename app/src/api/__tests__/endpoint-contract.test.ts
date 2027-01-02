@@ -24,6 +24,7 @@ import { defined } from "@/test/defined";
 import { File } from "expo-file-system";
 import { ApiError, problemStrings } from "../core/api-error";
 import {
+  chooseAchievementTitle,
   deleteAllAchievements,
   getAchievements,
   getAchievementSettings,
@@ -31,6 +32,7 @@ import {
   getUnseenAchievements,
   markAchievementsSeen,
   setAchievementsEnabled,
+  showTitleToFriends,
 } from "../achievements";
 import { getAreaByIdentifier, getAreas } from "../areas";
 import {
@@ -259,6 +261,22 @@ const endpoints: Endpoint[] = [
     path: "/achievements/settings",
     auth: "required",
     body: { enabled: true },
+  },
+  {
+    name: "chooseAchievementTitle",
+    call: () => chooseAchievementTitle(null),
+    method: "PUT",
+    path: "/achievements/title",
+    auth: "required",
+    body: { titleKey: null },
+  },
+  {
+    name: "showTitleToFriends",
+    call: () => showTitleToFriends(true),
+    method: "PUT",
+    path: "/achievements/title/visibility",
+    auth: "required",
+    body: { showTitleToFriends: true },
   },
   {
     name: "deleteAllAchievements",
@@ -1002,7 +1020,7 @@ afterEach(() => {
 
 describe("api endpoint contract", () => {
   it("covers every exported endpoint in the table", () => {
-    expect(endpoints).toHaveLength(101);
+    expect(endpoints).toHaveLength(103);
     expect(new Set(endpoints.map((e) => e.name)).size).toBe(endpoints.length);
   });
 

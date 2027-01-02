@@ -9,6 +9,7 @@ import { getBlockedUsers, getOutgoingRequests } from "@/api/friends";
 import { trackAppState } from "@/test/app-state";
 import { drainTimers } from "@/test/flush";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { FriendTitle } from "@/data/types";
 import { AppDefaultTheme } from "@/constants/theme";
 import { defined } from "@/test/defined";
 import { renderWithProviders } from "@/test/render";
@@ -17,7 +18,7 @@ import FriendsScreen from "@/app/(tabs)/(profile-stack)/user/friends";
 
 const user = userEvent.setup();
 
-type Row = { identifier: string; nickName: string; note?: string | null };
+type Row = { identifier: string; nickName: string; note?: string | null; title?: FriendTitle | null };
 
 const mockAccept = jest.fn();
 const mockReject = jest.fn();
@@ -160,6 +161,19 @@ it("shows a friend's note beside the name", async () => {
 
   expect(screen.getAllByTestId("friend-note")).toHaveLength(1);
   expect(screen.getByText("Grannen")).toBeOnTheScreen();
+});
+
+it("shows a friend's title under the name, and reads it out with the name", async () => {
+  mockFriends.data = [
+    { ...friend("Sam"), title: { titleKey: "area.complete.7", areaName: "Fylke" } },
+    { ...friend("Frodo"), title: null },
+  ];
+
+  await renderWithProviders(<FriendsScreen />);
+
+  expect(screen.getByText("Hemma på Fylke")).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Sam, Hemma på Fylke" })).toBeOnTheScreen();
+  expect(screen.getByRole("button", { name: "Frodo" })).toBeOnTheScreen();
 });
 
 it("says so when there are none", async () => {

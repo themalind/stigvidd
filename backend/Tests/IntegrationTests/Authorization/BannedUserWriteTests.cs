@@ -25,6 +25,7 @@ public class BannedUserWriteTests : IClassFixture<StigViddWebApplicationFactory<
         "DELETE /api/v1/Users/delete",
         "PUT /api/v1/Achievements/settings",
         "PUT /api/v1/Achievements/title",
+        "PUT /api/v1/Achievements/title/visibility",
         "POST /api/v1/Achievements/seen",
         "DELETE /api/v1/Achievements",
         "DELETE /api/v1/Users/favorites/{trailIdentifier}",

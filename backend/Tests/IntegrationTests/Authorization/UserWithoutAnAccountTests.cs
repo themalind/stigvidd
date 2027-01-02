@@ -117,6 +117,7 @@ public class UserWithoutAnAccountTests : IClassFixture<StigViddWebApplicationFac
     [InlineData("POST", "users/favorites", $$"""{"trailIdentifier":"{{Tiveden}}"}""")]
     [InlineData("POST", "users/wishlist", $$"""{"trailIdentifier":"{{Tiveden}}"}""")]
     [InlineData("PUT", "achievements/title", """{"titleKey":"distance.total.1"}""")]
+    [InlineData("PUT", "achievements/title/visibility", """{"showTitleToFriends":true}""")]
     [InlineData("POST", "notifications/tokens", """{"expoToken":"some-token","platform":"ios"}""")]
     [InlineData("POST", "contentreports", $$"""{"contentType":"Review","contentIdentifier":"{{Hike}}","reason":"Spam"}""")]
     [InlineData("POST", "trailobstacles", $$"""{"trailIdentifier":"{{Tiveden}}","description":"Stort träd blockerar stigen.","issueType":"FallenTree"}""")]

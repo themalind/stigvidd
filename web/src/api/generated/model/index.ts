@@ -199,6 +199,7 @@ export * from "./sendFriendRequestRequest";
 export * from "./setCityAreaMunicipalityRequest";
 export * from "./setFriendNoteRequest";
 export * from "./setTrailVerifiedRequest";
+export * from "./showAchievementTitleRequest";
 export * from "./similarTrailResponse";
 export * from "./trailCardResponse";
 export * from "./trailContributionResponse";

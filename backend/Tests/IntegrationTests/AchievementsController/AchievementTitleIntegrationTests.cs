@@ -15,6 +15,7 @@ namespace IntegrationTests.AchievementsController;
 public class AchievementTitleIntegrationTests : IClassFixture<StigViddWebApplicationFactory<Program>>
 {
     private const string TitleUrl = AchievementsUrl + "/title";
+    private const string VisibilityUrl = TitleUrl + "/visibility";
 
     private readonly AchievementsTestHost _host;
 
@@ -24,10 +25,16 @@ public class AchievementTitleIntegrationTests : IClassFixture<StigViddWebApplica
         _host = new AchievementsTestHost(factory);
     }
 
-    private Task<HttpResponseMessage> ChooseAsync(string? titleKey, bool? showToFriends = null)
+    private Task<HttpResponseMessage> ChooseAsync(string? titleKey)
     {
         return _host.Client().PutAsJsonAsync(
-            TitleUrl, new ChooseAchievementTitleRequest { TitleKey = titleKey, ShowTitleToFriends = showToFriends }, TestContext.Current.CancellationToken);
+            TitleUrl, new ChooseAchievementTitleRequest { TitleKey = titleKey }, TestContext.Current.CancellationToken);
+    }
+
+    private Task<HttpResponseMessage> ShowToFriendsAsync(bool show)
+    {
+        return _host.Client().PutAsJsonAsync(
+            VisibilityUrl, new ShowAchievementTitleRequest { ShowTitleToFriends = show }, TestContext.Current.CancellationToken);
     }
 
     private async Task<AchievementSettingsResponse> SettingsAsync()
@@ -112,25 +119,26 @@ public class AchievementTitleIntegrationTests : IClassFixture<StigViddWebApplica
     }
 
     [Fact]
-    public async Task ShowingTheTitleToFriends_IsOffAtFirst_AndStaysAsChosen_WhenARequestLeavesItOut()
+    public async Task ShowingTheTitleToFriends_IsOffAtFirst_AndNeitherItNorTheTitleChangesTheOther()
     {
         // Arrange
         await _host.TurnOnAsync();
-        await GiveBadgesAsync(NaturElskarenId, "distance.total.1");
+        await GiveBadgesAsync(NaturElskarenId, "distance.total.1", "time.night");
+        await ChooseAsync("time.night");
 
         // Act
         var atFirst = await ShownToFriendsAsync();
-        var on = await ChooseAsync("distance.total.1", showToFriends: true);
-        var leftOut = await _host.Client().PutAsJsonAsync(
-            TitleUrl, new { titleKey = (string?)null }, TestContext.Current.CancellationToken);
-        var afterLeftOut = await ShownToFriendsAsync();
-        await ChooseAsync(null, showToFriends: false);
+        var on = await ShowToFriendsAsync(true);
+        var titleAfterOn = await TitleAsync();
+        await ChooseAsync("distance.total.1");
+        var afterTitle = await ShownToFriendsAsync();
+        await ShowToFriendsAsync(false);
 
         // Assert
         atFirst.Should().BeFalse();
         on.StatusCode.Should().Be(HttpStatusCode.OK);
-        leftOut.StatusCode.Should().Be(HttpStatusCode.OK);
-        afterLeftOut.Should().BeTrue();
+        titleAfterOn.Should().Be("time.night");
+        afterTitle.Should().BeTrue();
         (await ShownToFriendsAsync()).Should().BeFalse();
     }
 
@@ -154,7 +162,7 @@ public class AchievementTitleIntegrationTests : IClassFixture<StigViddWebApplica
     }
 
     [Fact]
-    public async Task WhileAchievementsAreOff_ChoosingATitle_IsRefused()
+    public async Task WhileAchievementsAreOff_ChoosingATitleOrShowingIt_IsRefused()
     {
         // Arrange
         await _host.TurnOnAsync();
@@ -164,11 +172,14 @@ public class AchievementTitleIntegrationTests : IClassFixture<StigViddWebApplica
 
         // Act
         var response = await ChooseAsync("distance.total.1");
+        var show = await ShowToFriendsAsync(true);
 
         // Assert
         off.StatusCode.Should().Be(HttpStatusCode.OK);
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        show.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await TitleAsync()).Should().BeNull();
+        (await ShownToFriendsAsync()).Should().BeFalse();
     }
 
     [Fact]

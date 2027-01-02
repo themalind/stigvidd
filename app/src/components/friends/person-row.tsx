@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import FriendNoteText from "@/components/friends/friend-note-text";
+import Tag from "@/components/display/tag";
 import UserAvatar, { AVATAR_SIZE } from "@/components/friends/user-avatar";
 import { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -18,6 +19,7 @@ interface Props {
   name: string;
   identifier: string;
   note?: string | null;
+  title?: string;
   subtitle?: string;
   subtitleTone?: "muted" | "accent";
   onPress?: () => void;
@@ -30,6 +32,7 @@ export default function PersonRow({
   name,
   identifier,
   note,
+  title,
   subtitle,
   subtitleTone = "muted",
   onPress,
@@ -50,6 +53,7 @@ export default function PersonRow({
           </Text>
           {!!note && <FriendNoteText note={note} />}
         </View>
+        {title && <Tag tone="tertiary" label={title} />}
         {!!subtitle && (
           <Text variant="bodySmall" numberOfLines={1} style={{ color: subtitleColor }}>
             {subtitle}
@@ -66,7 +70,7 @@ export default function PersonRow({
       {onPress ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={name}
+          accessibilityLabel={title ? `${name}, ${title}` : name}
           onPress={onPress}
           style={({ pressed }) => pressed && s.pressed}
         >

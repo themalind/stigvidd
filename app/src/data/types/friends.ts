@@ -10,11 +10,19 @@ export interface SearchFriendResult {
   nickName: string;
 }
 
+export interface FriendTitle {
+  titleKey: string;
+  // keep-comment: for the title of a whole area, which is named after it
+  areaName: string | null;
+}
+
 export interface FriendResponse {
   identifier: string;
   nickName: string;
   note?: string | null;
   friendsSince?: string | null;
+  // keep-comment: only when both the friend and the user show their titles; missing from an older server
+  title?: FriendTitle | null;
 }
 
 export interface FriendReview {

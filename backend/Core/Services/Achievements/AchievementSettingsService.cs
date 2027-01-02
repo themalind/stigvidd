@@ -74,9 +74,20 @@ public class AchievementSettingsService : IAchievementSettingsService
             return Result.Fail<AchievementSettingsResponse>(new Message(404, "The user does not have that title."));
         }
 
-        return await _settingsRepository.SetTitleAsync(user.Value, request.TitleKey, request.ShowTitleToFriends, ctoken)
-            ? Result.Ok(await CurrentAsync(user.Value, ctoken))
-            : Result.Fail<AchievementSettingsResponse>(new Message(409, "Achievements are turned off."));
+        return await CurrentWhenStoredAsync(
+            await _settingsRepository.SetTitleAsync(user.Value, request.TitleKey, ctoken), user.Value, ctoken);
+    }
+
+    public async Task<Result<AchievementSettingsResponse>> ShowTitleToFriendsAsync(string userIdentifier, ShowAchievementTitleRequest request, CancellationToken ctoken)
+    {
+        var user = await _userRepository.ResolveUserIdAsync(userIdentifier, ctoken);
+        if (user.Message is not null)
+        {
+            return Result.Fail<AchievementSettingsResponse>(user.Message);
+        }
+
+        return await CurrentWhenStoredAsync(
+            await _settingsRepository.SetShowTitleToFriendsAsync(user.Value, request.ShowTitleToFriends, ctoken), user.Value, ctoken);
     }
 
     public async Task<Result> DeleteAllAsync(string userIdentifier, CancellationToken ctoken)
@@ -106,6 +117,13 @@ public class AchievementSettingsService : IAchievementSettingsService
         var saved = await _hikeRepository.GetSavedMetricsAsync(userId, ctoken);
 
         return [.. HikeMetricsBackfill.Calculate(uncounted, saved, _metricsLimits)];
+    }
+
+    private async Task<Result<AchievementSettingsResponse>> CurrentWhenStoredAsync(bool stored, int userId, CancellationToken ctoken)
+    {
+        return stored
+            ? Result.Ok(await CurrentAsync(userId, ctoken))
+            : Result.Fail<AchievementSettingsResponse>(new Message(409, "Achievements are turned off."));
     }
 
     private async Task<AchievementSettingsResponse> CurrentAsync(int userId, CancellationToken ctoken)
