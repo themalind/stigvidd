@@ -16,8 +16,8 @@ export const unseenBadgesQueryOptions = queryOptions({
 });
 
 // keep-comment: until there is a badge that was not there before, or no more is waited for
-export function refetchUnseenBadges(queryClient: QueryClient): Promise<void> {
-  return refetchUntilChanged(
+export async function refetchUnseenBadges(queryClient: QueryClient): Promise<void> {
+  await refetchUntilChanged(
     queryClient,
     unseenBadgesQueryOptions,
     (before, after) => {
@@ -25,6 +25,11 @@ export function refetchUnseenBadges(queryClient: QueryClient): Promise<void> {
       return after.achievements.some(({ key }) => !known.has(key));
     },
     "unseen badges",
+  );
+  // keep-comment: new badges can have given the first title, which is in the settings; a fetch under way is left alone
+  const { badges, settings } = queryKeys.achievements;
+  await Promise.all(
+    [badges, settings].map((queryKey) => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false })),
   );
 }
 

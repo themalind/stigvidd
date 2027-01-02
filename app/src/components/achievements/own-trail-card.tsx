@@ -11,6 +11,7 @@ import OwnTrailSummary from "@/components/achievements/own-trail/own-trail-summa
 import ShimmerBlock from "@/components/skeletons/shimmer-block";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { achievementsQueryOptions, useAchievements } from "@/hooks/achievements/useAchievements";
+import { achievementSettingsQueryOptions } from "@/hooks/achievements/useAchievementSettings";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
@@ -28,13 +29,12 @@ export default function OwnTrailCard() {
   const { achievementsQuery } = useAchievements();
   const { data } = achievementsQuery;
 
-  // keep-comment: the profile stays mounted beneath other screens, so a hike saved or deleted there shows on return
+  // keep-comment: the profile stays mounted beneath other screens, so what was saved or deleted there shows on return, also a title
   useFocusEffect(
     useCallback(() => {
-      void queryClient.refetchQueries(
-        { queryKey: achievementsQueryOptions.queryKey, type: "active" },
-        { cancelRefetch: false },
-      );
+      for (const { queryKey } of [achievementsQueryOptions, achievementSettingsQueryOptions]) {
+        void queryClient.refetchQueries({ queryKey, type: "active" }, { cancelRefetch: false });
+      }
     }, [queryClient]),
   );
 

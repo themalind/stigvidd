@@ -9,6 +9,8 @@ import { LatLng } from "./geo";
 
 export interface AchievementSettings {
   enabled: boolean;
+  // keep-comment: the titleKey of the title the user shows; null for none, missing from an older server
+  selectedTitleKey?: string | null;
 }
 
 // keep-comment: in the order the server counts them, from December
@@ -44,6 +46,8 @@ export interface Achievement {
   key: string;
   iconKey: string;
   secret: boolean;
+  // keep-comment: the title the badge gives, which several badges may share; missing from an older server
+  titleKey?: string | null;
   unlockedAt: string | null;
   kmTotalAtUnlock: number | null;
   backdated: boolean;

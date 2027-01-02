@@ -11,6 +11,7 @@ import MonthKmRow from "@/components/achievements/month-km-row";
 import OwnTrail from "@/components/achievements/own-trail/own-trail";
 import { ownTrailColors } from "@/components/achievements/own-trail/own-trail-colors";
 import OwnTrailSummary from "@/components/achievements/own-trail/own-trail-summary";
+import TitleButton from "@/components/achievements/titles/title-button";
 import TurnOffAchievements from "@/components/achievements/turn-off-achievements";
 import ScreenHeader from "@/components/layout/screen-header";
 import TabScreen from "@/components/layout/tab-screen";
@@ -26,7 +27,7 @@ import { StyleSheet, View } from "react-native";
 import { useState } from "react";
 import { useTheme } from "react-native-paper";
 
-// keep-comment: the achievements page: the user's own trail, this month's km, a few badges and turning achievements off
+// keep-comment: the achievements page: the user's title and own trail, this month's km, a few badges and turning achievements off
 export default function AchievementsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -55,6 +56,7 @@ export default function AchievementsScreen() {
       contentContainerStyle={s.container}
       showsVerticalScrollIndicator={false}
     >
+      <TitleButton achievements={data.achievements} />
       <View style={[s.trail, { backgroundColor: colors.background }]}>
         <OwnTrailSummary achievements={data} colors={colors} variant="full" />
         <OwnTrail variant="full" totalKm={data.totalKm} achievements={data.achievements} />

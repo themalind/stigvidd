@@ -159,6 +159,43 @@
       }
     }
   },
+  "titles": {
+    "choose": "Välj titel",
+    "change": "Din titel: {{title}}. Byt titel",
+    "intro": "Titeln står vid ditt namn på profilen.",
+    "none": "Ingen titel",
+    "groups": {
+      "how": "Hur du går",
+      "places": "Platser",
+      "level": "Nivå"
+    },
+    "names": {
+      "beginner": "Nybörjaren",
+      "pathTreader": "Stigtramparen",
+      "pathFinder": "Stigfinnaren",
+      "mileEater": "Milslukaren",
+      "trailLegend": "Ledlegenden",
+      "volcanoWalker": "Vulkanvandraren",
+      "trailCollector": "Ledsamlaren",
+      "regular": "Stamgästen",
+      "area": "Hemma på {{area}}",
+      "earlyBird": "Morgonpiggen",
+      "eveningWalker": "Kvällsvandraren",
+      "nightOwl": "Nattugglan",
+      "weeklyWalker": "Veckovandraren",
+      "allSeasons": "Årstidsvandraren",
+      "midsummer": "Midsommarvandraren",
+      "christmas": "Julvandraren",
+      "newYear": "Nyårsvandraren",
+      "allRounder": "Den allsidiga",
+      "stubborn": "Den envisa",
+      "enduring": "Den uthålliga",
+      "guide": "Vägvisaren",
+      "pathMaker": "Stigskaparen",
+      "explorer": "Upptäckaren",
+      "localGuide": "Kvartersguiden"
+    }
+  },
   "badges": {
     "title": "Märken",
     "allTitle": "Alla märken",

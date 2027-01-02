@@ -73,6 +73,17 @@ export function setAchievementsEnabled(enabled: boolean): Promise<AchievementSet
   });
 }
 
+// keep-comment: a titleKey from an unlocked badge, or null for no title
+export function chooseAchievementTitle(titleKey: string | null): Promise<AchievementSettings> {
+  return sendForJson({
+    name: "chooseAchievementTitle",
+    method: "PUT",
+    path: "/achievements/title",
+    endpoint: "/achievements/title",
+    body: { titleKey },
+  });
+}
+
 export async function deleteAllAchievements(): Promise<void> {
   await send({
     name: "deleteAllAchievements",

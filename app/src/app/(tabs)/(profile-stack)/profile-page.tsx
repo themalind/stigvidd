@@ -9,6 +9,7 @@ import { incomingRequestsAtom, incomingSharedHikesAtom } from "@/atoms/friends-a
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { stigviddUserAtom } from "@/atoms/user-atoms";
 import AchievementsCard from "@/components/achievements/achievements-card";
+import TitleButton from "@/components/achievements/titles/title-button";
 import { useAuth } from "@/components/auth/auth-provider";
 import DeleteAccountModal from "@/components/auth/delete-account-modal";
 import Heading from "@/components/layout/heading";
@@ -19,6 +20,7 @@ import LoadingIndicator from "@/components/status/loading-indicator";
 import AccountBannedNotice from "@/components/user/profile-page/account-banned-notice";
 import ProfileMenuItem from "@/components/user/profile-page/profile-menu-item";
 import { SCREEN_TOP_GAP } from "@/constants/constants";
+import { useAchievements } from "@/hooks/achievements/useAchievements";
 import { Fontisto, MaterialCommunityIcons, MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
@@ -42,6 +44,9 @@ export default function ProfilePageScreen() {
   const incomingFriendRequestCount = incomingFriendRequests?.length ?? 0;
   const incomingSharedHikeRequestCount = incomingSharedHikes?.length ?? 0;
   const { logout } = useAuth();
+  const { enabled: achievementsOn, achievementsQuery } = useAchievements();
+  // keep-comment: turned off on another phone, they are still cached here
+  const achievements = (achievementsOn && achievementsQuery.data?.achievements) || [];
 
   useFocusEffect(
     useCallback(() => {
@@ -85,6 +90,7 @@ export default function ProfilePageScreen() {
           />
           <View style={s.userProfileInfoText}>
             <Text>{user?.nickName}</Text>
+            <TitleButton achievements={achievements} />
             <Text>{user?.email}</Text>
           </View>
         </View>
@@ -180,6 +186,7 @@ const s = StyleSheet.create({
     borderRadius: 50,
   },
   userProfileInfoText: {
+    flex: 1,
     flexDirection: "column",
     justifyContent: "center",
   },

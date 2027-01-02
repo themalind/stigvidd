@@ -34,6 +34,11 @@ export function unlocked(key: string, iconKey: string, unlockedAt = "2026-12-05T
   return achievement({ key, iconKey, unlockedAt });
 }
 
+// keep-comment: an unlocked badge that gives a title, its own unless several badges share one
+export function titled(key: string, iconKey: string, titleKey = key): Achievement {
+  return { ...unlocked(key, iconKey), titleKey };
+}
+
 export function locked(key: string, iconKey: string, current: number, target: number): Achievement {
   return achievement({ key, iconKey, progress: { current, target } });
 }

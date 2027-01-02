@@ -159,6 +159,43 @@
       }
     }
   },
+  "titles": {
+    "choose": "Choose a title",
+    "change": "Your title: {{title}}. Change title",
+    "intro": "The title is shown by your name on your profile.",
+    "none": "No title",
+    "groups": {
+      "how": "How you walk",
+      "places": "Places",
+      "level": "Level"
+    },
+    "names": {
+      "beginner": "The Beginner",
+      "pathTreader": "The Path Treader",
+      "pathFinder": "The Pathfinder",
+      "mileEater": "The Mile Eater",
+      "trailLegend": "The Trail Legend",
+      "volcanoWalker": "The Volcano Walker",
+      "trailCollector": "The Trail Collector",
+      "regular": "The Regular",
+      "area": "At Home in {{area}}",
+      "earlyBird": "The Early Bird",
+      "eveningWalker": "The Evening Walker",
+      "nightOwl": "The Night Owl",
+      "weeklyWalker": "The Weekly Walker",
+      "allSeasons": "The Walker of All Seasons",
+      "midsummer": "The Midsummer Walker",
+      "christmas": "The Christmas Walker",
+      "newYear": "The New Year Walker",
+      "allRounder": "The All-Rounder",
+      "stubborn": "The Stubborn One",
+      "enduring": "The Enduring One",
+      "guide": "The Guide",
+      "pathMaker": "The Path Maker",
+      "explorer": "The Explorer",
+      "localGuide": "The Local Guide"
+    }
+  },
   "badges": {
     "title": "Badges",
     "allTitle": "All badges",

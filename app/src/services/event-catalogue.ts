@@ -97,6 +97,9 @@ export type EventCatalogue = {
     deleted: boolean;
   };
 
+  // keep-comment: never which title, since it can say how far or when someone walks (rule 2)
+  "achievements.title_chosen": Record<string, never>;
+
   // keep-comment: no km or badge counts, since a total followed over time profiles one person (rule 2)
   "achievements.page_opened": Record<string, never>;
 

@@ -5,9 +5,10 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { Achievement } from "@/data/types";
 import { track } from "@/services/analytics";
 import { drainTimers } from "@/test/flush";
-import { achievements, hiddenSecret, locked, milestone, unlocked } from "@/test/fixtures/achievement";
+import { achievements, hiddenSecret, locked, milestone, titled, unlocked } from "@/test/fixtures/achievement";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import AchievementsScreen from "../achievements-screen";
@@ -44,7 +45,7 @@ jest.mock("@/components/layout/back-button", () => () => null);
 const mockTrack = jest.mocked(track);
 jest.mock("@/services/analytics");
 
-async function show() {
+async function show(more: Achievement[] = []) {
   mockGetAchievements.mockResolvedValue(
     achievements({
       achievements: [
@@ -52,6 +53,7 @@ async function show() {
         unlocked("hikes.count.5", "hikes-count"),
         locked("weeks.4", "weeks", 3, 4),
         hiddenSecret("time.night", "time-night"),
+        ...more,
       ],
       totalKm: 127.4,
     }),
@@ -69,6 +71,20 @@ async function turnOff() {
 
 beforeEach(() => {
   mockCanGoBack = true;
+});
+
+it("lets the user choose a title", async () => {
+  await show([titled("time.night", "time-night")]);
+
+  expect(await screen.findByTestId("title-button")).toBeOnTheScreen();
+});
+
+it("keeps the title while the page slides out after turning off", async () => {
+  await show([titled("time.night", "time-night")]);
+
+  await turnOff();
+
+  expect(screen.getByTestId("title-button")).toBeOnTheScreen();
 });
 
 it("shows the total and the full trail", async () => {

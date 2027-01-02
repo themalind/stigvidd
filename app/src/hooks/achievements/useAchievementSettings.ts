@@ -5,7 +5,12 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { deleteAllAchievements, getAchievementSettings, setAchievementsEnabled } from "@/api/achievements";
+import {
+  chooseAchievementTitle,
+  deleteAllAchievements,
+  getAchievementSettings,
+  setAchievementsEnabled,
+} from "@/api/achievements";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { queryKeys } from "@/constants/query-keys";
 import { AchievementSettings } from "@/data/types";
@@ -55,6 +60,21 @@ export function useAchievementSettings() {
     },
   });
 
+  const chooseTitle = useMutation({
+    mutationFn: (titleKey: string | null) => chooseAchievementTitle(titleKey),
+    // keep-comment: one at a time, so the last choice is the one the server keeps
+    scope: { id: "achievement-title" },
+    onSuccess: (settings) => {
+      queryClient.setQueryData(queryKeys.achievements.settings, settings);
+      track("achievements.title_chosen", {});
+    },
+    onError: () => {
+      setErrorMsg(t("achievements.saveError"));
+      // keep-comment: the title can have been deleted on another phone
+      void queryClient.invalidateQueries({ queryKey: queryKeys.achievements.all });
+    },
+  });
+
   const deleteAll = useMutation({
     mutationFn: () => deleteAllAchievements(),
     onSuccess: () => {
@@ -66,5 +86,5 @@ export function useAchievementSettings() {
     },
   });
 
-  return { settingsQuery, setEnabled, deleteAll };
+  return { settingsQuery, setEnabled, chooseTitle, deleteAll };
 }

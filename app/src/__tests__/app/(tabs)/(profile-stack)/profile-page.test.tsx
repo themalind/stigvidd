@@ -8,8 +8,9 @@
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { AppDarkTheme, AppDefaultTheme } from "@/constants/theme";
 import { queryByType } from "@/test/composites";
+import { achievements, titled } from "@/test/fixtures/achievement";
 import { renderWithProviders } from "@/test/render";
-import { screen, userEvent } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import { ActivityIndicator, ScrollView, StyleSheet } from "react-native";
 import ProfilePageScreen from "@/app/(tabs)/(profile-stack)/profile-page";
 
@@ -66,8 +67,11 @@ jest.mock("expo-router", () => {
   };
 });
 
+const mockGetSettings = jest.fn();
+const mockGetAchievements = jest.fn();
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: false }),
+  getAchievementSettings: () => mockGetSettings(),
+  getAchievements: () => mockGetAchievements(),
   setAchievementsEnabled: jest.fn(),
   deleteAllAchievements: jest.fn(),
 }));
@@ -96,6 +100,7 @@ beforeEach(() => {
   mockIncomingRequests = [];
   mockIncomingSharedHikes = [];
   mockLogout.mockResolvedValue(undefined);
+  mockGetSettings.mockResolvedValue({ enabled: false });
 });
 
 it("waits for the user rather than showing an empty profile", async () => {
@@ -137,6 +142,25 @@ it("offers to collect achievements above the menu", async () => {
   await screen.findByTestId("achievements-card");
 
   expect(screen.getByText("Samla achievements")).toBeOnTheScreen();
+});
+
+it("shows the user's title by their name", async () => {
+  mockGetSettings.mockResolvedValue({ enabled: true, selectedTitleKey: "time.night" });
+  mockGetAchievements.mockResolvedValue(achievements({ achievements: [titled("time.night", "time-night")] }));
+  await show();
+
+  expect(await screen.findByText("Nattugglan")).toBeOnTheScreen();
+});
+
+it("drops the title when achievements turn out to be off, as when another phone turned them off", async () => {
+  mockGetSettings.mockResolvedValue({ enabled: true, selectedTitleKey: "time.night" });
+  mockGetAchievements.mockResolvedValue(achievements({ achievements: [titled("time.night", "time-night")] }));
+  const { queryClient } = await show();
+  await screen.findByText("Nattugglan");
+
+  queryClient.setQueryData(["achievements", "settings"], { enabled: false, selectedTitleKey: "time.night" });
+
+  await waitFor(() => expect(screen.queryByTestId("title-button")).not.toBeOnTheScreen());
 });
 
 it("says nothing about a ban on an ordinary account", async () => {

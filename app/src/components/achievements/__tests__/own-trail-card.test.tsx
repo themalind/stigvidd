@@ -7,14 +7,15 @@
 
 import { milestone } from "@/test/fixtures/achievement";
 import { renderWithProviders } from "@/test/render";
-import { screen, userEvent } from "@testing-library/react-native";
+import { screen, userEvent, waitFor } from "@testing-library/react-native";
 import OwnTrailCard from "../own-trail-card";
 
 const user = userEvent.setup();
 
+const mockGetSettings = jest.fn();
 const mockGetAchievements = jest.fn();
 jest.mock("@/api/achievements", () => ({
-  getAchievementSettings: () => Promise.resolve({ enabled: true }),
+  getAchievementSettings: () => mockGetSettings(),
   getAchievements: (...args: unknown[]) => mockGetAchievements(...args),
 }));
 
@@ -35,6 +36,7 @@ const BADGES = [50, 100, 150, 250].map(milestone);
 
 beforeEach(() => {
   mockFocus = undefined;
+  mockGetSettings.mockResolvedValue({ enabled: true });
 });
 
 it("shows the total, how far it is to the next milestone, and the mini trail", async () => {
@@ -88,6 +90,19 @@ it("fetches the badges again when the profile is shown again", async () => {
   await screen.findByText("17 km till 150");
 
   expect(screen.getByTestId("own-trail-total")).toHaveTextContent("133 km");
+});
+
+it("fetches the settings again when the profile is shown again, for a title chosen meanwhile", async () => {
+  mockGetAchievements.mockResolvedValue({ achievements: BADGES, totalKm: 127 });
+  const { queryClient } = await renderWithProviders(<OwnTrailCard />);
+  await screen.findByTestId("own-trail-mini");
+  mockGetSettings.mockResolvedValue({ enabled: true, selectedTitleKey: "time.night" });
+
+  mockFocus?.();
+
+  await waitFor(() =>
+    expect(queryClient.getQueryData(["achievements", "settings"])).toMatchObject({ selectedTitleKey: "time.night" }),
+  );
 });
 
 it("still leads to the page when the badges cannot be read", async () => {
