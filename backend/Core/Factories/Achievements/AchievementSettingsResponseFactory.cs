@@ -15,6 +15,7 @@ public class AchievementSettingsResponseFactory
         {
             Enabled = settings?.Enabled ?? false,
             SelectedTitleKey = settings?.SelectedTitleKey,
+            ShowTitleToFriends = settings?.ShowTitleToFriends ?? false,
         };
     }
 }

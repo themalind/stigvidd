@@ -9,4 +9,6 @@ public class AchievementSettingsResponse
 
     // keep-comment: the TitleKey of the title the user shows; null for none
     public required string? SelectedTitleKey { get; set; }
+
+    public required bool ShowTitleToFriends { get; set; }
 }

@@ -10,6 +10,9 @@ public class FriendResponse
     public string? Note { get; set; }
     public DateTime? FriendsSince { get; set; }
 
+    // keep-comment: null unless both the friend and the reader have chosen to show their titles
+    public FriendTitleResponse? Title { get; set; }
+
     public static FriendResponse Create(string identifier, string nickName)
     {
         return new FriendResponse

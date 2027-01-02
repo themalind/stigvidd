@@ -24,17 +24,27 @@ public class AchievementTitleIntegrationTests : IClassFixture<StigViddWebApplica
         _host = new AchievementsTestHost(factory);
     }
 
-    private Task<HttpResponseMessage> ChooseAsync(string? titleKey)
+    private Task<HttpResponseMessage> ChooseAsync(string? titleKey, bool? showToFriends = null)
     {
         return _host.Client().PutAsJsonAsync(
-            TitleUrl, new ChooseAchievementTitleRequest { TitleKey = titleKey }, TestContext.Current.CancellationToken);
+            TitleUrl, new ChooseAchievementTitleRequest { TitleKey = titleKey, ShowTitleToFriends = showToFriends }, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<AchievementSettingsResponse> SettingsAsync()
+    {
+        var settings = await _host.Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, TestContext.Current.CancellationToken);
+        settings.Should().NotBeNull();
+        return settings;
     }
 
     private async Task<string?> TitleAsync()
     {
-        var settings = await _host.Client().GetFromJsonAsync<AchievementSettingsResponse>(SettingsUrl, TestContext.Current.CancellationToken);
-        settings.Should().NotBeNull();
-        return settings.SelectedTitleKey;
+        return (await SettingsAsync()).SelectedTitleKey;
+    }
+
+    private async Task<bool> ShownToFriendsAsync()
+    {
+        return (await SettingsAsync()).ShowTitleToFriends;
     }
 
     private async Task GiveBadgesAsync(int userId, params string[] keys)
@@ -99,6 +109,29 @@ public class AchievementTitleIntegrationTests : IClassFixture<StigViddWebApplica
         settings.Should().NotBeNull();
         settings.SelectedTitleKey.Should().Be("oneshot.extreme");
         (await TitleAsync()).Should().Be("oneshot.extreme");
+    }
+
+    [Fact]
+    public async Task ShowingTheTitleToFriends_IsOffAtFirst_AndStaysAsChosen_WhenARequestLeavesItOut()
+    {
+        // Arrange
+        await _host.TurnOnAsync();
+        await GiveBadgesAsync(NaturElskarenId, "distance.total.1");
+
+        // Act
+        var atFirst = await ShownToFriendsAsync();
+        var on = await ChooseAsync("distance.total.1", showToFriends: true);
+        var leftOut = await _host.Client().PutAsJsonAsync(
+            TitleUrl, new { titleKey = (string?)null }, TestContext.Current.CancellationToken);
+        var afterLeftOut = await ShownToFriendsAsync();
+        await ChooseAsync(null, showToFriends: false);
+
+        // Assert
+        atFirst.Should().BeFalse();
+        on.StatusCode.Should().Be(HttpStatusCode.OK);
+        leftOut.StatusCode.Should().Be(HttpStatusCode.OK);
+        afterLeftOut.Should().BeTrue();
+        (await ShownToFriendsAsync()).Should().BeFalse();
     }
 
     [Theory]

@@ -16,6 +16,7 @@ public class AchievementSettingsResponseFactoryTests
 
         // Assert
         response.Enabled.Should().BeFalse();
+        response.ShowTitleToFriends.Should().BeFalse();
     }
 
     [Theory]

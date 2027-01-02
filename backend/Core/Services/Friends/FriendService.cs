@@ -67,11 +67,15 @@ public class FriendService : IFriendService
 
         var notes = await _friendRepository.GetNotesByFriendIdentifierAsync(userIdResult.Value, ctoken);
         var friendsSince = await _friendRepository.GetFriendsSinceByIdentifierAsync(userIdResult.Value, ctoken);
+        var titles = await _friendRepository.GetTitlesByFriendIdentifierAsync(userIdResult.Value, ctoken);
 
         foreach (var friend in friends)
         {
             friend.Note = notes.GetValueOrDefault(friend.Identifier);
             friend.FriendsSince = friendsSince.TryGetValue(friend.Identifier, out var since) ? since : null;
+            friend.Title = titles.TryGetValue(friend.Identifier, out var title)
+                ? new FriendTitleResponse { TitleKey = title.TitleKey, AreaName = title.AreaName }
+                : null;
         }
 
         return Result.Ok<IEnumerable<FriendResponse>>(friends);

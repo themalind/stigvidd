@@ -74,7 +74,7 @@ public class AchievementSettingsService : IAchievementSettingsService
             return Result.Fail<AchievementSettingsResponse>(new Message(404, "The user does not have that title."));
         }
 
-        return await _settingsRepository.SetTitleAsync(user.Value, request.TitleKey, ctoken)
+        return await _settingsRepository.SetTitleAsync(user.Value, request.TitleKey, request.ShowTitleToFriends, ctoken)
             ? Result.Ok(await CurrentAsync(user.Value, ctoken))
             : Result.Fail<AchievementSettingsResponse>(new Message(409, "Achievements are turned off."));
     }

@@ -18,4 +18,7 @@ public interface IFriendRepository
     Task SetNoteAsync(int ownerUserId, int friendUserId, string? text, CancellationToken ctoken);
     Task<IReadOnlyDictionary<string, string>> GetNotesByFriendIdentifierAsync(int ownerUserId, CancellationToken ctoken);
     Task<IReadOnlyDictionary<string, DateTime>> GetFriendsSinceByIdentifierAsync(int userId, CancellationToken ctoken);
+
+    // keep-comment: empty unless the user shows their own title; leaves out friends who are banned or do not show theirs
+    Task<IReadOnlyDictionary<string, FriendTitle>> GetTitlesByFriendIdentifierAsync(int userId, CancellationToken ctoken);
 }

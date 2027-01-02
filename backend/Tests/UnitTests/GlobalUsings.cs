@@ -26,6 +26,7 @@ global using Core.Interfaces.Repositories.Events;
 global using Core.Interfaces.Repositories.Events.Models;
 global using Core.Interfaces.Repositories.Facilities;
 global using Core.Interfaces.Repositories.Friends;
+global using Core.Interfaces.Repositories.Friends.Models;
 global using Core.Interfaces.Repositories.HikeShares;
 global using Core.Interfaces.Repositories.HikeShares.Models;
 global using Core.Interfaces.Repositories.Hikes;

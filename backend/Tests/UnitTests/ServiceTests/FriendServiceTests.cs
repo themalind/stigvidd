@@ -154,6 +154,9 @@ public class FriendServiceTests
         friendsRepoMock.Setup(r => r.GetFriendsSinceByIdentifierAsync(1, It.IsAny<CancellationToken>()))
            .ReturnsAsync(
                new Dictionary<string, DateTime> { ["Hobbit-identifier-1"] = since });
+        friendsRepoMock.Setup(r => r.GetTitlesByFriendIdentifierAsync(1, It.IsAny<CancellationToken>()))
+           .ReturnsAsync(
+               new Dictionary<string, FriendTitle> { ["Hobbit-identifier-2"] = new("area.complete.1", "Fylke") });
 
         var service = Build(userRepositoryMock: userRepoMock, friendRepositoryMock: friendsRepoMock);
 
@@ -166,6 +169,8 @@ public class FriendServiceTests
         result.Value.Should().NotBeNull();
         (result.Value ?? []).Select(f => f.Note).Should().Equal(null, "Trädgårdsmästaren");
         (result.Value ?? []).Select(f => f.FriendsSince).Should().Equal(since, null);
+        (result.Value ?? []).Select(f => f.Title?.TitleKey).Should().Equal(null, "area.complete.1");
+        (result.Value ?? []).Select(f => f.Title?.AreaName).Should().Equal(null, "Fylke");
     }
 
     [Fact]

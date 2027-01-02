@@ -9,4 +9,6 @@
 export interface ChooseAchievementTitleRequest {
   /** @nullable */
   titleKey: string | null;
+  /** @nullable */
+  showTitleToFriends?: boolean | null;
 }

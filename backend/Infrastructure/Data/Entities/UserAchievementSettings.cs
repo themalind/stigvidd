@@ -15,4 +15,7 @@ public class UserAchievementSettings
 
     // keep-comment: the title shown under the user's name; null for none
     public string? SelectedTitleKey { get; set; }
+
+    // keep-comment: friends see the title only when both they and the user have this on, with achievements on
+    public bool ShowTitleToFriends { get; set; }
 }

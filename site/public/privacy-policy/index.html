@@ -26,6 +26,7 @@
     §2 §3 §5 achievements        HikeMetrics, AchievementData.RemoveForUserAsync (radera allt,
                                  kontoradering), HikeRepository.DeleteHikeAsync (delad tur),
                                  Admin/AdminUserAchievementsController (bara admin ser andras)
+    §3 titel för vänner          FriendRepository.GetTitlesByFriendIdentifierAsync
     §3 vidaredelning, e-post     AllowResharing, FriendResponse
     §4 "fyra decimaler"          toFixed(4) i app/src/hooks/location/useWeather.ts
     §4 Expo-raden                expo.updates.url i app/app.json
@@ -228,7 +229,7 @@
     <main id="top">
       <header>
         <h1>Integritetspolicy för Stigvidd</h1>
-        <p class="updated">Senast uppdaterad: 1 januari 2027</p>
+        <p class="updated">Senast uppdaterad: 2 januari 2027</p>
         <p class="lang-nav"><strong>Svenska</strong> · <a href="#english">In English</a></p>
       </header>
 
@@ -309,11 +310,11 @@
                 en led du har gått, hur stor andel av leden det är och vilka av dina vandringar som
                 räknades, vilka leder du gått klart, när och med vilken vandring, vilka vandringar som
                 andra delat med dig du har gått, vilka delar av dem, med vilka av dina egna och om du gick klart dem, vilka
-                nya leder du fått notis om och när, dina inställningar för achievements och när du först slog på dem
+                nya leder du fått notis om och när, vilken titel du valt, dina inställningar för achievements och när du först slog på dem
               </td>
               <td>
                 Visa dina märken, din egen led och hur långt du kommit på en led, berätta en gång om en
-                ny led i ett område du gått klart, och räkna hur många som använder achievements (bara
+                ny led i ett område du gått klart, visa din titel för vänner om du valt det, och räkna hur många som använder achievements (bara
                 antal, aldrig vem)
               </td>
               <td>Avtal (art. 6.1 b); antalet: berättigat intresse (art. 6.1 f)</td>
@@ -443,7 +444,12 @@
         </li>
         <li>
           <strong>Dina achievements är privata.</strong> Märken, din egen led och hur långt du
-          kommit på en led syns inte för andra användare.
+          kommit på en led syns inte för andra användare. Din titel, till exempel Milslukaren eller
+          Hemma på följt av ett område, kan synas för dina vänner, men bara om du själv har slagit på
+          det och bara för vänner som har gjort samma val. En titel säger något om hur du går:
+          till exempel ungefär hur långt du har gått, vilket område du har gått klart, att du har gått
+          på natten eller en viss helg, eller att du har publicerat promenader nära varandra. Slår du
+          av valet, eller achievements, syns titeln inte längre.
         </li>
         <li>
           <strong>Vidaredelning kräver ditt tillstånd.</strong> När du delar en vandring väljer du
@@ -675,7 +681,7 @@
       <section class="lang-section" id="english" lang="en">
         <header>
           <h1>Privacy Policy for Stigvidd</h1>
-          <p class="updated">Last updated: 1 January 2027</p>
+          <p class="updated">Last updated: 2 January 2027</p>
           <p class="lang-nav"><a href="#top">På svenska</a> · <strong>English</strong></p>
         </header>
 
@@ -754,12 +760,13 @@
                   is and which of your walks counted, which trails you have completed, when and with
                   which walk, which hikes others have shared with you that you have walked, which parts of them, with which of
                   your own walks and whether you completed them, which new trails you have been notified
-                  about and when, your achievement
+                  about and when, which title you have chosen, your achievement
                   settings and when you first turned them on
                 </td>
                 <td>
                   Show your badges, your own trail and how far along a trail you have come, tell you once
-                  about a new trail in an area you have completed, and count how many use achievements
+                  about a new trail in an area you have completed, show your title to friends if you have
+                  chosen that, and count how many use achievements
                   (numbers only, never who)
                 </td>
                 <td>Contract (Art. 6(1)(b)); the count: legitimate interest (Art. 6(1)(f))</td>
@@ -893,7 +900,13 @@
           </li>
           <li>
             <strong>Your achievements are private.</strong> Badges, your own trail and how far along
-            a trail you have come are not shown to other users.
+            a trail you have come are not shown to other users. Your title, such as one for having
+            walked 1,000 km or for completing an area, can be shown to your friends, but only if you
+            have turned that on yourself and only to friends who have made the same choice. A title
+            says something about how you walk: for example roughly how far you have walked, which area
+            you have completed, that you have walked at night or on a certain holiday, or that you
+            have published walks close to each other. If you turn the choice off, or achievements, the
+            title is no longer shown.
           </li>
           <li>
             <strong>Resharing requires your permission.</strong> When you share a walk you also

@@ -33,12 +33,7 @@ public class FriendRepository : IFriendRepository
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        var query = context.Users
-            .AsNoTracking()
-            .Where(u => context.FriendRequests.Any(fr =>
-                fr.Status == FriendRequestStatus.Accepted &&
-                ((fr.RequesterId == userId && fr.ReceiverId == u.Id) ||
-                (fr.ReceiverId == userId && fr.RequesterId == u.Id))))
+        var query = FriendsOf(context, userId)
             .Where(u => !hiddenUserIds.Contains(u.Id));
 
         var ordered = SwedishCollation.For(context) is { } collation
@@ -191,5 +186,48 @@ public class FriendRepository : IFriendRepository
             .Where(fn => fn.OwnerUserId == ownerUserId)
             .Join(context.Users, fn => fn.FriendUserId, u => u.Id, (fn, u) => new { u.Identifier, fn.Text })
             .ToDictionaryAsync(n => n.Identifier, n => n.Text, ctoken);
+    }
+
+    public async Task<IReadOnlyDictionary<string, FriendTitle>> GetTitlesByFriendIdentifierAsync(int userId, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var showing = context.UserAchievementSettings.Where(s => s.Enabled && s.ShowTitleToFriends);
+
+        var shown = await FriendsOf(context, userId)
+            .Where(friend => showing.Any(s => s.UserId == userId) && !friend.Bans.Any(b => b.LiftedAt == null))
+            .Join(showing, friend => friend.Id, s => s.UserId, (friend, s) => new
+            {
+                friend.Identifier,
+                s.SelectedTitleKey,
+                AreaName = context.CityAreas
+                    .Where(a => s.SelectedTitleKey == AchievementCatalog.AreaKeyPrefix + a.Id.ToString())
+                    .Select(a => a.Name)
+                    .FirstOrDefault(),
+            })
+            .ToListAsync(ctoken);
+
+        var titles = new Dictionary<string, FriendTitle>();
+        foreach (var friend in shown)
+        {
+            // keep-comment: the title of a removed area has no name to show
+            if (friend.SelectedTitleKey is { } key
+                && (friend.AreaName is not null || !key.StartsWith(AchievementCatalog.AreaKeyPrefix, StringComparison.Ordinal)))
+            {
+                titles[friend.Identifier] = new FriendTitle(key, friend.AreaName);
+            }
+        }
+
+        return titles;
+    }
+
+    private static IQueryable<User> FriendsOf(StigViddDbContext context, int userId)
+    {
+        return context.Users
+            .AsNoTracking()
+            .Where(u => context.FriendRequests.Any(fr =>
+                fr.Status == FriendRequestStatus.Accepted &&
+                ((fr.RequesterId == userId && fr.ReceiverId == u.Id) ||
+                (fr.ReceiverId == userId && fr.RequesterId == u.Id))));
     }
 }
