@@ -56,8 +56,8 @@ it("cheers when it has no title of its own", async () => {
 
 it("says its own title instead of a cheer", async () => {
   jest.spyOn(Math, "random").mockReturnValue(0);
-  await show("Du hade redan 2 märken!");
+  await show("Du har fått 2 märken!");
 
-  expect(screen.getByText("Du hade redan 2 märken!")).toBeOnTheScreen();
+  expect(screen.getByText("Du har fått 2 märken!")).toBeOnTheScreen();
   expect(screen.queryByText("Yay!")).not.toBeOnTheScreen();
 });

@@ -9,7 +9,7 @@ import BadgeIcon from "@/components/achievements/badge-icon";
 import { DialogText } from "@/components/dialog/dialog-section";
 import InfoDialog from "@/components/dialog/info-dialog";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
-import { Badge, badgeState } from "@/utils/achievements/badges";
+import { Badge, badgeState, grownArea } from "@/utils/achievements/badges";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import BadgeProgressBar from "./badge-progress-bar";
@@ -25,6 +25,7 @@ interface Props {
 export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
   const { t, i18n } = useTranslation();
   const { name, condition, progress, label } = useBadgeText(badge);
+  const grown = grownArea(badge);
   const unlockedOn =
     badge.unlockedAt &&
     new Date(badge.unlockedAt).toLocaleDateString(i18n.language, { day: "numeric", month: "long", year: "numeric" });
@@ -35,7 +36,9 @@ export default function BadgeDialog({ badge, visible, onDismiss }: Props) {
         <BadgeIcon iconKey={badge.iconKey} label={label} size={96} state={badgeState(badge)} />
       </View>
       <DialogText>{condition}</DialogText>
-      <BadgeSteps badge={badge} />
+      {badge.boxTrails && <DialogText>{t("badges.box.fills", { count: badge.boxTrails.length })}</DialogText>}
+      <BadgeSteps badge={badge} onOpenTrail={onDismiss} />
+      {grown && <DialogText>{t("badges.areaGrown", grown)}</DialogText>}
       {unlockedOn && (
         <DialogText>
           {badge.backdated ? t("badges.fromEarlierWalks") : t("badges.unlockedOn", { date: unlockedOn })}

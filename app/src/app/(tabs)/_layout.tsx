@@ -10,6 +10,7 @@ import { pendingNotificationsCountAtom } from "@/atoms/friends-atoms";
 import { BADGE_FONT_FAMILY, BADGE_FONT_SIZE, BADGE_SIZE } from "@/components/display/count-badge";
 import OfflineBanner from "@/components/status/offline-banner";
 import RecordingBar from "@/components/hike/recording-bar";
+import WalkAutoSaver from "@/components/hike/walk-auto-saver";
 import { BottomTabBar } from "expo-router/tabs";
 import { FontAwesome, Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
@@ -39,6 +40,7 @@ export default function TabsLayout() {
   return (
     <>
       <OfflineBanner />
+      {isAuthenticated && <WalkAutoSaver />}
       <Tabs
         tabBar={(props) => (
           <>

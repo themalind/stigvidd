@@ -4,7 +4,7 @@
 namespace Core.Services.Achievements;
 
 // keep-comment: at least TargetCount hikes started from From up to, not including, To in local time; the window may pass midnight
-public sealed class StartTimeCondition : IAchievementCondition
+public sealed class StartTimeCondition : HikeCondition
 {
     public TimeOnly From { get; }
     public TimeOnly To { get; }
@@ -17,7 +17,7 @@ public sealed class StartTimeCondition : IAchievementCondition
         TargetCount = targetCount;
     }
 
-    public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
+    public override AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
         var started = hikes.Count(h => HikeLocalTime.StartOf(h) is { } start && TimeOnly.FromDateTime(start).IsBetween(From, To));
 

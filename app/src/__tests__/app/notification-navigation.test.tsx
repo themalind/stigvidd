@@ -14,6 +14,7 @@ import { Stack, Tabs, router } from "expo-router";
 import { act, type RenderRouterResult } from "expo-router/testing-library";
 import EventsStackLayout, * as eventsLayout from "@/app/(tabs)/events/_layout";
 import ProfileStackLayout, * as profileLayout from "@/app/(tabs)/(profile-stack)/_layout";
+import TrailsStackLayout, * as trailsLayout from "@/app/(tabs)/trails/_layout";
 
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: true }),
@@ -33,6 +34,15 @@ const EVENT_SCREENS = [
   "guide",
 ];
 
+const TRAIL_SCREENS = [
+  "index",
+  "trail/[identifier]",
+  "follow/[identifier]",
+  "guide",
+  "area/[identifier]",
+  "area/map/[identifier]",
+];
+
 function renderApp(onReady?: () => void) {
   return renderStartingApp(
     {
@@ -41,6 +51,7 @@ function renderApp(onReady?: () => void) {
           <Tabs.Screen name="(home)" />
           <Tabs.Screen name="(profile-stack)" />
           <Tabs.Screen name="events" />
+          <Tabs.Screen name="trails" />
         </Tabs>
       ),
       "(tabs)/(home)/_layout": () => <Stack />,
@@ -49,21 +60,24 @@ function renderApp(onReady?: () => void) {
       ...profileRoutes(),
       "(tabs)/events/_layout": { ...eventsLayout, default: EventsStackLayout },
       ...Object.fromEntries(EVENT_SCREENS.map((name) => [`(tabs)/events/${name}`, page(name)])),
+      "(tabs)/trails/_layout": { ...trailsLayout, default: TrailsStackLayout },
+      ...Object.fromEntries(TRAIL_SCREENS.map((name) => [`(tabs)/trails/${name}`, page(name)])),
     },
     onReady,
   );
 }
 
-function pushTo(type: PushType, eventIdentifier: string) {
-  return openPushRoute(NOTIFICATION_HANDLERS[type], { type, eventIdentifier }, renderedNavigation());
+function pushTo(type: PushType, identifier?: string) {
+  const data = { type, eventIdentifier: identifier, trailIdentifier: identifier };
+  return openPushRoute(NOTIFICATION_HANDLERS[type], data, renderedNavigation());
 }
 
-function tap(type: PushType, eventIdentifier: string) {
-  return navigateOutsideAct(() => pushTo(type, eventIdentifier));
+function tap(type: PushType, identifier?: string) {
+  return navigateOutsideAct(() => pushTo(type, identifier));
 }
 
 function focusedTabStack(app: RenderRouterResult): string[] {
-  return focusedTab(app, ["events", "(profile-stack)"]).routes.map((route) =>
+  return focusedTab(app, ["events", "trails", "(profile-stack)"]).routes.map((route) =>
     route.params?.identifier ? `${route.name}=${route.params.identifier}` : route.name,
   );
 }
@@ -80,6 +94,7 @@ const ROUTES: [PushType, string, string[], string][] = [
   ["event_promoted", "/events/event/ev1", EVENT_DETAIL_STACK, "/events"],
   ["event_invite", "/events/event/ev1", EVENT_DETAIL_STACK, "/events"],
   ["event_post", "/events/board/ev1", BOARD_STACK, "/events/event/ev1"],
+  ["new_trail", "/trails/trail/ev1", ["index", "trail/[identifier]=ev1"], "/trails"],
 ];
 
 it("has a row for every push type", () => {
@@ -110,6 +125,15 @@ describe.each(ROUTES)("%s", (type, path, stack, backTo) => {
     expect(app.getPathname()).toBe(path);
     expect(focusedTabStack(app)).toEqual(stack);
   });
+});
+
+it("opens all badges over the profile when several trails are new", async () => {
+  const app = await renderApp();
+
+  await tap("new_trail");
+
+  expect(app.getPathname()).toBe("/all-badges");
+  expect(focusedTabStack(app)).toEqual(["profile-page", "all-badges"]);
 });
 
 it("walks back from a tapped board post through the event and the list, then out of the tab", async () => {

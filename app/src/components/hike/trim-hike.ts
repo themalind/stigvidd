@@ -9,6 +9,9 @@ import { LatLng, RecordedCoordinate, Segment } from "@/data/types";
 import { adjacentPairs } from "@/utils/adjacent-pairs";
 import { getDistance } from "geolib";
 
+// keep-comment: the first and the last kept point, counted over all segments
+export type Trim = [number, number];
+
 export type TrimmedHike = {
   coordinates: RecordedCoordinate[];
   distance: number; // meters

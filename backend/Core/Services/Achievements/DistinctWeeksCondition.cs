@@ -6,7 +6,7 @@ using System.Globalization;
 namespace Core.Services.Achievements;
 
 // keep-comment: hikes in at least TargetWeeks different ISO weeks of local time, in total; a pause is never held against you
-public sealed class DistinctWeeksCondition : IAchievementCondition
+public sealed class DistinctWeeksCondition : HikeCondition
 {
     public int TargetWeeks { get; }
 
@@ -15,7 +15,7 @@ public sealed class DistinctWeeksCondition : IAchievementCondition
         TargetWeeks = targetWeeks;
     }
 
-    public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
+    public override AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
         var weeks = hikes
             .Select(HikeLocalTime.StartOf)

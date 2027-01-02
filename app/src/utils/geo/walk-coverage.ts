@@ -15,10 +15,25 @@ const JUMP_METRES = 100;
 const OFF_TRAIL_TAIL_METRES = 30;
 // keep-comment: farther than this the user has left the trail, not taken a path beside it
 const OFF_TRAIL_MAX_METRES = 150;
-// keep-comment: a trail's end is often a car park or a sign, not a point one stands on
-const ARRIVAL_METRES = 50;
+// keep-comment: a trail's end is often a car park or a sign, so one can turn away without having stood on its last point
+const NEAR_PLACE_METRES = 50;
+// keep-comment: this much farther away again, and this far from the trail, is turning away and not GPS scatter
+const TURNED_AWAY_METRES = 20;
+const LEFT_TRAIL_METRES = 30;
+// keep-comment: a visit to a place is over this far from it
+const WELL_AWAY_METRES = 100;
+// keep-comment: this far from the trail the walk has left it, and is not on a detour to a café or a viewpoint
+const GONE_METRES = 300;
 
 export type OffTrail = { metres: number; position: LatLng; nearest: LatLng };
+
+// keep-comment: a place where a lap can end, with how near the walk has come on this visit, at which of its points, and how near it is now
+// keep-comment: wentAt is closestAt of a visit that is over, until the walk comes near again
+type Visit = { place: Metric; closest: number; closestAt: number; metres: number; wentAt: number | null };
+
+// keep-comment: a place where the walk may have ended, and how many of its points came before it went from there
+// keep-comment: standing there, turning off the trail near it, gone far from the trail since, or going back along the trail
+export type Stop = { place: Metric; points: number; how: "standing" | "turning" | "gone" | "back" };
 
 export type WalkReading = { covered: Set<number>; offTrail: OffTrail | null };
 
@@ -27,9 +42,13 @@ export class WalkCoverage {
   private runs: Metric[][] = [];
   private fed: { points: number; first: LatLng }[] = [];
   private nearest = new Map<number, { piece: Piece; best: Nearest }>();
-  // keep-comment: where the walk first came onto the trail
-  private entry: Metric | null = null;
-  private hasLeftEntry = false;
+  // keep-comment: the trail's point where the walk first came onto it
+  entry: Metric | null = null;
+  // keep-comment: where a lap can end: where the walk came onto the trail, and the trail's ends; empty until it has left where it came on
+  private visits: Visit[] = [];
+  private points = 0;
+  // keep-comment: the walk's latest point on the trail, and how many points it had then
+  private lastOnTrail: { point: Metric; points: number } | null = null;
 
   constructor(private readonly trail: TrailPieces) {}
 
@@ -39,11 +58,23 @@ export class WalkCoverage {
     return { covered: this.covered(), offTrail: this.offTrail() };
   }
 
-  // keep-comment: the walk stands where a lap can end, where it came onto the trail or at one of the trail's ends, and has been away from its start
-  arrived(): boolean {
+  // keep-comment: the places where the walk may have ended, and how
+  stops(reach: number): Stop[] {
     const last = this.runs.at(-1)?.at(-1);
-    if (!last || !this.entry || !this.hasLeftEntry) return false;
-    return [this.entry, ...this.trail.ends].some((place) => distance(place, last) <= ARRIVAL_METRES);
+    const { lastOnTrail } = this;
+    if (!last || !lastOnTrail) return [];
+    const standsAt = this.visits.filter(({ metres }) => metres <= reach);
+    if (standsAt.length > 0) return standsAt.map(({ place }) => ({ place, points: this.points, how: "standing" }));
+
+    const { points } = lastOnTrail;
+    const hasLeft = !this.trail.isWithin(last, LEFT_TRAIL_METRES);
+    const isGone = hasLeft && !this.trail.isWithin(last, GONE_METRES);
+    return this.visits.flatMap(({ place, closest, metres, wentAt }): Stop[] => {
+      if (isGone && distance(place, lastOnTrail.point) <= NEAR_PLACE_METRES) return [{ place, points, how: "gone" }];
+      if (hasLeft && closest <= NEAR_PLACE_METRES && metres - closest >= TURNED_AWAY_METRES)
+        return [{ place, points, how: "turning" }];
+      return wentAt === null ? [] : [{ place, points: wentAt, how: "back" }];
+    });
   }
 
   // keep-comment: the recording's segments so far; a segment that was dropped or replaced starts the count over
@@ -90,14 +121,37 @@ export class WalkCoverage {
     };
   }
 
-  private isOnTrail(point: Metric): boolean {
-    const nearest = this.trail.nearestOnTrail(point, TOLERANCE_METRES);
-    return nearest !== null && nearest.metres <= TOLERANCE_METRES;
+  private visit(point: Metric) {
+    if (this.trail.isWithin(point, TOLERANCE_METRES)) {
+      this.lastOnTrail = { point, points: this.points };
+      this.entry ??= this.trail.nearestOnTrail(point, TOLERANCE_METRES)?.point ?? null;
+    }
+    if (!this.entry) return;
+    if (this.visits.length === 0 && distance(this.entry, point) > NEAR_PLACE_METRES) {
+      this.visits = [this.entry, ...this.trail.ends].map((place) => ({
+        place,
+        closest: Infinity,
+        closestAt: 0,
+        metres: Infinity,
+        wentAt: null,
+      }));
+    }
+    for (const visit of this.visits) {
+      const metres = distance(visit.place, point);
+      if (metres <= NEAR_PLACE_METRES) visit.wentAt = null;
+      else if (metres > WELL_AWAY_METRES && visit.closest <= NEAR_PLACE_METRES) visit.wentAt = visit.closestAt;
+      // keep-comment: a new visit once the walk has been well away
+      if (visit.metres > WELL_AWAY_METRES || metres < visit.closest) {
+        visit.closest = metres;
+        visit.closestAt = this.points;
+      }
+      visit.metres = metres;
+    }
   }
 
   private add(point: Metric) {
-    if (!this.entry && this.isOnTrail(point)) this.entry = point;
-    if (this.entry && distance(this.entry, point) > ARRIVAL_METRES) this.hasLeftEntry = true;
+    this.points++;
+    this.visit(point);
     const run = this.runs.at(-1);
     const previous = run?.at(-1);
     if (!run || !previous || distance(previous, point) > JUMP_METRES) {
@@ -136,7 +190,9 @@ export class WalkCoverage {
     this.fed = [];
     this.nearest = new Map();
     this.entry = null;
-    this.hasLeftEntry = false;
+    this.visits = [];
+    this.points = 0;
+    this.lastOnTrail = null;
   }
 }
 

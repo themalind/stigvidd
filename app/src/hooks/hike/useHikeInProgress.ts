@@ -6,14 +6,14 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { LatLng, WalkedTrail } from "@/data/types";
-import { recordedWalk } from "@/utils/geo/recorded-walk";
+import { isStoppedAtTrailEnd, recordedWalk } from "@/utils/geo/recorded-walk";
 import { onHikeStateChange, readHikeState } from "@/services/location-task";
 import { logger } from "@/services/logger";
 import { usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 
-// keep-comment: ended: a trail walk stopped by itself at the trail's end, and its celebration has not been seen yet
+// keep-comment: ended: a trail walk that stopped by itself at the trail's end, and has not gone on
 export type HikeStatus = "recording" | "paused" | "ended";
 
 // keep-comment: walk is the recorded lines of a trail being walked, to show how much of it is covered; empty otherwise
@@ -21,6 +21,7 @@ export type HikeInProgress = {
   status: HikeStatus;
   distance: number;
   trail?: WalkedTrail;
+  userId?: string;
   walk: LatLng[][];
 } | null;
 
@@ -29,9 +30,9 @@ export const HIKE_IN_PROGRESS_POLL_MS = 5000;
 async function readInProgress(): Promise<HikeInProgress> {
   const { isTracking, currentSegment, hike } = await readHikeState();
   const walk = hike.trail ? recordedWalk(hike, currentSegment) : [];
-  const inProgress = { distance: hike.totalDistance, trail: hike.trail, walk };
+  const inProgress = { distance: hike.totalDistance, trail: hike.trail, userId: hike.userId, walk };
   if (isTracking) return { status: "recording", ...inProgress };
-  if (hike.trailEnd === "reached") return { status: "ended", ...inProgress };
+  if (isStoppedAtTrailEnd(hike)) return { status: "ended", ...inProgress };
   if (currentSegment || hike.segments.length > 0) return { status: "paused", ...inProgress };
   return null;
 }

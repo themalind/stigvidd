@@ -5,10 +5,11 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { userAtom } from "@/atoms/auth-atoms";
 import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import { ActiveHike, LocationData, Segment, WalkedTrail } from "@/data/types";
 import * as Location from "expo-location";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState, AppStateStatus, Linking, Platform } from "react-native";
@@ -18,6 +19,7 @@ import {
   MIN_SEGMENT_DISTANCE,
   StoredHikeState,
   clearHikeState,
+  clearSavedHike,
   defaultHikeState,
   evaluatePoint,
   finalizeActiveSegment,
@@ -53,9 +55,16 @@ export function setHikeRecoveryAttempted(attempted: boolean): void {
   recoveryAttempted = attempted;
 }
 
-// keep-comment: the end is seen to, so the walk is not stopped or celebrated there again
-function pastTrailEnd(hike: ActiveHike): ActiveHike {
-  return hike.trailEnd ? { ...hike, trailEnd: "passed" } : hike;
+// keep-comment: the user walks on, so the walk is not stopped or celebrated there again
+function pastTrailEnd({ cutOff, ...stopped }: ActiveHike): ActiveHike {
+  const hike: ActiveHike = { ...stopped, autoSave: undefined, trailEnd: stopped.trailEnd && "passed" };
+  if (!cutOff) return hike;
+  return {
+    ...hike,
+    segments: [...hike.segments, cutOff],
+    totalDistance: hike.totalDistance + cutOff.distance,
+    totalTime: hike.totalTime + (cutOff.endTime ?? cutOff.startTime) - cutOff.startTime,
+  };
 }
 
 async function startLocationTask(options: Location.LocationTaskOptions): Promise<void> {
@@ -82,6 +91,7 @@ async function logIfRecording(next: AppStateStatus): Promise<void> {
 }
 
 export function useLocationTracking() {
+  const userId = useAtomValue(userAtom)?.id;
   const { t } = useTranslation();
   const setError = useSetAtom(showErrorAtom);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -160,8 +170,8 @@ export function useLocationTracking() {
 
     // keep-comment: atomic, so a task batch cannot write between the check and the finalize
     const outcome = { finalized: false };
-    const state = await mutateHikeState((current) => {
-      const finalized = maybeFinalizeStaleHike(current, Date.now());
+    const state = await mutateHikeState(async (current) => {
+      const finalized = await maybeFinalizeStaleHike(current, Date.now());
       if (finalized) {
         outcome.finalized = true;
         return finalized;
@@ -329,7 +339,10 @@ export function useLocationTracking() {
         ? null
         : {
             isTracking: true,
-            hike: existing.hike.segments.length === 0 ? { ...existing.hike, trail } : pastTrailEnd(existing.hike),
+            hike:
+              existing.hike.segments.length === 0
+                ? { ...existing.hike, trail, userId: trail && userId }
+                : pastTrailEnd(existing.hike),
             currentSegment: newSegment,
           },
     );
@@ -449,10 +462,14 @@ export function useLocationTracking() {
     }
   };
 
-  // keep-comment: the user has closed the celebration, and the paused walk keeps its own buttons
-  const passTrailEnd = async () => {
+  // keep-comment: the user has closed the celebration: a saved walk is done with, one not saved yet keeps its own buttons
+  const closeTrailEnd = async () => {
     try {
-      applyState(await mutateHikeState((state) => ({ ...state, hike: pastTrailEnd(state.hike) })));
+      const state = await mutateHikeState((current) =>
+        current.hike.trailEnd === "reached" ? { ...current, hike: { ...current.hike, trailEnd: "closed" } } : null,
+      );
+      applyState(state);
+      if (state.hike.autoSave === "saved") await resetTracking();
     } catch (error) {
       logger.error("Closing the trail's end failed", { errorMessage: String(error) });
     }
@@ -479,6 +496,12 @@ export function useLocationTracking() {
     }
   };
 
+  // keep-comment: done only when the screen shows it too, so its buttons cannot act on a walk that is gone
+  const clearSaved = async (saved: ActiveHike) => {
+    await clearSavedHike(saved);
+    await syncSafely();
+  };
+
   // keep-comment: a wall-clock stopwatch by design, so it ticks without movement; the saved
   // keep-comment: duration comes from GPS timestamps and may differ by a few seconds at the edges
   const getActiveTime = (now: number = Date.now()) => {
@@ -493,8 +516,9 @@ export function useLocationTracking() {
   return {
     startTracking,
     stopTracking,
-    passTrailEnd,
+    closeTrailEnd,
     resetTracking,
+    clearSaved,
     isTracking,
     hike,
     currentSegment,

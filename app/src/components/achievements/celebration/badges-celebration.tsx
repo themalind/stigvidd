@@ -16,7 +16,7 @@ import { Text, useTheme } from "react-native-paper";
 
 interface Props {
   badges: Badge[];
-  // keep-comment: given for earlier walks when achievements were turned on, not for a walk just saved
+  // keep-comment: given for earlier walks, by turning achievements on or a recount, not for a walk just saved
   backdated: boolean;
   onDone: () => void;
   onOpenBadges: () => void;
@@ -30,13 +30,13 @@ export default function BadgesCelebration({ badges, backdated, onDone, onOpenBad
   return (
     <CelebrationDialog
       testID="badge-celebration"
-      title={backdated ? t("celebration.alreadyHad", { count }) : undefined}
+      title={backdated ? t("celebration.backdated", { count }) : undefined}
       confetti={backdated ? "small" : "big"}
       seeMore={{ label: t("badges.seeAll"), onPress: onOpenBadges }}
       onDone={onDone}
     >
       {backdated ? (
-        <CelebrationText>{t("celebration.alreadyHadText")}</CelebrationText>
+        <CelebrationText>{t("badges.fromEarlierWalks")}</CelebrationText>
       ) : (
         <Heading>{t("celebration.newBadges", { count })}</Heading>
       )}

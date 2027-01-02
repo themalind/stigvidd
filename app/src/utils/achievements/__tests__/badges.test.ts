@@ -7,8 +7,25 @@
 
 import { Achievement } from "@/data/types";
 import { defined } from "@/test/defined";
-import { achievement, SERVER_CATALOG, hiddenSecret, locked, unlocked } from "@/test/fixtures/achievement";
-import { Badge, badgeOverview, isHidden, isWeekCounted, knownBadges, previewBadges, progressShare } from "../badges";
+import {
+  achievement,
+  areaBadge,
+  boxBadge,
+  SERVER_CATALOG,
+  hiddenSecret,
+  locked,
+  unlocked,
+} from "@/test/fixtures/achievement";
+import {
+  Badge,
+  badgeOverview,
+  grownArea,
+  isHidden,
+  isWeekCounted,
+  knownBadges,
+  previewBadges,
+  progressShare,
+} from "../badges";
 
 const hikes = (count: number, current: number) => locked(`hikes.count.${count}`, "hikes-count", current, count);
 const keys = (badges: Badge[]) => badges.map((badge) => badge.key);
@@ -110,6 +127,20 @@ describe("badgeOverview", () => {
     expect(keys(upcoming)).toEqual(["time.evening.10", "time.morning.1"]);
   });
 
+  it("keeps the badges about walks together and out of the other lists, except the secret one", () => {
+    const { walks, ladders, upcoming, secret } = overview(
+      locked("walks.done.1", "walks-done", 0, 1),
+      locked("walks.local.3", "walks-local", 0, 3),
+      locked("walks.authors.5", "walks-authors", 2, 5),
+      hiddenSecret("walks.firstwalker", "walks-firstwalker"),
+    );
+
+    expect(walks.ladders.map(({ family }) => family.text)).toEqual(["walksDone"]);
+    expect(keys(walks.single)).toEqual(["walks.authors.5", "walks.local.3"]);
+    expect([ladders, upcoming]).toEqual([[], []]);
+    expect(keys(secret.upcoming)).toEqual(["walks.firstwalker"]);
+  });
+
   it("shows every locked level of a secret badge, not only the next", () => {
     const { secret } = overview(
       hiddenSecret("time.morning.1", "time-morning"),
@@ -159,6 +190,56 @@ describe("badgeOverview", () => {
     expect(keys(secret.unlocked)).toEqual(["time.morning.1"]);
     expect(keys(secret.upcoming)).toEqual(["time.morning.10", "time.night"]);
     expect([...single, ...upcoming]).toEqual([]);
+  });
+});
+
+describe("the badges of areas", () => {
+  const untouched = areaBadge(1, "Gässlösa", { A: false });
+  const halfway = areaBadge(2, "Kypesjön", { B: true, C: false });
+  const almost = areaBadge(3, "Rya åsar", { D: true, E: true, F: false });
+  const whole = areaBadge(4, "Storsjön", { G: true }, "2026-12-01T10:00:00Z");
+
+  it("puts the whole areas first, then the closest, and the untouched ones apart", () => {
+    const { areas, unlocked: single, upcoming, ladders } = overview(untouched, halfway, almost, whole);
+
+    expect(keys(areas.started)).toEqual(["area.complete.4", "area.complete.3", "area.complete.2"]);
+    expect(keys(areas.untouched)).toEqual(["area.complete.1"]);
+    expect([...single, ...upcoming, ...ladders]).toEqual([]);
+  });
+
+  it("gives an area no level, whatever its number", () => {
+    expect(defined(knownBadges([halfway])[0], "badge").level).toBe(1);
+  });
+
+  it("previews each started area as a badge of its own, but no untouched one", () => {
+    expect(preview(4, untouched, halfway, almost, whole)).toEqual([
+      "area.complete.4",
+      "area.complete.3",
+      "area.complete.2",
+    ]);
+  });
+
+  it("has grown only when a whole area has a trail left", () => {
+    const grown = areaBadge(5, "Viskan", { H: true, I: false }, "2026-12-01T10:00:00Z");
+
+    expect(knownBadges([grown, whole, halfway]).map(grownArea)).toEqual([{ completed: 1, total: 2 }, null, null]);
+  });
+});
+
+describe("the challenges", () => {
+  const filled = boxBadge("easy.short", { A: 3 }, "2026-12-01T10:00:00Z");
+  const empty = boxBadge("hard.long", { B: 12 });
+  const extreme = hiddenSecret("oneshot.hard.extreme", "oneshot");
+  const whole = locked("oneshot.all", "state-complete", 1, 2);
+
+  it("are kept apart, and out of the count of badges", () => {
+    const all = knownBadges([filled, empty, extreme, whole]);
+
+    expect(badgeOverview(all)).toEqual({ ...overview(), challenges: all });
+  });
+
+  it("are not previewed", () => {
+    expect(preview(4, filled, empty, extreme, whole)).toEqual([]);
   });
 });
 

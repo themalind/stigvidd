@@ -5,33 +5,25 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { createHike } from "@/api/hikes";
-import { isUnauthorized, withUnauthorizedRetry } from "@/api/core/unauthorized";
-import { showErrorAtom } from "@/atoms/snackbar-atoms";
 import CountedTextInput from "@/components/form/counted-text-input";
 import Map from "@/components/map/map";
 import { routeCasingPaint } from "@/components/map/marker-styles";
 import { toRange } from "@/components/map/route-trimmer";
-import { BORDER_RADIUS } from "@/constants/constants";
-import { queryKeys } from "@/constants/query-keys";
-import { ActiveHike, CreateHikeRequest } from "@/data/types";
-import { refetchUnseenBadgesAfterSave } from "@/hooks/achievements/unseen-badges";
-import { refetchAchievementsAfterSave } from "@/hooks/achievements/useAchievements";
-import { refetchTrailProgressAfterSave } from "@/hooks/achievements/useTrailProgress";
+import { BORDER_RADIUS, MAX_HIKE_NAME_LENGTH } from "@/constants/constants";
+import { ActiveHike } from "@/data/types";
+import { useSaveHike } from "@/hooks/hike/useSaveHike";
 import { asTranslationKey } from "@/i18n";
 import { formatWalkedKm } from "@/utils/format/format-distance";
 import FormattedTime from "@/utils/format/format-time-from-ms";
 import { lineStringFromPositions } from "@/utils/geo/geojson";
 import getBoundsFromTrail from "@/utils/geo/get-bounds-from-trail";
-import { recordingRequestKey } from "@/components/hike/recording-request-key";
-import { recomputeTrimmedHike } from "@/components/hike/trim-hike";
+import { canSaveHike, hikeRequest } from "@/components/hike/hike-request";
+import { recomputeTrimmedHike, Trim } from "@/components/hike/trim-hike";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Slider } from "@miblanchard/react-native-slider";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Camera, type CameraRef, GeoJSONSource, Layer } from "@maplibre/maplibre-react-native";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useNavigationContainerRef } from "expo-router";
-import { useSetAtom } from "jotai";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Controller, SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -42,12 +34,14 @@ import { z } from "zod";
 interface Props {
   hike: ActiveHike;
   onDismiss: () => void;
-  onSaveSuccess: () => void;
+  onSaveSuccess: () => void | Promise<void>;
+  // keep-comment: saves a recording that has its name already, so only the trim is asked for
+  onSave?: (trim: Trim) => void;
 }
 
 const saveHikeFields = z.object({
   // keep-comment: no required message, since the field defaults to "" and min(3) catches it
-  hikeName: z.string().min(3, "hike.nameTooShort").max(40, "hike.nameTooLong"),
+  hikeName: z.string().min(3, "hike.nameTooShort").max(MAX_HIKE_NAME_LENGTH, "hike.nameTooLong"),
 });
 
 const MY_HIKES = "/(tabs)/(profile-stack)/user/my-hikes";
@@ -61,38 +55,22 @@ const focusedRouteName = (state: NavState | undefined): string | undefined => {
 
 type SaveHikeFormData = z.infer<typeof saveHikeFields>;
 
-export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) {
+export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess, onSave }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const setErrorMsg = useSetAtom(showErrorAtom);
   const cameraRef = useRef<CameraRef>(null);
-  const queryClient = useQueryClient();
   const navigation = useNavigationContainerRef();
 
-  const { mutate, isPending } = useMutation({
-    mutationFn: (newHike: CreateHikeRequest) => withUnauthorizedRetry(() => createHike(newHike)),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.hikes.all });
-      onSaveSuccess();
-      onDismiss();
-      // keep-comment: void is safe, the refetches log their own failure
-      void refetchAchievementsAfterSave(queryClient);
-      void refetchUnseenBadgesAfterSave(queryClient);
-      // keep-comment: a trail walk is saved from that trail's follow screen, which stays open showing the trail
-      if (hike.trail) {
-        void refetchTrailProgressAfterSave(queryClient, hike.trail.identifier);
-        return;
-      }
-      // keep-comment: dismissTo is dropped from another tab (docs/notes/router-push-into-unmounted-tab-has-no-back.md), and the dialog can be closed while it saves
-      if (focusedRouteName(navigation.getRootState()) === "user/create-hike") {
-        router.dismissTo(MY_HIKES);
-      } else {
-        router.replace(MY_HIKES);
-      }
-    },
-    onError: (error) => {
-      setErrorMsg(t(isUnauthorized(error) ? "hike.errorSavingSignedOut" : "hike.errorSaving"));
-    },
+  const { saveHike, isSaving } = useSaveHike(() => {
+    const cleared = onSaveSuccess();
+    onDismiss();
+    // keep-comment: dismissTo is dropped from another tab (docs/notes/router-push-into-unmounted-tab-has-no-back.md), and the dialog can be closed while it saves
+    if (focusedRouteName(navigation.getRootState()) === "user/create-hike") {
+      router.dismissTo(MY_HIKES);
+    } else {
+      router.replace(MY_HIKES);
+    }
+    return cleared;
   });
 
   const {
@@ -109,27 +87,15 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
     [hike.segments],
   );
 
-  const [trim, setTrim] = useState<[number, number]>(() => [0, Math.max(0, totalPoints - 1)]);
+  const [trim, setTrim] = useState<Trim>(() => [0, Math.max(0, totalPoints - 1)]);
 
   const trimmed = useMemo(() => recomputeTrimmedHike(hike.segments, trim[0], trim[1]), [hike.segments, trim]);
 
   const canTrim = totalPoints > 2;
 
-  // keep-comment: the API rejects zero distance or duration, so a too-tight trim gets a clear message
-  const canSave = trimmed.distance > 0 && trimmed.duration > 0;
+  const canSave = canSaveHike(trimmed);
 
-  const submit: SubmitHandler<SaveHikeFormData> = async (data) => {
-    const newHike: CreateHikeRequest = {
-      name: data.hikeName,
-      hikeLength: trimmed.distance,
-      duration: trimmed.duration,
-      coordinates: trimmed.coordinates,
-      utcOffsetMinutes: trimmed.utcOffsetMinutes,
-      clientRequestId: recordingRequestKey(hike),
-      trailIdentifier: hike.trail?.identifier,
-    };
-    mutate(newHike);
-  };
+  const submit: SubmitHandler<SaveHikeFormData> = (data) => saveHike(hikeRequest(hike, data.hikeName, trimmed), hike);
 
   const fullPositions = useMemo<GeoJSON.Position[]>(
     () =>
@@ -152,27 +118,29 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
       cameraRef.current?.fitBounds(bounds, { padding: { top: 30, right: 30, bottom: 30, left: 30 }, duration: 0 });
   }, [bounds]);
 
-  const openDialogIfValid = handleSubmit(submit);
+  const submitIfValid = handleSubmit(submit);
 
   return (
     <View style={s.container}>
-      <Controller
-        name="hikeName"
-        control={control}
-        render={({ field: { onChange, onBlur, value } }) => (
-          <CountedTextInput
-            testID="save-hike-name"
-            error={!!errors.hikeName}
-            style={{ backgroundColor: theme.colors.surface }}
-            onChangeText={onChange}
-            onBlur={onBlur}
-            value={value}
-            label={t("hike.name")}
-            mode="outlined"
-            maxLength={40}
-          />
-        )}
-      />
+      {!onSave && (
+        <Controller
+          name="hikeName"
+          control={control}
+          render={({ field: { onChange, onBlur, value } }) => (
+            <CountedTextInput
+              testID="save-hike-name"
+              error={!!errors.hikeName}
+              style={{ backgroundColor: theme.colors.surface }}
+              onChangeText={onChange}
+              onBlur={onBlur}
+              value={value}
+              label={t("hike.name")}
+              mode="outlined"
+              maxLength={MAX_HIKE_NAME_LENGTH}
+            />
+          )}
+        />
+      )}
       {errors.hikeName?.message && (
         <Text style={[s.errorText, { color: theme.colors.error }]}>{t(asTranslationKey(errors.hikeName.message))}</Text>
       )}
@@ -263,7 +231,7 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
           testID="save-hike-back"
           accessibilityRole="button"
           style={[s.actionButton, { backgroundColor: theme.colors.outlineVariant }]}
-          disabled={isPending}
+          disabled={isSaving}
           onPress={onDismiss}
         >
           <MaterialIcons name="arrow-back" size={22} color={theme.colors.onSurface} />
@@ -275,14 +243,14 @@ export default function SaveHikeForm({ hike, onDismiss, onSaveSuccess }: Props) 
           style={[
             s.actionButton,
             { backgroundColor: theme.colors.primary },
-            (isPending || !canSave) && s.disabledButton,
+            (isSaving || !canSave) && s.disabledButton,
           ]}
-          disabled={isPending || !canSave}
-          onPress={() => openDialogIfValid()}
+          disabled={isSaving || !canSave}
+          onPress={() => (onSave ? onSave(trim) : void submitIfValid())}
         >
           <MaterialIcons name="save" size={22} color={theme.colors.onPrimary} />
           <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>
-            {isPending ? t("common.saving") : t("common.save")}
+            {isSaving ? t("common.saving") : t("common.save")}
           </Text>
         </Pressable>
       </View>

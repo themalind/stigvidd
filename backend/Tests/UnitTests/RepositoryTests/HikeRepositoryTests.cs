@@ -111,7 +111,7 @@ public class HikeRepositoryTests : TestBase
         };
 
         // Act
-        var created = await repo.CreateHikeAsync(hike, null, TestContext.Current.CancellationToken);
+        var created = await repo.CreateHikeAsync(hike, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         created.Name.Should().Be("NewHike");
@@ -144,7 +144,7 @@ public class HikeRepositoryTests : TestBase
         var hike = NewHike(userId: 1);
 
         // Act
-        await repo.CreateHikeAsync(hike, null, TestContext.Current.CancellationToken);
+        await repo.CreateHikeAsync(hike, null, null, TestContext.Current.CancellationToken);
 
         // Assert
         signal.Pokes.Should().Be(1);
@@ -163,10 +163,10 @@ public class HikeRepositoryTests : TestBase
         var signal = new UnitTests.DomainEvents.RecordingSignal();
         var repo = new HikeRepository(factory, signal);
         var key = Guid.NewGuid();
-        var first = await repo.CreateHikeAsync(NewHike(userId: 1, key), null, TestContext.Current.CancellationToken);
+        var first = await repo.CreateHikeAsync(NewHike(userId: 1, key), null, null, TestContext.Current.CancellationToken);
 
         // Act
-        var retried = await repo.CreateHikeAsync(NewHike(userId: 1, key), null, TestContext.Current.CancellationToken);
+        var retried = await repo.CreateHikeAsync(NewHike(userId: 1, key), null, null, TestContext.Current.CancellationToken);
 
         // Assert
         retried.Identifier.Should().Be(first.Identifier);
@@ -183,7 +183,7 @@ public class HikeRepositoryTests : TestBase
         var repo = new HikeRepository(factory, new DomainEventSignal());
 
         // Act
-        await repo.CreateHikeAsync(NewHike(userId: null), null, TestContext.Current.CancellationToken);
+        await repo.CreateHikeAsync(NewHike(userId: null), null, null, TestContext.Current.CancellationToken);
 
         // Assert
         using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);

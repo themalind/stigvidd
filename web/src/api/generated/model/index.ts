@@ -7,10 +7,12 @@
  */
 
 export * from "./accountVerifyEmailByLinkParams";
+export * from "./achievementAreaResponse";
 export * from "./achievementProgressResponse";
 export * from "./achievementResponse";
 export * from "./achievementSettingsResponse";
 export * from "./achievementsResponse";
+export * from "./achievementTrailResponse";
 export * from "./addToUserFavoritesRequest";
 export * from "./addToUserWishlistRequest";
 export * from "./adminAreaSuggestionResponse";

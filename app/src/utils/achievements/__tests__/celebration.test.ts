@@ -6,7 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { Achievement } from "@/data/types";
-import { hiddenSecret, locked, milestone, MILESTONE_KM, unlocked } from "@/test/fixtures/achievement";
+import { areaBadge, hiddenSecret, locked, milestone, MILESTONE_KM, unlocked } from "@/test/fixtures/achievement";
 import { Badge, knownBadges } from "../badges";
 import { levelClimb, milestoneWalk, nextCelebration } from "../celebration";
 
@@ -59,6 +59,16 @@ describe("levelClimb", () => {
 
     expect(levelClimb(knownBadges([weeks(52)]), ALL_WEEKS)).toMatchObject({ isTop: true, next: null });
     expect(levelClimb(seasons, seasons)).toMatchObject({ isTop: false, next: null });
+  });
+
+  it("celebrates an area by itself, not as a level of another area", () => {
+    const gained = knownBadges([areaBadge(18, "Storsjön", { A: true }, SECOND_WALK)]);
+    const all = [...knownBadges([areaBadge(17, "Rya åsar", { B: true }, FIRST_WALK)]), ...gained];
+
+    const { steps, isUpgrade, isTop, next } = levelClimb(gained, all);
+
+    expect(keys(steps)).toEqual(["area.complete.18"]);
+    expect([isUpgrade, isTop, next]).toEqual([false, false, null]);
   });
 
   it("does not give away a next level that is secret", () => {

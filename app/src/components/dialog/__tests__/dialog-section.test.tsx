@@ -98,6 +98,19 @@ it("lists items behind their own icon", async () => {
   expect(screen.getByText("Bilder tagna i dagsljus")).toBeOnTheScreen();
 });
 
+it("indents an item without an icon as far as an icon is wide, and only when asked to", async () => {
+  await renderWithProviders(
+    <>
+      <DialogListItem indented color="black" text="Vår" />
+      <DialogListItem color="black" text="Sommar" />
+      <DialogListItem indented icon="check" color="black" text="Vinter" />
+    </>,
+  );
+
+  const check = screen.getByTestId("icon-check", { includeHiddenElements: true });
+  expect(screen.getByTestId("list-item-indent")).toHaveStyle({ width: check.props.size });
+});
+
 it("sets body text a size up from the cards, in the quieter colour", async () => {
   await renderWithProviders(<DialogText>Vill du ta bort promenaden?</DialogText>);
 

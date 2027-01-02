@@ -50,6 +50,15 @@ jest.mock("expo-router", () => ({
   router: { navigate: (...args: unknown[]) => mockNavigate(...args), back: mockBack },
 }));
 
+const mockWalkCard = jest.fn();
+jest.mock("@/components/trail/walk/trail-walk-card", () => ({
+  __esModule: true,
+  default: (props: unknown) => {
+    mockWalkCard(props);
+    return null;
+  },
+}));
+
 jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: mockIsAuthenticated, logout: jest.fn() }),
 }));
@@ -134,6 +143,15 @@ it("asks for a sign-in instead of crashing once signed out", async () => {
   expect(mockGetSharedHikes).not.toHaveBeenCalled();
 });
 
+it("can be walked, as a shared hike", async () => {
+  await show();
+
+  expect(mockWalkCard).toHaveBeenLastCalledWith({
+    trail: { identifier: "hike-1", name: "Kvällspromenad", isSharedHike: true },
+    stack: "profile",
+  });
+});
+
 it("opens the follow screen in the profile stack with the route already seeded", async () => {
   const { queryClient } = await show();
   // Read as the screen opens: at gcTime 0 an entry with no observer is collected next tick. keep-comment: explains a non-obvious timing
@@ -147,7 +165,7 @@ it("opens the follow screen in the profile stack with the route already seeded",
   expect(seeded).toBe(sharedHike().coordinates);
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/(profile-stack)/hike-follow/[identifier]",
-    params: { identifier: "hike-1", name: "Kvällspromenad" },
+    params: { identifier: "hike-1", name: "Kvällspromenad", shared: "1" },
   });
 });
 

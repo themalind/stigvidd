@@ -39,7 +39,7 @@ There are two ways to raise one.
 
 ```csharp
 friendRequest.Status = FriendRequestStatus.Accepted;
-context.AddDomainEvent(new FriendRequestAccepted(requesterId, receiverId), entityKey: $"user:{requesterId}");
+context.AddDomainEvent(new FriendRequestAccepted(requesterId, receiverId), entityKey: DomainEventKeys.ForUser(requesterId));
 await context.SaveChangesAsync(ctoken);   // the change and its event commit together
 _signal.Poke();                            // AFTER the commit, never before
 ```

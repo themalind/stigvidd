@@ -6,5 +6,5 @@ using NetTopologySuite.Geometries;
 
 namespace Core.Interfaces.Repositories.Achievements.Models;
 
-// keep-comment: CountedKm is null for a hike saved before HikeMetrics existed
-public record ProgressHike(int Id, int? UserId, LineString? Path, HikeTrackTimes? Times, decimal? CountedKm);
+// keep-comment: CountedKm and LocalDate are null for a hike saved before HikeMetrics existed
+public record ProgressHike(int Id, int? UserId, LineString? Path, HikeTrackTimes? Times, decimal? CountedKm, DateOnly? LocalDate);

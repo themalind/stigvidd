@@ -6,4 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import HikeFollowScreen from "@/components/map/hike-follow-screen";
-export default HikeFollowScreen;
+
+export default function HikeFollow() {
+  return <HikeFollowScreen stack="home" />;
+}

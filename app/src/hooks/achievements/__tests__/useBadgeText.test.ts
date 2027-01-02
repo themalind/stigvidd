@@ -9,7 +9,15 @@ import { useBadgeText } from "@/hooks/achievements/useBadgeText";
 import i18n from "@/i18n";
 import { Achievement } from "@/data/types";
 import { defined } from "@/test/defined";
-import { SERVER_CATALOG, achievement, hiddenSecret, locked, unlocked } from "@/test/fixtures/achievement";
+import {
+  SERVER_CATALOG,
+  achievement,
+  areaBadge,
+  boxBadge,
+  hiddenSecret,
+  locked,
+  unlocked,
+} from "@/test/fixtures/achievement";
 import { renderHookWithProviders } from "@/test/render";
 import { knownBadges } from "@/utils/achievements/badges";
 
@@ -31,6 +39,24 @@ it("tells how far a locked badge is, in the unit it is counted in", async () => 
   expect(await textOf(locked("distance.journey", "distance-journey", 127.4, 2863))).toMatchObject({
     progress: "127,4 av 2863\u00a0km",
     label: "Den långa resan, 127,4 av 2863\u00a0km",
+  });
+});
+
+it("names an area's badge after the area, and counts its trails", async () => {
+  expect(await textOf(areaBadge(17, "Rya åsar", { Norra: true, Södra: false }))).toEqual({
+    name: "Hemma på Rya åsar",
+    condition: "Gå klart alla leder i området Rya åsar.",
+    progress: "1 av 2 leder",
+    label: "Hemma på Rya åsar, 1 av 2 leder",
+  });
+});
+
+it("names a box after its length and difficulty, and gives an empty one no progress", async () => {
+  expect(await textOf(boxBadge("medium.long", { Norra: 11.5 }))).toEqual({
+    name: "Lång · Medel",
+    condition: "Gå klart en medelsvår led på 10–15 km på en enda tur.",
+    progress: null,
+    label: "Lång · Medel",
   });
 });
 
@@ -71,7 +97,8 @@ it.each(["sv", "en"])(
       for (const key of keys) {
         const { name, condition } = await textOf(unlocked(key, iconKey));
         const texts = [name, condition];
-        if (/^(time|holiday)/.test(key)) texts.push((await textOf(hiddenSecret(key, iconKey))).condition);
+        if (defined(knownBadges([unlocked(key, iconKey)])[0], key).family.kind === "secret" || key.endsWith(".extreme"))
+          texts.push((await textOf(hiddenSecret(key, iconKey))).condition);
 
         for (const text of texts) expect(text).not.toMatch(/^$|badges\.|\{\{/);
       }
@@ -80,13 +107,14 @@ it.each(["sv", "en"])(
 );
 
 // keep-comment: a quarter of a 320 dp screen fits about ten letters; a longer word needs a soft hyphen (\u00ad) in the locale file
-it.each(["sv", "en"])("has no badge name with a word too long for the grid, in %s", async (language) => {
+it.each(["sv", "en"])("has no word of its own too long for the grid in a badge name, in %s", async (language) => {
   await i18n.changeLanguage(language);
 
   for (const [iconKey, keys] of Object.entries(SERVER_CATALOG)) {
     for (const key of keys) {
       const { name } = await textOf(unlocked(key, iconKey));
-      for (const part of name.split(/[\s\u00ad]/)) expect(part).toMatch(/^.{1,10}$/);
+      // keep-comment: an area's name comes from the server and is left out here, which leaves a space at the end
+      for (const part of name.trim().split(/[\s\u00ad]/)) expect(part).toMatch(/^.{1,10}$/);
     }
   }
 });

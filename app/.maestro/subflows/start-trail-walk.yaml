@@ -22,9 +22,10 @@ appId: com.stigvidd.app
     centerElement: true
 - tapOn:
     id: "trail-walk-button"
-- tapOn:
-    id: "recorder-start"
-    enabled: true
+- extendedWaitUntil:
+    visible:
+      id: "recording-info-start"
+    timeout: 20000
 - tapOn:
     id: "recording-info-start"
 - extendedWaitUntil:

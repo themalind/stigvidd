@@ -3,9 +3,12 @@
 
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
+using Infrastructure.Enums;
 using Moq;
 using WebDataContracts.RequestModels.Achievement;
 using static UnitTests.TestData.HikeFacts;
+using UnitTests.TestData;
+using static UnitTests.TestData.TrailFacts;
 
 namespace UnitTests.ServiceTests;
 
@@ -23,10 +26,14 @@ public class AchievementBadgeServiceTests
         _users.Setup(r => r.GetUserIdByIdentifierAsync("me", It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<int>.Success(UserId));
         SettingsAre(RepositoryResult<UserAchievementSettings>.Success(new UserAchievementSettings { UserId = UserId, Enabled = true }));
-        _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([]);
+        FactsAre(AchievementFacts.None);
         _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
+    }
+
+    private void FactsAre(AchievementFacts facts)
+    {
+        _achievements.Setup(r => r.GetFactsAsync(UserId, It.IsAny<int[]>(), It.IsAny<CancellationToken>())).ReturnsAsync(facts);
     }
 
     private void SettingsAre(RepositoryResult<UserAchievementSettings> settings)
@@ -36,7 +43,7 @@ public class AchievementBadgeServiceTests
 
     private AchievementBadgeService Build()
     {
-        return new AchievementBadgeService(_users.Object, _settings.Object, _achievements.Object, new AchievementsResponseFactory(), new FixedClock(Now));
+        return new AchievementBadgeService(_users.Object, _settings.Object, _achievements.Object, Utilities.MockFactory.UserBlockServiceHiding().Object, new AchievementsResponseFactory(), new FixedClock(Now));
     }
 
     private static UserAchievement Unlocked(string key, DateTime? seenAt = null)
@@ -45,13 +52,41 @@ public class AchievementBadgeServiceTests
     }
 
     [Fact]
-    public async Task Get_GivesEveryBadgeInTheCatalog()
+    public async Task Get_WhenEveryBadgeCanBeReached_GivesTheWholeCatalog()
     {
+        // Arrange
+        var areas = Enumerable.Range(1, 20).Select(id => Area(id, id)).ToList();
+        decimal[] lengths = [3m, 7m, 12m, 17m, 25m, 35m];
+        Classification[] difficulties = [Classification.Easy, Classification.Medium, Classification.Hard];
+        var trailInEachBox = lengths.SelectMany(length => difficulties.Select(difficulty => Trail(1, length, difficulty)));
+        var walks = Enumerable.Range(1, 10).Select(id => WalkFacts.Walk(id, author: id + 1)).ToList();
+        FactsAre(AchievementFacts.None with { Trails = [.. Trails(100), .. trailInEachBox], Areas = areas, PublishedWalks = walks });
+
+        // Act
         var result = await Build().GetAsync("me", TestContext.Current.CancellationToken);
 
+        // Assert
         result.Success.Should().BeTrue();
         result.Value.Should().NotBeNull();
-        result.Value.Achievements.Select(a => a.Key).Should().Equal(AchievementCatalog.All.Select(d => d.Key));
+        result.Value.Achievements.Select(a => a.Key).Should().Equal(AchievementCatalog.For(areas).Select(d => d.Key));
+    }
+
+    [Fact]
+    public async Task Get_LeavesOutALockedBadgeNobodyCanReach_ButKeepsAnUnlockedOne()
+    {
+        // Arrange
+        FactsAre(AchievementFacts.None with { Trails = Trails(3), Areas = [Area(1), Area(2)] });
+        _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Unlocked("area.complete.2"), Unlocked("trails.distinct.5")]);
+
+        // Act
+        var result = await Build().GetAsync("me", TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().NotBeNull();
+        var keys = result.Value.Achievements.Select(a => a.Key).ToList();
+        keys.Should().Contain(["trails.distinct.3", "trails.distinct.5", "area.complete.2"]);
+        keys.Should().NotContain(["trails.distinct.10", "area.complete.1", "areas.visited.3"]);
     }
 
     [Fact]
@@ -134,8 +169,7 @@ public class AchievementBadgeServiceTests
     public async Task GetAndUnseen_CarryTheCountedKmOfEveryHike()
     {
         // Arrange
-        _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([Hike(100.5m), Hike(26.9m)]);
+        FactsAre(Hiked(Hike(100.5m), Hike(26.9m)));
         var ctoken = TestContext.Current.CancellationToken;
 
         // Act

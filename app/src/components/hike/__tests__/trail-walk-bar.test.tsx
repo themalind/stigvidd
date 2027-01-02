@@ -55,6 +55,12 @@ it.each([
   expect(screen.getByText(text)).toBeOnTheScreen();
 });
 
+it("leaves the percent out at the trail's end", async () => {
+  await show("ended");
+
+  expect(screen.queryByText(/%/)).not.toBeOnTheScreen();
+});
+
 it("leaves the percent out until the trail is measured", async () => {
   mockPercent = null;
 

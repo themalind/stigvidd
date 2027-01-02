@@ -312,24 +312,26 @@ public class CreateHikeRequestValidatorTests
     [InlineData(null, true)]
     [InlineData("11a1b2c3-d4e5-4f6a-7b8c-9d0e1f2a3b4c", true)]
     [InlineData("", false)]
-    public void Validate_TrailIdentifier_IsOptionalButNeverEmpty(string? trailIdentifier, bool valid)
+    public void Validate_TheWalkedRoutesIdentifier_IsOptionalButNeverEmpty(string? identifier, bool valid)
     {
         var request = ValidRequest();
-        request.TrailIdentifier = trailIdentifier;
+        request.TrailIdentifier = identifier;
+        _validator.Validate(request).IsValid.Should().Be(valid);
 
-        var result = _validator.Validate(request);
-
-        result.IsValid.Should().Be(valid);
+        request.TrailIdentifier = null;
+        request.SharedHikeIdentifier = identifier;
+        _validator.Validate(request).IsValid.Should().Be(valid);
     }
 
     [Fact]
-    public void Validate_WithTrailIdentifierExceedingMaxLength_ShouldFail()
+    public void Validate_WithTheWalkedRoutesIdentifierExceedingMaxLength_ShouldFail()
     {
         var request = ValidRequest();
         request.TrailIdentifier = new string('a', 101);
+        _validator.Validate(request).IsValid.Should().BeFalse();
 
-        var result = _validator.Validate(request);
-
-        result.IsValid.Should().BeFalse();
+        request.TrailIdentifier = null;
+        request.SharedHikeIdentifier = new string('a', 101);
+        _validator.Validate(request).IsValid.Should().BeFalse();
     }
 }

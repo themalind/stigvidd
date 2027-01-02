@@ -10,7 +10,16 @@ import { AppDefaultTheme } from "@/constants/theme";
 import { Achievement, Season } from "@/data/types";
 import { trackAppState } from "@/test/app-state";
 import { getAllByType } from "@/test/composites";
-import { achievement, achievements, hiddenSecret, locked, unlocked } from "@/test/fixtures/achievement";
+import {
+  achievement,
+  achievements,
+  areaBadge,
+  boxBadge,
+  hiddenSecret,
+  locked,
+  sharedHikesBadge,
+  unlocked,
+} from "@/test/fixtures/achievement";
 import { drainTimers } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
 import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
@@ -33,12 +42,16 @@ jest.mock("@/components/auth/auth-provider", () => ({
 jest.mock("@/components/layout/back-button", () => () => null);
 
 const mockDismissTo = jest.fn();
+const mockPush = jest.fn();
 let mockFocus: () => void;
 jest.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => {
     mockFocus = callback;
   },
-  router: { dismissTo: (...args: unknown[]) => mockDismissTo(...args) },
+  router: {
+    dismissTo: (...args: unknown[]) => mockDismissTo(...args),
+    push: (...args: unknown[]) => mockPush(...args),
+  },
 }));
 
 beforeEach(() => {
@@ -104,7 +117,7 @@ describe("the badge for all four seasons", () => {
       expect(dialog.getByLabelText(name)).toBeOnTheScreen();
     }
     expect(dialog.getAllByTestId("icon-check", { includeHiddenElements: true })).toHaveLength(2);
-    expect(dialog.getAllByTestId("icon-blank", { includeHiddenElements: true })).toHaveLength(2);
+    expect(dialog.getAllByTestId("list-item-indent")).toHaveLength(2);
     expect(dialog.getByText("Vinter")).toHaveStyle({ color: AppDefaultTheme.colors.onSurface });
     expect(dialog.getByText("Vår")).toHaveStyle({ color: AppDefaultTheme.colors.onSurfaceVariant, opacity: 0.8 });
     expect(dialog.getByText("2 av 4")).toBeOnTheScreen();
@@ -120,7 +133,7 @@ describe("the badge for all four seasons", () => {
     const dialog = await open(seasonsBadge([]));
 
     expect(dialog.getAllByLabelText(/, kvar$/)).toHaveLength(4);
-    expect(dialog.queryByTestId("icon-blank", { includeHiddenElements: true })).not.toBeOnTheScreen();
+    expect(dialog.queryByTestId("list-item-indent")).not.toBeOnTheScreen();
   });
 
   it("shows only the count while the server does not say which", async () => {
@@ -129,6 +142,159 @@ describe("the badge for all four seasons", () => {
     expect(dialog.queryByTestId("badge-steps")).not.toBeOnTheScreen();
     expect(dialog.getByText("2 av 4")).toBeOnTheScreen();
   });
+});
+
+describe("the areas", () => {
+  const started = areaBadge(17, "Rya åsar", { Norra: true, Södra: false });
+  const untouched = areaBadge(18, "Storsjön", { Runt: false });
+
+  it("shows the started ones, and the untouched on request", async () => {
+    await show(started, untouched);
+    const areas = within(screen.getByTestId("badges-areas"));
+
+    expect(areas.getByRole("button", { name: "Hemma på Rya åsar, 1 av 2 leder" })).toBeOnTheScreen();
+    expect(areas.queryByTestId("badge-area.complete.18")).not.toBeOnTheScreen();
+
+    await user.press(areas.getByRole("button", { name: "Visa alla områden" }));
+    expect(areas.getByTestId("badge-area.complete.18")).toBeOnTheScreen();
+
+    await user.press(areas.getByRole("button", { name: "Visa färre" }));
+    expect(areas.queryByTestId("badge-area.complete.18")).not.toBeOnTheScreen();
+  });
+
+  it("tells how to get started when no area is", async () => {
+    await show(untouched);
+
+    expect(screen.getByText("Gå klart en led, så syns dess område här.")).toBeOnTheScreen();
+  });
+
+  it("offers nothing more when every area is started", async () => {
+    await show(started);
+
+    expect(screen.queryByTestId("badges-areas-more")).not.toBeOnTheScreen();
+  });
+
+  it("opens a trail that is left from the badge, and closes the badge", async () => {
+    await show(started);
+    await user.press(screen.getByTestId("badge-area.complete.17"));
+    const dialog = within(screen.getByTestId("badge-dialog"));
+
+    expect(dialog.getByLabelText("Norra, klar")).toBeOnTheScreen();
+    expect(dialog.queryByRole("link", { name: "Norra, klar" })).not.toBeOnTheScreen();
+    expect(dialog.queryByText(/^Området har fått fler leder/)).not.toBeOnTheScreen();
+
+    await user.press(dialog.getByRole("link", { name: "Södra, kvar" }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
+      params: { identifier: "id-Södra" },
+    });
+    await waitFor(() => expect(screen.queryByTestId("badge-dialog")).not.toBeOnTheScreen());
+  });
+
+  it("tells when a whole area has got more trails", async () => {
+    await show(areaBadge(17, "Rya åsar", { Norra: true, Södra: false }, "2026-12-05T10:00:00Z"));
+    await user.press(screen.getByTestId("badge-area.complete.17"));
+
+    const dialog = within(screen.getByTestId("badge-dialog"));
+    expect(dialog.getByText("Området har fått fler leder: 1 av 2 klara.")).toBeOnTheScreen();
+    expect(dialog.getByText("Klart 5 december 2026")).toBeOnTheScreen();
+  });
+});
+
+describe("the grid of trails walked in one go", () => {
+  const filled = boxBadge("easy.short", { Bäcken: 3.2, Ån: 4.1 }, "2026-12-05T10:00:00Z");
+  const empty = boxBadge("medium.long", { Ett: 10, Två: 11.5, Tre: 12, Fyra: 13, Fem: 14.99 });
+  const extreme = hiddenSecret("oneshot.hard.extreme", "oneshot");
+
+  it("shows filled boxes, and how many trails fill the empty ones, apart from the count of badges", async () => {
+    await show(filled, empty, unlocked("seasons.all", "seasons-all"));
+
+    const section = within(screen.getByTestId("badges-challenges"));
+    expect(section.getByText("1 av 2 rutor")).toBeOnTheScreen();
+    expect(section.getByRole("button", { name: "Kort · Lätt, klart" })).toHaveStyle({
+      backgroundColor: AppDefaultTheme.colors.secondary,
+    });
+    expect(section.getByRole("button", { name: "Lång · Medel, 5 leder" })).toHaveStyle({
+      backgroundColor: AppDefaultTheme.colors.surfaceVariant,
+    });
+    expect(section.queryByTestId("box-row-hidden")).not.toBeOnTheScreen();
+    expect(screen.getByText("1 av 1 klara")).toBeOnTheScreen();
+  });
+
+  it("lists the trails that fill an empty box, a few first, and opens one", async () => {
+    await show(empty);
+    await user.press(screen.getByTestId("badge-oneshot.medium.long"));
+    const dialog = within(screen.getByTestId("badge-dialog"));
+
+    expect(dialog.getByText("5 leder fyller rutan")).toBeOnTheScreen();
+    expect(dialog.getByText("11,5 km")).toBeOnTheScreen();
+    expect(dialog.queryByText("Fem")).not.toBeOnTheScreen();
+
+    await user.press(dialog.getByRole("button", { name: "Visa alla 5" }));
+    await user.press(dialog.getByRole("link", { name: "Fem, 14,9 km, kvar" }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/(tabs)/(profile-stack)/trail/[identifier]",
+      params: { identifier: "id-Fem" },
+    });
+  });
+
+  it("ticks the trail that filled a box", async () => {
+    await show(filled);
+    await user.press(screen.getByTestId("badge-oneshot.easy.short"));
+
+    const dialog = within(screen.getByTestId("badge-dialog"));
+    expect(dialog.getByLabelText("Bäcken, 3,2 km, klar")).toBeOnTheScreen();
+    expect(dialog.getByText("Klart 5 december 2026")).toBeOnTheScreen();
+    expect(dialog.queryByTestId("badge-steps-more")).not.toBeOnTheScreen();
+  });
+
+  it("shows the trail that filled a box first while the list is shortened, however long the trail is", async () => {
+    const boxTrails = empty.boxTrails?.map((trail) => ({ ...trail, completed: trail.name === "Fem" }));
+    await show({ ...empty, boxTrails, unlockedAt: "2026-12-05T10:00:00Z", progress: null });
+    await user.press(screen.getByTestId("badge-oneshot.medium.long"));
+
+    const dialog = within(screen.getByTestId("badge-dialog"));
+    expect(dialog.getByLabelText("Fem, 14,9 km, klar")).toBeOnTheScreen();
+    expect(dialog.queryByText("Fyra")).not.toBeOnTheScreen();
+  });
+
+  it("gives only a hint for the secret row", async () => {
+    await show(empty, extreme);
+
+    expect(within(screen.getByTestId("box-row-hidden")).getByText(/^Längre än en dag i skogen/)).toBeOnTheScreen();
+    expect(screen.queryByText("Extrem")).not.toBeOnTheScreen();
+    expect(screen.queryByTestId("badges-secret")).not.toBeOnTheScreen();
+
+    await user.press(screen.getByTestId("badge-oneshot.hard.extreme"));
+    expect(within(screen.getByTestId("badge-dialog")).queryByText(/30 km/)).not.toBeOnTheScreen();
+  });
+
+  it("shows the badge for the whole grid below it", async () => {
+    await show(filled, empty, locked("oneshot.all", "state-complete", 1, 2));
+
+    const section = within(screen.getByTestId("badges-challenges"));
+    expect(section.getByRole("button", { name: "Den allsidiga, 1 av 2 rutor" })).toBeOnTheScreen();
+  });
+});
+
+it("names the areas visited so far", async () => {
+  await show(
+    achievement({
+      key: "areas.visited.3",
+      iconKey: "areas-visited",
+      progress: { current: 1, target: 3, areas: ["Rya åsar"] },
+    }),
+  );
+
+  const card = within(screen.getByTestId("badge-ladder-areasVisited"));
+  expect(card.getByLabelText("Rya åsar, klar")).toBeOnTheScreen();
+});
+
+it("shows every season of the home ground badge once it is found", async () => {
+  await show({ ...unlocked("trail.seasons", "trail-seasons"), secret: true });
+  await user.press(screen.getByTestId("badge-trail.seasons"));
+
+  expect(within(screen.getByTestId("badge-dialog")).getAllByLabelText(/, klar$/)).toHaveLength(4);
 });
 
 it("shows no steps for a badge without any", async () => {
@@ -145,7 +311,7 @@ it("gives no date for a badge from earlier walks", async () => {
   await user.press(screen.getByTestId("badge-seasons.all"));
 
   const dialog = within(screen.getByTestId("badge-dialog"));
-  expect(dialog.getByText("Räknat från dina tidigare turer.")).toBeOnTheScreen();
+  expect(dialog.getByText("Räknat från det du redan har gjort.")).toBeOnTheScreen();
   expect(dialog.queryByText(/^Klart/)).not.toBeOnTheScreen();
 });
 
@@ -153,6 +319,31 @@ it("lets Android break a long badge name at its soft hyphen", async () => {
   await show(unlocked("seasons.all", "seasons-all"));
 
   expect(screen.getByText("Årstids\u00advandraren")).toHaveProp("android_hyphenationFrequency", "normal");
+});
+
+describe("the badges about walks", () => {
+  it("are in a section of their own, those without levels below the others", async () => {
+    await show(locked("walks.done.1", "walks-done", 0, 1), locked("walks.authors.5", "walks-authors", 2, 5));
+
+    const section = within(screen.getByTestId("badges-walks"));
+    expect(section.getByText("Grannens tips")).toBeOnTheScreen();
+    expect(section.getByText("Gå klart en promenad som någon annan har publicerat.")).toBeOnTheScreen();
+    expect(section.getByTestId("badge-walks.authors.5")).toBeOnTheScreen();
+    expect(screen.queryByTestId("badges-upcoming")).not.toBeOnTheScreen();
+  });
+
+  it("list the walks friends have shared, and a tap opens one still to walk", async () => {
+    await show(sharedHikesBadge(3, { Kvällsrundan: true, Sjöpromenaden: false }));
+
+    const card = within(screen.getByTestId("badge-ladder-walksShared"));
+    expect(card.getByLabelText("Kvällsrundan, 2,5 km, klar")).toBeOnTheScreen();
+    await user.press(card.getByRole("link", { name: "Sjöpromenaden, 2,5 km, kvar" }));
+
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/(tabs)/(profile-stack)/shared-hike/[identifier]",
+      params: { identifier: "id-Sjöpromenaden" },
+    });
+  });
 });
 
 it("shows a ladder's unlocked levels and the next one, and the rest on request", async () => {

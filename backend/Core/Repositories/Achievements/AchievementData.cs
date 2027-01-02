@@ -18,6 +18,8 @@ internal static class AchievementData
         await context.TrailProgress.Where(p => p.UserId == userId).ExecuteDeleteAsync(ctoken);
         await context.TrailProgressHikes.Where(h => h.UserId == userId).ExecuteDeleteAsync(ctoken);
         await context.CompletedTrails.Where(c => c.UserId == userId).ExecuteDeleteAsync(ctoken);
+        await context.SharedWalks.Where(w => w.UserId == userId).ExecuteDeleteAsync(ctoken);
+        await context.NewTrailNotices.Where(n => n.UserId == userId).ExecuteDeleteAsync(ctoken);
     }
 
     // keep-comment: false when achievements are off; the no-change update locks the settings row until the caller's transaction ends,

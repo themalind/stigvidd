@@ -5,7 +5,6 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import AppButton from "@/components/display/app-button";
 import SectionPanel from "@/components/layout/section-panel";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { useBadgeText } from "@/hooks/achievements/useBadgeText";
@@ -16,6 +15,7 @@ import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 import BadgeProgressBar from "./badge-progress-bar";
 import BadgeSteps from "./badge-steps";
+import ShowMoreButton from "./show-more-button";
 
 interface Props {
   ladder: BadgeLadder;
@@ -52,17 +52,12 @@ export default function BadgeLadderCard({ ladder }: Props) {
       </View>
       {next ? <NextLevel badge={next} /> : <Text>{t("badges.allLevelsDone")}</Text>}
       {more > 0 && (
-        <AppButton
+        <ShowMoreButton
           testID={`badge-ladder-${family.text}-more`}
-          mode="text"
-          compact
-          icon={expanded ? "chevron-up" : "chevron-down"}
-          accessibilityState={{ expanded }}
-          onPress={() => setExpanded((value) => !value)}
-          style={s.more}
-        >
-          {expanded ? t("badges.showFewerLevels") : t("badges.showMoreLevels", { count: more })}
-        </AppButton>
+          expanded={expanded}
+          onToggle={() => setExpanded((value) => !value)}
+          moreLabel={t("badges.showMoreLevels", { count: more })}
+        />
       )}
     </SectionPanel>
   );
@@ -132,8 +127,5 @@ const s = StyleSheet.create({
   },
   small: {
     fontSize: 12,
-  },
-  more: {
-    alignSelf: "flex-start",
   },
 });

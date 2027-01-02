@@ -7,6 +7,7 @@ using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
+using UnitTests.DomainEvents;
 
 namespace UnitTests.RepositoryTests;
 
@@ -37,10 +38,10 @@ public class HikeSubmissionRepositoryTests : TestBase
         };
     }
 
-    private static (HikeSubmissionRepository Repository, Microsoft.EntityFrameworkCore.IDbContextFactory<StigViddDbContext> Factory) Build(HikeSubmission submission)
+    private static (HikeSubmissionRepository Repository, Microsoft.EntityFrameworkCore.IDbContextFactory<StigViddDbContext> Factory) Build(HikeSubmission submission, RecordingSignal? signal = null)
     {
         var factory = CreateSeededFactory(db => db.HikeSubmissions.Add(submission));
-        return (new HikeSubmissionRepository(factory), factory);
+        return (new HikeSubmissionRepository(factory, signal ?? new RecordingSignal()), factory);
     }
 
     [Fact]
@@ -98,6 +99,22 @@ public class HikeSubmissionRepositoryTests : TestBase
         var result = await repository.GetConsentTextIdAsync(version, locale, TestContext.Current.CancellationToken);
 
         result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Approve_RaisesTheEventForItsAuthor_AndWakesItsHandling()
+    {
+        var signal = new RecordingSignal();
+        var (repository, factory) = Build(Submission(), signal);
+
+        await ApproveOkAsync(repository);
+
+        await using var db = await factory.CreateDbContextAsync(TestContext.Current.CancellationToken);
+        var stored = db.DomainEvents.Should().ContainSingle().Which;
+        stored.EventType.Should().Be("walk.published");
+        stored.EntityKey.Should().Be("user:1");
+        stored.Payload.Should().Be("""{"authorId":1}""");
+        signal.Pokes.Should().Be(1);
     }
 
     [Fact]

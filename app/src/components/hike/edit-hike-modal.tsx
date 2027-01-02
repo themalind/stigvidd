@@ -11,7 +11,7 @@ import ModalFormScrollView from "@/components/form/modal-form-scroll-view";
 import Modal from "@/components/dialog/modal";
 import CloseButton from "@/components/display/close-button";
 import Heading from "@/components/layout/heading";
-import { BORDER_RADIUS } from "@/constants/constants";
+import { BORDER_RADIUS, MAX_HIKE_NAME_LENGTH } from "@/constants/constants";
 import { Hike } from "@/data/types";
 import { useModalKeyboardLift } from "@/hooks/useModalKeyboardLift";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,7 +25,7 @@ import { z } from "zod";
 const maxChars = (max: 200 | 500) => z.string().max(max, `hike.maxChars${max}`);
 
 const editHikeFields = z.object({
-  name: z.string().min(3, "hike.nameTooShort").max(40, "hike.nameTooLong"),
+  name: z.string().min(3, "hike.nameTooShort").max(MAX_HIKE_NAME_LENGTH, "hike.nameTooLong"),
   gettingThere: maxChars(200),
   parkingInfo: maxChars(200),
   description: maxChars(500),
@@ -79,7 +79,7 @@ export default function EditHikeModal({ hike, onDismiss, onSave, isPending }: Pr
               label={t("hike.name")}
               control={control}
               error={errors.name}
-              maxLength={40}
+              maxLength={MAX_HIKE_NAME_LENGTH}
             />
             <FormTextField
               name="gettingThere"

@@ -14,4 +14,6 @@ export interface AchievementProgressResponse {
   seasons: Season[] | null;
   /** @nullable */
   latestWeek: string | null;
+  /** @nullable */
+  areas: string[] | null;
 }

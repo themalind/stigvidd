@@ -4,6 +4,7 @@
 using Infrastructure.Data;
 using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
 
 namespace Core.Services.DataTransfer;
 
@@ -53,14 +54,16 @@ public static class DataAnonymizer
             ["UserAchievementSettings"] = Table(kept: "UserId Enabled FirstEnabledAt"),
             ["UserAchievements"] = Table(kept: "UserId Key UnlockedAt KmTotalAtUnlock SeenAt Backdated"),
             ["TrailProgress"] = Table(kept: "UserId TrailId Covered CoveragePercent TrailFingerprint UpdatedAt Version"),
-            ["CompletedTrails"] = Table(kept: "Id UserId TrailId HikeId Coverage CompletedAt SingleHike TrailLengthKm Classification"),
+            ["CompletedTrails"] = Table(kept: "Id UserId TrailId HikeId Coverage CompletedAt LocalDate SingleHike FirstOfWalk TrailLengthKm Classification"),
             ["TrailProgressHikes"] = Table(kept: "TrailId HikeId UserId"),
+            ["SharedWalks"] = Table(kept: "Id UserId SharedHikeId WalkedHikeId Completed", cleared: "Covered"),
+            ["NewTrailNotices"] = Table(kept: "UserId TrailId SentAt"),
             ["HikeImages"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt HikeId ImageUrl ModerationState"),
             ["HikeSubmissions"] = Table(
                 kept: "Id Identifier CreatedAt LastUpdatedAt UserId SourceHikeId Name Description GeoPath OriginalGeoPath TrailLength LongestGapMetres Classification Parking GettingThere PublicTransport AccessibilityInfo City ShowSubmitterName TransferAcceptedAt ConsentTextId Status RejectionReason DecidedAt PublishedTrailId",
                 replaced: "DecidedBy"),
             ["HikeSubmissionImages"] = Table(kept: "Id Identifier CreatedAt LastUpdatedAt HikeSubmissionId SourceHikeImageId ImageUrl Width Height SizeBytes SortOrder"),
-            ["TrailContributions"] = Table(kept: "TrailId SubmittedByUserId ShowSubmitterName PublishedAt TransferAcceptedAt ConsentTextId"),
+            ["TrailContributions"] = Table(kept: "TrailId SubmittedByUserId ShowSubmitterName PublishedAt TransferAcceptedAt WalkedByOther ConsentTextId"),
             ["ConsentTexts"] = Table(kept: "Id Kind Version Locale Text CreatedAt"),
             ["TrailContributionLikes"] = Table(kept: "TrailId UserId CreatedAt"),
             ["HikeShares"] = Table(kept: "HikeId SharedWithId AllowResharing CreatedAt SharedById Status"),
@@ -152,6 +155,8 @@ public static class DataAnonymizer
             .SetProperty(m => m.StartedAt, (DateTime?)null)
             .SetProperty(m => m.EndedAt, (DateTime?)null)
             .SetProperty(m => m.UtcOffsetMinutes, (int?)null), ctoken);
+        // keep-comment: where a user has walked, kept also when they have deleted the hike
+        await db.SharedWalks.ExecuteUpdateAsync(s => s.SetProperty(w => w.Covered, (MultiLineString?)null), ctoken);
 
         await db.UserBans.ExecuteUpdateAsync(s => s
             .SetProperty(b => b.Reason, (string?)null)
@@ -209,6 +214,8 @@ public static class DataAnonymizer
         await db.OutboxEmails.ExecuteDeleteAsync(ctoken);
         await db.UserKeycloakMappings.ExecuteDeleteAsync(ctoken);
         await db.DomainEvents.ExecuteDeleteAsync(ctoken);
+        await db.FriendNotes.ExecuteDeleteAsync(ctoken);
+        await db.UserActionLogs.ExecuteDeleteAsync(ctoken);
     }
 
     private static IReadOnlyDictionary<string, ColumnTreatment> Table(string kept, string replaced = "", string cleared = "")

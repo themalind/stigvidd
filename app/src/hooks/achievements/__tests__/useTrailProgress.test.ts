@@ -7,12 +7,14 @@
 
 import { trailProgress } from "@/test/fixtures/achievement";
 import { refetchToEnd } from "@/test/refetch";
-import { getTrailProgress } from "@/api/achievements";
+import { getSharedHikeProgress, getTrailProgress } from "@/api/achievements";
 import { TrailProgress } from "@/data/types";
 import { REFETCH_ATTEMPTS } from "@/hooks/achievements/refetch-until-changed";
 import { refetchTrailProgressAfterSave, trailProgressQueryOptions } from "@/hooks/achievements/useTrailProgress";
 import { logger } from "@/services/logger";
 import { QueryClient } from "@tanstack/react-query";
+
+const RYA = { identifier: "rya" };
 
 const mockGetProgress = jest.mocked(getTrailProgress);
 
@@ -25,11 +27,11 @@ function progress(coveragePercent: number, timesCompleted = 0) {
 let queryClient: QueryClient;
 
 function seed(data: TrailProgress) {
-  queryClient.setQueryData(trailProgressQueryOptions("rya").queryKey, data);
+  queryClient.setQueryData(trailProgressQueryOptions(RYA).queryKey, data);
 }
 
 function refetchProgress() {
-  return refetchToEnd(() => refetchTrailProgressAfterSave(queryClient, "rya"));
+  return refetchToEnd(() => refetchTrailProgressAfterSave(queryClient, RYA));
 }
 
 beforeEach(() => {
@@ -51,7 +53,7 @@ it("fetches until the server has added the saved walk", async () => {
   await refetchProgress();
 
   expect(mockGetProgress).toHaveBeenCalledTimes(3);
-  expect(queryClient.getQueryData(trailProgressQueryOptions("rya").queryKey)).toEqual(progress(72));
+  expect(queryClient.getQueryData(trailProgressQueryOptions(RYA).queryKey)).toEqual(progress(72));
 });
 
 it("sees a finished lap, which starts the next one at zero", async () => {
@@ -72,12 +74,24 @@ it("gives up after a few seconds when the walk added nothing new", async () => {
   expect(mockGetProgress).toHaveBeenCalledTimes(REFETCH_ATTEMPTS);
 });
 
-it("fetches once when nothing was shown before", async () => {
-  mockGetProgress.mockResolvedValue(progress(10));
+it("fetches to the end when nothing was known before, since the first answer may be from before the walk", async () => {
+  mockGetProgress.mockResolvedValueOnce(progress(0)).mockResolvedValue(progress(10));
 
   await refetchProgress();
 
-  expect(mockGetProgress).toHaveBeenCalledTimes(1);
+  expect(mockGetProgress).toHaveBeenCalledTimes(REFETCH_ATTEMPTS);
+  expect(queryClient.getQueryData(trailProgressQueryOptions(RYA).queryKey)).toEqual(progress(10));
+});
+
+it("marks the other trails' progress as old, since the walk may have followed them", async () => {
+  seed(progress(40));
+  const other = trailProgressQueryOptions({ identifier: "red" }).queryKey;
+  queryClient.setQueryData(other, progress(0));
+  mockGetProgress.mockResolvedValue(progress(72));
+
+  await refetchProgress();
+
+  expect(queryClient.getQueryState(other)?.isInvalidated).toBe(true);
 });
 
 it("logs a failed fetch instead of throwing", async () => {
@@ -90,4 +104,14 @@ it("logs a failed fetch instead of throwing", async () => {
   expect(warn).toHaveBeenCalledWith("Refetching trail progress failed", {
     errorMessage: "Error: offline",
   });
+});
+
+it("reads a shared hike's progress from its own endpoint", async () => {
+  jest.mocked(getSharedHikeProgress).mockResolvedValue(progress(55));
+
+  const read = await queryClient.query(trailProgressQueryOptions({ identifier: "hike-1", isSharedHike: true }));
+
+  expect(read).toEqual(progress(55));
+  expect(getSharedHikeProgress).toHaveBeenCalledWith("hike-1");
+  expect(mockGetProgress).not.toHaveBeenCalled();
 });

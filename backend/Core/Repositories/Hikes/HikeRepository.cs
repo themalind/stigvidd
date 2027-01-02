@@ -21,17 +21,18 @@ public class HikeRepository : IHikeRepository
         _signal = signal;
     }
 
-    public async Task<Hike> CreateHikeAsync(Hike hike, string? trailIdentifier, CancellationToken ctoken)
+    public async Task<Hike> CreateHikeAsync(Hike hike, string? trailIdentifier, string? sharedHikeIdentifier, CancellationToken ctoken)
     {
         if (await FindRetriedAsync(hike, ctoken) is Hike retried)
-            return retried;
+            return await ReplaceRetriedAsync(retried, hike, trailIdentifier, sharedHikeIdentifier, ctoken);
 
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
         context.Hikes.Add(hike);
 
         if (hike.UserId is int userId)
-            context.AddDomainEvent(new HikeSaved(hike.Identifier, userId, trailIdentifier), entityKey: $"user:{userId}");
+            context.AddDomainEvent(
+                new HikeSaved(hike.Identifier, userId, trailIdentifier, sharedHikeIdentifier), entityKey: DomainEventKeys.ForUser(userId));
 
         try
         {
@@ -41,7 +42,7 @@ public class HikeRepository : IHikeRepository
         {
             // keep-comment: the first attempt can still be in flight when the retry arrives
             if (await FindRetriedAsync(hike, ctoken) is Hike winner)
-                return winner;
+                return await ReplaceRetriedAsync(winner, hike, trailIdentifier, sharedHikeIdentifier, ctoken);
 
             throw;
         }
@@ -51,11 +52,14 @@ public class HikeRepository : IHikeRepository
         return hike;
     }
 
-    public async Task<HikeCountingContext> GetCountingContextAsync(int userId, HikeMetrics metrics, CancellationToken ctoken)
+    public async Task<HikeCountingContext> GetCountingContextAsync(int userId, HikeMetrics metrics, Guid? clientRequestId, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        var own = context.HikeMetrics.Where(m => m.Hike != null && m.Hike.UserId == userId);
+        // keep-comment: a retried save is not compared with its own first attempt
+        var own = context.HikeMetrics
+            .Where(m => m.Hike != null && m.Hike.UserId == userId)
+            .Where(m => clientRequestId == null || m.Hike!.ClientRequestId != clientRequestId);
 
         var samePathSaved = await own.AnyAsync(m => m.PathFingerprint == metrics.PathFingerprint, ctoken);
         var others = await own
@@ -97,6 +101,44 @@ public class HikeRepository : IHikeRepository
         return await context.Hikes
             .Include(h => h.Images)
             .FirstOrDefaultAsync(h => h.ClientRequestId == hike.ClientRequestId && h.UserId == hike.UserId, ctoken);
+    }
+
+    // keep-comment: the answer to the first attempt can be lost, and the recording then trimmed or walked on with, so the last route sent is what the user saved; the name stays, since they can have changed it
+    private async Task<Hike> ReplaceRetriedAsync(Hike stored, Hike sent, string? trailIdentifier, string? sharedHikeIdentifier, CancellationToken ctoken)
+    {
+        if (stored.GeoPath.EqualsExact(sent.GeoPath))
+            return stored;
+
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var hike = await context.Hikes
+            .Include(h => h.Images)
+            .Include(h => h.TrackTimes)
+            .Include(h => h.Metrics)
+            .SingleAsync(h => h.Id == stored.Id, ctoken);
+
+        hike.HikeLength = sent.HikeLength;
+        hike.Duration = sent.Duration;
+        hike.GeoPath = sent.GeoPath;
+        hike.TrackTimes = sent.TrackTimes;
+        hike.Metrics = sent.Metrics;
+
+        // keep-comment: it is counted again, except in a lap that is already complete, which would then be two
+        context.TrailProgressHikes.RemoveRange(await context.TrailProgressHikes
+            .Where(p => p.HikeId == hike.Id && !context.CompletedTrails.Any(c => c.HikeId == hike.Id && c.TrailId == p.TrailId))
+            .ToListAsync(ctoken));
+        context.SharedWalks.RemoveRange(await context.SharedWalks
+            .Where(w => w.WalkedHikeId == hike.Id && w.Covered != null)
+            .ToListAsync(ctoken));
+
+        if (hike.UserId is int userId)
+            context.AddDomainEvent(
+                new HikeSaved(hike.Identifier, userId, trailIdentifier, sharedHikeIdentifier), entityKey: DomainEventKeys.ForUser(userId));
+
+        await context.SaveChangesAsync(ctoken);
+        _signal.Poke();
+
+        return hike;
     }
 
     public async Task<RepositoryResult<int>> GetHikeIdByIdentifierAsync(string identifier, CancellationToken ctoken)
@@ -173,6 +215,11 @@ public class HikeRepository : IHikeRepository
             foreach (var completed in await context.CompletedTrails.Where(c => c.HikeId == hike.Id).ToListAsync(ctoken))
             {
                 completed.HikeId = null;
+            }
+
+            foreach (var walk in await context.SharedWalks.Where(w => w.WalkedHikeId == hike.Id).ToListAsync(ctoken))
+            {
+                walk.WalkedHikeId = null;
             }
         }
         else

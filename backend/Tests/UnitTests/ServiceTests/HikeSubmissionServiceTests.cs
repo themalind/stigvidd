@@ -46,7 +46,7 @@ public class HikeSubmissionServiceTests : TestBase
             .Build();
 
         return new HikeSubmissionService(
-            new HikeSubmissionRepository(factory),
+            new HikeSubmissionRepository(factory, new DomainEventSignal()),
             new HikeRepository(factory, new DomainEventSignal()),
             new UserRepository(factory),
             new Mock<ITrailService>().Object,

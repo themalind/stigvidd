@@ -31,6 +31,21 @@ public class TrailCoverageTests
     }
 
     [Fact]
+    public void AnUnbrokenWalkOfAWindingTrail_IsOneLine()
+    {
+        // Arrange
+        var projection = LocalMetricProjection.CentredOn(Trail.EnvelopeInternal);
+        var winding = GeoPointFactory.FromLonLatPath(
+            Enumerable.Range(0, 200).Select(i => projection.Unproject(new Coordinate(i * 5, 150 * Math.Sin(i / 40.0) + 3 * Math.Sin(i * 1.7)))));
+
+        // Act
+        var walked = new TrailCoverage(winding, Limits).WalkedNear(winding, AllCounted(winding));
+
+        // Assert
+        walked.NumGeometries.Should().Be(1);
+    }
+
+    [Fact]
     public void HalfALap_CoversHalfTheTrail()
     {
         Coverage.Percent(Walked(TrailWalks.Walk(Trail, 0, 0.5))).Should().BeInRange(47m, 53m);
@@ -200,8 +215,80 @@ public class TrailCoverageTests
     }
 
     [Fact]
+    public void APauseInAStretch_DoesNotEndIt()
+    {
+        // Arrange
+        var walk = TrailWalks.Walk(Trail, 0.1, 0.18);
+        var counted = AllCounted(walk);
+        // keep-comment: four steps, 20 m
+        Array.Fill(counted, false, counted.Length / 2, 4);
+
+        // Act
+        var stretch = LongestStretch(Coverage, walk, counted);
+
+        // Assert
+        stretch.Should().BeGreaterThan(PathMetrics.LengthMetres(Trail) * 0.075);
+    }
+
+    [Fact]
+    public void TwoStretchesFarApart_AreNotAddedTogether()
+    {
+        // Arrange
+        var first = TrailWalks.Walk(Trail, 0.1, 0.14);
+        var walk = TrailWalks.Join(first, TrailWalks.Walk(Trail, 0.5, 0.54, seed: 2));
+        var counted = AllCounted(walk);
+        counted[first.NumPoints - 1] = false;
+
+        // Act
+        var stretch = LongestStretch(Coverage, walk, counted);
+
+        // Assert
+        stretch.Should().BeLessThan(PathMetrics.LengthMetres(Trail) * 0.06);
+    }
+
+    [Fact]
+    public void AStretchPastPlacesWhereTheTrailCrossesItself_IsMeasuredWhole()
+    {
+        // Arrange
+        var coverage = new TrailCoverage(InMetres((0, 0), (450, 0), (450, 200), (300, 200), (300, -200), (150, -200), (150, 200)), Limits);
+        var walk = InMetres((0, 0), (450, 0));
+
+        // Act
+        var stretch = LongestStretch(coverage, walk, AllCounted(walk));
+
+        // Assert
+        stretch.Should().BeApproximately(450, 5);
+    }
+
+    [Fact]
+    public void AStretchOfATrailWithTwoLegsSideBySide_IsNoLongerThanTheHikeAlongIt()
+    {
+        // Arrange
+        var coverage = new TrailCoverage(InMetres((0, 0), (500, 0), (500, 10), (0, 10)), Limits);
+        var walk = TrailWalks.Walk(InMetres((200, -200), (200, 0), (310, 0), (310, -200)), 0, 1, scatterMetres: 0);
+
+        // Act
+        var stretch = LongestStretch(coverage, walk, AllCounted(walk));
+
+        // Assert
+        stretch.Should().BeInRange(110, 170);
+    }
+
+    private static LineString InMetres(params (double X, double Y)[] metres)
+    {
+        var projection = LocalMetricProjection.CentredOn(Trail.EnvelopeInternal);
+        return GeoPointFactory.FromLonLatPath(metres.Select(m => projection.Unproject(new Coordinate(m.X, m.Y))));
+    }
+
+    private static double LongestStretch(TrailCoverage coverage, LineString walk, bool[] counted)
+    {
+        return coverage.LongestStretchMetres(coverage.WalkedNear(walk, counted), walk, counted);
+    }
+
+    [Fact]
     public void NothingCovered_IsZero()
     {
+        Coverage.LongestStretchMetres(Coverage.OntoThisLine(null), Trail, AllCounted(Trail)).Should().Be(0);
         Coverage.Percent(null).Should().Be(0m);
         Coverage.OntoThisLine(null).IsEmpty.Should().BeTrue();
     }

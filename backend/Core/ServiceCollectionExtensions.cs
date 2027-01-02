@@ -81,6 +81,8 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IAchievementSettingsRepository, AchievementSettingsRepository>();
         services.AddTransient<IUserAchievementRepository, UserAchievementRepository>();
         services.AddTransient<ITrailProgressRepository, TrailProgressRepository>();
+        services.AddTransient<ISharedWalkRepository, SharedWalkRepository>();
+        services.AddTransient<INewTrailNoticeRepository, NewTrailNoticeRepository>();
         services.AddTransient<IAccountDeletionStep, AchievementAccountDeletionStep>();
 
         services.AddTransient<ITrailService, TrailService>();
@@ -112,6 +114,8 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IAchievementAdminService, AchievementAdminService>();
         services.AddTransient<IAchievementBadgeService, AchievementBadgeService>();
         services.AddTransient<ITrailProgressService, TrailProgressService>();
+        services.AddTransient<ISharedWalkService, SharedWalkService>();
+        services.AddTransient<INewTrailNoticeService, NewTrailNoticeService>();
         services.AddTransient<IHikeSubmissionService, HikeSubmissionService>();
         services.AddTransient<ITrailObstaclesService, TrailObstaclesService>();
         services.AddTransient<IFacilityService, FacilityService>();

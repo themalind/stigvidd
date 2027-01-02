@@ -41,6 +41,8 @@ export interface CreateHikeRequest {
   clientRequestId: string;
   // keep-comment: the trail walked with "Gå leden"; the server adds the hike to the user's progress on it
   trailIdentifier?: string;
+  // keep-comment: the same for a shared hike walked with "Gå promenaden"
+  sharedHikeIdentifier?: string;
 }
 
 export interface DeleteHikeRequest {

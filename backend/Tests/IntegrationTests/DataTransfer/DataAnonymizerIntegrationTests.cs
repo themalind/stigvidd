@@ -73,6 +73,9 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
             UtcOffsetMinutes = 60,
             CountedKm = 4.2m,
         });
+        db.SharedWalks.Add(new SharedWalk { UserId = user.Id, SharedHikeId = 1, Covered = GeoPointFactory.FromLonLatLines([Utilities.GeoPath().Coordinates]) });
+        db.FriendNotes.Add(new FriendNote { OwnerUserId = user.Id, FriendUserId = db.Users.First(u => u.Id != user.Id).Id, Text = "Kusin" });
+        db.UserActionLogs.Add(new UserActionLog { UserId = user.Id, Action = UserAction.EventCreated });
         db.UserAchievementSettings.Add(new UserAchievementSettings { UserId = user.Id, Enabled = true });
         db.UserKeycloakMappings.Add(new UserKeycloakMapping
         {
@@ -167,12 +170,16 @@ public class DataAnonymizerIntegrationTests : IClassFixture<StigViddWebApplicati
         (await db.DomainEvents.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.ContentReportImages.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
         (await db.HikeTrackTimes.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await db.FriendNotes.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
+        (await db.UserActionLogs.CountAsync(TestContext.Current.CancellationToken)).Should().Be(0);
 
         var metrics = await db.HikeMetrics.SingleAsync(TestContext.Current.CancellationToken);
         metrics.StartedAt.Should().BeNull();
         metrics.EndedAt.Should().BeNull();
         metrics.UtcOffsetMinutes.Should().BeNull();
         metrics.CountedKm.Should().Be(4.2m);
+
+        (await db.SharedWalks.SingleAsync(TestContext.Current.CancellationToken)).Should().Match<SharedWalk>(w => w.Covered == null);
 
         var settings = await db.UserAchievementSettings.SingleAsync(TestContext.Current.CancellationToken);
         settings.Enabled.Should().BeTrue();

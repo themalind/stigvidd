@@ -132,24 +132,11 @@ public static class EventPushes
 
     public static string SwedishDate(DateTime utc)
     {
-        return ToStockholm(utc).ToString("d MMMM", Swedish);
+        return StockholmTime.FromUtc(utc).ToString("d MMMM", Swedish);
     }
 
     public static string SwedishDateTime(DateTime utc)
     {
-        return ToStockholm(utc).ToString("d MMMM 'kl.' HH:mm", Swedish);
-    }
-
-    private static DateTime ToStockholm(DateTime utc)
-    {
-        try
-        {
-            var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
-            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            return utc;
-        }
+        return StockholmTime.FromUtc(utc).ToString("d MMMM 'kl.' HH:mm", Swedish);
     }
 }

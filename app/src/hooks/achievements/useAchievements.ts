@@ -36,6 +36,21 @@ export async function refetchAchievementsAfterSave(queryClient: QueryClient): Pr
   );
 }
 
+// keep-comment: at once for the km, and again when trailFetched is done, since the trail is counted after the km
+export async function refetchAchievementsAfterTrailWalk(
+  queryClient: QueryClient,
+  trailFetched: Promise<void>,
+): Promise<void> {
+  await Promise.all([refetchAchievementsAfterSave(queryClient), trailFetched]);
+  if (queryClient.getQueryData(achievementsQueryOptions.queryKey) === undefined) return;
+  await refetchUntilChanged(
+    queryClient,
+    achievementsQueryOptions,
+    (_before, after) => !after.achievements.some(isWaitingToUnlock),
+    "achievements",
+  );
+}
+
 // keep-comment: the km are saved with the hike, the badges they reach a moment later
 function isWaitingToUnlock({ unlockedAt, progress }: Achievement): boolean {
   return unlockedAt === null && progress !== null && progress.current >= progress.target;

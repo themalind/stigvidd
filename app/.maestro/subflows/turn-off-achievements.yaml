@@ -1,10 +1,12 @@
 # SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 # SPDX-License-Identifier: MPL-2.0
 
-# The other flows expect the test account without achievements, whose dialogs would cover their screens.
+# Ends a flow begun with start-trail-walk.yaml: removes the saved walk, and turns achievements off, whose dialogs would
+# cover the screens of the other flows.
 appId: com.stigvidd.app
 ---
 - runScript: ../scripts/staging-api.js
+- runScript: ../scripts/clean-walks.js
 - runScript:
     file: ../scripts/set-achievements.js
     env:

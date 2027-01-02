@@ -7,7 +7,8 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ActiveHike, LocationData, Segment } from "@/data/types";
-import { recordedWalk } from "@/utils/geo/recorded-walk";
+import type { TrailEnd } from "@/utils/geo/trail-end";
+import { recordedWalk, walkedDistance } from "@/utils/geo/recorded-walk";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { getDistance } from "geolib";
@@ -46,6 +47,8 @@ export const WARMUP_MS = 15_000;
 
 // keep-comment: metres; a shorter segment is noise and is discarded
 export const MIN_SEGMENT_DISTANCE = 10;
+// keep-comment: a segment cut at a trail's end is kept however short, since it counted towards the trail; one point is no line
+const MIN_CUT_DISTANCE = 1;
 // keep-comment: no accepted point this long means a forgotten recording, ended at the last movement
 export const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
 // keep-comment: a hard cap, even while points keep arriving
@@ -146,20 +149,59 @@ export async function mutateHikeState(
     const current = await readHikeState();
     const next = await mutator(current);
     if (next) await writeHikeState(next);
-    // keep-comment: only on start, pause, resume and a closed celebration, not on each GPS batch
-    if (next && (next.isTracking !== current.isTracking || next.hike.trailEnd !== current.hike.trailEnd))
+    // keep-comment: only on start, pause, resume, an automatic save and a closed celebration, not on each GPS batch
+    if (
+      next &&
+      (next.isTracking !== current.isTracking ||
+        next.hike.trailEnd !== current.hike.trailEnd ||
+        next.hike.autoSave !== current.hike.autoSave)
+    )
       notifyHikeStateChange();
     return next ?? current;
   });
 }
 
+// keep-comment: the user has trimmed or discarded the walk, so the whole of it must not save itself if that fails
+export async function stopAutoSave(): Promise<void> {
+  try {
+    await mutateHikeState((state) =>
+      state.hike.autoSave === "waiting" ? { ...state, hike: { ...state.hike, autoSave: undefined } } : null,
+    );
+  } catch (error) {
+    logger.error("Stopping the automatic save failed", { errorMessage: String(error) });
+  }
+}
+
+// keep-comment: the trail first, so a failure leaves the hike to be cleared again
+async function removeHikeState(): Promise<void> {
+  await clearTrailGoal();
+  await AsyncStorage.removeItem(HIKE_STORAGE_KEY);
+}
+
 export async function clearHikeState(): Promise<void> {
-  // keep-comment: the trail first, so a failure leaves the hike to be cleared again
-  await withHikeStateLock(async () => {
-    await clearTrailGoal();
-    await AsyncStorage.removeItem(HIKE_STORAGE_KEY);
-  });
+  await withHikeStateLock(removeHikeState);
   notifyHikeStateChange();
+}
+
+// keep-comment: a save can land after the walk has gone on or another recording has started, and then there is more to save
+export function isUnchangedSince(saved: ActiveHike, { isTracking, hike }: StoredHikeState): boolean {
+  return (
+    !isTracking &&
+    hike.segments.length === saved.segments.length &&
+    hike.segments[0]?.startTime === saved.segments[0]?.startTime
+  );
+}
+
+export async function clearSavedHike(saved: ActiveHike): Promise<void> {
+  try {
+    await withHikeStateLock(async () => {
+      if (!isUnchangedSince(saved, await readHikeState())) return;
+      await removeHikeState();
+      notifyHikeStateChange();
+    });
+  } catch (error) {
+    logger.error("Clearing the saved hike failed", { errorMessage: String(error) });
+  }
 }
 
 export async function shouldShowRecordingInfo(): Promise<boolean> {
@@ -176,8 +218,34 @@ export async function dismissRecordingInfo(): Promise<void> {
   await AsyncStorage.setItem(RECORDING_INFO_KEY, String(RECORDING_INFO_VERSION));
 }
 
+// keep-comment: the open segment's first points only; the others are kept beside, and their distance taken off
+function cutSegment(state: StoredHikeState, points: number): StoredHikeState {
+  const { currentSegment, hike } = state;
+  if (!currentSegment || points >= currentSegment.coordinates.length) return state;
+
+  const coordinates = currentSegment.coordinates.slice(0, points);
+  const distance = walkedDistance(coordinates);
+  // keep-comment: from the cut's own point, so the two make one line again
+  const rest = currentSegment.coordinates.slice(points - 1);
+  const cutOff: Segment = {
+    coordinates: rest,
+    distance: walkedDistance(rest),
+    startTime: rest[0]?.timeStamp ?? currentSegment.startTime,
+    endTime: rest.at(-1)?.timeStamp ?? currentSegment.startTime,
+  };
+  return {
+    ...state,
+    currentSegment: { ...currentSegment, coordinates, distance },
+    hike: { ...hike, cutOff, totalDistance: Math.max(0, hike.totalDistance - currentSegment.distance + distance) },
+  };
+}
+
 // keep-comment: ends at the last GPS point, so idle time never counts; a too-short segment rolls back its distance
-export function finalizeActiveSegment(state: StoredHikeState, reason: RecordingStopReason): StoredHikeState {
+export function finalizeActiveSegment(
+  state: StoredHikeState,
+  reason: RecordingStopReason,
+  minDistance = MIN_SEGMENT_DISTANCE,
+): StoredHikeState {
   const seg = state.currentSegment;
   if (!seg) return { isTracking: false, hike: state.hike, currentSegment: null };
 
@@ -188,7 +256,7 @@ export function finalizeActiveSegment(state: StoredHikeState, reason: RecordingS
   const segmentDuration = Math.max(0, endTime - seg.startTime);
 
   const hike =
-    seg.distance >= MIN_SEGMENT_DISTANCE
+    seg.distance >= minDistance
       ? {
           ...state.hike,
           segments: [...state.hike.segments, { ...seg, endTime }],
@@ -286,7 +354,12 @@ function recordFix(
   return next;
 }
 
-export function maybeFinalizeStaleHike(state: StoredHikeState, now: number): StoredHikeState | null {
+// keep-comment: once per walk, so whoever walks on after the end is not stopped there again
+async function readEndAhead({ trail, trailEnd }: ActiveHike): Promise<TrailEnd | null> {
+  return trail && !trailEnd ? readTrailEnd(trail.identifier) : null;
+}
+
+export async function maybeFinalizeStaleHike(state: StoredHikeState, now: number): Promise<StoredHikeState | null> {
   if (!state.isTracking || !state.currentSegment) return null;
 
   const seg = state.currentSegment;
@@ -295,7 +368,16 @@ export function maybeFinalizeStaleHike(state: StoredHikeState, now: number): Sto
   const isOverCap = now - seg.startTime > MAX_DURATION;
   if (!isInactive && !isOverCap) return null;
 
-  return finalizeActiveSegment(state, isOverCap ? "max_duration" : "inactivity");
+  const reason = isOverCap ? "max_duration" : "inactivity";
+  // keep-comment: a trail walk saves itself up to where it left the trail, or the way home would be saved with it
+  const end = await readEndAhead(state.hike);
+  const onTrail = cutSegment(state, end?.pointsOnTrail(seg.coordinates.map(({ data }) => data)) ?? 0);
+  // keep-comment: without a known trail there, the user saves it, and can trim it first
+  if (!end || (onTrail.currentSegment?.distance ?? 0) < MIN_SEGMENT_DISTANCE)
+    return finalizeActiveSegment(state, reason);
+
+  const ended = finalizeActiveSegment(onTrail, reason);
+  return { ...ended, hike: { ...ended.hike, autoSave: "waiting" } };
 }
 
 export const RESTART_GRACE = 10 * 60 * 1000;
@@ -391,15 +473,17 @@ export async function ingestFixes(fixes: RawFix[]): Promise<{ isRecording: boole
     let totalDistance = state.hike.totalDistance;
     let filterStats = state.filterStats ?? emptyFilterStats();
 
-    // keep-comment: once per walk, so whoever keeps walking after the end is not stopped again
     const { trail } = state.hike;
-    const end = trail && !state.hike.trailEnd ? await readTrailEnd(trail.identifier) : null;
+    const end = await readEndAhead(state.hike);
     const walk = end ? recordedWalk(state.hike, currentSegment) : [];
-    const hasArrived = () => currentSegment.distance >= MIN_SEGMENT_DISTANCE && end !== null && end.isReached(walk);
+    let accuracy: number | undefined;
+    let latestFixAt = fixes[0]?.timestamp ?? Date.now();
+    const pointsToEnd = () =>
+      end !== null && currentSegment.distance >= MIN_SEGMENT_DISTANCE ? end.pointsToEnd(walk, accuracy) : null;
 
     // keep-comment: asked before each fix, so a late batch ends at the trail and not on the way home, and a trail that loads after the arrival ends too
     for (const fix of fixes) {
-      if (hasArrived()) break;
+      if (pointsToEnd() !== null) break;
       const newPoint: LocationData = {
         data: { latitude: fix.latitude, longitude: fix.longitude },
         timeStamp: fix.timestamp,
@@ -410,7 +494,12 @@ export async function ingestFixes(fixes: RawFix[]): Promise<{ isRecording: boole
         trackStartedAt: currentSegment.startTime,
       });
       filterStats = recordFix(filterStats, fix, lastPoint, decision, currentSegment.startTime);
-      const { accept, distance } = decision;
+      const { accept, distance, reason } = decision;
+      // keep-comment: a fix dropped for standing still can still tell how well the phone knows where it is
+      if (accept || reason === "noise") {
+        accuracy = fix.accuracy ?? undefined;
+        latestFixAt = fix.timestamp;
+      }
       if (!accept) {
         continue;
       }
@@ -434,13 +523,14 @@ export async function ingestFixes(fixes: RawFix[]): Promise<{ isRecording: boole
     };
 
     // keep-comment: the caller stops the source, after the lock releases
-    if (trail && hasArrived()) {
+    const points = pointsToEnd();
+    if (trail && points !== null) {
       trailEnded.name = trail.name;
       // keep-comment: logged as any other stop: "finished a trail" with the distance would tell which trail
-      const ended = finalizeActiveSegment(updated, "user");
-      return { ...ended, hike: { ...ended.hike, trailEnd: "reached" } };
+      const ended = finalizeActiveSegment(cutSegment(updated, points), "user", MIN_CUT_DISTANCE);
+      return { ...ended, hike: { ...ended.hike, trailEnd: "reached", trailEndedAt: latestFixAt, autoSave: "waiting" } };
     }
-    return maybeFinalizeStaleHike(updated, Date.now()) ?? updated;
+    return (await maybeFinalizeStaleHike(updated, Date.now())) ?? updated;
   });
 
   if (trailEnded.name !== undefined) await notifyTrailEnd(trailEnded.name);

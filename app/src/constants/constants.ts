@@ -20,6 +20,8 @@ export const SCREEN_TOP_GAP = 16;
 export const NEARBY_RADIUS_KM = 50;
 // keep-comment: must match RecipientRules.MaxRecipients in the backend
 export const MAX_SHARE_RECIPIENTS = 10;
+// keep-comment: must match CreateHikeRequestValidator and UpdateHikeRequestValidator in the backend
+export const MAX_HIKE_NAME_LENGTH = 40;
 // keep-comment: must match HikeService.MaxHikeImages in the backend
 export const MAX_HIKE_IMAGES = 10;
 // keep-comment: must match HikeSubmissionLimits.PendingPerUser in the backend

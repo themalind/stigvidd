@@ -40,7 +40,7 @@ uses it, such as `CityAreaRepository.FoundArea`. A helper class with logic used 
 `FacilityImportPlanner` in `Core/Services/Facilities/`. `EventMembership` and `LoadedEvent` are records
 that hold the event permission rules, so they stay in `Core/Services/Events/`; the test lists them.
 A few cross-cutting files sit at a folder root on purpose:
-`IMaintenanceGate`, `MaintenanceGate`, `ConfigurationReader`, `EnumParser`, `UtcDates`, `Slug`, `SwedishCollation`, `ContractEnum` and
+`IMaintenanceGate`, `MaintenanceGate`, `ConfigurationReader`, `EnumParser`, `UtcDates`, `StockholmTime`, `Slug`, `SwedishCollation`, `ContractEnum` and
 `UniqueViolation` (used by repositories in several domains).
 
 Limits and checks that a validator shares with a service go in a `*Rules` or `*Limits` class beside

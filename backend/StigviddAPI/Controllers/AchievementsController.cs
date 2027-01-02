@@ -19,17 +19,20 @@ public class AchievementsController : StigViddController
     private readonly IAchievementSettingsService _settingsService;
     private readonly IAchievementBadgeService _badgeService;
     private readonly ITrailProgressService _trailProgressService;
+    private readonly ISharedWalkService _sharedWalkService;
     private readonly ICurrentUser _currentUser;
 
     public AchievementsController(
         IAchievementSettingsService settingsService,
         IAchievementBadgeService badgeService,
         ITrailProgressService trailProgressService,
+        ISharedWalkService sharedWalkService,
         ICurrentUser currentUser)
     {
         _settingsService = settingsService;
         _badgeService = badgeService;
         _trailProgressService = trailProgressService;
+        _sharedWalkService = sharedWalkService;
         _currentUser = currentUser;
     }
 
@@ -39,6 +42,14 @@ public class AchievementsController : StigViddController
     public async Task<ActionResult<TrailProgressResponse>> GetTrailProgressAsync([FromRoute] string trailIdentifier, CancellationToken ctoken)
     {
         return OkOr(await _trailProgressService.GetAsync(_currentUser.Identifier, trailIdentifier, ctoken));
+    }
+
+    // keep-comment: the same for a hike someone has shared with the caller
+    [HttpGet]
+    [Route("shared-hikes/{hikeIdentifier}/progress")]
+    public async Task<ActionResult<TrailProgressResponse>> GetSharedHikeProgressAsync([FromRoute] string hikeIdentifier, CancellationToken ctoken)
+    {
+        return OkOr(await _sharedWalkService.GetAsync(_currentUser.Identifier, hikeIdentifier, ctoken));
     }
 
     // keep-comment: every badge in the catalog, unlocked or with progress; empty while achievements are off

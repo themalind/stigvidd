@@ -179,7 +179,7 @@ and the Authors list are re-read afterwards — the buttons are chosen from the 
 stale list would offer the action just taken.
 
 A **user** block is one-way and silent. It hides that person's reviews, obstacle reports,
-solved votes, search entry, friends-list row, friend requests and shared walks from the reader
+solved votes, search entry, friends-list row, friend requests and shared walks (in the badges too) from the reader
 who blocked them — a walk a mutual friend reshares still arrives, in that friend's name — and
 suppresses the notifications they would have triggered. Nothing is refused and nothing is
 deleted: the friendship and the shared walks stay in place, and the blocked person's own view of

@@ -19,8 +19,14 @@ public class CompletedTrail
     public decimal Coverage { get; set; }
     public DateTime CompletedAt { get; set; }
 
-    // keep-comment: the lap was at 0 % when this hike began, so one hike walked it all
+    // keep-comment: the day the hike was walked, where the walker was; CompletedAt is when the server counted it
+    public DateOnly LocalDate { get; set; }
+
+    // keep-comment: this hike walked the whole trail by itself, whatever was covered before it
     public bool SingleHike { get; set; }
+
+    // keep-comment: nobody but its author had completed this user walk before; kept here, since the laps of others can be deleted
+    public bool FirstOfWalk { get; set; }
 
     // keep-comment: the trail as it was when completed, so a later edit does not change what was walked
     public decimal TrailLengthKm { get; set; }

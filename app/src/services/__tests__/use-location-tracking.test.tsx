@@ -24,6 +24,7 @@ import {
   stopLocationUpdatesAsync,
   watchPositionAsync,
 } from "expo-location";
+import { userAtom } from "@/atoms/auth-atoms";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { Segment } from "@/data/types";
 import {
@@ -35,11 +36,13 @@ import {
 } from "@/services/location-task";
 import { getDialog, hideDialog } from "@/services/dialog";
 import { setHikeRecoveryAttempted, useLocationTracking } from "@/services/use-location-tracking";
+import { deferred } from "@/test/deferred";
 import { defined } from "@/test/defined";
 import { fix, NOW, segment, storedHike } from "@/test/fixtures/recording";
 import { RYA } from "@/test/fixtures/trail";
 import { settle } from "@/test/flush";
 import { renderWithProviders } from "@/test/render";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, waitFor } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 
@@ -71,6 +74,8 @@ function emitAppState(next: string) {
   for (const listener of appStateListeners) listener(next);
 }
 
+const USER = { id: "user-a", email: "a@example.com", username: "a" };
+
 type Tracking = ReturnType<typeof useLocationTracking>;
 
 async function mount(seed?: StoredHikeState) {
@@ -82,7 +87,7 @@ async function mount(seed?: StoredHikeState) {
     return null;
   }
 
-  const rendered = await renderWithProviders(<Probe />);
+  const rendered = await renderWithProviders(<Probe />, { initialAtoms: [[userAtom, USER]] });
   // The mount effect recovers, then reads storage into React state.
   await settle();
   await settle();
@@ -331,12 +336,12 @@ describe("startTracking", () => {
         },
       });
 
-      it("stores the walked trail with a new hike", async () => {
+      it("stores the walked trail and who started it with a new hike", async () => {
         const harness = await mount();
 
         await act(async () => harness.hook().startTracking(RYA));
 
-        expect((await readHikeState()).hike.trail).toEqual(RYA);
+        expect((await readHikeState()).hike).toMatchObject({ trail: RYA, userId: "user-a" });
         expect(harness.hook().hike.trail).toEqual(RYA);
       });
 
@@ -366,20 +371,59 @@ describe("startTracking", () => {
         const other = await mount(ENDED);
         const harness = await mount();
 
-        await act(async () => harness.hook().passTrailEnd());
+        await act(async () => harness.hook().closeTrailEnd());
         await settle();
 
         expect(harness.hook().isTracking).toBe(false);
-        expect(harness.hook().hike.trailEnd).toBe("passed");
-        expect(other.hook().hike.trailEnd).toBe("passed");
+        expect(harness.hook().hike.trailEnd).toBe("closed");
+        expect(other.hook().hike.trailEnd).toBe("closed");
       });
 
-      it("counts the trail's end as passed when the user walks on", async () => {
-        const harness = await mount(ENDED);
+      it("clears a walk that is already saved when its celebration is closed", async () => {
+        const harness = await mount({ ...ENDED, hike: { ...ENDED.hike, autoSave: "saved" } });
+
+        await act(async () => harness.hook().closeTrailEnd());
+
+        expect((await readHikeState()).hike.segments).toEqual([]);
+        expect(harness.hook().hike.trail).toBeUndefined();
+      });
+
+      it("counts the trail's end as passed when the user walks on, and no longer saves by itself", async () => {
+        const harness = await mount({ ...ENDED, hike: { ...ENDED.hike, autoSave: "waiting" } });
 
         await act(async () => harness.hook().startTracking());
 
-        expect((await readHikeState()).hike.trailEnd).toBe("passed");
+        const { hike } = await readHikeState();
+        expect(hike.trailEnd).toBe("passed");
+        expect(hike.autoSave).toBeUndefined();
+      });
+
+      it("puts back what was cut off when a forgotten walk is taken up again", async () => {
+        const cutOff = segment({ startTime: NOW, endTime: NOW + 20_000, distance: 30 });
+        const harness = await mount({
+          ...ENDED,
+          hike: { ...ENDED.hike, trailEnd: undefined, autoSave: "waiting", cutOff },
+        });
+
+        await act(async () => harness.hook().startTracking());
+
+        const { hike } = await readHikeState();
+        expect(hike.segments).toHaveLength(2);
+        expect(hike.totalDistance).toBe(150);
+        expect(hike.trailEnd).toBeUndefined();
+        expect(hike.cutOff).toBeUndefined();
+      });
+
+      it("puts back what was cut off at the trail's end when the user walks on", async () => {
+        const cutOff = segment({ startTime: NOW, endTime: NOW + 20_000, distance: 30 });
+        const harness = await mount({ ...ENDED, hike: { ...ENDED.hike, cutOff } });
+
+        await act(async () => harness.hook().startTracking());
+
+        const { hike } = await readHikeState();
+        expect(hike).toMatchObject({ totalDistance: 150, totalTime: 20_001 });
+        expect(hike.segments).toEqual([...ENDED.hike.segments, cutOff]);
+        expect(hike.cutOff).toBeUndefined();
       });
 
       it("records a plain hike without a trail", async () => {
@@ -652,6 +696,33 @@ describe("resetTracking", () => {
       type: "error",
       message: "Något gick fel med inspelningen. Försök igen.",
     });
+  });
+});
+
+describe("clearSaved", () => {
+  it("is done only when the screen no longer shows the saved hike", async () => {
+    const hike = { segments: [segment()], totalDistance: 90, totalTime: 1 };
+    const harness = await mount(storedHike({ hike }));
+    const read = defined(jest.mocked(AsyncStorage.getItem).getMockImplementation(), "the storage mock");
+    const shown = deferred();
+    const readLate = (key: string) => shown.promise.then(() => read(key));
+    // keep-comment: the first read compares the hikes; the next two are the screen's
+    jest
+      .mocked(AsyncStorage.getItem)
+      .mockImplementationOnce(read)
+      .mockImplementationOnce(readLate)
+      .mockImplementationOnce(readLate);
+    const done = jest.fn();
+
+    await act(async () => void harness.hook().clearSaved(hike).then(done));
+    await settle();
+    const whileShown = { segments: harness.hook().hike.segments.length, done: done.mock.calls.length };
+    await act(async () => shown.resolve());
+    await settle();
+
+    expect(whileShown).toEqual({ segments: 1, done: 0 });
+    expect(harness.hook().hike.segments).toEqual([]);
+    expect(done).toHaveBeenCalled();
   });
 });
 

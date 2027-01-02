@@ -38,6 +38,55 @@ export function locked(key: string, iconKey: string, current: number, target: nu
   return achievement({ key, iconKey, progress: { current, target } });
 }
 
+// keep-comment: a whole area's badge; trails gives each trail's name and whether it is completed
+export function areaBadge(id: number, name: string, trails: Record<string, boolean>, unlockedAt?: string): Achievement {
+  const areaTrails = Object.entries(trails).map(([trail, completed]) => ({
+    identifier: `id-${trail}`,
+    name: trail,
+    lengthKm: 3,
+    completed,
+  }));
+  const current = areaTrails.filter((trail) => trail.completed).length;
+  return achievement({
+    key: `area.complete.${id}`,
+    iconKey: "area-complete",
+    unlockedAt: unlockedAt ?? null,
+    progress: unlockedAt ? null : { current, target: areaTrails.length },
+    area: { name, trails: areaTrails },
+  });
+}
+
+// keep-comment: a box in the grid, such as "medium.long"; trails gives each trail's name and length, and a filled one has walked the first
+export function boxBadge(name: string, trails: Record<string, number>, unlockedAt?: string): Achievement {
+  return achievement({
+    key: `oneshot.${name}`,
+    iconKey: "oneshot",
+    unlockedAt: unlockedAt ?? null,
+    progress: unlockedAt ? null : { current: 0, target: 1 },
+    boxTrails: Object.entries(trails).map(([trail, lengthKm], index) => ({
+      identifier: `id-${trail}`,
+      name: trail,
+      lengthKm,
+      completed: unlockedAt !== undefined && index === 0,
+    })),
+  });
+}
+
+// keep-comment: "I kompisens fotspår", locked; hikes gives each shared hike's name and whether it is walked
+export function sharedHikesBadge(level: number, hikes: Record<string, boolean>): Achievement {
+  return achievement({
+    key: `walks.shared.${level}`,
+    iconKey: "walks-shared",
+    progress: { current: Object.values(hikes).filter(Boolean).length, target: level },
+    sharedHikes: Object.entries(hikes).map(([name, completed]) => ({
+      identifier: `id-${name}`,
+      name,
+      lengthKm: 2.5,
+      completed,
+    })),
+  });
+}
+
 // keep-comment: a locked secret badge as the server sends it, without its progress
 export function hiddenSecret(key: string, iconKey: string): Achievement {
   return achievement({ key, iconKey, secret: true });
@@ -57,6 +106,22 @@ export const SERVER_CATALOG: Record<string, string[]> = {
   "holiday-midsummer": ["holiday.midsummer"],
   "holiday-christmas": ["holiday.christmas"],
   "holiday-newyear": ["holiday.newyear"],
+  "trails-distinct": [1, 3, 5, 10, 25, 50, 100].map((count) => `trails.distinct.${count}`),
+  "trails-regular": [3, 10, 25].map((count) => `trails.regular.${count}`),
+  "areas-visited": [3, 5, 10, 20].map((count) => `areas.visited.${count}`),
+  "trail-seasons": ["trail.seasons"],
+  "area-complete": ["area.complete.17"],
+  "walks-done": [1, 3, 10].map((count) => `walks.done.${count}`),
+  "walks-shared": [1, 3, 10].map((count) => `walks.shared.${count}`),
+  "walks-published": [1, 3, 10].map((count) => `walks.published.${count}`),
+  "walks-walkedbyothers": [1, 10, 20, 30, 50, 100].map((count) => `walks.walkedbyothers.${count}`),
+  "walks-authors": ["walks.authors.5"],
+  "walks-local": ["walks.local.3"],
+  "walks-firstwalker": ["walks.firstwalker"],
+  oneshot: ["easy", "medium", "hard"].flatMap((difficulty) =>
+    ["short", "mid", "long", "xlong", "xxlong", "extreme"].map((length) => `oneshot.${difficulty}.${length}`),
+  ),
+  "state-complete": ["oneshot.all"],
 };
 
 // keep-comment: what the server gives with achievements on

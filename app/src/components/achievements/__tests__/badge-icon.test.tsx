@@ -34,8 +34,8 @@ function fillPaths() {
 }
 
 describe("BadgeIcon", () => {
-  it("has the 26 v1 icons", () => {
-    expect(KEYS).toHaveLength(26);
+  it("has the 33 icons", () => {
+    expect(KEYS).toHaveLength(33);
   });
 
   describe.each(KEYS)("%s", (key) => {

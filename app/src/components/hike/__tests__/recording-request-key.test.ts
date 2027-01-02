@@ -30,10 +30,10 @@ it("is the same for a recording restored after the app was closed", () => {
   expect(recordingRequestKey(recording(segment(3, 1000)))).toBe(recordingRequestKey(recording(segment(3, 1000))));
 });
 
-it("changes when the walk continues, so the longer walk is not taken for a retry", () => {
+it("stays the same when the walk continues, so the longer walk replaces an earlier save", () => {
   const first = segment(3, 1000);
 
-  expect(recordingRequestKey(recording(first, segment(2, 9000)))).not.toBe(recordingRequestKey(recording(first)));
+  expect(recordingRequestKey(recording(first, segment(2, 9000)))).toBe(recordingRequestKey(recording(first)));
 });
 
 it("differs between two walks", () => {

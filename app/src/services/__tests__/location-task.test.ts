@@ -6,6 +6,7 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { defined } from "@/test/defined";
+import { RYA } from "@/test/fixtures/trail";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LocationData } from "@/data/types";
 import * as Location from "expo-location";
@@ -452,30 +453,30 @@ describe("location background task", () => {
 describe("maybeFinalizeStaleHike", () => {
   const point = (timeStamp: number) => ({ data: { latitude: 57.7, longitude: 11.97 }, timeStamp });
 
-  it("returns null when not tracking", () => {
-    expect(maybeFinalizeStaleHike({ ...defaultHikeState }, NOW)).toBeNull();
+  it("returns null when not tracking", async () => {
+    expect(await maybeFinalizeStaleHike({ ...defaultHikeState }, NOW)).toBeNull();
   });
 
-  it("returns null when there is no current segment", () => {
-    expect(maybeFinalizeStaleHike({ ...activeState, currentSegment: null }, NOW)).toBeNull();
+  it("returns null when there is no current segment", async () => {
+    expect(await maybeFinalizeStaleHike({ ...activeState, currentSegment: null }, NOW)).toBeNull();
   });
 
-  it("returns null while the session is active and recent", () => {
+  it("returns null while the session is active and recent", async () => {
     const state: StoredHikeState = {
       ...activeState,
       currentSegment: { coordinates: [point(NOW - 1000)], distance: 50, startTime: NOW - 2000 },
     };
-    expect(maybeFinalizeStaleHike(state, NOW)).toBeNull();
+    expect(await maybeFinalizeStaleHike(state, NOW)).toBeNull();
   });
 
-  it("finalizes an inactive session, trimming the end to the last movement", () => {
+  it("finalizes an inactive session, trimming the end to the last movement", async () => {
     const lastMovement = NOW;
     const state: StoredHikeState = {
       ...activeState,
       currentSegment: { coordinates: [point(lastMovement)], distance: 50, startTime: NOW - 1000 },
     };
 
-    const result = maybeFinalizeStaleHike(state, NOW + INACTIVITY_TIMEOUT + 1);
+    const result = await maybeFinalizeStaleHike(state, NOW + INACTIVITY_TIMEOUT + 1);
 
     if (!result) throw new Error("expected a finalized hike");
     expect(result.isTracking).toBe(false);
@@ -485,13 +486,29 @@ describe("maybeFinalizeStaleHike", () => {
     expect(result.hike.totalTime).toBe(lastMovement - (NOW - 1000));
   });
 
-  it("discards a stale segment that never covered the minimum distance", () => {
+  it.each([
+    { recording: "a plain recording", trail: undefined },
+    { recording: "a walk of a trail that never loaded", trail: RYA },
+  ])("leaves $recording for the user to save", async ({ trail }) => {
+    const state: StoredHikeState = {
+      ...activeState,
+      hike: { ...activeState.hike, trail },
+      currentSegment: { coordinates: [point(NOW)], distance: 50, startTime: NOW - 1000 },
+    };
+
+    const hike = (await maybeFinalizeStaleHike(state, NOW + INACTIVITY_TIMEOUT + 1))?.hike;
+
+    expect(hike?.segments).toHaveLength(1);
+    expect(hike?.autoSave).toBeUndefined();
+  });
+
+  it("discards a stale segment that never covered the minimum distance", async () => {
     const state: StoredHikeState = {
       ...activeState,
       currentSegment: { coordinates: [point(NOW)], distance: MIN_SEGMENT_DISTANCE - 1, startTime: NOW - 1000 },
     };
 
-    const result = maybeFinalizeStaleHike(state, NOW + INACTIVITY_TIMEOUT + 1);
+    const result = await maybeFinalizeStaleHike(state, NOW + INACTIVITY_TIMEOUT + 1);
 
     if (!result) throw new Error("expected a finalized hike");
     expect(result.isTracking).toBe(false);
@@ -499,7 +516,7 @@ describe("maybeFinalizeStaleHike", () => {
     expect(result.hike.totalTime).toBe(0);
   });
 
-  it("rolls back the discarded short segment's distance from the total", () => {
+  it("rolls back the discarded short segment's distance from the total", async () => {
     // The task had already accumulated the short segment's 9m into totalDistance.
     const state: StoredHikeState = {
       isTracking: true,
@@ -507,14 +524,14 @@ describe("maybeFinalizeStaleHike", () => {
       currentSegment: { coordinates: [point(NOW)], distance: 9, startTime: NOW - 1000 },
     };
 
-    const result = maybeFinalizeStaleHike(state, NOW + INACTIVITY_TIMEOUT + 1);
+    const result = await maybeFinalizeStaleHike(state, NOW + INACTIVITY_TIMEOUT + 1);
 
     if (!result) throw new Error("expected a finalized hike");
     expect(result.hike.segments).toHaveLength(0);
     expect(result.hike.totalDistance).toBe(0); // phantom distance removed
   });
 
-  it("clamps the kept time to the hard cap when the user keeps moving", () => {
+  it("clamps the kept time to the hard cap when the user keeps moving", async () => {
     const startTime = NOW;
     // Last movement is well past the cap (user genuinely kept moving for >12h).
     const state: StoredHikeState = {
@@ -522,7 +539,7 @@ describe("maybeFinalizeStaleHike", () => {
       currentSegment: { coordinates: [point(startTime + MAX_DURATION + 60_000)], distance: 5000, startTime },
     };
 
-    const result = maybeFinalizeStaleHike(state, startTime + MAX_DURATION + 120_000);
+    const result = await maybeFinalizeStaleHike(state, startTime + MAX_DURATION + 120_000);
 
     if (!result) throw new Error("expected a finalized hike");
     expect(result.hike.segments[0]?.endTime).toBe(startTime + MAX_DURATION);
@@ -534,7 +551,7 @@ describe("maybeFinalizeStaleHike", () => {
 describe("finalizeActiveSegment", () => {
   const point = (timeStamp: number) => ({ data: { latitude: 57.7, longitude: 11.97 }, timeStamp });
 
-  it("finalizes even a recent, non-stale session (recovery closes it regardless)", () => {
+  it("finalizes even a recent, non-stale session (recovery closes it regardless)", async () => {
     const lastMovement = NOW - 1000;
     const state: StoredHikeState = {
       ...activeState,
@@ -542,7 +559,7 @@ describe("finalizeActiveSegment", () => {
     };
 
     // maybeFinalizeStaleHike would leave this running; finalizeActiveSegment closes it.
-    expect(maybeFinalizeStaleHike(state, NOW)).toBeNull();
+    expect(await maybeFinalizeStaleHike(state, NOW)).toBeNull();
 
     const result = finalizeActiveSegment(state, "recovery");
     expect(result.isTracking).toBe(false);

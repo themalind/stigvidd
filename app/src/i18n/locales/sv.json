@@ -143,7 +143,7 @@
       },
       "trail": {
         "heading": "Gå leden fyller i leden",
-        "text": "Öppna en led och tryck på Gå leden när du är där. Då ser du hur mycket av den du har gått, och du kan gå den i flera omgångar. När du har gått minst 90 % är leden klar. En egen promenad fyller inte i leden, även om du går längs den."
+        "text": "Öppna en led och tryck på Gå leden när du är där. Då ser du hur mycket av den du har gått, och du kan gå den i flera omgångar. När du har gått minst 90 % är leden klar. Följer leden samma stig som en annan led en bit, fylls den biten i på båda. En egen promenad fyller inte i leden, även om du går längs den."
       },
       "earlier": {
         "heading": "Tidigare turer räknas också",
@@ -173,14 +173,19 @@
     "updateApp": "Uppdatera appen för att se nya märken",
     "unlockedLabel": "{{name}}, klart",
     "unlockedOn": "Klart {{date}}",
-    "fromEarlierWalks": "Räknat från dina tidigare turer.",
+    "fromEarlierWalks": "Räknat från det du redan har gjort.",
     "progress": "{{current}} av {{target}}",
     "progressKm": "{{current}} av {{target}}\u00a0km",
     "levelsDone": "Klara nivåer: {{levels}}",
     "allLevelsDone": "Alla nivåer klara!",
     "showMoreLevels_one": "Visa {{count}} nivå till",
     "showMoreLevels_other": "Visa {{count}} nivåer till",
-    "showFewerLevels": "Visa färre",
+    "showFewer": "Visa färre",
+    "areas": "Områden",
+    "showAllAreas": "Visa alla områden",
+    "noAreaStarted": "Gå klart en led, så syns dess område här.",
+    "progressTrails": "{{current}} av {{target}} leder",
+    "areaGrown": "Området har fått fler leder: {{completed}} av {{total}} klara.",
     "distanceTotal": {
       "title": "Total sträcka",
       "name": "{{count}} km totalt",
@@ -254,6 +259,111 @@
       "name": "Nyårs\u00advandraren",
       "condition": "Gå en tur på nyårsafton eller nyårsdagen.",
       "hint": "Gott slut och god fortsättning…"
+    },
+    "trailsDistinct": {
+      "title": "Ledsamlaren",
+      "name": "Led\u00adsamlaren {{count}}",
+      "condition_one": "Gå klart en led.",
+      "condition_other": "Gå klart {{count}} olika leder."
+    },
+    "trailsRegular": {
+      "title": "Stamgästen",
+      "name": "Stamgästen {{count}}",
+      "condition": "Gå klart samma led {{count}} gånger."
+    },
+    "areasVisited": {
+      "title": "Vilse i skogen",
+      "name": "Vilse i skogen {{count}}",
+      "condition": "Gå klart minst en led i {{count}} olika områden."
+    },
+    "areaComplete": {
+      "name": "Hemma på {{area}}",
+      "condition": "Gå klart alla leder i området {{area}}."
+    },
+    "trailSeasons": {
+      "name": "Hemmaplan",
+      "condition": "Gå klart samma led på vintern, våren, sommaren och hösten. Det behöver inte vara samma år.",
+      "hint": "Samma stig, nya färger…"
+    },
+    "walks": "Promenader",
+    "walksDone": {
+      "title": "Grannens tips",
+      "name": "Grannens tips {{count}}",
+      "condition_one": "Gå klart en promenad som någon annan har publicerat.",
+      "condition_other": "Gå klart {{count}} promenader som andra har publicerat."
+    },
+    "walksShared": {
+      "title": "I kompisens fotspår",
+      "name": "I kompisens fotspår {{count}}",
+      "condition_one": "Gå klart en promenad som en vän har delat med dig. Öppna den och tryck på Starta under Gå promenaden.",
+      "condition_other": "Gå klart {{count}} promenader som vänner har delat med dig. Öppna en och tryck på Starta under Gå promenaden."
+    },
+    "walksPublished": {
+      "title": "Vägvisaren",
+      "name": "Väg\u00advisaren {{count}}",
+      "condition_one": "Publicera en egen promenad.",
+      "condition_other": "Publicera {{count}} egna promenader."
+    },
+    "walksWalkedByOthers": {
+      "title": "Stigskaparen",
+      "name": "Stig\u00adskaparen {{count}}",
+      "condition_one": "Någon annan har gått klart en av dina promenader.",
+      "condition_other": "Andra har gått klart dina promenader {{count}} gånger. Varje person räknas en gång per promenad."
+    },
+    "walksAuthors": {
+      "name": "Upp\u00adtäckaren",
+      "condition": "Gå klart promenader från {{count}} olika personer."
+    },
+    "walksLocal": {
+      "name": "Kvarters\u00adguiden",
+      "condition": "Publicera {{count}} promenader som börjar inom 5 km från varandra."
+    },
+    "walksFirstWalker": {
+      "name": "Hemlig stig",
+      "condition": "Du var först med att gå klart någon annans promenad.",
+      "hint": "Bara en har gått här före dig…"
+    },
+    "challenges": "Utmaningar",
+    "progressBoxes": "{{current}} av {{target}} rutor",
+    "showAll": "Visa alla {{count}}",
+    "box": {
+      "title": "I ett svep",
+      "subtitle": "Gå klart en led på en enda tur och fyll rutan för dess längd och svårighet.",
+      "hidden": "Hemlig",
+      "trailCount_one": "{{count}} led",
+      "trailCount_other": "{{count}} leder",
+      "fills_one": "{{count}} led fyller rutan",
+      "fills_other": "{{count}} leder fyller rutan",
+      "length": {
+        "short": "Kort",
+        "mid": "Mellan",
+        "long": "Lång",
+        "xlong": "Mycket lång",
+        "xxlong": "Väldigt lång",
+        "extreme": "Extrem"
+      },
+      "span": {
+        "short": "under 5 km",
+        "mid": "5–10 km",
+        "long": "10–15 km",
+        "xlong": "15–20 km",
+        "xxlong": "20–30 km",
+        "extreme": "minst 30 km"
+      },
+      "trail": {
+        "easy": "en lätt led",
+        "medium": "en medelsvår led",
+        "hard": "en svår led"
+      }
+    },
+    "oneshotBox": {
+      "name": "{{length}} · {{difficulty}}",
+      "condition": "Gå klart {{trail}} på {{span}} på en enda tur.",
+      "hint": "Längre än en dag i skogen brukar vara…"
+    },
+    "oneshotAll": {
+      "name": "Den allsidiga",
+      "condition": "Fyll alla rutor i I ett svep. Hemliga rutor behövs inte."
     }
   },
   "celebration": {
@@ -270,9 +380,10 @@
     "topLevel": "Högsta nivån!",
     "levelsInOneWalk": "{{count}} nivåer på en tur!",
     "newBadges": "{{count}} nya märken!",
-    "alreadyHad_one": "Du hade redan {{count}} märke!",
-    "alreadyHad_other": "Du hade redan {{count}} märken!",
-    "alreadyHadText": "Dina sparade turer räknades direkt.",
+    "backdated_one": "Du har fått {{count}} märke!",
+    "backdated_other": "Du har fått {{count}} märken!",
+    "newBox": "Ny ruta: {{name}}",
+    "inOneGo": "{{km}} km i ett svep!",
     "levelCount": "{{count}} nivåer",
     "next": "Nästa: {{name}}",
     "seeTrail": "Se din led",
@@ -1228,30 +1339,44 @@
   },
   "walkTrail": {
     "cardTitle": "Gå leden",
+    "cardTitle_sharedHike": "Gå promenaden",
     "counts": "Räknas till dina achievements.",
     "start": "Gå leden",
+    "start_sharedHike": "Gå promenaden",
     "begin": "Starta",
     "continue": "Fortsätt",
     "again": "Gå igen",
-    "toTrail": "Till leden",
+    "toTrail": "Till turen",
     "toRecording": "Till inspelningen",
     "walkingNow": "Du går leden just nu.",
+    "walkingNow_sharedHike": "Du går promenaden just nu.",
     "walked": "Du har gått {{percent}} % av leden.",
+    "walked_sharedHike": "Du har gått {{percent}} % av promenaden.",
     "completed_one": "Du har gått leden {{count}} gång.",
     "completed_other": "Du har gått leden {{count}} gånger.",
+    "completed_sharedHike_one": "Du har gått promenaden {{count}} gång.",
+    "completed_sharedHike_other": "Du har gått promenaden {{count}} gånger.",
     "percent": "{{percent}} %",
     "statusRecording": "Gå leden · spelar in",
     "statusPaused": "Gå leden · pausad",
+    "statusRecording_sharedHike": "Gå promenaden · spelar in",
+    "statusPaused_sharedHike": "Gå promenaden · pausad",
     "walkedLabel": "gått",
     "timeLabel": "tid",
-    "leftLabel": "kvar av leden",
+    "leftLabel": "kvar",
     "barOpenLabel": "Öppna Gå leden på {{name}}",
+    "barOpenLabel_sharedHike": "Öppna Gå promenaden på {{name}}",
     "barPaused": "Pausad · {{name}}",
+    "arrived": "Framme",
     "barEnded": "Framme · {{name}}",
     "tooFarTitle": "Du är för långt från leden",
     "tooFarText": "Du behöver vara vid leden för att börja gå den. Du kan starta var som helst längs den.",
+    "tooFarTitle_sharedHike": "Du är för långt från promenaden",
+    "tooFarText_sharedHike": "Du behöver vara vid promenaden för att börja gå den. Du kan starta var som helst längs den.",
     "offTrailTitle": "Du går bredvid leden",
     "offTrailText": "Stigen du går på ligger ca {{metres}} m från leden och räknas inte. Den streckade linjen visar närmaste punkt på leden.",
+    "offTrailTitle_sharedHike": "Du går bredvid promenaden",
+    "offTrailText_sharedHike": "Stigen du går på ligger ca {{metres}} m från promenaden och räknas inte. Den streckade linjen visar närmaste punkt på den.",
     "keepWalking": "Fortsätt gå",
     "saveSoFar": "Spara så långt",
     "saveWalk": "Spara turen",
@@ -1259,14 +1384,17 @@
     "discardTitle": "Vill du slänga turen?",
     "discardQuestion": "Det du har gått sedan du startade sparas inte.",
     "discardKeep": "Behåll turen",
+    "othersWalk": "Turen startades av någon annan på den här telefonen. Bara den personen kan spara den.",
     "finishNotificationTitle": "Yay! Du är framme",
-    "finishText": "Du har gått {{name}}. Spara turen så räknar vi ihop den.",
-    "lockRecordTitle": "Du går en led just nu",
-    "lockRecordText": "Avsluta Gå leden på {{name}} för att spela in en vanlig tur. Spara eller släng den i ledens vy.",
-    "lockOtherTrailTitle": "Du går redan {{name}}",
-    "lockOtherTrailText": "Spara eller släng den för att gå en annan led.",
+    "finishText": "Du har gått {{name}}. Turen sparas av sig själv.",
+    "finishSavedText": "Du har gått {{name}}. Turen är sparad.",
+    "saved": "Turen på {{name}} är sparad.",
+    "tooShort": "Turen är för kort för att sparas. Gå en bit till.",
+    "lockRecordText": "Spara eller släng den turen för att spela in en vanlig tur.",
+    "lockWalkingTitle": "Du går redan {{name}}",
+    "lockOtherTrailText": "Spara eller släng den turen för att börja på en ny.",
     "lockRecordingTitle": "Du spelar in en tur just nu",
-    "lockRecordingText": "Spara eller avbryt inspelningen för att gå leden."
+    "lockRecordingText": "Spara eller avbryt inspelningen för att börja gå."
   },
   "tabs": {
     "home": "Start",

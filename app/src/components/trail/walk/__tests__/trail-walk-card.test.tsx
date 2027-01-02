@@ -13,6 +13,7 @@ import { HikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { renderWithProviders } from "@/test/render";
 import { screen, userEvent } from "@testing-library/react-native";
+import { ComponentProps } from "react";
 
 const user = userEvent.setup();
 
@@ -59,8 +60,8 @@ function walking(trail?: WalkedTrail): HikeInProgress {
   return { status: "recording", distance: 500, trail, walk: [] };
 }
 
-function show() {
-  return renderWithProviders(<TrailWalkCard trail={TOARP} stack="trails" />);
+function show(trail: ComponentProps<typeof TrailWalkCard>["trail"] = TOARP) {
+  return renderWithProviders(<TrailWalkCard trail={trail} stack="trails" />);
 }
 
 function button() {
@@ -89,7 +90,7 @@ it("waits for the progress before it shows", async () => {
   expect(screen.queryByTestId("trail-walk-card")).not.toBeOnTheScreen();
 });
 
-it("invites a first walk, and opens this tab's follow screen", async () => {
+it("invites a first walk, and starts it in this tab's follow screen", async () => {
   await show();
   expect(screen.getByText("Räknas till dina achievements.")).toBeOnTheScreen();
   expect(button()).toHaveTextContent("Starta");
@@ -99,7 +100,21 @@ it("invites a first walk, and opens this tab's follow screen", async () => {
 
   expect(mockNavigate).toHaveBeenCalledWith({
     pathname: "/(tabs)/trails/follow/[identifier]",
-    params: { identifier: "toarp" },
+    params: { identifier: "toarp", start: "1" },
+  });
+});
+
+it("speaks of a shared hike as a walk, and starts it in the profile tab with what its map needs", async () => {
+  mockProgress = progress(30);
+
+  await show({ identifier: "hike-1", name: "Kvällspromenad", isSharedHike: true });
+  expect(screen.getByText("Gå promenaden")).toBeOnTheScreen();
+  expect(screen.getByText("Du har gått 30 % av promenaden.")).toBeOnTheScreen();
+  await user.press(button());
+
+  expect(mockNavigate).toHaveBeenCalledWith({
+    pathname: "/(tabs)/(profile-stack)/hike-follow/[identifier]",
+    params: { identifier: "hike-1", start: "1", name: "Kvällspromenad", shared: "1" },
   });
 });
 
@@ -143,7 +158,7 @@ it("will not start over a walk of another trail, and leads to that one instead",
   expect(screen.getByText("Du går redan Rya åsar")).toBeOnTheScreen();
   expect(mockNavigate).not.toHaveBeenCalled();
 
-  await user.press(screen.getByText("Till leden"));
+  await user.press(screen.getByText("Till turen"));
   expect(mockOpenWalkedTrail).toHaveBeenCalledWith(RYA);
 });
 

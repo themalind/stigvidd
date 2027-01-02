@@ -19,11 +19,6 @@ public class HikeShareRecipientRepository : IHikeShareRecipientRepository
         _contextFactory = contextFactory;
     }
 
-    private static Expression<Func<HikeShare, bool>> NotFromHiddenUser(int[] hiddenUserIds)
-    {
-        return hs => hs.SharedById == null || !hiddenUserIds.Contains(hs.SharedById.Value);
-    }
-
     public async Task<IReadOnlyCollection<T>> GetAllHikesSharedWithUserAsync<T>(string identifier, int[] hiddenUserIds, Expression<Func<HikeShare, T>> selector, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
@@ -31,7 +26,7 @@ public class HikeShareRecipientRepository : IHikeShareRecipientRepository
         return await context.HikeShares
             .Include(hs => hs.Hike)
             .Where(hs => hs.SharedWith!.Identifier == identifier && hs.Status == HikeShareStatus.Accepted)
-            .Where(NotFromHiddenUser(hiddenUserIds))
+            .Where(HikeShareQueries.NotFromHiddenUser(hiddenUserIds))
             .OrderBy(hs => hs.Hike!.Name)
             .Select(selector)
             .ToListAsync(ctoken);
@@ -64,6 +59,15 @@ public class HikeShareRecipientRepository : IHikeShareRecipientRepository
             .ToListAsync(ctoken);
 
         context.HikeShares.RemoveRange(shares);
+
+        // keep-comment: what the user has walked of it shows its route, which is no longer shared with them
+        foreach (var walk in await context.SharedWalks
+            .Where(w => w.UserId == userId && w.SharedHikeId == hikeId && w.Covered != null)
+            .ToListAsync(ctoken))
+        {
+            walk.Covered = null;
+        }
+
         await context.SaveChangesAsync(ctoken);
     }
 
@@ -76,7 +80,7 @@ public class HikeShareRecipientRepository : IHikeShareRecipientRepository
             .Include(hs => hs.Hike) // exclude coordinates?
             .Include(hs => hs.SharedBy)
             .Where(hs => hs.SharedWithId == sharedWithId && hs.Status == HikeShareStatus.Pending)
-            .Where(NotFromHiddenUser(hiddenUserIds))
+            .Where(HikeShareQueries.NotFromHiddenUser(hiddenUserIds))
             .OrderByDescending(hs => hs.CreatedAt)
             .Select(selector)
             .ToListAsync(ctoken);
@@ -91,7 +95,7 @@ public class HikeShareRecipientRepository : IHikeShareRecipientRepository
             .Include(hs => hs.Hike)
             .Include(hs => hs.SharedBy)
             .Where(hs => hs.SharedWithId == sharedWithId && hs.Hike!.Identifier == hikeIdentifier && hs.Status == HikeShareStatus.Pending)
-            .Where(NotFromHiddenUser(hiddenUserIds))
+            .Where(HikeShareQueries.NotFromHiddenUser(hiddenUserIds))
             .Select(selector)
             .FirstOrDefaultAsync(ctoken);
 

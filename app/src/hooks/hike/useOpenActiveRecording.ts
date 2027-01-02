@@ -5,12 +5,15 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { userAtom } from "@/atoms/auth-atoms";
 import { useRouteNavigation } from "@/hooks/useRouteNavigation";
 import { onHikeStateChange, readHikeState, StoredHikeState } from "@/services/location-task";
 import { logger } from "@/services/logger";
 import { nextFrame } from "@/services/open-route-beneath";
 import { cancellation } from "@/utils/cancellation";
+import { isOwnWalk } from "@/utils/geo/recorded-walk";
 import { router, useNavigationContainerRef } from "expo-router";
+import { useAtomValue } from "jotai";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { useOpenWalkedTrail } from "./useOpenWalkedTrail";
@@ -35,8 +38,8 @@ function isRecordingOrEnded(state: StoredHikeState): boolean {
 }
 
 function hasEndedDuring({ from, to }: Trip, state: StoredHikeState): boolean {
-  const endTime = state.hike.segments.at(-1)?.endTime ?? 0;
-  return hasEnded(state) && endTime >= from && endTime <= to;
+  const { trailEndedAt = 0 } = state.hike;
+  return hasEnded(state) && trailEndedAt >= from && trailEndedAt <= to;
 }
 
 // keep-comment: a notification opens the app without saying so, so a start or a return leads back to a walk that is recording or has ended by itself (docs/notes/android-recording-survives-process-restart.md)
@@ -44,6 +47,7 @@ export function useOpenActiveRecording(signedIn: boolean) {
   const { currentPath } = useRouteNavigation();
   const navigation = useNavigationContainerRef();
   const openWalkedTrail = useOpenWalkedTrail();
+  const userId = useAtomValue(userAtom)?.id;
 
   useEffect(() => {
     if (!signedIn) return;
@@ -52,7 +56,7 @@ export function useOpenActiveRecording(signedIn: boolean) {
     const openWhen = async (isWanted: (state: StoredHikeState) => boolean) => {
       try {
         const state = await readHikeState();
-        if (!isWanted(state) || isCancelled()) return;
+        if (!isWanted(state) || !isOwnWalk(state.hike, userId) || isCancelled()) return;
         const { hike } = state;
         for (let frame = 0; frame < MAX_FRAMES_TO_READY && !navigation.isReady(); frame++) await nextFrame();
         if (isCancelled() || !navigation.isReady()) return;
@@ -96,5 +100,5 @@ export function useOpenActiveRecording(signedIn: boolean) {
       subscription.remove();
       unsubscribe();
     };
-  }, [signedIn, currentPath, navigation, openWalkedTrail]);
+  }, [signedIn, userId, currentPath, navigation, openWalkedTrail]);
 }

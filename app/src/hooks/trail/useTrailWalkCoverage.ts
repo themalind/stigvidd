@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { LatLng } from "@/data/types";
+import { LatLng, WalkedRoute } from "@/data/types";
 import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
 import { TrailCoverageResult, TrailPieces } from "@/utils/geo/trail-pieces";
 import { OffTrail, WalkCoverage } from "@/utils/geo/walk-coverage";
@@ -15,9 +15,9 @@ import { useTrailPath } from "./useTrailPath";
 export type TrailWalkCoverage = TrailCoverageResult & { offTrail: OffTrail | null };
 
 // keep-comment: how much of the trail this lap covers with the walk so far; null until the trail and its progress have loaded
-export function useTrailWalkCoverage(trailIdentifier: string, walk: readonly LatLng[][]): TrailWalkCoverage | null {
-  const path = useTrailPath(trailIdentifier);
-  const { progressQuery } = useTrailProgress(trailIdentifier);
+export function useTrailWalkCoverage(route: WalkedRoute, walk: readonly LatLng[][]): TrailWalkCoverage | null {
+  const path = useTrailPath(route);
+  const { progressQuery } = useTrailProgress(route);
   const storedParts = progressQuery.data?.coveredParts;
 
   const pieces = useMemo(() => (path ? new TrailPieces(path) : null), [path]);

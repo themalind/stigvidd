@@ -8,18 +8,20 @@ namespace StigviddAPI.BackgroundServices;
 public abstract class PeriodicJob : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IMaintenanceGate _maintenance;
     private readonly TimeSpan _interval;
 
     protected PeriodicJob(IServiceScopeFactory scopeFactory, IMaintenanceGate maintenance, ILogger logger, TimeSpan interval)
     {
         _scopeFactory = scopeFactory;
-        _maintenance = maintenance;
+        Maintenance = maintenance;
         Logger = logger;
         _interval = interval;
     }
 
     protected ILogger Logger { get; }
+
+    // keep-comment: waited for before each run; a run of many steps waits or stops before each step too
+    protected IMaintenanceGate Maintenance { get; }
 
     // keep-comment: a hosted service is a singleton, so each run gets the services of its own scope
     protected abstract Task RunAsync(IServiceProvider services, CancellationToken stoppingToken);
@@ -39,7 +41,7 @@ public abstract class PeriodicJob : BackgroundService
     {
         try
         {
-            await _maintenance.WaitWhilePausedAsync(stoppingToken);
+            await Maintenance.WaitWhilePausedAsync(stoppingToken);
 
             using var scope = _scopeFactory.CreateScope();
             await RunAsync(scope.ServiceProvider, stoppingToken);

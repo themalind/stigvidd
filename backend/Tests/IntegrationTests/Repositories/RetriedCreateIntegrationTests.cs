@@ -214,7 +214,7 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         var winner = NewHike(key);
         var repo = new HikeRepository(Racing(winner), new DomainEventSignal());
 
-        var created = await repo.CreateHikeAsync(NewHike(key), null, Token);
+        var created = await repo.CreateHikeAsync(NewHike(key), null, null, Token);
 
         created.Identifier.Should().Be(winner.Identifier);
         (await CountAsync(db => db.Hikes.Where(h => h.ClientRequestId == key))).Should().Be(1);
@@ -226,7 +226,7 @@ public class RetriedCreateIntegrationTests : IClassFixture<BoardWebApplicationFa
         var hike = NewHike(Guid.NewGuid());
         hike.UserId = 999_999;
 
-        var create = () => new HikeRepository(Db, new DomainEventSignal()).CreateHikeAsync(hike, null, Token);
+        var create = () => new HikeRepository(Db, new DomainEventSignal()).CreateHikeAsync(hike, null, null, Token);
 
         await create.Should().ThrowAsync<DbUpdateException>();
     }

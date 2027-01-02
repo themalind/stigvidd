@@ -4,7 +4,7 @@
 namespace Core.Services.Achievements;
 
 // keep-comment: one hike of at least TargetKm counted km
-public sealed class LongestHikeCondition : IAchievementCondition
+public sealed class LongestHikeCondition : HikeCondition
 {
     public decimal TargetKm { get; }
 
@@ -13,7 +13,7 @@ public sealed class LongestHikeCondition : IAchievementCondition
         TargetKm = targetKm;
     }
 
-    public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
+    public override AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
         var longest = hikes.Count == 0 ? 0m : hikes.Max(h => h.CountedKm);
 

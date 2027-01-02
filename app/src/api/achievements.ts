@@ -17,6 +17,15 @@ export function getTrailProgress(trailIdentifier: string): Promise<TrailProgress
   });
 }
 
+// keep-comment: the same for a hike someone has shared with the caller
+export function getSharedHikeProgress(hikeIdentifier: string): Promise<TrailProgress> {
+  return sendForJson({
+    name: "getSharedHikeProgress",
+    path: `/achievements/shared-hikes/${hikeIdentifier}/progress`,
+    endpoint: "/achievements/shared-hikes/{param}/progress",
+  });
+}
+
 // keep-comment: every badge, unlocked or with progress; empty while achievements are off
 export function getAchievements(): Promise<Achievements> {
   return sendForJson({

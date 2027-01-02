@@ -19,6 +19,6 @@ public class UserAchievement
     // keep-comment: null until the app has shown it, so the popup shows once across phones
     public DateTime? SeenAt { get; set; }
 
-    // keep-comment: unlocked by turning achievements on with earlier hikes, not by a hike just walked
+    // keep-comment: unlocked by turning achievements on or by a recount, not by a hike just walked
     public bool Backdated { get; set; }
 }

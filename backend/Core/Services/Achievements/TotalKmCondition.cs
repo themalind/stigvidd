@@ -4,7 +4,7 @@
 namespace Core.Services.Achievements;
 
 // keep-comment: at least TargetKm counted km in total, repeats included
-public sealed class TotalKmCondition : IAchievementCondition
+public sealed class TotalKmCondition : HikeCondition
 {
     public decimal TargetKm { get; }
 
@@ -13,7 +13,7 @@ public sealed class TotalKmCondition : IAchievementCondition
         TargetKm = targetKm;
     }
 
-    public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
+    public override AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
         return new AchievementProgress(CountedKm(hikes), TargetKm);
     }

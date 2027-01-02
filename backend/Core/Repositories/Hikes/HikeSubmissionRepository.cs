@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Stigvidd Authors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+using Core.DomainEvents;
 using Infrastructure.Data;
 using Infrastructure.Data.Configurations;
 using Infrastructure.Data.Entities;
@@ -16,10 +17,12 @@ namespace Core.Repositories.Hikes;
 public class HikeSubmissionRepository : IHikeSubmissionRepository
 {
     private readonly IDbContextFactory<StigViddDbContext> _contextFactory;
+    private readonly IDomainEventSignal _signal;
 
-    public HikeSubmissionRepository(IDbContextFactory<StigViddDbContext> contextFactory)
+    public HikeSubmissionRepository(IDbContextFactory<StigViddDbContext> contextFactory, IDomainEventSignal signal)
     {
         _contextFactory = contextFactory;
+        _signal = signal;
     }
 
     public async Task<RepositoryResult> AddAsync(HikeSubmission submission, CancellationToken ctoken)
@@ -356,9 +359,15 @@ public class HikeSubmissionRepository : IHikeSubmissionRepository
         submission.LastUpdatedAt = DateTime.UtcNow;
         submission.PublishedTrail = trail;
 
-        return await TrySaveAsync(context, CancellationToken.None)
-            ? RepositoryResult<ApprovedSubmission>.Success(new ApprovedSubmission(trail.Identifier, discarded))
-            : RepositoryResult<ApprovedSubmission>.Conflict();
+        if (submission.UserId is int authorId)
+            context.AddDomainEvent(new WalkPublished(authorId), entityKey: DomainEventKeys.ForUser(authorId));
+
+        if (!await TrySaveAsync(context, CancellationToken.None))
+            return RepositoryResult<ApprovedSubmission>.Conflict();
+
+        _signal.Poke();
+
+        return RepositoryResult<ApprovedSubmission>.Success(new ApprovedSubmission(trail.Identifier, discarded));
     }
 
     // keep-comment: a copy whose hike photo was deleted stays; one whose hike photo was hidden by moderation does not

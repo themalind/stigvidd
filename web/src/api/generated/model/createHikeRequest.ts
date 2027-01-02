@@ -23,4 +23,6 @@ export interface CreateHikeRequest {
   utcOffsetMinutes?: number | null;
   /** @nullable */
   trailIdentifier?: string | null;
+  /** @nullable */
+  sharedHikeIdentifier?: string | null;
 }

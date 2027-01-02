@@ -31,6 +31,8 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
     public DbSet<TrailProgress> TrailProgress { get; set; }
     public DbSet<CompletedTrail> CompletedTrails { get; set; }
     public DbSet<TrailProgressHike> TrailProgressHikes { get; set; }
+    public DbSet<SharedWalk> SharedWalks { get; set; }
+    public DbSet<NewTrailNotice> NewTrailNotices { get; set; }
     public DbSet<HikeSubmission> HikeSubmissions { get; set; }
     public DbSet<HikeSubmissionImage> HikeSubmissionImages { get; set; }
     public DbSet<TrailContribution> TrailContributions { get; set; }
@@ -114,6 +116,10 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
 
             modelBuilder.Entity<TrailProgress>()
                 .Property(p => p.Covered)
+                .HasColumnType("geometry(MultiLineString, 4326)");
+
+            modelBuilder.Entity<SharedWalk>()
+                .Property(w => w.Covered)
                 .HasColumnType("geometry(MultiLineString, 4326)");
 
             // keep-comment: GIST indexes for proximity queries; Npgsql only, SQLite has no "gist" method
@@ -201,6 +207,10 @@ public class StigViddDbContext(DbContextOptions<StigViddDbContext> options) : Db
 
         modelBuilder.Entity<TrailProgress>()
             .Property(p => p.Covered)
+            .HasAnnotation("Sqlite:Srid", 4326);
+
+        modelBuilder.Entity<SharedWalk>()
+            .Property(w => w.Covered)
             .HasAnnotation("Sqlite:Srid", 4326);
     }
 }

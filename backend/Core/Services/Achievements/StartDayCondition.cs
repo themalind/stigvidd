@@ -4,7 +4,7 @@
 namespace Core.Services.Achievements;
 
 // keep-comment: a hike started on a local day isDay accepts, such as a holiday in SwedishHolidays
-public sealed class StartDayCondition : IAchievementCondition
+public sealed class StartDayCondition : HikeCondition
 {
     private readonly Func<DateOnly, bool> _isDay;
 
@@ -13,7 +13,7 @@ public sealed class StartDayCondition : IAchievementCondition
         _isDay = isDay;
     }
 
-    public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
+    public override AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
         var onTheDay = hikes.Any(h => HikeLocalTime.StartOf(h) is { } start && _isDay(DateOnly.FromDateTime(start)));
 

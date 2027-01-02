@@ -5,16 +5,22 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { createHike } from "@/api/hikes";
 import { trackAppState } from "@/test/app-state";
+import { fix, NOW, segment as recordedSegment } from "@/test/fixtures/recording";
 import { RYA } from "@/test/fixtures/trail";
 import TrailWalkFollow from "@/components/trail/walk/trail-walk-follow";
 import { snackbarAtom } from "@/atoms/snackbar-atoms";
 import { ActiveHike, Segment } from "@/data/types";
 import { getDialog, hideDialog } from "@/services/dialog";
+import { clearHikeState, mutateHikeState, readHikeState } from "@/services/location-task";
+import { Trim } from "@/components/hike/trim-hike";
 import { deferred } from "@/test/deferred";
+import { drainTimers } from "@/test/flush";
 import { permission, position } from "@/test/location";
 import { renderWithProviders } from "@/test/render";
-import { act, screen, userEvent, within } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import {
   getCurrentPositionAsync,
   getLastKnownPositionAsync,
@@ -38,11 +44,12 @@ const mockCurrentPosition = jest.mocked(getCurrentPositionAsync);
 
 const mockStart = jest.fn();
 const mockStop = jest.fn();
-const mockPassEnd = jest.fn();
+const mockCloseEnd = jest.fn();
 const mockReset = jest.fn();
 const mockDismissNotification = jest.fn().mockResolvedValue(undefined);
 let mockTracking: { isTracking: boolean; hike: ActiveHike; currentSegment: Segment | null };
 let mockCoverage: unknown = null;
+let mockIsSaving = false;
 let mockControls: {
   startLabel: string;
   discard?: { label: string; question: string };
@@ -50,6 +57,9 @@ let mockControls: {
   resumeLabel?: string;
   slim?: boolean;
   startBusy?: boolean;
+  trimsFirst?: boolean;
+  lockedText?: string;
+  onSave: (trim?: Trim) => void;
   onStart: () => void;
   onResume: () => void;
   onReset: () => Promise<void>;
@@ -64,8 +74,9 @@ jest.mock("@/services/use-location-tracking", () => ({
     ...mockTracking,
     startTracking: mockStart,
     stopTracking: mockStop,
-    passTrailEnd: mockPassEnd,
+    closeTrailEnd: mockCloseEnd,
     resetTracking: mockReset,
+    clearSaved: jest.requireActual("@/services/location-task").clearSavedHike,
     liveCoordinates: [],
     getActiveTime: () => 65_000,
   }),
@@ -106,27 +117,34 @@ jest.mock("@/components/map/route-follow-view", () => {
 jest.mock("@/components/hike/recorder/recording-controls", () => {
   const { Text } = jest.requireActual("react-native");
   const ReactActual = jest.requireActual("react");
+  const { useIsSavingHike } = jest.requireActual("@/hooks/hike/useSaveHike");
   return {
     __esModule: true,
-    default: (props: typeof mockControls) => {
+    default: function MockRecordingControls(props: typeof mockControls) {
       mockControls = props;
+      mockIsSaving = useIsSavingHike();
       return ReactActual.createElement(Text, { testID: "recording-controls" }, props.startLabel);
     },
   };
 });
 
-jest.mock("@/components/hike/recorder/save-hike-form", () => {
-  const { Text } = jest.requireActual("react-native");
-  const ReactActual = jest.requireActual("react");
-  return {
-    __esModule: true,
-    default: ({ onSaveSuccess }: { onSaveSuccess: () => void }) =>
-      ReactActual.createElement(Text, { testID: "save-form", onPress: onSaveSuccess }, "form"),
-  };
-});
+jest.mock("@/api/hikes");
+const mockCreateHike = jest.mocked(createHike);
 
-function segment(): Segment {
-  return { coordinates: [], distance: 0, startTime: 0 };
+const mockRefetchTrailProgress = jest.fn();
+jest.mock("@/hooks/achievements/useTrailProgress", () => ({
+  refetchTrailProgressAfterSave: (...args: unknown[]) => mockRefetchTrailProgress(...args),
+}));
+
+const mockRefetchAfterTrailWalk = jest.fn();
+jest.mock("@/hooks/achievements/useAchievements", () => ({
+  refetchAchievementsAfterTrailWalk: (...args: unknown[]) => mockRefetchAfterTrailWalk(...args),
+}));
+
+// keep-comment: three minutes northwards, each about 111 m
+function segment(pointCount = 4): Segment {
+  const coordinates = Array.from({ length: pointCount }, (_, i) => fix(NOW + i * 60_000, 57.72 + i * 0.001));
+  return recordedSegment({ coordinates, startTime: NOW });
 }
 
 function idle(): typeof mockTracking {
@@ -183,6 +201,7 @@ beforeEach(() => {
   hideDialog();
   mockRequestPermission.mockResolvedValue(permission({ granted: true }));
   mockLastKnown.mockResolvedValue(position(57.7201, 12.9401));
+  mockCreateHike.mockResolvedValue({ success: true });
 });
 
 it("offers to start the walk, with no state to show yet", async () => {
@@ -293,6 +312,27 @@ it.each([
   expect(getDialog()).toBeNull();
 });
 
+it("does not start when the position comes after the user has gone to another tab, and can be started on return", async () => {
+  const fix = deferred<LocationObject>();
+  mockLastKnown.mockReturnValueOnce(fix.promise);
+  const { rerender } = await show();
+  await pressStart();
+
+  mockFocused = false;
+  await rerender(<TrailWalkFollow trail={RYA} path={[...PATH]} isLoading={false} />);
+  await act(async () => fix.resolve(position(57.7201, 12.9401)));
+  expect(mockStart).not.toHaveBeenCalled();
+
+  await pressStart();
+  expect(mockStart).not.toHaveBeenCalled();
+
+  mockFocused = true;
+  await rerender(<TrailWalkFollow trail={RYA} path={[...PATH]} isLoading={false} />);
+  expect(mockControls.startBusy).toBe(false);
+  await pressStart();
+  expect(mockStart).toHaveBeenCalledTimes(1);
+});
+
 it("says nothing when the position cannot be read after the screen is left", async () => {
   const fix = deferred<LocationObject>();
   mockLastKnown.mockReturnValue(fix.promise);
@@ -365,20 +405,49 @@ describe("at the end of the trail", () => {
     return { ...walking, hike: { ...walking.hike, trailEnd } };
   }
 
-  it("celebrates without promising a badge, and saves the walk", async () => {
-    mockTracking = walkEnded("reached");
-    mockReset.mockResolvedValue(undefined);
+  it.each([
+    { autoSave: "waiting" as const, text: "Du har gått Rya åsar. Turen sparas av sig själv." },
+    { autoSave: "saved" as const, text: "Du har gått Rya åsar. Turen är sparad." },
+  ])("celebrates a $autoSave walk without promising a badge or asking for a save", async ({ autoSave, text }) => {
+    const ended = walkEnded("reached");
+    mockTracking = { ...ended, hike: { ...ended.hike, autoSave } };
     await show();
 
-    expect(screen.getByTestId("trail-walk-finish")).toBeOnTheScreen();
-    expect(screen.getByText("Du har gått Rya åsar. Spara turen så räknar vi ihop den.")).toBeOnTheScreen();
+    expect(screen.getByText(text)).toBeOnTheScreen();
+    await userEvent.setup().press(screen.getByTestId("trail-walk-finish-done"));
 
-    const user = userEvent.setup();
-    await user.press(screen.getByRole("button", { name: "Spara turen" }));
+    expect(mockCloseEnd).toHaveBeenCalledTimes(1);
+    expect(mockCreateHike).not.toHaveBeenCalled();
+  });
+
+  it("does not celebrate another user's walk, and locks it with the reason", async () => {
+    const ended = walkEnded("reached");
+    mockTracking = { ...ended, hike: { ...ended.hike, autoSave: "waiting", userId: "someone-else" } };
+    await show();
+
     expect(screen.queryByTestId("trail-walk-finish")).not.toBeOnTheScreen();
-    await user.press(await screen.findByTestId("save-form"));
+    expect(mockControls.lockedText).toBe(
+      "Turen startades av någon annan på den här telefonen. Bara den personen kan spara den.",
+    );
+  });
 
-    expect(mockReset).toHaveBeenCalled();
+  it("says that the user has arrived, without a percent or what is left", async () => {
+    mockCoverage = coverage();
+    mockTracking = walkEnded("closed");
+    await show();
+
+    expect(screen.getByText("Framme")).toBeOnTheScreen();
+    expect(screen.queryByText("37 %")).not.toBeOnTheScreen();
+    expect(screen.queryByText("kvar")).not.toBeOnTheScreen();
+  });
+
+  it("shows the percent again at a pause after the walk has gone on past the end", async () => {
+    mockCoverage = coverage();
+    mockTracking = walkEnded("passed");
+    await show();
+
+    expect(screen.getByText("37 %")).toBeOnTheScreen();
+    expect(screen.queryByText("Framme")).not.toBeOnTheScreen();
   });
 
   it("celebrates once the trail's screen is in view, and takes the notification away", async () => {
@@ -420,36 +489,33 @@ describe("at the end of the trail", () => {
     expect(dialog.getByText("1 min")).toBeOnTheScreen();
   });
 
-  it("keeps walking from the celebration", async () => {
-    mockTracking = walkEnded("reached");
-    await show();
-
-    await userEvent.setup().press(screen.getByRole("button", { name: "Fortsätt gå" }));
-
-    expect(mockStart).toHaveBeenCalledWith();
-  });
-
-  it("leaves the walk paused when the celebration is closed beside it", async () => {
+  it("closes the celebration at a press beside it too, without starting again", async () => {
     mockTracking = walkEnded("reached");
     await show();
 
     await userEvent.setup().press(screen.getByTestId("trail-walk-finish-backdrop"));
 
-    expect(mockPassEnd).toHaveBeenCalledTimes(1);
+    expect(mockCloseEnd).toHaveBeenCalledTimes(1);
     expect(mockStart).not.toHaveBeenCalled();
   });
 
-  it("does not celebrate again once it is closed or walked past", async () => {
-    mockTracking = walkEnded("passed");
+  it.each([
+    { trailEnd: "closed", save: { saveLabel: "Spara turen", trimsFirst: false } },
+    { trailEnd: "passed", save: { saveLabel: "Spara så långt", trimsFirst: true } },
+  ] as const)(
+    "does not celebrate again once $trailEnd, and offers to trim only what was walked after it",
+    async ({ trailEnd, save }) => {
+      mockTracking = walkEnded(trailEnd);
 
-    await show();
+      await show();
 
-    expect(screen.queryByTestId("trail-walk-finish")).not.toBeOnTheScreen();
-    expect(mockControls.saveLabel).toBe("Spara turen");
-  });
+      expect(screen.queryByTestId("trail-walk-finish")).not.toBeOnTheScreen();
+      expect(mockControls).toMatchObject(save);
+    },
+  );
 });
 
-it("offers to save so far, keep walking or discard at a pause", async () => {
+it("offers to trim and save so far, keep walking or discard at a pause", async () => {
   mockTracking = walkingRya(false);
 
   await show();
@@ -457,7 +523,158 @@ it("offers to save so far, keep walking or discard at a pause", async () => {
   expect(mockControls).toMatchObject({
     discard: { label: "Släng turen", question: "Det du har gått sedan du startade sparas inte." },
     saveLabel: "Spara så långt",
+    trimsFirst: true,
     resumeLabel: "Fortsätt gå",
+  });
+});
+
+describe("saving the walk", () => {
+  const pressSave = () => act(async () => mockControls.onSave());
+
+  async function showStored(tracking = walkingRya(false)) {
+    mockTracking = tracking;
+    await mutateHikeState(() => tracking);
+    return show();
+  }
+
+  const storedSegments = async () => (await readHikeState()).hike.segments.length;
+
+  afterEach(() => clearHikeState());
+
+  it("saves all of it under the trail's name, and says so", async () => {
+    const { store } = await showStored();
+
+    await pressSave();
+
+    expect(mockCreateHike).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Rya åsar", trailIdentifier: "rya", duration: 180_000 }),
+    );
+    expect(mockCreateHike.mock.calls[0]?.[0].coordinates).toHaveLength(4);
+    await waitFor(async () => expect(await storedSegments()).toBe(0));
+    expect(store.get(snackbarAtom)).toMatchObject({ type: "success", message: "Turen på Rya åsar är sparad." });
+  });
+
+  it("saves only the part that was kept when it is trimmed, still under the trail's name", async () => {
+    mockTracking = walkingRya(false);
+    await show();
+
+    await act(async () => mockControls.onSave([1, 2]));
+
+    expect(mockCreateHike).toHaveBeenCalledWith(expect.objectContaining({ name: "Rya åsar", duration: 60_000 }));
+    expect(mockCreateHike.mock.calls[0]?.[0].coordinates).toHaveLength(2);
+  });
+
+  it("has the badges wait for the trail's progress, so the trail counts", async () => {
+    const trailFetched = Promise.resolve();
+    mockRefetchTrailProgress.mockReturnValue(trailFetched);
+    mockTracking = walkingRya(false);
+    await show();
+
+    await pressSave();
+
+    expect(mockRefetchTrailProgress).toHaveBeenCalledWith(expect.anything(), {
+      identifier: "rya",
+      isSharedHike: false,
+    });
+    expect(mockRefetchAfterTrailWalk.mock.calls[0]?.[1]).toBe(trailFetched);
+  });
+
+  it("cuts a trail's name to what a walk's name can hold", async () => {
+    const trail = { ...RYA, name: "Sjuhäradsleden etapp 4, Hindås till Borås centrum" };
+    mockTracking = walkingRya(false);
+    await renderWithProviders(<TrailWalkFollow trail={trail} path={PATH} isLoading={false} />);
+
+    await pressSave();
+
+    expect(mockCreateHike.mock.calls[0]?.[0].name).toBe("Sjuhäradsleden etapp 4, Hindås till Borå");
+  });
+
+  it("leaves no half emoji where the name is cut", async () => {
+    const trail = { ...RYA, name: `${"a".repeat(39)}🌲 runt sjön` };
+    mockTracking = walkingRya(false);
+    await renderWithProviders(<TrailWalkFollow trail={trail} path={PATH} isLoading={false} />);
+
+    await pressSave();
+
+    expect(mockCreateHike.mock.calls[0]?.[0].name).toBe("a".repeat(39));
+  });
+
+  it("stays locked until the saved recording is cleared from the phone", async () => {
+    await showStored();
+    const cleared = deferred();
+    const removing = jest.mocked(AsyncStorage.removeItem);
+    removing.mockClear();
+    removing.mockReturnValueOnce(cleared.promise);
+
+    await pressSave();
+    await drainTimers();
+    expect(removing).toHaveBeenCalled();
+    expect(mockIsSaving).toBe(true);
+
+    await act(async () => cleared.resolve());
+    await waitFor(() => expect(mockIsSaving).toBe(false));
+  });
+
+  it.each([
+    ["has walked on", walkingRya(true), [segment()]],
+    ["has walked on and paused again", walkingRya(false), [segment(), segment()]],
+    ["has started another one", walkingRya(false), [recordedSegment({ startTime: NOW + 1 })]],
+  ])("keeps the recording when the user %s before the save lands", async (_when, later, segments) => {
+    const save = deferred<{ success: boolean }>();
+    mockCreateHike.mockReturnValueOnce(save.promise);
+    await showStored();
+    await pressSave();
+
+    await mutateHikeState(() => ({ ...later, hike: { ...later.hike, segments } }));
+    await act(async () => save.resolve({ success: true }));
+    await waitFor(() => expect(mockIsSaving).toBe(false));
+
+    expect(await storedSegments()).toBe(segments.length);
+  });
+
+  it("keeps the walk when the save fails", async () => {
+    mockCreateHike.mockRejectedValue(new Error("offline"));
+    const { store } = await showStored();
+
+    await pressSave();
+
+    expect(await storedSegments()).toBe(1);
+    expect(store.get(snackbarAtom)).toMatchObject({
+      type: "error",
+      message: "Turen kunde inte sparas just nu. Den ligger kvar i telefonen. Försök igen.",
+    });
+  });
+
+  it("sends nothing when there is too little to save, and says so", async () => {
+    const walking = walkingRya(false);
+    mockTracking = { ...walking, hike: { ...walking.hike, segments: [segment(1)] } };
+    const { store } = await show();
+
+    await pressSave();
+
+    expect(mockCreateHike).not.toHaveBeenCalled();
+    expect(store.get(snackbarAtom)).toMatchObject({
+      type: "error",
+      message: "Turen är för kort för att sparas. Gå en bit till.",
+    });
+  });
+
+  it("sends one save for two quick presses, and stays locked when the screen is opened again meanwhile", async () => {
+    const answer = deferred<Awaited<ReturnType<typeof createHike>>>();
+    mockCreateHike.mockReturnValue(answer.promise);
+    mockTracking = walkingRya(false);
+    const { rerender } = await show();
+
+    await act(async () => {
+      mockControls.onSave();
+      mockControls.onSave();
+    });
+    expect(mockCreateHike).toHaveBeenCalledTimes(1);
+    await rerender(<TrailWalkFollow key="opened again" trail={RYA} path={PATH} isLoading={false} />);
+    expect(mockIsSaving).toBe(true);
+
+    await act(async () => answer.resolve({ success: true }));
+    await waitFor(() => expect(mockIsSaving).toBe(false));
   });
 });
 

@@ -21,7 +21,7 @@ public class AchievementEvaluatorTests
     [Fact]
     public void NewlyUnlocked_GivesEveryBadgeReachedThatIsNotUnlockedYet()
     {
-        var unlocked = AchievementEvaluator.NewlyUnlocked(Catalog, [Hike(2m), Hike(4m)], new HashSet<string> { "distance.total.1" }, UserId, Now, backdated: false);
+        var unlocked = AchievementEvaluator.NewlyUnlocked(Catalog, Hiked(Hike(2m), Hike(4m)), new HashSet<string> { "distance.total.1" }, UserId, Now, backdated: false);
 
         unlocked.Select(a => a.Key).Should().Equal("distance.total.5");
     }
@@ -29,7 +29,7 @@ public class AchievementEvaluatorTests
     [Fact]
     public void NewlyUnlocked_RecordsWhoWhenTheKmAndHow()
     {
-        var badge = AchievementEvaluator.NewlyUnlocked(Catalog, [Hike(2m), Hike(4m)], new HashSet<string>(), UserId, Now, backdated: true)
+        var badge = AchievementEvaluator.NewlyUnlocked(Catalog, Hiked(Hike(2m), Hike(4m)), new HashSet<string>(), UserId, Now, backdated: true)
             .Should().HaveCount(2).And.Subject.First();
 
         badge.UserId.Should().Be(UserId);
@@ -42,7 +42,7 @@ public class AchievementEvaluatorTests
     [Fact]
     public void NewlyUnlocked_WhenNothingIsReached_IsEmpty()
     {
-        AchievementEvaluator.NewlyUnlocked(Catalog, [Hike(0.999m)], new HashSet<string>(), UserId, Now, backdated: false)
+        AchievementEvaluator.NewlyUnlocked(Catalog, Hiked(Hike(0.999m)), new HashSet<string>(), UserId, Now, backdated: false)
             .Should().BeEmpty();
     }
 }

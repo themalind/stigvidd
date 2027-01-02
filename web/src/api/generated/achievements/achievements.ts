@@ -279,6 +279,219 @@ export function useAchievementsGetTrailProgressSuspense<
   return withQueryKey(query, queryOptions.queryKey);
 }
 
+export const getAchievementsGetSharedHikeProgressUrl = (hikeIdentifier: string) => {
+  return `/api/v1/Achievements/shared-hikes/${hikeIdentifier}/progress`;
+};
+
+export const achievementsGetSharedHikeProgress = async (
+  hikeIdentifier: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<TrailProgressResponse> => {
+  return customFetch<TrailProgressResponse>(getAchievementsGetSharedHikeProgressUrl(hikeIdentifier), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getAchievementsGetSharedHikeProgressQueryKey = (hikeIdentifier: string) => {
+  return [`/api/v1/Achievements/shared-hikes/${hikeIdentifier}/progress`] as const;
+};
+
+export const getAchievementsGetSharedHikeProgressQueryOptions = <
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAchievementsGetSharedHikeProgressQueryKey(hikeIdentifier);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>> = ({ signal }) =>
+    achievementsGetSharedHikeProgress(hikeIdentifier, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: hikeIdentifier !== null && hikeIdentifier !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type AchievementsGetSharedHikeProgressQueryResult = NonNullable<
+  Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>
+>;
+export type AchievementsGetSharedHikeProgressQueryError = unknown;
+
+export function useAchievementsGetSharedHikeProgress<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+          TError,
+          Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAchievementsGetSharedHikeProgress<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+          TError,
+          Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAchievementsGetSharedHikeProgress<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAchievementsGetSharedHikeProgress<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>>;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getAchievementsGetSharedHikeProgressQueryOptions(hikeIdentifier, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getAchievementsGetSharedHikeProgressSuspenseQueryOptions = <
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getAchievementsGetSharedHikeProgressQueryKey(hikeIdentifier);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>> = ({ signal }) =>
+    achievementsGetSharedHikeProgress(hikeIdentifier, { signal, ...requestOptions });
+
+  return queryOptionsBuilder({
+    queryKey,
+    ...queryOptions,
+    queryFn: queryOptions?.queryFn ?? queryFn,
+  }) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } };
+};
+
+export type AchievementsGetSharedHikeProgressSuspenseQueryResult = NonNullable<
+  Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>
+>;
+export type AchievementsGetSharedHikeProgressSuspenseQueryError = unknown;
+
+export function useAchievementsGetSharedHikeProgressSuspense<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options: {
+    query: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAchievementsGetSharedHikeProgressSuspense<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAchievementsGetSharedHikeProgressSuspense<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useAchievementsGetSharedHikeProgressSuspense<
+  TData = Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>,
+  TError = unknown,
+>(
+  hikeIdentifier: string,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof achievementsGetSharedHikeProgress>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getAchievementsGetSharedHikeProgressSuspenseQueryOptions(hikeIdentifier, options);
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
 export const getAchievementsGetAchievementsUrl = () => {
   return `/api/v1/Achievements`;
 };

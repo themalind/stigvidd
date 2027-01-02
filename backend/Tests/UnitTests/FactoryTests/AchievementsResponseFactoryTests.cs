@@ -3,9 +3,11 @@
 
 using AwesomeAssertions;
 using Infrastructure.Data.Entities;
+using Infrastructure.Enums;
 using WebDataContracts.Enums;
 using WebDataContracts.ResponseModels.Achievement;
 using static UnitTests.TestData.HikeFacts;
+using static UnitTests.TestData.TrailFacts;
 
 namespace UnitTests.FactoryTests;
 
@@ -22,21 +24,21 @@ public class AchievementsResponseFactoryTests
         return new UserAchievement { UserId = 1, Key = key, UnlockedAt = Unlocked, KmTotalAtUnlock = 12.5m, Backdated = true };
     }
 
-    private static AchievementResponse Single(AchievementStatus status)
+    private static AchievementResponse Single(AchievementStatus status, AchievementFacts? facts = null)
     {
-        return new AchievementsResponseFactory().Create([status], []).Achievements.Should().ContainSingle().Which;
+        return new AchievementsResponseFactory().Create([status], facts ?? AchievementFacts.None).Achievements.Should().ContainSingle().Which;
     }
 
     [Fact]
     public void TheResponse_CarriesTheTotalKm()
     {
-        new AchievementsResponseFactory().Create([], [Hike(100.5m), Hike(26.9m)]).TotalKm.Should().Be(127.4m);
+        new AchievementsResponseFactory().Create([], Hiked(Hike(100.5m), Hike(26.9m))).TotalKm.Should().Be(127.4m);
     }
 
     [Fact]
     public void AMonthWhoseHikesCountNoKm_IsLeftOut()
     {
-        new AchievementsResponseFactory().Create([], [Hike(0m)]).KmPerMonth.Should().BeEmpty();
+        new AchievementsResponseFactory().Create([], Hiked(Hike(0m))).KmPerMonth.Should().BeEmpty();
     }
 
     [Fact]
@@ -53,7 +55,7 @@ public class AchievementsResponseFactoryTests
         ];
 
         // Act
-        var months = new AchievementsResponseFactory().Create([], hikes).KmPerMonth;
+        var months = new AchievementsResponseFactory().Create([], Hiked(hikes)).KmPerMonth;
 
         // Assert
         months.Should().BeEquivalentTo(
@@ -96,7 +98,73 @@ public class AchievementsResponseFactoryTests
         badge.UnlockedAt.Should().BeNull();
         badge.KmTotalAtUnlock.Should().BeNull();
         badge.Backdated.Should().BeFalse();
-        badge.Progress.Should().BeEquivalentTo(new AchievementProgressResponse { Current = 5m, Target = 10m, Seasons = null, LatestWeek = null });
+        badge.Progress.Should().BeEquivalentTo(new AchievementProgressResponse { Current = 5m, Target = 10m, Seasons = null, LatestWeek = null, Areas = null });
+        badge.Area.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAreaBadge_ListsItsTrailsWithThoseCompleted_LockedOrUnlocked(bool isUnlocked)
+    {
+        // Arrange
+        var whole = new AchievementDefinition("area.complete.17", "area-complete", new WholeAreaCondition(Area(17, 1, 2)));
+
+        // Act
+        var badge = Single(new AchievementStatus(whole, isUnlocked ? UnlockedBadge(whole.Key) : null, null), Walked(Lap(2)));
+
+        // Assert
+        badge.Area.Should().BeEquivalentTo(
+            new AchievementAreaResponse
+            {
+                Name = "Area 17",
+                Trails =
+                [
+                    new AchievementTrailResponse { Identifier = "trail-1", Name = "Trail 1", LengthKm = 3m, Completed = false },
+                    new AchievementTrailResponse { Identifier = "trail-2", Name = "Trail 2", LengthKm = 3m, Completed = true },
+                ],
+            },
+            options => options.WithStrictOrdering());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABox_ListsItsTrailsWithThoseWalkedInOneHike_LockedOrUnlocked(bool isUnlocked)
+    {
+        // Arrange
+        var box = new AchievementDefinition("oneshot.easy.short", "oneshot", new OneHikeBoxCondition(new TrailBox(Classification.Easy, 0m, 5m)));
+        var facts = AchievementFacts.None with
+        {
+            Trails = [Trail(1), Trail(2), Trail(3), Trail(4, 5m)],
+            CompletedTrails = [Lap(2), Lap(3) with { SingleHike = false }],
+        };
+
+        // Act
+        var badge = Single(new AchievementStatus(box, isUnlocked ? UnlockedBadge(box.Key) : null, null), facts);
+
+        // Assert
+        badge.BoxTrails.Should().NotBeNull();
+        badge.BoxTrails.Select(t => (t.Identifier, t.Completed)).Should().Equal(("trail-1", false), ("trail-2", true), ("trail-3", false));
+    }
+
+    [Fact]
+    public void ALockedSecretBox_DoesNotListItsTrails()
+    {
+        var box = new AchievementDefinition("oneshot.easy.extreme", "oneshot", new OneHikeBoxCondition(new TrailBox(Classification.Easy, 30m, null)), Secret: true);
+
+        Single(new AchievementStatus(box, null, null), AchievementFacts.None with { Trails = [Trail(1, 30m)] }).BoxTrails.Should().BeNull();
+    }
+
+    [Fact]
+    public void ALockedVisitedAreasBadge_NamesTheAreas()
+    {
+        var visited = new AchievementDefinition("areas.visited.3", "areas-visited", new VisitedAreasCondition(3));
+
+        var badge = Single(new AchievementStatus(visited, null, new AchievementProgress(1m, 3m, Areas: ["Area 17"])));
+
+        badge.Progress.Should().NotBeNull();
+        badge.Progress.Areas.Should().Equal("Area 17");
     }
 
     [Fact]

@@ -7,7 +7,7 @@ namespace Core.Interfaces.Services.Achievements;
 
 public interface ITrailProgressService
 {
-    // keep-comment: adds a saved hike to the user's lap of the trail it was walked on; a no-op without a trail or with achievements off
+    // keep-comment: adds a saved hike to the user's lap of the trail it was started on, and of every other trail it or a walk of a shared hike followed; a no-op for a plain recording or with achievements off
     Task<Result> RecordAsync(HikeSaved saved, CancellationToken ctoken);
 
     // keep-comment: the current lap; empty while achievements are off

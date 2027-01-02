@@ -14,4 +14,5 @@ public static class PushTypes
     public const string EventPromoted = "event_promoted";
     public const string EventInvite = "event_invite";
     public const string EventPost = "event_post";
+    public const string NewTrail = "new_trail";
 }

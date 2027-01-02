@@ -18,11 +18,13 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
+import BadgeAreaSection from "./badge-area-section";
+import BadgeChallengeSection from "./badge-challenge-section";
 import BadgeGrid from "./badge-grid";
 import BadgeLadderCard from "./badge-ladder-card";
 import BadgeSection from "./badge-section";
 
-// keep-comment: every badge: the ones with levels, the unlocked, the ones on the way and the secret ones
+// keep-comment: every badge: the ones with levels, the ones about walks, the challenges, the areas, the unlocked, the ones on the way and the secret ones
 export default function AllBadgesScreen() {
   const { t } = useTranslation();
   const { achievementsQuery } = useAchievements();
@@ -41,7 +43,7 @@ export default function AllBadgesScreen() {
   if (!data) return <LoadingIndicator />;
 
   const badges = knownBadges(data.achievements);
-  const { unlockedCount, total, ladders, unlocked, upcoming, secret } = badgeOverview(badges);
+  const { unlockedCount, total, ladders, walks, challenges, areas, unlocked, upcoming, secret } = badgeOverview(badges);
   const hasUnknown = badges.length < data.achievements.length;
 
   return (
@@ -64,6 +66,16 @@ export default function AllBadgesScreen() {
           ))}
         </BadgeSection>
       )}
+      {walks.ladders.length + walks.single.length > 0 && (
+        <BadgeSection testID="badges-walks" title={t("badges.walks")}>
+          {walks.ladders.map((ladder) => (
+            <BadgeLadderCard key={ladder.family.text} ladder={ladder} />
+          ))}
+          {walks.single.length > 0 && <BadgeGrid badges={walks.single} />}
+        </BadgeSection>
+      )}
+      {challenges.length > 0 && <BadgeChallengeSection challenges={challenges} />}
+      {areas.started.length + areas.untouched.length > 0 && <BadgeAreaSection areas={areas} />}
       {unlocked.length > 0 && (
         <BadgeSection testID="badges-unlocked" title={t("badges.unlocked")}>
           <BadgeGrid badges={unlocked} />

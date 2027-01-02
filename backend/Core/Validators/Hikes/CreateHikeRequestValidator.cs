@@ -9,7 +9,7 @@ namespace Core.Validators.Hikes;
 public class CreateHikeRequestValidator : AbstractValidator<CreateHikeRequest>
 {
     // keep-comment: identifiers are GUID strings; this only bounds what is carried into the event
-    private const int MaxTrailIdentifierLength = 100;
+    private const int MaxIdentifierLength = 100;
 
     public CreateHikeRequestValidator()
     {
@@ -45,7 +45,12 @@ public class CreateHikeRequestValidator : AbstractValidator<CreateHikeRequest>
 
         RuleFor(x => x.TrailIdentifier)
             .NotEmpty()
-            .MaximumLength(MaxTrailIdentifierLength)
+            .MaximumLength(MaxIdentifierLength)
             .When(x => x.TrailIdentifier != null);
+
+        RuleFor(x => x.SharedHikeIdentifier)
+            .NotEmpty()
+            .MaximumLength(MaxIdentifierLength)
+            .When(x => x.SharedHikeIdentifier != null);
     }
 }

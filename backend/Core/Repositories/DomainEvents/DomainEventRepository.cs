@@ -43,6 +43,14 @@ public class DomainEventRepository : IDomainEventRepository
         await context.SaveChangesAsync(ctoken);
     }
 
+    public async Task<bool> HasUnsettledAsync(string entityKey, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        return await context.DomainEvents.AnyAsync(
+            e => e.EntityKey == entityKey && (e.Status == DomainEventStatus.Pending || e.Status == DomainEventStatus.Processing), ctoken);
+    }
+
     public async Task<DomainEventBatch> ClaimDueAsync(int batchSize, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);

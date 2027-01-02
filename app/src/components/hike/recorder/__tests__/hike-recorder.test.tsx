@@ -37,6 +37,7 @@ jest.mock("@/services/use-location-tracking", () => ({
 jest.mock("@/services/location-task", () => ({
   shouldShowRecordingInfo: () => mockShouldShowInfo(),
   dismissRecordingInfo: () => mockDismissInfo(),
+  stopAutoSave: async () => undefined,
   INACTIVITY_MINUTES: 20,
   MAX_HOURS: 12,
 }));
@@ -139,7 +140,7 @@ describe("while a trail is walked", () => {
 
     await show();
 
-    expect(screen.queryByText("Du går en led just nu")).not.toBeOnTheScreen();
+    expect(screen.queryByText("Du går redan Rya åsar")).not.toBeOnTheScreen();
   });
 
   it("leads to the walk on OK when there is nothing to go back to", async () => {
@@ -155,7 +156,7 @@ describe("while a trail is walked", () => {
   it("offers no recording controls, only the way to the trail", async () => {
     await show();
 
-    expect(screen.getByText("Du går en led just nu")).toBeOnTheScreen();
+    expect(screen.getByText("Du går redan Rya åsar")).toBeOnTheScreen();
     expect(screen.queryByText("Pausa")).not.toBeOnTheScreen();
     expect(screen.queryByText("Starta vandring")).not.toBeOnTheScreen();
   });
@@ -163,7 +164,7 @@ describe("while a trail is walked", () => {
   it("opens the walked trail from the lock", async () => {
     await show();
 
-    await user.press(screen.getByText("Till leden"));
+    await user.press(screen.getByText("Till turen"));
 
     expect(mockOpenWalkedTrail).toHaveBeenCalledWith(RYA);
   });
@@ -173,7 +174,7 @@ describe("while a trail is walked", () => {
 
     await show();
 
-    expect(screen.queryByText("Du går en led just nu")).not.toBeOnTheScreen();
+    expect(screen.queryByText("Du går redan Rya åsar")).not.toBeOnTheScreen();
     expect(screen.getByText("Starta vandring")).toBeOnTheScreen();
   });
 

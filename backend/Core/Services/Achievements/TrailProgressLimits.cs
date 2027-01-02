@@ -17,6 +17,9 @@ public sealed class TrailProgressLimits
     // keep-comment: enough to allow a short cut or a GPS gap, too much to skip a real part of the trail
     public decimal CompletePercent { get; set; } = 90;
 
+    // keep-comment: how far in one stretch a hike follows a trail it was not started on for it to count there; a crossing is about 50 m
+    public double SharedStretchMetres { get; set; } = 200;
+
     // keep-comment: the walked parts are stored simplified to this, far below the tolerance
     public double SimplifyMetres { get; set; } = 2;
 
@@ -27,6 +30,7 @@ public sealed class TrailProgressLimits
             .BindConfiguration(Section)
             .Validate(l => l.ToleranceMetres > 0, $"{Section}:ToleranceMetres must be above 0.")
             .Validate(l => l.CompletePercent is > 0 and <= 100, $"{Section}:CompletePercent must be above 0 and at most 100.")
+            .Validate(l => l.SharedStretchMetres > 0, $"{Section}:SharedStretchMetres must be above 0.")
             .Validate(l => l.SimplifyMetres >= 0 && l.SimplifyMetres < l.ToleranceMetres, $"{Section}:SimplifyMetres must be at least 0 and below ToleranceMetres.")
             .ValidateOnStart();
     }

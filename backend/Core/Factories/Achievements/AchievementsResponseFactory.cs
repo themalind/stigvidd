@@ -7,13 +7,13 @@ namespace Core.Factories.Achievements;
 
 public class AchievementsResponseFactory
 {
-    public AchievementsResponse Create(IEnumerable<AchievementStatus> statuses, IReadOnlyCollection<AchievementHikeFact> hikes)
+    public AchievementsResponse Create(IEnumerable<AchievementStatus> statuses, AchievementFacts facts)
     {
         return new AchievementsResponse
         {
-            Achievements = statuses.Select(Create).ToList(),
-            TotalKm = TotalKmCondition.CountedKm(hikes),
-            KmPerMonth = KmPerMonth(hikes),
+            Achievements = statuses.Select(status => Create(status, facts)).ToList(),
+            TotalKm = TotalKmCondition.CountedKm(facts.Hikes),
+            KmPerMonth = KmPerMonth(facts.Hikes),
         };
     }
 
@@ -33,7 +33,7 @@ public class AchievementsResponseFactory
             .ToList();
     }
 
-    private static AchievementResponse Create(AchievementStatus status)
+    private static AchievementResponse Create(AchievementStatus status, AchievementFacts facts)
     {
         var unlocked = status.Unlocked;
         var hidden = status.Definition.Secret && unlocked is null;
@@ -53,9 +53,43 @@ public class AchievementsResponseFactory
                     Target = progress.Target,
                     Seasons = progress.Seasons?.ToList(),
                     LatestWeek = progress.LatestWeek,
+                    Areas = progress.Areas?.ToList(),
                 }
                 : null,
             TargetKm = !hidden && status.Definition.Condition is TotalKmCondition total ? total.TargetKm : null,
+            Area = !hidden && status.Definition.Condition is WholeAreaCondition whole
+                ? new AchievementAreaResponse { Name = whole.Area.Name, Trails = Create(whole.Area.Trails, facts.CompletedTrailIds()) }
+                : null,
+            BoxTrails = !hidden && status.Definition.Condition is OneHikeBoxCondition box
+                ? Create(box.Trails(facts), box.Laps(facts).Select(lap => lap.TrailId).OfType<int>().ToHashSet())
+                : null,
+            SharedHikes = status.Definition.Condition is SharedWalksCondition ? SharedHikes(facts) : null,
         };
+    }
+
+    private static List<AchievementTrailResponse> SharedHikes(AchievementFacts facts)
+    {
+        return facts.SharedWalks
+            .Select(hike => new AchievementTrailResponse
+            {
+                Identifier = hike.Identifier,
+                Name = hike.Name,
+                LengthKm = hike.LengthKm,
+                Completed = facts.CompletedSharedHikeIds.Contains(hike.HikeId),
+            })
+            .ToList();
+    }
+
+    private static List<AchievementTrailResponse> Create(IEnumerable<TrailFact> trails, IReadOnlySet<int> completed)
+    {
+        return trails
+            .Select(trail => new AchievementTrailResponse
+            {
+                Identifier = trail.Identifier,
+                Name = trail.Name,
+                LengthKm = trail.LengthKm,
+                Completed = completed.Contains(trail.Id),
+            })
+            .ToList();
     }
 }

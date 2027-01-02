@@ -5,7 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { TrailStack, WalkedTrail } from "@/data/types";
+import { TrailStack, WalkedRoute, WalkedTrail } from "@/data/types";
 import { pathOf } from "@/services/open-route-beneath";
 
 // Each stack that shows a trail has its own copy of these routes, so a tap stays in that tab's history. keep-comment: the app's per-tab route pattern
@@ -37,6 +37,12 @@ export const TRAIL_STACK_ROUTES = {
   },
 } as const satisfies Record<TrailStack, { trail: string; follow: string; guide: string }>;
 
+// keep-comment: shared hikes are only on the profile tab
+const SHARED_HIKE_ROUTES = {
+  trail: "/(tabs)/(profile-stack)/shared-hike/[identifier]",
+  follow: "/(tabs)/(profile-stack)/hike-follow/[identifier]",
+} as const;
+
 export type TrailStackRoutes = (typeof TRAIL_STACK_ROUTES)[TrailStack];
 
 const STACK_SEGMENTS: Record<string, TrailStack> = {
@@ -53,12 +59,19 @@ export function stackOfSegments(segments: readonly string[]): TrailStack | undef
   return segment === undefined ? undefined : STACK_SEGMENTS[segment];
 }
 
+// keep-comment: where a trail or a shared hike, and its map, open in a stack
+export function routesOf({ isSharedHike }: WalkedRoute, stack: TrailStack) {
+  return isSharedHike ? SHARED_HIKE_ROUTES : TRAIL_STACK_ROUTES[stack];
+}
+
 // keep-comment: a walked trail opens in the stack it was started in, its follow screen above its trail page
 export function walkedTrailRoutes(trail: WalkedTrail): { follow: string; trail: string } {
-  const routes = TRAIL_STACK_ROUTES[trail.stack];
+  const routes = routesOf(trail, trail.stack);
   const identifier = encodeURIComponent(trail.identifier);
+  // keep-comment: a shared hike's map takes what it is to walk from its params
+  const query = trail.isSharedHike ? `?shared=1&name=${encodeURIComponent(trail.name)}` : "";
   return {
-    follow: routes.follow.replace("[identifier]", identifier),
+    follow: routes.follow.replace("[identifier]", identifier) + query,
     trail: routes.trail.replace("[identifier]", identifier),
   };
 }

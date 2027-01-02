@@ -6,5 +6,8 @@ namespace Core.Interfaces.Services.Achievements;
 // keep-comment: a building block with parameters that one or more badges share, such as "at least N km in total"
 public interface IAchievementCondition
 {
-    AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes);
+    AchievementProgress Progress(AchievementFacts facts);
+
+    // keep-comment: false when there are not enough trails or areas to get there; a locked badge is then not shown
+    bool IsReachable(AchievementFacts facts);
 }

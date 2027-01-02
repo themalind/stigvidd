@@ -5,35 +5,32 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
-import { getHikeByIdentifier } from "@/api/hikes";
-import RouteFollowView from "@/components/map/route-follow-view";
-import { HIKE_GEOMETRY_STALE_TIME } from "@/constants/cache";
-import { queryKeys } from "@/constants/query-keys";
+import WalkOrFollowView from "@/components/map/walk-or-follow-view";
+import { TrailStack } from "@/data/types";
+import { useHikeRoute } from "@/hooks/hike/useHikeRoute";
 import CoordinateParser from "@/utils/geo/coordinate-parser";
-import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-// keep-comment: own and shared hikes both come through one endpoint, which authorises either
-// keep-comment: fetched by id so a deep link works; the details screen primes this cache first
-export default function HikeFollowScreen() {
+interface Props {
+  stack: TrailStack;
+}
+
+// keep-comment: the map of an own or a shared hike; fetched by id so a deep link works, the details screen primes this cache first
+export default function HikeFollowScreen({ stack }: Props) {
   const { t } = useTranslation();
-  const { identifier, name } = useLocalSearchParams<{ identifier: string; name?: string }>();
+  // keep-comment: shared is set for a hike someone has shared with the user, which can be walked
+  const { identifier, name, shared, start } = useLocalSearchParams<{
+    identifier: string;
+    name?: string;
+    shared?: string;
+    start?: string;
+  }>();
   const hikeIdentifier: string = Array.isArray(identifier) ? identifier[0] : identifier;
   const hikeName: string | undefined = Array.isArray(name) ? name[0] : name;
 
-  const {
-    data: coordinateJson,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: queryKeys.hikes.route(hikeIdentifier),
-    // keep-comment: only coordinates, the part that never changes and that both payloads share
-    queryFn: async () => (await getHikeByIdentifier(hikeIdentifier)).coordinates ?? "",
-    enabled: !!hikeIdentifier,
-    staleTime: HIKE_GEOMETRY_STALE_TIME,
-  });
+  const { data: coordinateJson, isLoading, isError } = useHikeRoute(hikeIdentifier);
 
   const path = useMemo(
     () => (coordinateJson ? CoordinateParser({ data: coordinateJson, identifier: hikeIdentifier }) : []),
@@ -44,10 +41,14 @@ export default function HikeFollowScreen() {
   const failed = !isLoading && path.length === 0 && (isError || coordinateJson !== undefined);
 
   return (
-    <RouteFollowView
+    <WalkOrFollowView
       idPrefix="hike-follow"
+      route={{ identifier: hikeIdentifier, isSharedHike: shared !== undefined }}
+      stack={stack}
+      name={hikeName}
+      canWalk={shared !== undefined}
+      start={start !== undefined}
       path={path}
-      title={hikeName}
       isLoading={isLoading}
       errorMessage={failed ? t("map.loadError") : undefined}
     />

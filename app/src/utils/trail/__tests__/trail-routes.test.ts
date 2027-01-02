@@ -8,6 +8,7 @@
 import { WalkedTrail } from "@/data/types";
 import { isWalkedTrailFollow, stackOfSegments, walkedTrailRoutes } from "@/utils/trail/trail-routes";
 
+const SHARED: WalkedTrail = { identifier: "hike-1", name: "Kväll & sjö", stack: "profile", isSharedHike: true };
 const RYA: WalkedTrail = { identifier: "rya åsar", name: "Rya åsar", stack: "home" };
 
 describe("stackOfSegments", () => {
@@ -35,10 +36,21 @@ describe("walkedTrailRoutes", () => {
     });
     expect(walkedTrailRoutes({ ...RYA, stack: "trails" }).follow).toBe("/(tabs)/trails/follow/rya%20%C3%A5sar");
   });
+
+  it("opens a shared hike's map with what it needs to be walked, above the hike's page", () => {
+    expect(walkedTrailRoutes(SHARED)).toEqual({
+      follow: "/(tabs)/(profile-stack)/hike-follow/hike-1?shared=1&name=Kv%C3%A4ll%20%26%20sj%C3%B6",
+      trail: "/(tabs)/(profile-stack)/shared-hike/hike-1",
+    });
+  });
 });
 
 describe("isWalkedTrailFollow", () => {
   const FOLLOW = "/follow/rya åsar";
+
+  it("is a shared hike's map, whose name is not part of the path", () => {
+    expect(isWalkedTrailFollow(SHARED, "/hike-follow/hike-1", ["(tabs)", "(profile-stack)", "hike-follow"])).toBe(true);
+  });
 
   it("is the walked trail's follow screen in its own stack", () => {
     expect(isWalkedTrailFollow(RYA, FOLLOW, ["(tabs)", "(home)", "follow", "[identifier]"])).toBe(true);

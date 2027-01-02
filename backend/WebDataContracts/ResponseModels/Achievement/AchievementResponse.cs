@@ -14,7 +14,7 @@ public class AchievementResponse
     public required DateTime? UnlockedAt { get; set; }
     public required decimal? KmTotalAtUnlock { get; set; }
 
-    // keep-comment: unlocked by turning achievements on with earlier hikes, so the app shows one summary for them all
+    // keep-comment: unlocked by turning achievements on or by a recount, not by a hike just walked, so the app shows one summary for them all
     public required bool Backdated { get; set; }
 
     // keep-comment: null once unlocked, and for a locked secret badge
@@ -22,4 +22,13 @@ public class AchievementResponse
 
     // keep-comment: the total km a distance milestone is reached at; null for every other badge, and for a locked secret one
     public required decimal? TargetKm { get; set; }
+
+    // keep-comment: the area and its trails as they are now, for the badge of a whole area, locked or unlocked; null for every other badge
+    public required AchievementAreaResponse? Area { get; set; }
+
+    // keep-comment: the trails that fill a box of length and difficulty, the shortest first; null for every other badge, and for a locked secret one
+    public required List<AchievementTrailResponse>? BoxTrails { get; set; }
+
+    // keep-comment: the hikes others have shared with the user now, for a badge that takes them; null for every other badge
+    public required List<AchievementTrailResponse>? SharedHikes { get; set; }
 }

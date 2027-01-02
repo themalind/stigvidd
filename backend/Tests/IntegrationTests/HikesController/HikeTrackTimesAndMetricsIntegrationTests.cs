@@ -297,7 +297,7 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
     }
 
     [Fact]
-    public async Task DeleteHike_ThatIsShared_KeepsTheOwnersCompletionButUnlinksItFromTheHike()
+    public async Task DeleteHike_ThatIsShared_KeepsTheOwnersCompletionsButUnlinksThemFromTheHike()
     {
         // Arrange
         var ctoken = TestContext.Current.CancellationToken;
@@ -311,6 +311,7 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
             db.HikeShares.Add(new HikeShare { HikeId = hike.Id, SharedWithId = VandrarVennenId, SharedById = NaturElskarenId });
             db.TrailProgressHikes.Add(new TrailProgressHike { TrailId = trailId, HikeId = hike.Id, UserId = NaturElskarenId });
             db.CompletedTrails.Add(new CompletedTrail { UserId = NaturElskarenId, TrailId = trailId, HikeId = hike.Id, Coverage = 95m, CompletedAt = DateTime.UtcNow, SingleHike = true, TrailLengthKm = 3m });
+            db.SharedWalks.Add(new SharedWalk { UserId = NaturElskarenId, SharedHikeId = hike.Id + 1, WalkedHikeId = hike.Id, Completed = true });
             await db.SaveChangesAsync(ctoken);
         }
 
@@ -323,5 +324,6 @@ public class HikeTrackTimesAndMetricsIntegrationTests : IClassFixture<StigViddWe
         (await after.TrailProgressHikes.AnyAsync(p => p.HikeId == hike.Id, ctoken)).Should().BeFalse();
         var completed = await after.CompletedTrails.SingleAsync(c => c.UserId == NaturElskarenId && c.TrailId == trailId, ctoken);
         completed.HikeId.Should().BeNull();
+        (await after.SharedWalks.SingleAsync(ctoken)).WalkedHikeId.Should().BeNull();
     }
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 global using Core.Factories.Media;
+global using Core.Interfaces.Repositories.Achievements;
 global using Core.Interfaces.Repositories.DomainEvents;
 global using Core.Interfaces.Repositories.Mail;
 global using Core.Interfaces.Repositories.Media;

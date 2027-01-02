@@ -32,6 +32,17 @@ public class AchievementSettingsRepository : IAchievementSettingsRepository
             : RepositoryResult<UserAchievementSettings>.Success(settings);
     }
 
+    public async Task<IReadOnlyList<int>> GetEnabledUserIdsAsync(CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        return await context.UserAchievementSettings
+            .Where(s => s.Enabled)
+            .OrderBy(s => s.UserId)
+            .Select(s => s.UserId)
+            .ToListAsync(ctoken);
+    }
+
     public async Task UpdateAsync(int userId, bool enabled, IReadOnlyCollection<HikeMetrics> backfill, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
@@ -45,7 +56,7 @@ public class AchievementSettingsRepository : IAchievementSettingsRepository
         {
             settings.FirstEnabledAt ??= DateTime.UtcNow;
             context.HikeMetrics.AddRange(backfill);
-            context.AddDomainEvent(new AchievementsEnabled(userId), entityKey: $"user:{userId}");
+            context.AddDomainEvent(new AchievementsEnabled(userId), entityKey: DomainEventKeys.ForUser(userId));
         }
 
         await context.SaveChangesAsync(ctoken);

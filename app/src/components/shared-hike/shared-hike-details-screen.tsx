@@ -16,6 +16,7 @@ import ImageStrip from "@/components/media/image-strip";
 import LoadingIndicator from "@/components/status/loading-indicator";
 import ReportContentForm from "@/components/report/report-content-form";
 import ReshareHikeModal from "@/components/shared-hike/reshare-hike-modal";
+import TrailWalkCard from "@/components/trail/walk/trail-walk-card";
 import { queryKeys } from "@/constants/query-keys";
 import { SharedHike } from "@/data/types";
 import { useSharedHikeMutations } from "@/hooks/shared-hikes/useSharedHikeMutations";
@@ -79,7 +80,7 @@ export default function SharedHikeDetailsScreen() {
     guardedNavigate(() =>
       router.navigate({
         pathname: "/(tabs)/(profile-stack)/hike-follow/[identifier]",
-        params: { identifier: sharedHike.hikeIdentifier, name: sharedHike.hikeName },
+        params: { identifier: sharedHike.hikeIdentifier, name: sharedHike.hikeName, shared: "1" },
       }),
     );
   };
@@ -109,6 +110,12 @@ export default function SharedHikeDetailsScreen() {
         { label: t("hike.sharedOn"), value: formatDate(sharedHike.sharedAt) },
       ]}
       info={sharedHike}
+      beforeMap={
+        <TrailWalkCard
+          trail={{ identifier: sharedHike.hikeIdentifier, name: sharedHike.hikeName, isSharedHike: true }}
+          stack="profile"
+        />
+      }
       media={
         <ImageStrip
           title={t("hike.images")}

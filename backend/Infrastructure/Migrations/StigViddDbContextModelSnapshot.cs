@@ -173,8 +173,14 @@ namespace Infrastructure.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)");
 
+                    b.Property<bool>("FirstOfWalk")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("HikeId")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly>("LocalDate")
+                        .HasColumnType("date");
 
                     b.Property<bool>("SingleHike")
                         .HasColumnType("boolean");
@@ -1499,6 +1505,24 @@ namespace Infrastructure.Migrations
                     b.ToTable("Municipalities", "dbo");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.NewTrailNotice", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TrailId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "TrailId");
+
+                    b.HasIndex("TrailId");
+
+                    b.ToTable("NewTrailNotices", "dbo");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.OutboxEmail", b =>
                 {
                     b.Property<int>("Id")
@@ -1712,6 +1736,40 @@ namespace Infrastructure.Migrations
                     b.ToTable("ReviewImages", "dbo");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.SharedWalk", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Completed")
+                        .HasColumnType("boolean");
+
+                    b.Property<MultiLineString>("Covered")
+                        .HasColumnType("geometry(MultiLineString, 4326)")
+                        .HasAnnotation("Sqlite:Srid", 4326);
+
+                    b.Property<int>("SharedHikeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("WalkedHikeId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WalkedHikeId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "SharedHikeId");
+
+                    b.ToTable("SharedWalks", "dbo");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.Trail", b =>
                 {
                     b.Property<int>("Id")
@@ -1813,6 +1871,9 @@ namespace Infrastructure.Migrations
 
                     b.Property<DateTime>("TransferAcceptedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("WalkedByOther")
+                        .HasColumnType("boolean");
 
                     b.HasKey("TrailId");
 
@@ -3114,6 +3175,25 @@ namespace Infrastructure.Migrations
                     b.Navigation("Job");
                 });
 
+            modelBuilder.Entity("Infrastructure.Data.Entities.NewTrailNotice", b =>
+                {
+                    b.HasOne("Infrastructure.Data.Entities.Trail", "Trail")
+                        .WithMany()
+                        .HasForeignKey("TrailId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Infrastructure.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Trail");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Infrastructure.Data.Entities.PasswordResetToken", b =>
                 {
                     b.HasOne("Infrastructure.Data.Entities.User", "User")
@@ -3163,6 +3243,24 @@ namespace Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("Infrastructure.Data.Entities.SharedWalk", b =>
+                {
+                    b.HasOne("Infrastructure.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Infrastructure.Data.Entities.Hike", "WalkedHike")
+                        .WithMany()
+                        .HasForeignKey("WalkedHikeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
+
+                    b.Navigation("WalkedHike");
                 });
 
             modelBuilder.Entity("Infrastructure.Data.Entities.TrailContribution", b =>

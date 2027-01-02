@@ -12,6 +12,8 @@ import { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Icon, Text, useTheme } from "react-native-paper";
 
+const LIST_ICON_SIZE = 18;
+
 interface SectionProps {
   heading: string;
   text?: string;
@@ -65,19 +67,35 @@ export default function DialogSection({
 }
 
 interface ListItemProps {
-  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+  // keep-comment: blank is named in the glyph map but missing in the font, so Android draws a stray character for it
+  icon?: Exclude<keyof typeof MaterialCommunityIcons.glyphMap, "blank">;
+  // keep-comment: without an icon, keeps the text in line with the items that have one
+  indented?: boolean;
   color: string;
   text: string;
+  // keep-comment: at the end of the row, such as a length
+  detail?: string;
   // keep-comment: greyed out, for something not done yet
   muted?: boolean;
+  // keep-comment: an arrow at the end, for an item that opens a page
+  opens?: boolean;
 }
 
-export function DialogListItem({ icon, color, text, muted = false }: ListItemProps) {
+export function DialogListItem({
+  icon,
+  indented = false,
+  color,
+  text,
+  detail,
+  muted = false,
+  opens = false,
+}: ListItemProps) {
   const theme = useTheme();
 
   return (
     <View style={s.listItem}>
-      {icon && <Icon source={icon} size={18} color={color} />}
+      {icon && <Icon source={icon} size={LIST_ICON_SIZE} color={color} />}
+      {!icon && indented && <View testID="list-item-indent" style={s.indent} />}
       <Text
         style={[
           s.text,
@@ -88,6 +106,8 @@ export function DialogListItem({ icon, color, text, muted = false }: ListItemPro
       >
         {text}
       </Text>
+      {detail && <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{detail}</Text>}
+      {opens && <Icon source="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />}
     </View>
   );
 }
@@ -135,6 +155,9 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 8,
+  },
+  indent: {
+    width: LIST_ICON_SIZE,
   },
   listText: {
     flex: 1,

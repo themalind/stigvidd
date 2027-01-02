@@ -5,21 +5,21 @@ using Infrastructure.Data.Entities;
 
 namespace Core.Services.Achievements;
 
-// keep-comment: the one code path from a user's facts to new badges, for turning on, a saved hike and an admin recount
+// keep-comment: the one code path from a user's facts to new badges, for turning on, a saved hike and the daily or an admin's recount
 public static class AchievementEvaluator
 {
     public static IReadOnlyList<UserAchievement> NewlyUnlocked(
         IEnumerable<AchievementDefinition> catalog,
-        IReadOnlyCollection<AchievementHikeFact> hikes,
+        AchievementFacts facts,
         IReadOnlySet<string> unlockedKeys,
         int userId,
         DateTime now,
         bool backdated)
     {
-        var kmTotal = TotalKmCondition.CountedKm(hikes);
+        var kmTotal = TotalKmCondition.CountedKm(facts.Hikes);
 
         return catalog
-            .Where(definition => !unlockedKeys.Contains(definition.Key) && definition.Condition.Progress(hikes).Reached)
+            .Where(definition => !unlockedKeys.Contains(definition.Key) && definition.Condition.Progress(facts).Reached)
             .Select(definition => new UserAchievement
             {
                 UserId = userId,

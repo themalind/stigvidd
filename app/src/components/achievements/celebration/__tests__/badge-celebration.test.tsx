@@ -9,7 +9,7 @@ import { AppDefaultTheme } from "@/constants/theme";
 import { Achievement } from "@/data/types";
 import { track } from "@/services/analytics";
 import { openRouteBeneath } from "@/services/open-route-beneath";
-import { achievement, achievements, milestone, SERVER_CATALOG, unlocked } from "@/test/fixtures/achievement";
+import { achievement, achievements, boxBadge, milestone, SERVER_CATALOG, unlocked } from "@/test/fixtures/achievement";
 import { drainTimers } from "@/test/flush";
 import { stubMeasureInWindow } from "@/test/measure";
 import { renderWithProviders } from "@/test/render";
@@ -179,6 +179,36 @@ it("walks along the own trail, in the band's colours, to a new milestone, and le
   expect(screen.queryByTestId("badge-celebration")).not.toBeOnTheScreen();
 });
 
+it("lights up a new box in the grid, and counts it though the badges were read before the walk", async () => {
+  await show(boxBadge("medium.long", { Norra: 11.5 }, "2026-12-05T10:00:00Z"));
+
+  await untilShown();
+  expect(screen.getByText("Ny ruta: Lång · Medel")).toBeOnTheScreen();
+  expect(screen.getByText("11,5 km i ett svep!")).toBeOnTheScreen();
+  expect(screen.getByText("1 av 18 rutor")).toBeOnTheScreen();
+  const { primary, onPrimaryContainer } = AppDefaultTheme.colors;
+  expect(screen.getByTestId("mini-oneshot.medium.long")).toHaveStyle({ backgroundColor: primary });
+  expect(screen.getByTestId("mini-oneshot.hard.long")).toHaveStyle({ borderColor: onPrimaryContainer });
+  expect(confetti("small")).toBeOnTheScreen();
+});
+
+it("leaves out the count for a secret box, which is not in it", async () => {
+  await show({ ...boxBadge("hard.extreme", { Norra: 42 }, "2026-12-05T10:00:00Z"), secret: true });
+
+  await untilShown();
+  expect(screen.getByText("Ny ruta: Extrem · Svår")).toBeOnTheScreen();
+  expect(screen.queryByText(/rutor$/)).not.toBeOnTheScreen();
+});
+
+it("gives no length when it cannot tell which of two walked trails filled the box", async () => {
+  const box = boxBadge("easy.mid", { Norra: 6, Södra: 9 }, "2026-12-05T10:00:00Z");
+  await show({ ...box, boxTrails: box.boxTrails?.map((trail) => ({ ...trail, completed: true })) });
+
+  await untilShown();
+  expect(screen.getByText("Ny ruta: Mellan · Lätt")).toBeOnTheScreen();
+  expect(screen.queryByText(/i ett svep!/)).not.toBeOnTheScreen();
+});
+
 it("shows several badges of one walk in one dialog, a family by its highest level", async () => {
   await show(HIKES, longest(1), longest(2), longest(3));
 
@@ -194,7 +224,7 @@ it("sums up the badges of earlier walks, leads to all badges and counts none as 
   await show({ ...HIKES, backdated: true }, { ...WEEKS, backdated: true });
 
   await untilShown();
-  expect(screen.getByText("Du hade redan 2 märken!")).toBeOnTheScreen();
+  expect(screen.getByText("Du har fått 2 märken!")).toBeOnTheScreen();
   expect(screen.getByText("Vecko\u00advandraren 4")).toHaveProp("android_hyphenationFrequency", "normal");
   await user.press(screen.getByRole("button", { name: "Se alla märken" }));
 

@@ -31,8 +31,13 @@ let mockCardLoading = false;
 let mockAchievementsEnabled = false;
 let mockInProgress: HikeInProgress = null;
 
+let mockStart: string | undefined;
+let mockAutoStart: (() => void) | undefined;
+const mockSetParams = jest.fn();
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({ identifier: "trail-1" }),
+  useIsFocused: () => true,
+  useLocalSearchParams: () => ({ identifier: "trail-1", start: mockStart }),
+  router: { setParams: (...args: unknown[]) => mockSetParams(...args) },
 }));
 
 jest.mock("@/components/auth/auth-provider", () => ({
@@ -52,12 +57,14 @@ jest.mock("@/components/trail/walk/trail-walk-follow", () => {
   const ReactActual = jest.requireActual("react");
   return {
     __esModule: true,
-    default: ({ trail }: { trail: WalkedTrail }) =>
-      ReactActual.createElement(
+    default: ({ trail, onAutoStart }: { trail: WalkedTrail; onAutoStart?: () => void }) => {
+      mockAutoStart = onAutoStart;
+      return ReactActual.createElement(
         Text,
         { testID: "trail-walk-follow" },
         `${trail.identifier}|${trail.name}|${trail.stack}`,
-      ),
+      );
+    },
   };
 });
 
@@ -103,6 +110,8 @@ beforeEach(() => {
   mockCardLoading = false;
   mockAchievementsEnabled = false;
   mockInProgress = null;
+  mockStart = undefined;
+  mockAutoStart = undefined;
 });
 
 const ROUTE = JSON.stringify([
@@ -117,6 +126,19 @@ function walking(trail: WalkedTrail): HikeInProgress {
 describe("Gå leden", () => {
   beforeEach(() => {
     mockGetCoordinates.mockResolvedValue({ coordinates: ROUTE });
+  });
+
+  it("starts by itself once when opened from the trail page's button, and waits when opened from the map", async () => {
+    mockAchievementsEnabled = true;
+    const { rerender } = await renderWithProviders(<TrailFollowScreen stack="map" />);
+    expect(screen.getByTestId("trail-walk-follow")).toBeOnTheScreen();
+    expect(mockAutoStart).toBeUndefined();
+
+    mockStart = "1";
+    await rerender(<TrailFollowScreen key="from the button" stack="map" />);
+    mockAutoStart?.();
+
+    expect(mockSetParams).toHaveBeenCalledWith({ start: undefined });
   });
 
   it("is the screen of a walk of this trail started in this tab", async () => {

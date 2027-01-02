@@ -15,8 +15,10 @@ import { track } from "@/services/analytics";
 import { logger } from "@/services/logger";
 import { openRouteBeneath } from "@/services/open-route-beneath";
 import { Badge, families, knownBadges } from "@/utils/achievements/badges";
+import { isBox } from "@/utils/achievements/box-grid";
 import { nextCelebration } from "@/utils/achievements/celebration";
 import BadgesCelebration from "./badges-celebration";
+import BoxCelebration from "./box-celebration";
 import LevelCelebration from "./level-celebration";
 
 const ACHIEVEMENTS = "/(tabs)/(profile-stack)/achievements";
@@ -72,10 +74,14 @@ function Celebration({ badges, backdated, onDone }: CelebrationProps) {
   if (backdated || otherFamilies.length > 0) {
     return <BadgesCelebration badges={badges} backdated={backdated} onDone={onDone} onOpenBadges={openBadges} />;
   }
+  const all = knownBadges(achievementsQuery.data.achievements);
+  const box = gained.find(isBox);
+  if (box) return <BoxCelebration box={box} all={all} onDone={onDone} onOpenBadges={openBadges} />;
+
   return (
     <LevelCelebration
       gained={gained}
-      all={knownBadges(achievementsQuery.data.achievements)}
+      all={all}
       onDone={onDone}
       onOpenTrail={() => open(ACHIEVEMENTS)}
       onOpenBadges={openBadges}

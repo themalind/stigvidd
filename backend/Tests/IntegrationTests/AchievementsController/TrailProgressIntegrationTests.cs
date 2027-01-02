@@ -15,22 +15,12 @@ using System.Net;
 using System.Net.Http.Json;
 using WebDataContracts.ResponseModels.Achievement;
 using static IntegrationTests.AchievementsController.AchievementsTestHost;
+using static IntegrationTests.AchievementsController.StraightTrail;
 
 namespace IntegrationTests.AchievementsController;
 
 public class TrailProgressIntegrationTests : IClassFixture<StigViddWebApplicationFactory<Program>>
 {
-    private const string TrailIdentifier = "11a1b2c3-d4e5-4f6a-7b8c-9d0e1f2a3b4c";
-    private const int TrailId = 1;
-    private const double Longitude = 15.0;
-    private const double SouthLatitude = 58.0;
-
-    // keep-comment: a straight trail 2 km north; a degree of latitude is about 111 km
-    private const double NorthLatitude = 58.018;
-
-    // keep-comment: the gap between the points of a walk, in degrees of latitude
-    private const double TwentyMetres = 0.00018;
-
     private readonly StigViddWebApplicationFactory<Program> _factory;
     private readonly AchievementsTestHost _host;
 
@@ -39,25 +29,8 @@ public class TrailProgressIntegrationTests : IClassFixture<StigViddWebApplicatio
         _factory = factory;
         _factory.SeedDatabase();
         _host = new AchievementsTestHost(factory);
-        DrawTheTrail();
-    }
-
-    private void DrawTheTrail()
-    {
         using var db = _host.Db();
-        var trail = db.Trails.Single(t => t.Id == TrailId);
-        trail.GeoPath = Utilities.GeoPath([.. Enumerable.Range(0, 21).Select(i => (Longitude, SouthLatitude + (NorthLatitude - SouthLatitude) * i / 20))]);
-        trail.TrailLength = 2.0m;
-        trail.Classification = 1;
-        db.SaveChanges();
-    }
-
-    private static List<(double, double)> Stretch(double fromFraction, double toFraction)
-    {
-        var from = SouthLatitude + (NorthLatitude - SouthLatitude) * fromFraction;
-        var to = SouthLatitude + (NorthLatitude - SouthLatitude) * toFraction;
-        var count = (int)Math.Round((to - from) / TwentyMetres);
-        return [.. Enumerable.Range(0, count + 1).Select(i => (Longitude, from + (to - from) * i / count))];
+        Draw(db);
     }
 
     private async Task<TrailProgressResponse> ProgressAsync(string trailIdentifier = TrailIdentifier)
@@ -133,6 +106,35 @@ public class TrailProgressIntegrationTests : IClassFixture<StigViddWebApplicatio
         // Assert
         (await CompletedAsync()).Should().ContainSingle().Which.SingleHike.Should().BeFalse();
         (await ProgressAsync()).CoveragePercent.Should().Be(0m);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task ATrailOrUsersWalkOnTheSamePath_GetsTheSharedStretch_WhenItIsPublished(bool isPublished, bool isUsersWalk)
+    {
+        // Arrange
+        await _host.TurnOnAsync();
+        string other;
+        using (var db = _host.Db())
+        {
+            var trail = await db.Trails.SingleAsync(t => t.Id == 2, TestContext.Current.CancellationToken);
+            trail.GeoPath = Utilities.GeoPath([.. Stretch(0.25, 0.75)]);
+            trail.IsVerified = isPublished;
+            trail.Contribution = isUsersWalk ? new TrailContribution { ConsentTextId = 1 } : null;
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            other = trail.Identifier;
+        }
+
+        // Act
+        await _host.WalkAlongAsync(Stretch(0, 0.5), TrailIdentifier);
+        await _host.ProcessEventsAsync();
+
+        // Assert
+        var (low, high) = isPublished ? (45m, 55m) : (0m, 0m);
+        (await ProgressAsync(other)).CoveragePercent.Should().BeInRange(low, high);
+        (await ProgressAsync()).CoveragePercent.Should().BeInRange(45m, 55m);
     }
 
     [Fact]

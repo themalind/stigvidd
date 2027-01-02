@@ -5,13 +5,17 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { isAutoSaveHeldAtom } from "@/atoms/hike-atoms";
 import AppButton from "@/components/display/app-button";
 import AlertDialog from "@/components/dialog/alert-dialog";
+import { Trim } from "@/components/hike/trim-hike";
 import { BORDER_RADIUS } from "@/constants/constants";
 import { ActiveHike } from "@/data/types";
-import { dismissRecordingInfo, shouldShowRecordingInfo } from "@/services/location-task";
+import { useIsSavingHike } from "@/hooks/hike/useSaveHike";
+import { dismissRecordingInfo, shouldShowRecordingInfo, stopAutoSave } from "@/services/location-task";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { Fragment, useState } from "react";
+import { useSetAtom } from "jotai";
+import { Fragment, useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Text, useTheme } from "react-native-paper";
@@ -40,6 +44,14 @@ interface Props {
   discard?: Discard;
   saveLabel?: string;
   resumeLabel?: string;
+  // keep-comment: saves a recording that has its name already; without it the dialog asks for a name and saves
+  onSave?: (trim?: Trim) => void;
+  // keep-comment: given, a paused recording can only be thrown away, and this says why
+  lockedText?: string;
+  // keep-comment: with onSave, asks for a trim first; otherwise it saves at the first press
+  trimsFirst?: boolean;
+  // keep-comment: given, it starts without a press once it can, and calls this so the caller takes it away
+  onAutoStart?: () => void;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -57,6 +69,10 @@ export default function RecordingControls({
   discard,
   saveLabel,
   resumeLabel,
+  onSave,
+  lockedText,
+  trimsFirst = false,
+  onAutoStart,
   onStart,
   onPause,
   onResume,
@@ -67,24 +83,55 @@ export default function RecordingControls({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showStartInfo, setShowStartInfo] = useState(false);
+  // keep-comment: locks the paused buttons; what is recorded meanwhile would be lost when the save lands and resets the recording
+  const isSaving = useIsSavingHike();
 
   const paused = !isTracking && hasData;
   const height = slim ? 44 : 60;
   const iconSize = slim ? 22 : 28;
   const lone = slim ? s.ownWidth : s.sharedWidth;
+  const pausedButton = [s.actionButton, s.sharedWidth, { height }, isSaving && s.locked];
 
-  const handleStartPress = async () => {
-    if (await shouldShowRecordingInfo()) {
-      setShowStartInfo(true);
-      return;
-    }
-    onStart();
+  const handleStartPress = () => {
+    void shouldShowRecordingInfo().then((showInfo) => {
+      if (showInfo) setShowStartInfo(true);
+      else onStart();
+    });
   };
+
+  const autoStart = useEffectEvent(() => {
+    onAutoStart?.();
+    handleStartPress();
+  });
+  const startsNow = onAutoStart !== undefined && !startBusy && !isTracking && !hasData;
+  useEffect(() => {
+    if (startsNow) autoStart();
+  }, [startsNow]);
 
   const handleConfirmStart = async (dontShowAgain: boolean) => {
     setShowStartInfo(false);
     if (dontShowAgain) await dismissRecordingInfo();
     onStart();
+  };
+
+  const setAutoSaveHeld = useSetAtom(isAutoSaveHeldAtom);
+  const isDeciding = showSaveModal || showDeleteDialog;
+  useEffect(() => {
+    if (!isDeciding) return;
+    setAutoSaveHeld(true);
+    return () => setAutoSaveHeld(false);
+  }, [isDeciding, setAutoSaveHeld]);
+
+  const saveTrimmed = async (trim: Trim) => {
+    await stopAutoSave();
+    setShowSaveModal(false);
+    onSave?.(trim);
+  };
+
+  const discardRecording = async () => {
+    await stopAutoSave();
+    setShowDeleteDialog(false);
+    await onReset();
   };
 
   return (
@@ -116,6 +163,8 @@ export default function RecordingControls({
               )}
               <Text style={[s.buttonText, { color: theme.colors.onPrimary }]}>{startLabel}</Text>
             </Pressable>
+          ) : lockedText ? (
+            <Text style={s.lockedText}>{lockedText}</Text>
           ) : (
             // keep-comment: the key gives these views of their own; a reused pause button keeps its width
             <Fragment key="paused">
@@ -123,7 +172,8 @@ export default function RecordingControls({
                 <Pressable
                   testID="recorder-reset"
                   accessibilityRole="button"
-                  style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
+                  style={[pausedButton, { backgroundColor: theme.colors.outlineVariant }]}
+                  disabled={isSaving}
                   onPress={() => setShowDeleteDialog(true)}
                 >
                   <MaterialIcons name="close" size={iconSize} color={theme.colors.error} />
@@ -135,18 +185,20 @@ export default function RecordingControls({
               <Pressable
                 testID="recorder-save"
                 accessibilityRole="button"
-                style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.primary }]}
-                onPress={() => setShowSaveModal(true)}
+                style={[pausedButton, { backgroundColor: theme.colors.primary }]}
+                disabled={isSaving}
+                onPress={() => (onSave && !trimsFirst ? onSave() : setShowSaveModal(true))}
               >
                 {!slim && <MaterialIcons name="save" size={iconSize} color={theme.colors.onPrimary} />}
                 <Text {...ONE_LINE} style={[s.buttonText, { color: theme.colors.onPrimary }]}>
-                  {saveLabel ?? t("common.save")}
+                  {isSaving ? t("common.saving") : (saveLabel ?? t("common.save"))}
                 </Text>
               </Pressable>
               <Pressable
                 testID="recorder-resume"
                 accessibilityRole="button"
-                style={[s.actionButton, s.sharedWidth, { height, backgroundColor: theme.colors.outlineVariant }]}
+                style={[pausedButton, { backgroundColor: theme.colors.outlineVariant }]}
+                disabled={isSaving}
                 onPress={onResume}
               >
                 {!slim && <MaterialIcons name="play-arrow" size={iconSize} color={theme.colors.onSurface} />}
@@ -163,6 +215,7 @@ export default function RecordingControls({
             mode="text"
             textColor={theme.colors.error}
             style={s.discard}
+            disabled={isSaving}
             onPress={() => setShowDeleteDialog(true)}
           >
             {discard.label}
@@ -173,10 +226,7 @@ export default function RecordingControls({
       <AlertDialog
         visible={showDeleteDialog}
         onDismiss={() => setShowDeleteDialog(false)}
-        onConfirm={() => {
-          void onReset();
-          setShowDeleteDialog(false);
-        }}
+        onConfirm={() => void discardRecording()}
         title={discard?.title ?? t("createHike.cancelTitle")}
         infoText={[discard?.question ?? t("createHike.cancelConfirm")]}
         icon="stop-circle-outline"
@@ -190,6 +240,7 @@ export default function RecordingControls({
         visible={showSaveModal}
         onDismiss={() => setShowSaveModal(false)}
         onSaveSuccess={onReset}
+        onSave={onSave && ((trim) => void saveTrimmed(trim))}
         hike={hike}
       />
 
@@ -225,8 +276,15 @@ const s = StyleSheet.create({
     borderRadius: BORDER_RADIUS,
     gap: 8,
   },
+  locked: {
+    opacity: 0.5,
+  },
   discard: {
     alignSelf: "center",
+  },
+  lockedText: {
+    flexShrink: 1,
+    textAlign: "center",
   },
   buttonText: {
     flexShrink: 1,

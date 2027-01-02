@@ -294,7 +294,8 @@ data-path screens, so the trail and hike variants cannot drift apart visually:
   screen survives a deep link or cold start; in practice the detail modal that opens it
   has already primed that cache. A failed fetch, or coordinates that parse to nothing,
   shows a centred message rather than a blank map. Route file
-  `hike-follow/[identifier].tsx` in the home and profile stacks.
+  `hike-follow/[identifier].tsx` in the home and profile stacks. A shared hike opened from its page to be walked
+  starts here too ("Gå promenaden", [record-hike](record-hike.md)); `WalkOrFollowView` picks the walk or the plain map for both screens.
 
 Both route files simply re-export the component, so the view is pushed within the
 current stack and **back returns where you came from**.

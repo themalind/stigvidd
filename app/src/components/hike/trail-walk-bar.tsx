@@ -10,6 +10,7 @@ import { HikeStatus } from "@/hooks/hike/useHikeInProgress";
 import { useOpenWalkedTrail } from "@/hooks/hike/useOpenWalkedTrail";
 import { useTrailWalkCoverage } from "@/hooks/trail/useTrailWalkCoverage";
 import { formatWalkedKm } from "@/utils/format/format-distance";
+import { walkedKind } from "@/utils/trail/walked-kind";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet } from "react-native";
@@ -30,14 +31,14 @@ export default function TrailWalkBar({ trail, status, distance, walk }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const openWalkedTrail = useOpenWalkedTrail();
-  const coverage = useTrailWalkCoverage(trail.identifier, walk);
+  const coverage = useTrailWalkCoverage(trail, walk);
   const color = theme.colors.onPrimaryContainer;
 
   return (
     <Pressable
       testID="trail-walk-bar"
       accessibilityRole="button"
-      accessibilityLabel={t("walkTrail.barOpenLabel", { name: trail.name })}
+      accessibilityLabel={t("walkTrail.barOpenLabel", { name: trail.name, ...walkedKind(trail) })}
       onPress={() => void openWalkedTrail(trail)}
       style={[s.bar, { backgroundColor: theme.colors.primaryContainer }]}
     >
@@ -46,7 +47,7 @@ export default function TrailWalkBar({ trail, status, distance, walk }: Props) {
         {status === "recording" ? trail.name : t(LABELS[status], { name: trail.name })}
       </Text>
       <Text style={{ color }}>{formatWalkedKm(distance)}</Text>
-      {coverage && (
+      {coverage && status !== "ended" && (
         <Text style={[s.percent, { color }]}>{t("walkTrail.percent", { percent: Math.floor(coverage.percent) })}</Text>
       )}
     </Pressable>

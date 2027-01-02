@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using AwesomeAssertions;
+using Core.DomainEvents;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Infrastructure.Enums;
@@ -39,7 +40,7 @@ public class HikeSubmissionCommitIntegrationTests : IClassFixture<StigViddWebApp
     private HikeSubmissionRepository Repository()
     {
         return new HikeSubmissionRepository(new InterceptedContextFactory(
-            _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>(), new HangUpBeforeTheSave(_caller)));
+            _factory.Services.GetRequiredService<DbContextOptions<StigViddDbContext>>(), new HangUpBeforeTheSave(_caller)), new DomainEventSignal());
     }
 
     private static HikeSubmission NewSubmission()

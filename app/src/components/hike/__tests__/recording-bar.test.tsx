@@ -63,13 +63,21 @@ function stored({
   totalDistance = 0,
   trail,
   trailEnd,
+  userId,
 }: { isTracking?: boolean; segments?: number } & Partial<
-  Pick<ActiveHike, "totalDistance" | "trail" | "trailEnd">
+  Pick<ActiveHike, "totalDistance" | "trail" | "trailEnd" | "userId">
 > = {}) {
   mockReadHikeState.mockResolvedValue({
     isTracking,
     currentSegment: isTracking ? { coordinates: [], distance: 0, startTime: 0 } : null,
-    hike: { segments: Array.from({ length: segments }, () => SEGMENT), totalDistance, totalTime: 0, trail, trailEnd },
+    hike: {
+      segments: Array.from({ length: segments }, () => SEGMENT),
+      totalDistance,
+      totalTime: 0,
+      trail,
+      trailEnd,
+      userId,
+    },
   });
 }
 
@@ -106,6 +114,7 @@ describe("a trail walk", () => {
 
   it.each([
     { trailEnd: "reached" as const, status: "ended" },
+    { trailEnd: "closed" as const, status: "ended" },
     { trailEnd: "passed" as const, status: "paused" },
   ])("is $status when the trail's end is $trailEnd", async ({ trailEnd, status }) => {
     stored({ segments: 1, trail: RYA, trailEnd });
@@ -133,7 +142,17 @@ describe("a trail walk", () => {
 
     await show();
 
-    expect(mockStoreTrailGoal).toHaveBeenLastCalledWith("rya");
+    expect(mockStoreTrailGoal).toHaveBeenLastCalledWith(RYA);
+  });
+
+  it("stores no goal for a walk that another user started", async () => {
+    stored({ isTracking: true, trail: RYA, userId: "someone-else" });
+
+    await renderWithProviders(<RecordingBar signedIn />);
+    await settle();
+
+    expect(screen.getByTestId("trail-walk-bar")).toBeOnTheScreen();
+    expect(mockStoreTrailGoal.mock.calls.every(([trail]) => trail === undefined)).toBe(true);
   });
 
   it("stores no goal for a paused walk", async () => {

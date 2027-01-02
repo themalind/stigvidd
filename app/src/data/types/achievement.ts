@@ -22,6 +22,21 @@ export interface AchievementProgress {
   seasons?: Season[] | null;
   // keep-comment: the Monday (yyyy-MM-dd) of the last week counted, for a badge that takes weeks; missing from an older server
   latestWeek?: string | null;
+  // keep-comment: the names of the areas visited so far, for a badge that takes areas
+  areas?: string[] | null;
+}
+
+export interface AchievementTrail {
+  identifier: string;
+  name: string;
+  lengthKm: number;
+  // keep-comment: counted towards the badge that lists the trail; for a box in the grid, that is walked in one hike
+  completed: boolean;
+}
+
+export interface AchievementArea {
+  name: string;
+  trails: AchievementTrail[];
 }
 
 // keep-comment: a key and never a text; the app holds names, conditions and hints, and hides a key it does not know
@@ -36,6 +51,12 @@ export interface Achievement {
   progress: AchievementProgress | null;
   // keep-comment: the total km a distance milestone is reached at; null for every other badge
   targetKm: number | null;
+  // keep-comment: the area and its trails as they are now, for the badge of a whole area, locked or unlocked
+  area?: AchievementArea | null;
+  // keep-comment: the trails that fill a box in the grid, the shortest first; null for every other badge, and for a locked secret one
+  boxTrails?: AchievementTrail[] | null;
+  // keep-comment: the hikes others have shared with the user, for a badge that takes them; null for every other badge
+  sharedHikes?: AchievementTrail[] | null;
 }
 
 export interface MonthKm {

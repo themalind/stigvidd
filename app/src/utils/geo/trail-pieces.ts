@@ -15,10 +15,14 @@ export const TOLERANCE_METRES = 25;
 // keep-comment: stored stretches lie on the trail, simplified to 2 m; the GPS tolerance would spread them to a parallel leg
 const STORED_TOLERANCE_METRES = 3;
 const GRID_METRES = 50;
+// keep-comment: a trail whose ends are this near each other is a loop, or runs out and back
+const LOOP_METRES = 50;
 const SAME_POINT_METRES = 1e-6;
 
 export type Piece = { start: Metric; end: Metric; middle: Metric; metres: number };
 export type Nearest = { point: Metric; metres: number };
+// keep-comment: pieces in a row, by the first's and the last's index
+export type Stretch = { first: number; last: number; metres: number };
 // keep-comment: metres are the covered and the whole trail's length, so what is left can be shown
 export type TrailCoverageResult = { percent: number; covered: LatLng[][]; metres: number; trailMetres: number };
 
@@ -102,7 +106,66 @@ export class TrailPieces {
     };
   }
 
-  private metresOf(covered: ReadonlySet<number>): number {
+  // keep-comment: whether a lap ends where it starts; true for a trail out and back too
+  get isLoop(): boolean {
+    const [start, stop] = this.ends;
+    return start !== undefined && stop !== undefined && distance(start, stop) <= LOOP_METRES;
+  }
+
+  // keep-comment: whether any of these pieces lies next to a stretch, or as near it as a walk beside them covers
+  borders({ first, last }: Stretch, among: ReadonlySet<number>): boolean {
+    return this.isWithinReach(first, -1, among) || this.isWithinReach(last, 1, among);
+  }
+
+  // keep-comment: on a ring the last piece comes before the first
+  private isWithinReach(from: number, step: 1 | -1, among: ReadonlySet<number>): boolean {
+    const count = this.pieces.length;
+    const isRing = this.isRing();
+    let metres = 0;
+    for (let index = from + step; metres <= TOLERANCE_METRES; index += step) {
+      const wrapped = isRing ? (index + count) % count : index;
+      const piece = this.pieces[wrapped];
+      if (!piece || wrapped === from) return false;
+      if (among.has(wrapped)) return true;
+      metres += piece.metres;
+    }
+    return false;
+  }
+
+  // keep-comment: the pieces of a trail out and back are kept once, so they end at its far end and make no ring
+  private isRing(): boolean {
+    const first = this.pieces[0];
+    const last = this.pieces.at(-1);
+    return first !== undefined && last !== undefined && distance(first.start, last.end) <= LOOP_METRES;
+  }
+
+  // keep-comment: the stretches not covered that come within the given distance of a point; on a ring one may run past the start
+  leftNear(point: Metric, within: number, covered: ReadonlySet<number>): Stretch[] {
+    const stretches: (Stretch & { isNear: boolean })[] = [];
+    this.pieces.forEach((piece, index) => {
+      if (covered.has(index)) return;
+      const isNear = distance(piece.middle, point) <= within;
+      const open = stretches.at(-1);
+      if (open?.last === index - 1) {
+        open.last = index;
+        open.metres += piece.metres;
+        open.isNear ||= isNear;
+      } else {
+        stretches.push({ first: index, last: index, metres: piece.metres, isNear });
+      }
+    });
+    const head = stretches[0];
+    const tail = stretches.at(-1);
+    if (head && tail && head !== tail && head.first === 0 && tail.last === this.pieces.length - 1 && this.isRing()) {
+      tail.last = head.last;
+      tail.metres += head.metres;
+      tail.isNear ||= head.isNear;
+      stretches.shift();
+    }
+    return stretches.filter((stretch) => stretch.isNear);
+  }
+
+  metresOf(covered: ReadonlySet<number>): number {
     return this.pieces.reduce((sum, piece, index) => (covered.has(index) ? sum + piece.metres : sum), 0);
   }
 
@@ -113,6 +176,11 @@ export class TrailPieces {
       if (best === null || candidate.metres < best.metres) best = candidate;
     });
     return best;
+  }
+
+  isWithin(point: Metric, metres: number): boolean {
+    const nearest = this.nearestOnTrail(point, metres);
+    return nearest !== null && nearest.metres <= metres;
   }
 
   // keep-comment: the pieces whose middle may lie within the reach of the segment from-to

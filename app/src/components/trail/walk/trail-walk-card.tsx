@@ -12,13 +12,14 @@ import RecordingLockDialog, { RecordingLock } from "@/components/dialog/recordin
 import ProgressBar from "@/components/display/progress-bar";
 import Heading from "@/components/layout/heading";
 import { BORDER_RADIUS } from "@/constants/constants";
-import { TrailStack } from "@/data/types";
+import { TrailStack, WalkedRoute } from "@/data/types";
 import { useTrailProgress } from "@/hooks/achievements/useTrailProgress";
 import { useHikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { useOpenWalkedTrail } from "@/hooks/hike/useOpenWalkedTrail";
 import { guardedNavigate } from "@/utils/navigation";
-import { TRAIL_STACK_ROUTES } from "@/utils/trail/trail-routes";
+import { routesOf } from "@/utils/trail/trail-routes";
+import { walkedKind } from "@/utils/trail/walked-kind";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -27,7 +28,7 @@ import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 interface Props {
-  trail: { identifier: string; name: string };
+  trail: WalkedRoute & { name: string };
   stack: TrailStack;
 }
 
@@ -36,7 +37,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { isAuthenticated } = useAuth();
-  const { enabled, progressQuery } = useTrailProgress(trail.identifier);
+  const { enabled, progressQuery } = useTrailProgress(trail);
   const inProgress = useHikeInProgress(isAuthenticated);
   const openWalkedTrail = useOpenWalkedTrail();
   const [lock, setLock] = useState<RecordingLock | null>(null);
@@ -46,6 +47,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
   if (!enabled || !progress || inProgress === undefined) return null;
 
   const walkingThis = inProgress?.trail?.identifier === trail.identifier ? inProgress.trail : undefined;
+  const kind = walkedKind(trail);
   const percent = Math.floor(progress.coveragePercent);
   const started = progress.coveragePercent > 0;
 
@@ -58,11 +60,11 @@ export default function TrailWalkCard({ trail, stack }: Props) {
         : t("walkTrail.begin");
 
   const text = walkingThis
-    ? t("walkTrail.walkingNow")
+    ? t("walkTrail.walkingNow", kind)
     : started
-      ? t("walkTrail.walked", { percent })
+      ? t("walkTrail.walked", { percent, ...kind })
       : progress.timesCompleted > 0
-        ? t("walkTrail.completed", { count: progress.timesCompleted })
+        ? t("walkTrail.completed", { count: progress.timesCompleted, ...kind })
         : t("walkTrail.counts");
 
   const press = () => {
@@ -80,8 +82,13 @@ export default function TrailWalkCard({ trail, stack }: Props) {
     }
     guardedNavigate(() =>
       router.navigate({
-        pathname: TRAIL_STACK_ROUTES[stack].follow,
-        params: { identifier: trail.identifier },
+        pathname: routesOf(trail, stack).follow,
+        params: {
+          identifier: trail.identifier,
+          start: "1",
+          // keep-comment: the hike's map cannot look them up, as a trail's can
+          ...(trail.isSharedHike && { name: trail.name, shared: "1" }),
+        },
       }),
     );
   };
@@ -98,7 +105,7 @@ export default function TrailWalkCard({ trail, stack }: Props) {
         <MaterialCommunityIcons name="medal-outline" size={24} color={theme.colors.primary} />
         <View style={s.texts}>
           <View style={s.heading}>
-            <Heading>{t("walkTrail.cardTitle")}</Heading>
+            <Heading>{t("walkTrail.cardTitle", kind)}</Heading>
             <AchievementsInfo />
           </View>
           <Text style={[s.text, { color: theme.colors.onSurfaceVariant }]}>{text}</Text>

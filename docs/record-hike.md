@@ -20,6 +20,8 @@ _why_ the code does what it does so future changes don't quietly undo a fix.
 | A trail walk's end                            | `src/utils/geo/trail-end.ts`, `src/services/trail-goal.ts`, `src/services/trail-end-notification.ts` |
 | Pre-start info dialog                         | `src/components/hike/recorder/recording-info-dialog.tsx`       |
 | Save form (name, trim, submit)                | `src/components/hike/recorder/save-hike-form.tsx`              |
+| Saving, and what is fetched again after it    | `src/hooks/hike/useSaveHike.ts`                                |
+| What is sent, a trail walk's included         | `src/components/hike/hike-request.ts`                          |
 | Trim/duration recompute                       | `src/components/hike/trim-hike.ts`                             |
 
 ## Core data model
@@ -34,7 +36,10 @@ ActiveHike {
   totalDistance: number      // meters, accumulated across all segments
   totalTime: number          // ms, sum of completed segment spans
   trail?: WalkedTrail        // the trail walked with "Gå leden"
-  trailEnd?: "reached" | "passed"  // the walk stopped by itself at the trail's end; the user has closed the celebration or walked on
+  trailEnd?: "reached" | "closed" | "passed"  // the walk stopped by itself at the trail's end; the user has closed the celebration; walked on
+  autoSave?: "waiting" | "saved"  // a trail walk that stopped by itself: to be saved without a press; saved and kept for its celebration
+  trailEndedAt?: number      // the time of the fix that stopped it, later than the last saved point when the walk was cut
+  cutOff?: Segment           // what was recorded after the walk left the trail; not saved, put back if the user walks on
 }
 
 Segment {
@@ -80,10 +85,11 @@ PAUSED in the UI (`hike-recorder.tsx`).
 1. The screen only mounts `HikeRecorder` after **foreground** ("When In Use")
    permission is granted (`create-hike.tsx`). Without it the screen shows
    `createHike.locationRequired` and there is no way to record.
-2. First-ever start shows the **recording info dialog** (auto-stop rules, trim hint)
+2. First-ever start shows the **recording info dialog** (auto-stop rules and the trim hint)
    unless the user dismissed it with "don't show again". Dismissal is versioned
    (`RECORDING_INFO_VERSION`) so changing the rules re-surfaces it.
-   "Gå leden" starts on the trail's follow screen instead of step 1: `useStartTrailWalk` asks for the permission,
+   "Gå leden" starts on the trail's follow screen instead of step 1, at once when opened from the trail page's button
+   (the `start` param, `onAutoStart`): `useStartTrailWalk` asks for the permission,
    reads the position (at most 15 s) and goes on only within 500 m of the trail. Leaving the screen meanwhile
    cancels the start. Resume checks nothing.
 3. `startTracking()`:
@@ -125,6 +131,7 @@ PAUSED in the UI (`hike-recorder.tsx`).
 
 - Opens the save modal → `SaveHikeForm`. On success the tracking state is reset and
   the user is routed to **My Hikes**. See [Saving](#saving-a-hike).
+- A trail walk saves at the first press, without the modal. See [Saving a trail walk](#saving-a-trail-walk).
 
 ## The GPS filter (`evaluatePoint`)
 
@@ -306,17 +313,40 @@ resume), via `maybeFinalizeStaleHike`:
 
 When either trips, the finalized state (`isTracking: false`) is persisted first, then
 the background source is stopped — so any in-flight batch safely no-ops. The user finds
-the hike in PAUSED state with intact data. These thresholds are surfaced up front in the
-recording info dialog.
+the hike in PAUSED state with intact data; a trail walk [saves itself](#saving-a-trail-walk) instead, up to its last point within
+25 m of the trail (`TrailEnd.pointsOnTrail`), so the way home is not saved with it. If the trail never loaded, the segment was never
+on it, or the user walked on past its end, it stays paused for the user to trim and save.
+These thresholds are surfaced up front in the recording info dialog.
 
 ## Auto-stop: the end of a trail walk
 
 A "Gå leden" walk pauses by itself once at least 90 % of the trail is covered,
-earlier walks of the same lap included, **and** the user stands within 50 m of where they came onto the trail or of either
-of its ends. They must first have been more than 50 m from where they came onto it, so that someone finishing the last bit
-is not stopped at the first step. Whoever has less than that left pauses and saves by hand.
+earlier walks of the same lap included, **and** the user is at a place where a lap can end: where they came onto the
+trail, or either of its ends. "At" is one of:
 
-`ingestFixes` asks `TrailEnd.isReached` at each fix, so the rule is the same with the app open and in a pocket, and a
+- **standing there**: within 15 m, or within the fix's accuracy up to 30 m.
+- **turning away**: they have been within 50 m, are now 20 m farther away, and more than 30 m from the trail. A trail's line
+  often ends a bit from the car park or sign where people stop. The walk is cut at its last point on the trail
+  (`cutSegment`), so the way home is not saved with it, and it must cover 90 % as cut.
+- **going back along the trail**: they have been within 50 m and are now 100 m away on the trail, with nothing new covered
+  since. The walk is cut where they turned. Not on a loop, where the way back can be the way on.
+
+A loop begun midway goes on past the trail's own start, as long as more than 20 m is left there or up to where they came onto it
+(`TrailEnd.isPassing`), unless they leave there and get more than 300 m from the trail. A gap
+of up to 100 m beside what earlier walks covered does not count as left; a longer stretch does, also when covered trail lies
+before it, since the user is expected back where they began.
+
+What is cut off is kept in `hike.cutOff`: it is not saved with the walk, but "Fortsätt gå" puts it back. Only the segment
+being recorded is cut, so whoever pauses on the way home and then resumes keeps the way up to that pause.
+
+They must first have been more than 50 m from where they came onto it, so that someone finishing the last bit is not
+stopped at the first step. Whoever has less than that left, stands still 15–50 m from the end, or walks the last missing
+part in the middle of a trail, pauses and saves by hand.
+
+GPS misses a bit, so the share covered is seldom exactly 100 % there. The follow screen and the recording bar say "Framme"
+instead of a percent until the user walks on (`isStoppedAtTrailEnd`).
+
+`ingestFixes` asks `TrailEnd.pointsToEnd` at each fix, so the rule is the same with the app open and in a pocket, and a
 batch handed over late (iOS suspended JS) ends where the trail does, without the way home. The trail's line and what
 earlier walks covered are the **trail goal** (`services/trail-goal.ts`), stored by the recording bar (`useStoreTrailGoal`)
 when the walk is under way, since the task cannot ask the API. Without it (the trail never loaded, achievements off)
@@ -326,10 +356,25 @@ The stop is stored as `trailEnd: "reached"`. With the app in the background a lo
 (`trail-end-notification.ts`), and the return opens the trail's follow screen (`useOpenActiveRecording`), however short the
 trip out was, if the walk ended during it. With the app open on another screen the recording bar says "Framme", and the
 follow screen waits to be opened. It celebrates only in view, in its tab and with the app visible (`useIsAppVisible`), and
-takes the notification away then. Closing the celebration or resuming makes the end `"passed"`, and the walk is neither
+takes the notification away then. Closing the celebration makes the end `"closed"` and resuming makes it `"passed"`; the walk is neither
 stopped nor celebrated again. On iOS the notification needs JS to run in the background; if iOS suspended it, the
 celebration waits for the return. The server decides whether the trail is done, so the celebration promises no badge. The
 segment is logged as stopped by `user`.
+
+Once the walk is saved, the server also adds it to every other published trail (users' walks too) it followed for about
+`TrailProgress:SharedStretchMetres` (200 m) in one stretch, or whole if it is shorter (`TrailProgressService.RecordAsync`). The app
+shows only the chosen trail while walking, so another trail can be completed without having been on the screen.
+
+### Walking a shared hike
+
+A hike a friend has shared is walked the same way ("Gå promenaden" on its page). `hike.trail` then has
+`isSharedHike`, and the route and the lap's progress are read from the hike instead of a trail (`useTrailPath`,
+`trailProgressQueryOptions`). Its map is `hike-follow/[identifier]`, always in the profile tab; `shared=1` in the
+params makes it a walk's screen, since one's own hike uses the same route and is only looked at. The walk is saved with
+`sharedHikeIdentifier` instead of `trailIdentifier`, and the server keeps one row per walk in
+`SharedWalks`, with the stretches it covered, so they stay when the walked hike is deleted. It counts as a
+shared walk only when started this way, and still adds to the published trails it followed. Texts that name the
+trail have a `_sharedHike` variant (`walkedKind`).
 
 ## Cold-launch recovery (killed mid-hike)
 
@@ -379,12 +424,37 @@ fitness app. An iOS "stopped recording" symptom is OS suspension, not the timer.
    - Duration sums each segment's kept span (excludes paused-between time).
    - Duration is **rounded to a whole ms** — iOS timestamps carry fractional ms and the
      backend `Duration` is an int; a non-integer payload is rejected (400).
-4. **Save guard** — `canSave = distance > 0 && duration > 0`. The backend rejects a hike
+4. **Save guard** — `canSaveHike`: `distance > 0 && duration > 0`. The backend rejects a hike
    with no distance/duration, so an over-tight trim shows `hike.trimTooShort` instead of a
    generic error.
 5. On submit: `POST` via `createHike` with `{ name, hikeLength, duration, coordinates }`.
    On success: invalidate the hikes query, reset tracking, route to My Hikes. On error:
    `hike.errorSaving` snack, state preserved so the user can retry.
+
+### Saving a trail walk
+
+Both buttons save under the trail's name, cut to 40 characters (`trailWalkRequest`); the name can be changed on the saved
+hike. A walk with no distance or duration is not sent (`walkTrail.tooShort`).
+
+A walk that stops by itself, at the trail's end or by the two ceilings above, is (with the exceptions there) marked `autoSave: "waiting"`.
+`WalkAutoSaver`, mounted in the tab layout when signed in, saves it: when it is marked, and after a failed or offline try
+when the app is opened, comes to the front or is back online. `clientRequestId` is one per recording: a second try is the same hike, and one that was trimmed or walked on with replaces it. A walk
+whose celebration is still to be seen is then kept as `"saved"` and cleared when the celebration is closed; any other is
+cleared at once, with a snack. Only the user who started the walk can save it, walk on or see it celebrated (`hike.userId`, `isOwnWalk`); anyone else can only throw it away,
+and one that is saved already is cleared, since another can sign in on the phone. Walking on ("Fortsätt gå") takes the mark away.
+While the trim form or the question about discarding is open the walk is held (`isAutoSaveHeldAtom`), and a trim or a yes
+takes the mark away (`stopAutoSave`): a trimmed walk that fails to save is then the user's to save again.
+
+The paused buttons are for the rest. "Spara så långt" first opens `SaveHikeForm` without the name field (`trimsFirst`), so
+the way home can be cut off. "Spara turen" is shown at the trail's end while the walk is not saved yet, and saves it whole; whoever has walked on from
+there can trim again.
+The user stays on the trail's follow screen, and a snack says that the walk is saved.
+
+### While a hike is being saved
+
+The paused buttons are locked until the saved recording is cleared from the phone, also when the screen is left and opened
+again (`useIsSavingHike`): a landed save resets the recording, and points recorded meanwhile would go with it.
+A failed save leaves the paused recording with its buttons.
 
 ## Permissions
 

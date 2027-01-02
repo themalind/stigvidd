@@ -28,6 +28,7 @@ jest.mock("@/components/auth/auth-provider", () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 
+const RYA = { identifier: "rya" };
 const TRAIL = north(0, 0.01);
 const FIRST_HALF = north(0, 0.005);
 const SECOND_HALF = north(0.005, 0.01);
@@ -37,7 +38,7 @@ function progress(coveredParts: LatLng[][] = []) {
 }
 
 function Probe({ walk }: { walk: LatLng[][] }) {
-  const coverage = useTrailWalkCoverage("rya", walk);
+  const coverage = useTrailWalkCoverage(RYA, walk);
   return <Text testID="coverage">{coverage ? `${coverage.percent}|${coverage.offTrail === null}` : "none"}</Text>;
 }
 

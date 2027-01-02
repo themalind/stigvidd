@@ -159,7 +159,7 @@ describe("WalkCoverage", () => {
     function arrived(pieces: TrailPieces, ...walked: LatLng[][]): boolean {
       const live = new WalkCoverage(pieces);
       live.update(walked);
-      return live.arrived();
+      return live.stops(15).length > 0;
     }
 
     it("comes back to where it came onto a loop, midway along it", () => {
@@ -179,9 +179,9 @@ describe("WalkCoverage", () => {
       expect(arrived(trail, [farAway], [...lap.slice(435), ...lap.slice(0, 435)])).toBe(true);
     });
 
-    it("is at the far end of a trail from A to B, at 45 m from it but not at 67 m", () => {
-      expect(arrived(pathNorth, line.slice(0, 97))).toBe(true);
-      expect(arrived(pathNorth, line.slice(0, 95))).toBe(false);
+    it("is at the far end of a trail from A to B, at 11 m from it but not at 22 m", () => {
+      expect(arrived(pathNorth, line.slice(0, -1))).toBe(true);
+      expect(arrived(pathNorth, line.slice(0, -2))).toBe(false);
     });
 
     it("has not arrived a few steps from where it began, midway or at the trail's end", () => {

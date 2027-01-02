@@ -6,10 +6,9 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { Badge } from "@/utils/achievements/badges";
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import BadgeCell from "./badge-cell";
-import BadgeDialog from "./badge-dialog";
+import BadgeDialogOpener from "./badge-dialog-opener";
 
 interface Props {
   badges: Badge[];
@@ -17,22 +16,16 @@ interface Props {
 
 // keep-comment: badges four to a row; a tap tells what the badge takes
 export default function BadgeGrid({ badges }: Props) {
-  const [opened, setOpened] = useState<Badge | null>(null);
-  // keep-comment: apart from opened, so the dialog keeps its content while it fades out
-  const [dialogVisible, setDialogVisible] = useState(false);
-
-  const open = (badge: Badge) => {
-    setOpened(badge);
-    setDialogVisible(true);
-  };
-
   return (
-    <View style={s.grid}>
-      {badges.map((badge) => (
-        <BadgeCell key={badge.key} badge={badge} onPress={() => open(badge)} />
-      ))}
-      {opened && <BadgeDialog badge={opened} visible={dialogVisible} onDismiss={() => setDialogVisible(false)} />}
-    </View>
+    <BadgeDialogOpener>
+      {(open) => (
+        <View style={s.grid}>
+          {badges.map((badge) => (
+            <BadgeCell key={badge.key} badge={badge} onPress={() => open(badge)} />
+          ))}
+        </View>
+      )}
+    </BadgeDialogOpener>
   );
 }
 

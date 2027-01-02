@@ -34,7 +34,8 @@ export type PushType =
   | "event_updated"
   | "event_promoted"
   | "event_invite"
-  | "event_post";
+  | "event_post"
+  | "new_trail";
 
 export type PushData = Record<string, unknown>;
 
@@ -85,11 +86,24 @@ export const NOTIFICATION_HANDLERS: Record<PushType, NotificationHandler> = {
     route: (data) => eventRoute(data, "board"),
     routeBeneath: (data) => eventRoute(data, "event"),
   },
+  // keep-comment: names a trail only when there is a single new one
+  new_trail: {
+    queryKeys: () => [queryKeys.achievements.all],
+    route: (data) => {
+      const identifier = textOf(data.trailIdentifier);
+      return identifier
+        ? `/(tabs)/trails/trail/${encodeURIComponent(identifier)}`
+        : "/(tabs)/(profile-stack)/all-badges";
+    },
+  },
 };
 
+function textOf(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
 function eventIdentifier(data: PushData): string | undefined {
-  const identifier = data.eventIdentifier;
-  return typeof identifier === "string" && identifier !== "" ? identifier : undefined;
+  return textOf(data.eventIdentifier);
 }
 
 // Without an identifier every event query is refreshed. keep-comment: a malformed push still redraws what it may have changed

@@ -7,6 +7,8 @@
 
 import ProgressBar from "@/components/display/progress-bar";
 import { BORDER_RADIUS } from "@/constants/constants";
+import { WalkedRoute } from "@/data/types";
+import { walkedKind } from "@/utils/trail/walked-kind";
 import { formatWalkedKm } from "@/utils/format/format-distance";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -14,16 +16,19 @@ import { Text, useTheme } from "react-native-paper";
 import WalkStat from "./walk-stat";
 
 interface Props {
+  trail: WalkedRoute;
   recording: boolean;
   // keep-comment: null until the trail and its progress have loaded
   percent: number | null;
+  // keep-comment: stopped at the trail's end, where a percent short of 100 for what GPS missed would only puzzle
+  arrived: boolean;
   walkedMetres: number;
   leftMetres: number | null;
   time: string;
 }
 
 // keep-comment: a trail walk's state over the follow map: how much of the trail is covered, and the walk's distance and time
-export default function TrailWalkHeader({ recording, percent, walkedMetres, leftMetres, time }: Props) {
+export default function TrailWalkHeader({ trail, recording, percent, arrived, walkedMetres, leftMetres, time }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -31,19 +36,21 @@ export default function TrailWalkHeader({ recording, percent, walkedMetres, left
     <View testID="trail-walk-header" style={[s.card, { backgroundColor: theme.colors.surface }]}>
       <View style={s.row}>
         <Text style={[s.status, { color: theme.colors.primary }]}>
-          {t(recording ? "walkTrail.statusRecording" : "walkTrail.statusPaused")}
+          {t(recording ? "walkTrail.statusRecording" : "walkTrail.statusPaused", walkedKind(trail))}
         </Text>
-        {percent !== null && (
+        {(arrived || percent !== null) && (
           <Text style={[s.percent, { color: theme.colors.primary }]}>
-            {t("walkTrail.percent", { percent: Math.floor(percent) })}
+            {arrived ? t("walkTrail.arrived") : t("walkTrail.percent", { percent: Math.floor(percent ?? 0) })}
           </Text>
         )}
       </View>
-      <ProgressBar progress={(percent ?? 0) / 100} />
+      <ProgressBar progress={arrived ? 1 : (percent ?? 0) / 100} />
       <View style={s.row}>
         <WalkStat label={t("walkTrail.walkedLabel")} value={formatWalkedKm(walkedMetres)} />
         <WalkStat label={t("walkTrail.timeLabel")} value={time} />
-        {leftMetres !== null && <WalkStat label={t("walkTrail.leftLabel")} value={formatWalkedKm(leftMetres)} />}
+        {!arrived && leftMetres !== null && (
+          <WalkStat label={t("walkTrail.leftLabel")} value={formatWalkedKm(leftMetres)} />
+        )}
       </View>
     </View>
   );

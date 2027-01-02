@@ -4,6 +4,7 @@
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using NetTopologySuite.Geometries;
 
 namespace Core.Repositories.Achievements;
 
@@ -28,7 +29,8 @@ public class TrailProgressRepository : ITrailProgressRepository
                 h.UserId,
                 h.GeoPath,
                 h.TrackTimes,
-                h.Metrics == null ? null : h.Metrics.CountedKm))
+                h.Metrics == null ? null : h.Metrics.CountedKm,
+                h.Metrics == null ? null : h.Metrics.LocalDate))
             .FirstOrDefaultAsync(ctoken);
 
         return hike is null ? RepositoryResult<ProgressHike>.NotFound() : RepositoryResult<ProgressHike>.Success(hike);
@@ -45,6 +47,21 @@ public class TrailProgressRepository : ITrailProgressRepository
             .FirstOrDefaultAsync(ctoken);
 
         return trail is null ? RepositoryResult<ProgressTrail>.NotFound() : RepositoryResult<ProgressTrail>.Success(trail);
+    }
+
+    public async Task<IReadOnlyList<ProgressTrail>> GetTrailsNearAsync(LineString path, double metres, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        // keep-comment: a degree of longitude is the shorter one this far north, so no direction comes out too short
+        var degrees = metres / LocalMetricProjection.CentredOn(path.EnvelopeInternal).MetresPerDegreeLongitude;
+
+        return await context.Trails
+            .AsNoTracking()
+            .Where(t => t.IsVerified && t.GeoPath != null && t.GeoPath.IsWithinDistance(path, degrees))
+            .OrderBy(t => t.Id)
+            .Select(t => new ProgressTrail(t.Id, t.GeoPath, t.TrailLength, t.Classification))
+            .ToListAsync(ctoken);
     }
 
     public async Task<TrailLap> GetLapAsync(int userId, int trailId, int? hikeId, CancellationToken ctoken)
@@ -70,6 +87,20 @@ public class TrailProgressRepository : ITrailProgressRepository
             progress?.Version,
             hikeCounted,
             timesCompleted);
+    }
+
+    public async Task<IReadOnlyList<int>> GetAuthorsOfCompletedAsync(HikeSaved saved, CancellationToken ctoken)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
+
+        var authors = await context.CompletedTrails
+            .Where(c => c.Hike!.Identifier == saved.HikeIdentifier)
+            .Select(c => c.Trail!.Contribution!.SubmittedByUserId)
+            .Where(authorId => authorId != null && authorId != saved.UserId)
+            .Distinct()
+            .ToListAsync(ctoken);
+
+        return [.. authors.OfType<int>()];
     }
 
     public async Task<RepositoryResult> SaveLapAsync(TrailLapUpdate update, CancellationToken ctoken)
@@ -102,6 +133,10 @@ public class TrailProgressRepository : ITrailProgressRepository
 
         if (update.Completed is not null)
         {
+            // keep-comment: the row is set only once, so of two walkers at the same time one is first
+            update.Completed.FirstOfWalk = await context.TrailContributions
+                .Where(c => c.TrailId == update.TrailId && c.SubmittedByUserId != update.UserId && !c.WalkedByOther)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.WalkedByOther, true), ctoken) == 1;
             context.CompletedTrails.Add(update.Completed);
         }
 

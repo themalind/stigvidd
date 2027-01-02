@@ -3,6 +3,7 @@
 
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
+using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Core.Repositories.Achievements;
@@ -16,16 +17,89 @@ public class UserAchievementRepository : IUserAchievementRepository
         _contextFactory = contextFactory;
     }
 
-    public async Task<IReadOnlyList<AchievementHikeFact>> GetHikeFactsAsync(int userId, CancellationToken ctoken)
+    public async Task<AchievementFacts> GetFactsAsync(int userId, int[] hiddenUserIds, CancellationToken ctoken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ctoken);
 
-        return await context.HikeMetrics
+        var hikes = await context.HikeMetrics
             .AsNoTracking()
             .Where(m => m.Hike != null && m.Hike.UserId == userId)
             .OrderBy(m => m.HikeId)
             .Select(m => new AchievementHikeFact(m.CountedKm, m.StartedAt, m.EndedAt, m.UtcOffsetMinutes, m.Hike!.CreatedAt, m.LocalDate))
             .ToListAsync(ctoken);
+
+        var completedTrails = await context.CompletedTrails
+            .AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .OrderBy(c => c.Id)
+            .Select(c => new CompletedTrailFact(c.TrailId, c.LocalDate, c.SingleHike, c.TrailLengthKm, (Classification)c.Classification))
+            .ToListAsync(ctoken);
+
+        var trails = await context.Trails
+            .AsNoTracking()
+            .Where(t => t.IsVerified && t.GeoPath != null)
+            .OrderBy(t => t.TrailLength)
+            .ThenBy(t => t.Id)
+            .Select(t => new TrailFact(t.Id, t.Identifier, t.Name, t.TrailLength, (Classification)t.Classification))
+            .ToListAsync(ctoken);
+
+        var areas = await context.CityAreas
+            .AsNoTracking()
+            .OrderBy(a => a.Name)
+            .ThenBy(a => a.Id)
+            .Select(a => new AreaFact(
+                a.Id,
+                a.Name,
+                a.Trails!
+                    .Where(t => t.IsVerified && t.GeoPath != null)
+                    .OrderBy(t => t.Name)
+                    .ThenBy(t => t.Id)
+                    .Select(t => new TrailFact(t.Id, t.Identifier, t.Name, t.TrailLength, (Classification)t.Classification))
+                    .ToList()))
+            .ToListAsync(ctoken);
+
+        var publishedWalks = await context.Trails
+            .AsNoTracking()
+            .Where(t => t.IsVerified && t.GeoPath != null && t.Contribution != null)
+            .OrderBy(t => t.Id)
+            .Select(t => new PublishedWalkFact(
+                t.Id,
+                t.Contribution!.SubmittedByUserId,
+                t.GeoPath!.StartPoint,
+                context.CompletedTrails
+                    .Where(c => c.TrailId == t.Id && c.UserId != t.Contribution!.SubmittedByUserId)
+                    .Select(c => c.UserId)
+                    .Distinct()
+                    .Count(),
+                context.CompletedTrails
+                    .Where(c => c.TrailId == t.Id && c.FirstOfWalk)
+                    .Select(c => (int?)c.UserId)
+                    .FirstOrDefault()))
+            .ToListAsync(ctoken);
+
+        var sharedWalks = await context.HikeShares
+            .AsNoTracking()
+            .Where(s => s.SharedWithId == userId && s.Status == HikeShareStatus.Accepted)
+            .Where(HikeShareQueries.NotFromHiddenUser(hiddenUserIds))
+            .Select(s => s.Hike!)
+            .Where(h => h.UserId != userId && h.GeoPath != null)
+            .OrderBy(h => h.Name)
+            .ThenBy(h => h.Id)
+            .Select(h => new SharedWalkFact(h.Id, h.Identifier, h.Name, h.HikeLength))
+            .ToListAsync(ctoken);
+
+        var completedSharedHikeIds = await context.SharedWalks
+            .Where(w => w.UserId == userId && w.Completed)
+            .Select(w => w.SharedHikeId)
+            .Distinct()
+            .ToListAsync(ctoken);
+
+        return new AchievementFacts(userId, hikes, completedTrails, trails, areas)
+        {
+            PublishedWalks = publishedWalks,
+            SharedWalks = sharedWalks,
+            CompletedSharedHikeIds = completedSharedHikeIds.ToHashSet(),
+        };
     }
 
     public async Task<IReadOnlyList<UserAchievement>> GetUnlockedAsync(int userId, CancellationToken ctoken)

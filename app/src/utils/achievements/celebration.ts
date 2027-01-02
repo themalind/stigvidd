@@ -8,7 +8,7 @@
 import { Badge, families, isHidden } from "./badges";
 import { milestonesOf } from "./own-trail-layout";
 
-// keep-comment: the badges to celebrate together: all that turning on gave, or else all that the earliest walk gave
+// keep-comment: the badges to celebrate together: all that turning on or a recount gave, or else all that the earliest walk gave
 export function nextCelebration(unseen: Badge[]): Badge[] {
   const backdated = unseen.filter((badge) => badge.backdated);
   if (backdated.length > 0) return backdated;
@@ -31,7 +31,7 @@ export function levelClimb(gained: Badge[], all: Badge[]): LevelClimb {
   const last = gained.at(-1);
   if (!first || !last) return { steps: [], isUpgrade: false, isTop: false, next: null };
 
-  const levels = families(all.filter((badge) => badge.family === first.family))[0] ?? [];
+  const levels = families(all).find((family) => family.some((badge) => badge.key === first.key)) ?? [];
   const previous = levels.findLast((badge) => badge.level < first.level);
   const higher = levels.find((badge) => badge.level > last.level);
 

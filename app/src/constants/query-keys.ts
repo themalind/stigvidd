@@ -105,7 +105,9 @@ export const queryKeys = {
     settings: ["achievements", "settings"],
     badges: ["achievements", "badges"],
     unseen: ["achievements", "unseen"],
-    trailProgress: (trailIdentifier: string) => ["achievements", "trails", trailIdentifier, "progress"],
+    trails: ["achievements", "trails"],
+    // keep-comment: of a trail or a shared hike; their identifiers are never the same
+    trailProgress: (identifier: string) => ["achievements", "trails", identifier, "progress"],
   },
   reports: {
     reasons: ["reportReasons"],

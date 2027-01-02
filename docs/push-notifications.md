@@ -14,7 +14,8 @@ retry/cleanup logic, on both the client and the server.
 | Foreground receive + tap navigation             | `app/src/app/_layout.tsx`                                           |
 | Backend send/register/unregister via Expo       | `backend/Core/Services/Push/ExpoPushService.cs`                     |
 | Queue between the services and the sender       | `backend/Core/Services/Push/PushQueue.cs`, `backend/StigviddAPI/BackgroundServices/PushDispatcher.cs` |
-| The push types, and the event texts             | `backend/Core/Services/Push/PushTypes.cs`, `EventPushes.cs`         |
+| The push types, and the texts                   | `backend/Core/Services/Push/PushTypes.cs`, `EventPushes.cs`, `AchievementPushes.cs` |
+| New trail in a completed area, once a day       | `backend/Core/Services/Achievements/NewTrailNoticeService.cs`       |
 | Token persistence                               | `backend/Core/Repositories/Push/UserPushTokenRepository.cs`         |
 | Tickets awaiting a receipt                      | `backend/Core/Repositories/Push/PendingPushReceiptRepository.cs`    |
 | Receipt check every 5 minutes                   | `backend/StigviddAPI/BackgroundServices/PushReceiptCheckService.cs` |
@@ -83,9 +84,14 @@ screen to put beneath it so Back works (`routeBeneath`).
 | `event_cancelled`, `event_updated`, `event_promoted` | every event query                          | the event              |
 | `event_invite`                                        | invitations and that event                 | the event              |
 | `event_post`                                          | that board, my events and the event lists  | the event's board      |
+| `new_trail`                                           | everything about achievements              | the trail, or all badges when there are several |
 
 An event push carries `eventIdentifier`. Without it every event query is refreshed and a tap
 goes nowhere.
+
+`new_trail` goes to those who have an area's badge when the area has a published trail they have not completed. It is sent
+between 17 and 18 Swedish time, at most one push per user and day for all new trails, and `NewTrailNotices` keeps what each user has been told.
+A push already queued when a data import starts is sent when the import ends, as every push is, so that one can come later in the evening.
 
 Two listeners:
 

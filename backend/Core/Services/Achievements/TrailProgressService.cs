@@ -4,6 +4,7 @@
 using Core.Services.Hikes;
 using Core.TrailImport.Matching;
 using Infrastructure.Data.Entities;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NetTopologySuite.Geometries;
 using WebDataContracts.ResponseModels.Achievement;
@@ -22,6 +23,7 @@ public class TrailProgressService : ITrailProgressService
     private readonly TimeProvider _timeProvider;
     private readonly TrailProgressLimits _limits;
     private readonly HikeMetricsLimits _metricsLimits;
+    private readonly ILogger<TrailProgressService> _logger;
 
     public TrailProgressService(
         ITrailProgressRepository progressRepository,
@@ -30,7 +32,8 @@ public class TrailProgressService : ITrailProgressService
         TrailProgressResponseFactory factory,
         TimeProvider timeProvider,
         IOptions<TrailProgressLimits> limits,
-        IOptions<HikeMetricsLimits> metricsLimits)
+        IOptions<HikeMetricsLimits> metricsLimits,
+        ILogger<TrailProgressService> logger)
     {
         _progressRepository = progressRepository;
         _settingsRepository = settingsRepository;
@@ -39,11 +42,12 @@ public class TrailProgressService : ITrailProgressService
         _timeProvider = timeProvider;
         _limits = limits.Value;
         _metricsLimits = metricsLimits.Value;
+        _logger = logger;
     }
 
     public async Task<Result> RecordAsync(HikeSaved saved, CancellationToken ctoken)
     {
-        if (saved.TrailIdentifier is not { } trailIdentifier)
+        if (saved.TrailIdentifier is null && saved.SharedHikeIdentifier is null)
         {
             return Result.Ok();
         }
@@ -54,23 +58,72 @@ public class TrailProgressService : ITrailProgressService
         }
 
         var hike = await _progressRepository.GetHikeAsync(saved.HikeIdentifier, ctoken);
-        var trail = await _progressRepository.GetTrailAsync(trailIdentifier, ctoken);
 
-        // keep-comment: a deleted hike or trail, a hike that counts nothing (a duplicate) or a trail without a line adds nothing
-        if (hike.Value is not { Path: { } path, CountedKm: > 0 } walkedHike || walkedHike.UserId != saved.UserId
-            || trail.Value is not { Path: { NumPoints: >= 2 } trailPath } walkedTrail)
+        // keep-comment: a deleted hike or one that counts nothing (a duplicate) adds nothing
+        if (hike.Value is not { Path: { } path, CountedKm: > 0, LocalDate: { } walkedOn } walkedHike || walkedHike.UserId != saved.UserId)
+        {
+            return Result.Ok();
+        }
+
+        ProgressTrail? chosen = null;
+        if (saved.TrailIdentifier is { } trailIdentifier)
+        {
+            chosen = (await _progressRepository.GetTrailAsync(trailIdentifier, ctoken)).Value;
+
+            // keep-comment: nor does a walk of a trail that is deleted or has no line
+            if (chosen is not { Path: { NumPoints: >= 2 } })
+            {
+                return Result.Ok();
+            }
+        }
+
+        var countedSteps = WalkedDistance.CountedSteps(path, walkedHike.Times, _metricsLimits);
+        var near = await _progressRepository.GetTrailsNearAsync(path, _limits.ToleranceMetres, ctoken);
+
+        // keep-comment: the chosen trail last: the app waits for it and then reads the others
+        var result = Result.Ok();
+        foreach (var walkedTrail in chosen is null ? near : near.Where(t => t.Id != chosen.Id).Append(chosen))
+        {
+            // keep-comment: one that fails does not stop the rest; the event is retried, and skips the trails that already have the hike
+            try
+            {
+                var added = await AddToTrailAsync(
+                    saved.UserId, walkedHike.Id, walkedOn, walkedTrail, isChosen: walkedTrail == chosen, path, countedSteps, ctoken);
+                result = added.IsFailure ? added : result;
+            }
+            catch (Exception ex) when (!ctoken.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "TrailProgressService: failed to add hike {HikeId} to trail {TrailId}.", walkedHike.Id, walkedTrail.Id);
+                result = Result.Fail(new Message(500, "The hike could not be added to every trail it followed."));
+            }
+        }
+
+        return result;
+    }
+
+    private async Task<Result> AddToTrailAsync(
+        int userId, int hikeId, DateOnly walkedOn, ProgressTrail trail, bool isChosen, LineString hikePath, IReadOnlyList<bool> countedSteps, CancellationToken ctoken)
+    {
+        if (trail.Path is not { NumPoints: >= 2 } trailPath)
         {
             return Result.Ok();
         }
 
         var coverage = new TrailCoverage(trailPath, _limits);
-        var walked = coverage.WalkedNear(path, WalkedDistance.CountedSteps(path, walkedHike.Times, _metricsLimits));
-        if (walked.IsEmpty)
+        var walked = coverage.WalkedNear(hikePath, countedSteps);
+        if (walked.IsEmpty || (!isChosen && !IsFollowed(coverage, walked, hikePath, countedSteps)))
         {
             return Result.Ok();
         }
 
-        return await AddToLapAsync(saved.UserId, walkedHike.Id, walkedTrail, trailPath, coverage, walked, ctoken);
+        return await AddToLapAsync(userId, hikeId, walkedOn, trail, trailPath, coverage, walked, ctoken);
+    }
+
+    // keep-comment: a short trail is followed once enough of it to complete it is walked
+    private bool IsFollowed(TrailCoverage coverage, MultiLineString walked, LineString hikePath, IReadOnlyList<bool> countedSteps)
+    {
+        var metresToComplete = coverage.SimplifiedMetres * (double)_limits.CompletePercent / 100;
+        return coverage.LongestStretchMetres(walked, hikePath, countedSteps) >= Math.Min(_limits.SharedStretchMetres, metresToComplete);
     }
 
     public async Task<Result<TrailProgressResponse>> GetAsync(string userIdentifier, string trailIdentifier, CancellationToken ctoken)
@@ -100,7 +153,7 @@ public class TrailProgressService : ITrailProgressService
     }
 
     private async Task<Result> AddToLapAsync(
-        int userId, int hikeId, ProgressTrail trail, LineString trailPath, TrailCoverage coverage, MultiLineString walked, CancellationToken ctoken)
+        int userId, int hikeId, DateOnly walkedOn, ProgressTrail trail, LineString trailPath, TrailCoverage coverage, MultiLineString walked, CancellationToken ctoken)
     {
         var fingerprint = GeometryFingerprint.Compute(trailPath);
 
@@ -112,7 +165,7 @@ public class TrailProgressService : ITrailProgressService
                 return Result.Ok();
             }
 
-            var saved = await _progressRepository.SaveLapAsync(NextLap(userId, hikeId, trail, coverage, walked, fingerprint, current), ctoken);
+            var saved = await _progressRepository.SaveLapAsync(NextLap(userId, hikeId, walkedOn, trail, coverage, walked, fingerprint, current), ctoken);
             if (saved.IsSuccess)
             {
                 return Result.Ok();
@@ -124,11 +177,10 @@ public class TrailProgressService : ITrailProgressService
 
     // keep-comment: what goes past a completed lap is not carried into the next, which starts at 0 %
     private TrailLapUpdate NextLap(
-        int userId, int hikeId, ProgressTrail trail, TrailCoverage coverage, MultiLineString walked, string fingerprint, TrailLap current)
+        int userId, int hikeId, DateOnly walkedOn, ProgressTrail trail, TrailCoverage coverage, MultiLineString walked, string fingerprint, TrailLap current)
     {
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var earlier = CoveredOf(current, coverage, fingerprint);
-        var before = PercentOf(current, earlier, coverage, fingerprint);
         var covered = coverage.Merge(earlier, walked);
         var percent = coverage.Percent(covered);
 
@@ -144,7 +196,8 @@ public class TrailProgressService : ITrailProgressService
             HikeId = hikeId,
             Coverage = percent,
             CompletedAt = now,
-            SingleHike = before == 0m,
+            LocalDate = walkedOn,
+            SingleHike = coverage.Percent(walked) >= _limits.CompletePercent,
             TrailLengthKm = trail.LengthKm,
             Classification = trail.Classification,
         };

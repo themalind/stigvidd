@@ -6,12 +6,14 @@
 // obtain one at https://mozilla.org/MPL/2.0/.
 
 import { BORDER_RADIUS } from "@/constants/constants";
+import { WalkedRoute } from "@/data/types";
+import { walkedKind } from "@/utils/trail/walked-kind";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
 
 // keep-comment: the walk runs beside the trail, too far to count; says so while it lasts
-export default function OffTrailBanner({ metres }: { metres: number }) {
+export default function OffTrailBanner({ trail, metres }: { trail: WalkedRoute; metres: number }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const color = theme.colors.onPrimaryContainer;
@@ -23,8 +25,8 @@ export default function OffTrailBanner({ metres }: { metres: number }) {
       accessibilityLiveRegion="polite"
       style={[s.banner, { backgroundColor: theme.colors.primaryContainer }]}
     >
-      <Text style={[s.title, { color }]}>{t("walkTrail.offTrailTitle")}</Text>
-      <Text style={[s.text, { color }]}>{t("walkTrail.offTrailText", { metres })}</Text>
+      <Text style={[s.title, { color }]}>{t("walkTrail.offTrailTitle", walkedKind(trail))}</Text>
+      <Text style={[s.text, { color }]}>{t("walkTrail.offTrailText", { metres, ...walkedKind(trail) })}</Text>
     </View>
   );
 }

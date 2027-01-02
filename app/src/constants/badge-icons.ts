@@ -59,6 +59,15 @@ const SPROUT_LEAVES = "M12 13c0-4 2.5-7 7-7 0 4.5-2.5 7-7 7zM12 15c0-3-2-5.5-6-5
 const SUN_DISC = "M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8z";
 const AUTUMN_LEAF = "M5 19c0-8.5 5-14 15-14 0 10-5.5 15-14 15z";
 const CROWN = "M4 18L3 8l5 4 4-6 4 6 5-4-1 10z";
+const HOUSE = "M5 20v-9l7-6 7 6v9z";
+const LEFT_SOLE = "M5.5 7c0-2.3.9-4 2-4s2 1.7 2 4-.9 2.8-2 2.8-2-.5-2-2.8z";
+const RIGHT_SOLE = "M14.5 12c0-2.3.9-4 2-4s2 1.7 2 4-.9 2.8-2 2.8-2-.5-2-2.8z";
+const NEAR_HEAD = "M8.5 4a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 1 0 0-5.5z";
+const FAR_HEAD = "M16.5 6.5a2.25 2.25 0 1 0 0 4.5 2.25 2.25 0 1 0 0-4.5z";
+const SMALL_SPRUCE = "M7 4l4 6H9l3 5H2l3-5H3z";
+const SINGLE_SIGN = "M5 5h11l3 3-3 3H5z";
+const STAR = "M12 3l1.8 3.9 4.2.5-3.1 2.9.8 4.2-3.7-2.1-3.7 2.1.8-4.2L6 7.4l4.2-.5z";
+const SMALL_PIN = "M12 15s-4.5-3.8-4.5-7.5a4.5 4.5 0 0 1 9 0c0 3.7-4.5 7.5-4.5 7.5z";
 
 export const BADGE_ICONS = {
   "distance-total": {
@@ -89,6 +98,42 @@ export const BADGE_ICONS = {
   "trails-regular": {
     category: "trails",
     icon: svg("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4M12 12h.01", ["M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0z"]),
+  },
+  "walks-done": {
+    category: "trails",
+    icon: svg(`${HOUSE}M12 17.5l-2.7-2.6a1.7 1.7 0 0 1 2.7-2 1.7 1.7 0 0 1 2.7 2z`, [HOUSE]),
+  },
+  "walks-shared": {
+    category: "trails",
+    icon: svg(
+      `${LEFT_SOLE}${RIGHT_SOLE}M5.8 12.3h3.4v1.2a1.7 1.7 0 0 1-3.4 0zM14.8 17.3h3.4v1.2a1.7 1.7 0 0 1-3.4 0z`,
+      [LEFT_SOLE, RIGHT_SOLE],
+    ),
+  },
+  "walks-authors": {
+    category: "trails",
+    icon: svg(`${NEAR_HEAD}${FAR_HEAD}M3.5 19c0-3.5 2-6 5-6s5 2.5 5 6M15.5 13.6c3-.6 5 1.6 5 4.9`, [
+      NEAR_HEAD,
+      FAR_HEAD,
+    ]),
+  },
+  "walks-firstwalker": {
+    category: "trails",
+    icon: svg(`${SMALL_SPRUCE}M7 15v3M13 21c0-4 6-3.5 6-7.5 0-2.5-3-2.5-3-5 0-1.5 1.5-2.5 3-3`, [SMALL_SPRUCE]),
+  },
+  "walks-published": {
+    category: "trails",
+    icon: svg(`${SINGLE_SIGN}M10 3v2M10 11v10M7 21h6`, [SINGLE_SIGN]),
+  },
+  "walks-walkedbyothers": {
+    category: "trails",
+    icon: svg(`${STAR}M4 21c3-4 6 0 8-2.5s5 .5 8-2.5`, [STAR]),
+  },
+  "walks-local": {
+    category: "trails",
+    icon: svg(`${SMALL_PIN}M12 7.5h.01M6.5 15.5C4.3 16 3 16.9 3 18c0 1.9 4 3 9 3s9-1.1 9-3c0-1.1-1.3-2-3.5-2.5`, [
+      SMALL_PIN,
+    ]),
   },
   "area-complete": {
     category: "trails",

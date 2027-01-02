@@ -31,6 +31,8 @@ interface Props {
   duration: number;
   facts: HikeFact[];
   info: HikeInfo;
+  // keep-comment: just above the map
+  beforeMap?: ReactNode;
   media?: ReactNode;
   actions: ReactNode;
   beforeActions?: ReactNode;
@@ -48,6 +50,7 @@ export default function HikeDetailLayout({
   duration,
   facts,
   info,
+  beforeMap,
   media,
   actions,
   beforeActions,
@@ -72,6 +75,7 @@ export default function HikeDetailLayout({
         header={<ScreenHeader testID="hike-detail-header" title={title} titleLines={1} actions={headerAction} />}
         contentContainerStyle={s.scrollContent}
       >
+        {beforeMap}
         {mapReady ? (
           <RoutePreviewMap idPrefix={idPrefix} path={path} onOpen={onOpenMap} style={s.map} />
         ) : (

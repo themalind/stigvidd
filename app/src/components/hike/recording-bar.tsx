@@ -5,13 +5,16 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { userAtom } from "@/atoms/auth-atoms";
 import { useHikeInProgress } from "@/hooks/hike/useHikeInProgress";
 import { RECORDER_PATH, RECORDER_ROUTE } from "@/hooks/hike/useOpenActiveRecording";
 import { useStoreTrailGoal } from "@/hooks/trail/useStoreTrailGoal";
 import { formatWalkedKm } from "@/utils/format/format-distance";
+import { isOwnWalk } from "@/utils/geo/recorded-walk";
 import { isWalkedTrailFollow } from "@/utils/trail/trail-routes";
 import { MaterialIcons } from "@expo/vector-icons";
 import { router, usePathname, useSegments } from "expo-router";
+import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text, useTheme } from "react-native-paper";
@@ -27,8 +30,11 @@ export default function RecordingBar({ signedIn }: Props) {
   const pathname = usePathname();
   const segments = useSegments();
   const inProgress = useHikeInProgress(signedIn);
+  const userId = useAtomValue(userAtom)?.id;
+  // keep-comment: the goal holds what the signed-in user has covered, so it is not for another user's walk
+  const ownRecording = inProgress?.status === "recording" && isOwnWalk(inProgress, userId);
   // keep-comment: here, since the bar is mounted for the whole walk, whichever screen is shown
-  useStoreTrailGoal(inProgress?.status === "recording" ? inProgress.trail?.identifier : undefined);
+  useStoreTrailGoal(ownRecording ? inProgress.trail : undefined);
 
   if (!inProgress || pathname === RECORDER_PATH) return null;
 

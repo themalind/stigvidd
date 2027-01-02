@@ -4,7 +4,7 @@
 namespace Core.Services.Achievements;
 
 // keep-comment: at least TargetCount hikes of MinKm counted km or more, so short saves cannot be farmed
-public sealed class HikeCountCondition : IAchievementCondition
+public sealed class HikeCountCondition : HikeCondition
 {
     public int TargetCount { get; }
     public decimal MinKm { get; }
@@ -15,7 +15,7 @@ public sealed class HikeCountCondition : IAchievementCondition
         MinKm = minKm;
     }
 
-    public AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
+    public override AchievementProgress Progress(IReadOnlyCollection<AchievementHikeFact> hikes)
     {
         return new AchievementProgress(hikes.Count(h => h.CountedKm >= MinKm), TargetCount);
     }

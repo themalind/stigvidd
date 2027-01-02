@@ -143,7 +143,7 @@
       },
       "trail": {
         "heading": "Walk the trail fills in the trail",
-        "text": "Open a trail and press Walk the trail once you are there. You then see how much of it you have walked, and you can walk it over several outings. Once you have walked at least 90 %, the trail is done. A walk of your own does not fill in the trail, even if you follow it."
+        "text": "Open a trail and press Walk the trail once you are there. You then see how much of it you have walked, and you can walk it over several outings. Once you have walked at least 90 %, the trail is done. Where it shares a path with another trail for a while, that stretch is filled in on both. A walk of your own does not fill in the trail, even if you follow it."
       },
       "earlier": {
         "heading": "Earlier walks count too",
@@ -173,14 +173,19 @@
     "updateApp": "Update the app to see new badges",
     "unlockedLabel": "{{name}}, earned",
     "unlockedOn": "Earned {{date}}",
-    "fromEarlierWalks": "Counted from your earlier walks.",
+    "fromEarlierWalks": "Counted from what you have already done.",
     "progress": "{{current}} of {{target}}",
     "progressKm": "{{current}} of {{target}}\u00a0km",
     "levelsDone": "Levels earned: {{levels}}",
     "allLevelsDone": "Every level earned!",
     "showMoreLevels_one": "Show {{count}} more level",
     "showMoreLevels_other": "Show {{count}} more levels",
-    "showFewerLevels": "Show fewer",
+    "showFewer": "Show fewer",
+    "areas": "Areas",
+    "showAllAreas": "Show all areas",
+    "noAreaStarted": "Complete a trail, and its area shows here.",
+    "progressTrails": "{{current}} of {{target}} trails",
+    "areaGrown": "The area has new trails: {{completed}} of {{total}} completed.",
     "distanceTotal": {
       "title": "Total distance",
       "name": "{{count}} km in total",
@@ -254,6 +259,111 @@
       "name": "New Year walker",
       "condition": "Go for a walk on New Year's Eve or New Year's Day.",
       "hint": "Out with the old, in with the new…"
+    },
+    "trailsDistinct": {
+      "title": "Trail collector",
+      "name": "Trail collector {{count}}",
+      "condition_one": "Complete a trail.",
+      "condition_other": "Complete {{count}} different trails."
+    },
+    "trailsRegular": {
+      "title": "The regular",
+      "name": "The regular {{count}}",
+      "condition": "Complete the same trail {{count}} times."
+    },
+    "areasVisited": {
+      "title": "Lost in the woods",
+      "name": "Lost in the woods {{count}}",
+      "condition": "Complete at least one trail in {{count}} different areas."
+    },
+    "areaComplete": {
+      "name": "At home in {{area}}",
+      "condition": "Complete every trail in the area {{area}}."
+    },
+    "trailSeasons": {
+      "name": "Home ground",
+      "condition": "Complete the same trail in winter, spring, summer and autumn. It does not have to be the same year.",
+      "hint": "Same path, new colours…"
+    },
+    "walks": "Walks",
+    "walksDone": {
+      "title": "Neighbour's Tip",
+      "name": "Neigh\u00adbour's Tip {{count}}",
+      "condition_one": "Complete a walk that someone else has published.",
+      "condition_other": "Complete {{count}} walks that others have published."
+    },
+    "walksShared": {
+      "title": "In a Friend's Footsteps",
+      "name": "In a Friend's Footsteps {{count}}",
+      "condition_one": "Complete a walk that a friend has shared with you. Open it and press Start under Walk this walk.",
+      "condition_other": "Complete {{count}} walks that friends have shared with you. Open one and press Start under Walk this walk."
+    },
+    "walksPublished": {
+      "title": "The Guide",
+      "name": "The Guide {{count}}",
+      "condition_one": "Publish a walk of your own.",
+      "condition_other": "Publish {{count}} walks of your own."
+    },
+    "walksWalkedByOthers": {
+      "title": "The Path Maker",
+      "name": "The Path Maker {{count}}",
+      "condition_one": "Someone else has completed one of your walks.",
+      "condition_other": "Others have completed your walks {{count}} times. Each person counts once per walk."
+    },
+    "walksAuthors": {
+      "name": "The Explorer",
+      "condition": "Complete walks by {{count}} different people."
+    },
+    "walksLocal": {
+      "name": "The Local Guide",
+      "condition": "Publish {{count}} walks that start within 5 km of each other."
+    },
+    "walksFirstWalker": {
+      "name": "The Hidden Path",
+      "condition": "You were the first to complete someone else's walk.",
+      "hint": "Only one has walked here before you…"
+    },
+    "challenges": "Challenges",
+    "progressBoxes": "{{current}} of {{target}} boxes",
+    "showAll": "Show all {{count}}",
+    "box": {
+      "title": "In one go",
+      "subtitle": "Complete a trail in a single walk to fill the box for its length and difficulty.",
+      "hidden": "Secret",
+      "trailCount_one": "{{count}} trail",
+      "trailCount_other": "{{count}} trails",
+      "fills_one": "{{count}} trail fills the box",
+      "fills_other": "{{count}} trails fill the box",
+      "length": {
+        "short": "Short",
+        "mid": "Mid",
+        "long": "Long",
+        "xlong": "Longer",
+        "xxlong": "Very long",
+        "extreme": "Extreme"
+      },
+      "span": {
+        "short": "under 5 km",
+        "mid": "5–10 km",
+        "long": "10–15 km",
+        "xlong": "15–20 km",
+        "xxlong": "20–30 km",
+        "extreme": "at least 30 km"
+      },
+      "trail": {
+        "easy": "an easy trail",
+        "medium": "a medium trail",
+        "hard": "a hard trail"
+      }
+    },
+    "oneshotBox": {
+      "name": "{{length}} · {{difficulty}}",
+      "condition": "Complete {{trail}} of {{span}} in a single walk.",
+      "hint": "Longer than a day in the woods tends to be…"
+    },
+    "oneshotAll": {
+      "name": "Jack of all trails",
+      "condition": "Fill every box of In one go. Secret boxes are not needed."
     }
   },
   "celebration": {
@@ -270,9 +380,10 @@
     "topLevel": "The highest level!",
     "levelsInOneWalk": "{{count}} levels in one walk!",
     "newBadges": "{{count}} new badges!",
-    "alreadyHad_one": "You already had {{count}} badge!",
-    "alreadyHad_other": "You already had {{count}} badges!",
-    "alreadyHadText": "Your saved walks were counted right away.",
+    "backdated_one": "You got {{count}} badge!",
+    "backdated_other": "You got {{count}} badges!",
+    "newBox": "New box: {{name}}",
+    "inOneGo": "{{km}} km in one go!",
     "levelCount": "{{count}} levels",
     "next": "Next: {{name}}",
     "seeTrail": "See your trail",
@@ -1228,30 +1339,44 @@
   },
   "walkTrail": {
     "cardTitle": "Walk the trail",
+    "cardTitle_sharedHike": "Walk this walk",
     "counts": "Counts towards your achievements.",
     "start": "Walk the trail",
+    "start_sharedHike": "Walk this walk",
     "begin": "Start",
     "continue": "Continue",
     "again": "Walk again",
-    "toTrail": "To the trail",
+    "toTrail": "To the walk",
     "toRecording": "To the recording",
     "walkingNow": "You are walking the trail right now.",
+    "walkingNow_sharedHike": "You are on this walk right now.",
     "walked": "You have walked {{percent}} % of the trail.",
+    "walked_sharedHike": "You have walked {{percent}} % of it.",
     "completed_one": "You have walked the trail {{count}} time.",
     "completed_other": "You have walked the trail {{count}} times.",
+    "completed_sharedHike_one": "You have done this walk {{count}} time.",
+    "completed_sharedHike_other": "You have done this walk {{count}} times.",
     "percent": "{{percent}} %",
     "statusRecording": "Walk the trail · recording",
     "statusPaused": "Walk the trail · paused",
+    "statusRecording_sharedHike": "Shared walk · recording",
+    "statusPaused_sharedHike": "Shared walk · paused",
     "walkedLabel": "walked",
     "timeLabel": "time",
-    "leftLabel": "left of the trail",
+    "leftLabel": "left",
     "barOpenLabel": "Open Walk the trail on {{name}}",
+    "barOpenLabel_sharedHike": "Open the walk {{name}}",
     "barPaused": "Paused · {{name}}",
+    "arrived": "Finished",
     "barEnded": "Finished · {{name}}",
     "tooFarTitle": "You are too far from the trail",
     "tooFarText": "You need to be at the trail to start walking it. You can start anywhere along it.",
+    "tooFarTitle_sharedHike": "You are too far from the walk",
+    "tooFarText_sharedHike": "You need to be at the walk's route to start it. You can start anywhere along it.",
     "offTrailTitle": "You are walking beside the trail",
     "offTrailText": "The path you are on is about {{metres}} m from the trail and does not count. The dashed line shows the nearest point on the trail.",
+    "offTrailTitle_sharedHike": "You are walking beside the route",
+    "offTrailText_sharedHike": "The path you are on is about {{metres}} m from the route and does not count. The dashed line shows the nearest point on it.",
     "keepWalking": "Keep walking",
     "saveSoFar": "Save so far",
     "saveWalk": "Save the walk",
@@ -1259,14 +1384,17 @@
     "discardTitle": "Discard the walk?",
     "discardQuestion": "What you have walked since you started will not be saved.",
     "discardKeep": "Keep the walk",
+    "othersWalk": "Someone else started this walk on this phone. Only they can save it.",
     "finishNotificationTitle": "Yay! You made it",
-    "finishText": "You have walked {{name}}. Save the walk and we will add it up.",
-    "lockRecordTitle": "You are walking a trail",
-    "lockRecordText": "Finish Walk the trail on {{name}} to record a regular hike. Save or discard it in the trail's view.",
-    "lockOtherTrailTitle": "You are already walking {{name}}",
-    "lockOtherTrailText": "Save or discard it to walk another trail.",
+    "finishText": "You have walked {{name}}. The walk saves itself.",
+    "finishSavedText": "You have walked {{name}}. The walk is saved.",
+    "saved": "Your walk on {{name}} is saved.",
+    "tooShort": "The walk is too short to save. Walk a bit more.",
+    "lockRecordText": "Save or discard that walk to record a regular hike.",
+    "lockWalkingTitle": "You are already walking {{name}}",
+    "lockOtherTrailText": "Save or discard that walk to start a new one.",
     "lockRecordingTitle": "You are recording a hike",
-    "lockRecordingText": "Save or cancel the recording to walk the trail."
+    "lockRecordingText": "Save or cancel the recording to start walking."
   },
   "tabs": {
     "home": "Home",

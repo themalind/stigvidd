@@ -48,10 +48,12 @@ function recording(isTracking: boolean, trail?: WalkedTrail, trailEnd?: ActiveHi
   );
 }
 
-function walkEndedAt(endTime: number) {
+// keep-comment: its last saved point is from long before, as when the way from the trail is cut off
+function walkEndedAt(trailEndedAt: number, userId?: string) {
+  const segments = [segment({ endTime: NOW - AWAY_BEFORE_RECORDER_MS })];
   mockReadHikeState.mockResolvedValue(
     storedHike({
-      hike: { segments: [segment({ endTime })], totalDistance: 0, totalTime: 0, trail: RYA, trailEnd: "reached" },
+      hike: { segments, totalDistance: 0, totalTime: 0, trail: RYA, trailEnd: "reached", trailEndedAt, userId },
     }),
   );
 }
@@ -115,6 +117,14 @@ it("opens a walk that ended at its trail's end before the app was started", asyn
   expect(mockOpenRouteBeneath).toHaveBeenCalledTimes(1);
 });
 
+it("does not open a walk that another user started", async () => {
+  walkEndedAt(NOW - 1000, "someone-else");
+
+  await mount();
+
+  expect(mockOpenRouteBeneath).not.toHaveBeenCalled();
+});
+
 it("opens a walk that ended during a short trip out", async () => {
   recording(false);
   await mount();
@@ -162,7 +172,7 @@ it("stays put when a walk ends while the app is in view", async () => {
 });
 
 it("leaves a walk alone once its end has been celebrated", async () => {
-  recording(false, RYA, "passed");
+  recording(false, RYA, "closed");
 
   await mount();
   await leaveFor(AWAY_BEFORE_RECORDER_MS);

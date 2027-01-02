@@ -5,6 +5,7 @@ using AwesomeAssertions;
 using Core.DomainEvents;
 using Infrastructure.Data;
 using Infrastructure.Data.Entities;
+using Infrastructure.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StigviddAPI;
@@ -14,6 +15,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using WebDataContracts.RequestModels.Achievement;
 using WebDataContracts.RequestModels.Hike;
+using WebDataContracts.ResponseModels.Hike;
+using static IntegrationTests.AchievementsController.StraightTrail;
 
 namespace IntegrationTests.AchievementsController;
 
@@ -35,6 +38,9 @@ public sealed class AchievementsTestHost
 
     // keep-comment: shared by every test class, so no two walks overlap and the duplicate check never drops one
     private static int _walks;
+
+    // keep-comment: half a degree apart, more of them would pass the pole
+    private const int WalksNorthward = 60;
 
     private readonly StigViddWebApplicationFactory<Program> _factory;
 
@@ -62,13 +68,13 @@ public sealed class AchievementsTestHost
         return client;
     }
 
-    // keep-comment: a walk north at 6 km/h, one point per km (0.009 degrees of latitude); each call a day earlier and further north
+    // keep-comment: a walk north at 6 km/h, one point per km (0.009 degrees of latitude); each call a day earlier and somewhere else
     public async Task<string> WalkAsync(int km, string subject = NaturElskaren, int startHourUtc = 10)
     {
         var walk = Interlocked.Increment(ref _walks);
         var start = Start - walk * 86_400_000L + (startHourUtc - 10) * 3_600_000L;
         var points = Enumerable.Range(0, km + 1).Select(i => string.Create(CultureInfo.InvariantCulture,
-            $"{{\"longitude\":12.9,\"latitude\":{57.0 + walk * 0.5 + i * 0.009},\"time\":{start + i * 600_000L},\"segment\":0}}"));
+            $"{{\"longitude\":{12.9 + walk / WalksNorthward},\"latitude\":{57.0 + walk % WalksNorthward * 0.5 + i * 0.009},\"time\":{start + i * 600_000L},\"segment\":0}}"));
 
         var request = new CreateHikeRequest
         {
@@ -82,15 +88,23 @@ public sealed class AchievementsTestHost
         return await SaveHikeAsync(request, subject);
     }
 
-    // keep-comment: a walk through the given points at 5 km/h on the chosen trail; each call a day earlier, like WalkAsync
-    public async Task<string> WalkAlongAsync(IReadOnlyList<(double Longitude, double Latitude)> points, string? trailIdentifier, string subject = NaturElskaren)
+    // keep-comment: a walk through the given points at 5 km/h on the chosen trail or shared hike; each call a day earlier, like WalkAsync
+    public async Task<string> WalkAlongAsync(IReadOnlyList<(double Longitude, double Latitude)> points, string? trailIdentifier, string subject = NaturElskaren, string? sharedHikeIdentifier = null)
     {
-        var walk = Interlocked.Increment(ref _walks);
-        var start = Start - walk * 86_400_000L;
+        return await SaveHikeAsync(WalkAlong(points, NextWalkStart(), trailIdentifier, sharedHikeIdentifier), subject);
+    }
+
+    public static long NextWalkStart()
+    {
+        return Start - Interlocked.Increment(ref _walks) * 86_400_000L;
+    }
+
+    public static CreateHikeRequest WalkAlong(IReadOnlyList<(double Longitude, double Latitude)> points, long start, string? trailIdentifier, string? sharedHikeIdentifier = null, Guid? clientRequestId = null)
+    {
         var coordinates = points.Select((p, i) => string.Create(CultureInfo.InvariantCulture,
             $"{{\"longitude\":{p.Longitude},\"latitude\":{p.Latitude},\"time\":{start + i * 14_400L},\"segment\":0}}"));
 
-        var request = new CreateHikeRequest
+        return new CreateHikeRequest
         {
             Name = $"Led {Guid.NewGuid():N}"[..20],
             HikeLength = points.Count * 20,
@@ -98,9 +112,21 @@ public sealed class AchievementsTestHost
             Coordinates = $"[{string.Join(',', coordinates)}]",
             UtcOffsetMinutes = 60,
             TrailIdentifier = trailIdentifier,
+            SharedHikeIdentifier = sharedHikeIdentifier,
+            ClientRequestId = clientRequestId,
         };
+    }
 
-        return await SaveHikeAsync(request, subject);
+    // keep-comment: a 2 km hike north by VandrarVennen, shared with NaturElskaren, whose achievements are on
+    public async Task<string> SharedHikeAsync(HikeShareStatus status = HikeShareStatus.Accepted)
+    {
+        await TurnOnAsync();
+        var identifier = await WalkAlongAsync(Stretch(0, 1), null, VandrarVennen);
+        using var db = Db();
+        var hike = await db.Hikes.SingleAsync(h => h.Identifier == identifier, TestContext.Current.CancellationToken);
+        db.HikeShares.Add(new HikeShare { HikeId = hike.Id, SharedWithId = NaturElskarenId, SharedById = VandrarVennenId, Status = status });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return identifier;
     }
 
     public async Task<string> SaveHikeAsync(CreateHikeRequest request, string subject)
@@ -108,8 +134,9 @@ public sealed class AchievementsTestHost
         var response = await Client(subject).PostAsJsonAsync(HikesUrl, request, TestContext.Current.CancellationToken);
         response.StatusCode.Should().Be(HttpStatusCode.Created);
 
-        using var db = Db();
-        return await db.Hikes.Where(h => h.Name == request.Name).Select(h => h.Identifier).SingleAsync(TestContext.Current.CancellationToken);
+        var hike = await response.Content.ReadFromJsonAsync<HikeResponse>(TestContext.Current.CancellationToken);
+        hike.Should().NotBeNull();
+        return hike.Identifier;
     }
 
     public async Task DeleteHikeAsync(string identifier)

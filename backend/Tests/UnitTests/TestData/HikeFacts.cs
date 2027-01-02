@@ -18,6 +18,11 @@ public static class HikeFacts
         return new AchievementHikeFact(km, null, null, null, saved, DateOnly.FromDateTime(saved));
     }
 
+    public static AchievementFacts Hiked(params AchievementHikeFact[] hikes)
+    {
+        return AchievementFacts.None with { Hikes = hikes };
+    }
+
     public static AchievementHikeFact StartedUtc(DateTime started, int? offsetMinutes = 0)
     {
         return new AchievementHikeFact(3m, started, started, offsetMinutes, started, DateOnly.FromDateTime(started.AddMinutes(offsetMinutes ?? 0)));

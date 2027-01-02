@@ -33,7 +33,7 @@ it("names the trail, with sound, on the channel the app has made", async () => {
     expect.objectContaining({
       content: {
         title: "Yay! Du är framme",
-        body: "Du har gått Rya åsar. Spara turen så räknar vi ihop den.",
+        body: "Du har gått Rya åsar. Turen sparas av sig själv.",
         sound: "default",
       },
       trigger: { channelId: "default" },

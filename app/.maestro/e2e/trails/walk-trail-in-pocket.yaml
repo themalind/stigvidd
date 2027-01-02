@@ -31,4 +31,6 @@ onFlowComplete:
     visible:
       id: "trail-walk-finish"
     timeout: 20000
-- assertVisible: "Du har gått ${output.walk.name}. Spara turen så räknar vi ihop den."
+- extendedWaitUntil:
+    visible: "Du har gått ${output.walk.name}. Turen är sparad."
+    timeout: 20000

@@ -26,12 +26,12 @@ export default function RecordingLockDialog({ lock, onDismiss, onOpen }: Props) 
     lock?.kind === "walkingTrail"
       ? lock.action === "record"
         ? {
-            title: t("walkTrail.lockRecordTitle"),
-            text: t("walkTrail.lockRecordText", { name: lock.trailName }),
+            title: t("walkTrail.lockWalkingTitle", { name: lock.trailName }),
+            text: t("walkTrail.lockRecordText"),
             open: t("walkTrail.toTrail"),
           }
         : {
-            title: t("walkTrail.lockOtherTrailTitle", { name: lock.trailName }),
+            title: t("walkTrail.lockWalkingTitle", { name: lock.trailName }),
             text: t("walkTrail.lockOtherTrailText"),
             open: t("walkTrail.toTrail"),
           }

@@ -74,6 +74,7 @@ native component that ships inside the deployed API image — `ImageProcessingSe
 | coverlet.collector | 10.0.1 | MIT |
 | xunit.runner.visualstudio | 3.1.5 | Apache-2.0 |
 | xunit.v3 | 3.2.2 | Apache-2.0 |
+| YamlDotNet | 18.1.2 | MIT |
 
 † Windows-only conditional reference, not present in this Linux NuGet cache. The licence is
 that of the same repository as its cached sibling package (`Microsoft.EntityFrameworkCore.Sqlite.Core`,

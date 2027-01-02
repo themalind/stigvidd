@@ -90,7 +90,7 @@ public class StartTimeConditionTests
     {
         var started = new DateTime(2026, 12, 24, 5, 0, 0, DateTimeKind.Utc);
         var duplicate = HikeFacts.StartedUtc(started) with { CountedKm = 0m };
-        IAchievementCondition[] conditions =
+        HikeCondition[] conditions =
             [Morning, new DistinctWeeksCondition(1), new AllSeasonsCondition(), new StartDayCondition(SwedishHolidays.IsChristmas)];
 
         conditions.Should().AllSatisfy(condition => condition.Progress([duplicate]).Current.Should().Be(0));

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 using NetTopologySuite.Geometries;
+using NetTopologySuite.Geometries.Prepared;
 using NetTopologySuite.Geometries.Utilities;
+using NetTopologySuite.Operation.Buffer;
 using NetTopologySuite.Operation.Distance;
 using NetTopologySuite.Operation.Linemerge;
 using NetTopologySuite.Simplify;
@@ -36,9 +38,14 @@ public sealed class TrailCoverage
         _storedToleranceMetres = limits.SimplifyMetres + StoredRoundingMetres;
 
         // keep-comment: dissolved, so a stretch the trail runs twice (out and back) is one stretch to cover
-        _pieces = Cut(_projection.Project(trail).Union());
+        var dissolved = _projection.Project(trail).Union();
+        _pieces = Cut(dissolved);
         _trailMetres = _pieces.Sum(piece => piece.Metres);
+        SimplifiedMetres = DouglasPeuckerSimplifier.Simplify(dissolved, _simplifyMetres).Length;
     }
+
+    // keep-comment: the trail's length simplified as walked stretches are, for comparing with LongestStretchMetres
+    public double SimplifiedMetres { get; }
 
     // keep-comment: the stretches of the trail within the tolerance of the hike's counted steps
     public MultiLineString WalkedNear(LineString hikePath, IReadOnlyList<bool> countedSteps)
@@ -63,6 +70,36 @@ public sealed class TrailCoverage
 
         var metres = PiecesNear(Project(covered), _storedToleranceMetres, endsMidPiece: false).Sum(piece => piece.Metres);
         return Math.Round((decimal)Math.Min(1.0, metres / _trailMetres) * 100m, 2);
+    }
+
+    // keep-comment: walked is what WalkedNear returned for the same hike and steps
+    // keep-comment: lines closer together than the tolerance are one stretch, so a pause or a place where the trail crosses itself does not end it
+    // keep-comment: never more than was hiked along it, so a trail with two legs side by side is not measured twice
+    public double LongestStretchMetres(MultiLineString walked, LineString hikePath, IReadOnlyList<bool> countedSteps)
+    {
+        var lines = Project(walked);
+        var steps = CountedRuns(_projection.Project(hikePath), countedSteps)
+            .SelectMany(run => run.Coordinates.Zip(run.Coordinates.Skip(1)))
+            .ToList();
+        var stretches = new MultiLineString([.. lines]).Buffer(_toleranceMetres / 2);
+
+        return Enumerable.Range(0, stretches.NumGeometries)
+            .Select(i => PreparedGeometryFactory.Prepare(stretches.GetGeometryN(i)))
+            .Select(stretch => StretchMetres([.. lines.Where(line => stretch.Contains(line.StartPoint))], steps))
+            .Max();
+    }
+
+    private double StretchMetres(LineString[] lines, IReadOnlyList<(Coordinate From, Coordinate To)> steps)
+    {
+        // keep-comment: flat ends, so a hike that goes on past the stretch is not measured there; one that leaves sideways is, for the tolerance
+        // keep-comment: prepared, since a long hike has thousands of steps to look up in it
+        var alongside = PreparedGeometryFactory.Prepare(
+            new MultiLineString(lines).Buffer(_toleranceMetres, new BufferParameters { EndCapStyle = EndCapStyle.Flat }));
+        var hiked = steps
+            .Where(step => alongside.Contains(new Point(Along(step.From, step.To, 0.5))))
+            .Sum(step => step.From.Distance(step.To));
+
+        return Math.Min(lines.Sum(line => line.Length), hiked);
     }
 
     // keep-comment: stretches stored against an older line of the trail, moved to this one where they lie within the tolerance
@@ -118,7 +155,8 @@ public sealed class TrailCoverage
                 for (var k = 0; k < count; k++)
                 {
                     var start = Along(from, to, (double)k / count);
-                    var end = Along(from, to, (double)(k + 1) / count);
+                    // keep-comment: to itself, not a rounding of it, so the piece joins the next one exactly
+                    var end = k + 1 == count ? to : Along(from, to, (double)(k + 1) / count);
                     pieces.Add(new Piece(start, end, Along(start, end, 0.5), length / count));
                 }
             }

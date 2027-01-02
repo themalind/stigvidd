@@ -165,6 +165,15 @@ describe("notificationHandlerFor", () => {
   });
 
   it.each([
+    ["the trail when there is one", { trailIdentifier: "trail-id" }, "/(tabs)/trails/trail/trail-id"],
+    ["the badges when there are several", {}, "/(tabs)/(profile-stack)/all-badges"],
+  ])("refreshes the achievements on new_trail and opens %s", (_label, data, route) => {
+    const handler = defined(notificationHandlerFor({ type: "new_trail" }), "the handler");
+    expect(handler.queryKeys(data)).toEqual([["achievements"]]);
+    expect(handler.route(data)).toBe(route);
+  });
+
+  it.each([
     ["an unknown type", { type: "event_invite_from_a_newer_backend" }],
     ["an inherited property name", { type: "toString" }],
     ["a non-string type", { type: 42 }],

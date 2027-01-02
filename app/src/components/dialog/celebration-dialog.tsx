@@ -21,27 +21,15 @@ interface Props {
   hero?: ReactNode;
   // keep-comment: null until the moment to celebrate has come
   confetti: ConfettiSize | null;
-  seeMore: { label: string; onPress: () => void };
-  doneLabel?: string;
+  seeMore?: { label: string; onPress: () => void };
+  // keep-comment: also on a tap outside and the back button
   onDone: () => void;
-  // keep-comment: closed by a tap outside or the back button; the same as done unless given
-  onDismiss?: () => void;
   children: ReactNode;
   testID: string;
 }
 
 // keep-comment: a dialog with confetti shot from the icon beside its title, for something the user has achieved; shown while it is mounted
-export default function CelebrationDialog({
-  title,
-  hero,
-  confetti,
-  seeMore,
-  doneLabel,
-  onDone,
-  onDismiss = onDone,
-  children,
-  testID,
-}: Props) {
+export default function CelebrationDialog({ title, hero, confetti, seeMore, onDone, children, testID }: Props) {
   const { t } = useTranslation();
   const cheer = useCheer();
   const [cannon, setCannon] = useState<Point>();
@@ -51,7 +39,7 @@ export default function CelebrationDialog({
       <DialogFrame
         testID={testID}
         visible
-        onDismiss={onDismiss}
+        onDismiss={onDone}
         title={title ?? cheer}
         icon="party-popper"
         largeTitle
@@ -59,8 +47,13 @@ export default function CelebrationDialog({
         onIconPlaced={(middle) => setCannon((placed) => placed ?? middle)}
         hero={hero}
         actions={[
-          { ...seeMore, testID: `${testID}-see-more` },
-          { label: doneLabel ?? t("celebration.done"), onPress: onDone, variant: "text", testID: `${testID}-done` },
+          ...(seeMore ? [{ ...seeMore, testID: `${testID}-see-more` }] : []),
+          {
+            label: t("celebration.done"),
+            onPress: onDone,
+            variant: seeMore ? ("text" as const) : undefined,
+            testID: `${testID}-done`,
+          },
         ]}
       >
         <View style={s.body}>{children}</View>

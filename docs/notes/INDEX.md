@@ -943,10 +943,10 @@ src/api/generated` then fails with "the generated API client is stale" for reaso
   Program.cs ValidateOnBuild and ValidateScopes check descriptors, never instantiate, so a duplicate-name check in the constructor of
   DomainEventRegistry would only throw on first resolve in production. Fix: DomainEventRegistry.Scan inside AddStigVidd, registered as
   an instance; FromTypes for tests because Assembly.GetTypes returns nested broken fixtures.
-- [DataAnonymizer.EmptiedTables only exempts a table from column classification; the delete is a separate line, and FriendNotes never got one](anonymizer-emptiedtables-is-only-an-exemption-the-delete-is-written-separately.md) —
+- [DataAnonymizer.EmptiedTables only exempts a table from column classification; the delete is a separate line](anonymizer-emptiedtables-is-only-an-exemption-the-delete-is-written-separately.md) —
   Adding a table to EmptiedTables satisfies ClassificationTests but deletes nothing: EmptyContactTablesAsync and NeutralizeOutboundAsync
-  must each get the ExecuteDeleteAsync, with count assertions in DataAnonymizerIntegrationTests. Measured gap: FriendNotes is listed
-  but never deleted, so friend notes survive an anonymised export. Add a migration table checklist.
+  must each get the ExecuteDeleteAsync, with count assertions in DataAnonymizerIntegrationTests (the first for anything personal, the
+  second for anything outbound). Add a migration table checklist.
 - [Removing an observed query does not stop its refetch; exclude the deleted entity from the invalidation instead](removing-an-observed-query-does-not-stop-its-refetch.md) —
   Deleting an event from its own detail screen logged getEvent / getEventParticipants failed 404 in the dev build because onSuccess
   invalidated all of ["events"] while useQuery observers were still mounted. queryClient.removeQueries does not help: the observer

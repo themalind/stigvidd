@@ -15,6 +15,9 @@ public class TrailContribution
 
     // keep-comment: copied from the submission, which is deleted with the account while this row stays
     public DateTime TransferAcceptedAt { get; set; }
+    // keep-comment: someone other than the author has completed it; stays when that person's laps are deleted
+    public bool WalkedByOther { get; set; }
+
     public int ConsentTextId { get; set; }
     public ConsentText? ConsentText { get; set; }
 

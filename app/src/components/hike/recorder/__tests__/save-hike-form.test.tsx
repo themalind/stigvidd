@@ -5,6 +5,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file, You can
 // obtain one at https://mozilla.org/MPL/2.0/.
 
+import { deferred } from "@/test/deferred";
 import { defined } from "@/test/defined";
 import { createHike } from "@/api/hikes";
 import { ApiError } from "@/api/core/api-error";
@@ -15,7 +16,7 @@ import { handleUnauthorized } from "@/services/keycloak-auth";
 import { getByType, queryByType } from "@/test/composites";
 import { renderWithProviders } from "@/test/render";
 import { Slider } from "@miblanchard/react-native-slider";
-import { act, screen, userEvent } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
 
 const user = userEvent.setup();
 
@@ -122,6 +123,34 @@ it("saves the walk under the name it was given", async () => {
   );
 });
 
+it("asks only for the trim when the recording has its name, and hands over what was kept", async () => {
+  const onSave = jest.fn();
+  await renderWithProviders(
+    <SaveHikeForm hike={hike()} onDismiss={onDismiss} onSaveSuccess={onSaveSuccess} onSave={onSave} />,
+  );
+  expect(screen.queryByTestId("save-hike-name")).not.toBeOnTheScreen();
+
+  await act(async () => trimSlider().props.onValueChange([1, 3]));
+  await save();
+
+  expect(onSave.mock.calls).toEqual([[[1, 3]]]);
+  expect(mockCreateHike).not.toHaveBeenCalled();
+});
+
+it("stays locked after a save until the recording is cleared from the phone", async () => {
+  const cleared = deferred();
+  onSaveSuccess.mockReturnValue(cleared.promise);
+  await show();
+  await user.type(nameField(), "Kvällspromenad");
+
+  await save();
+  expect(onSaveSuccess).toHaveBeenCalledTimes(1);
+  expect(screen.getByTestId("save-hike-submit")).toBeDisabled();
+
+  await act(async () => cleared.resolve());
+  await waitFor(() => expect(screen.getByTestId("save-hike-submit")).toBeEnabled());
+});
+
 it("sends no trail with a plain recording", async () => {
   await show();
 
@@ -129,18 +158,6 @@ it("sends no trail with a plain recording", async () => {
   await save();
 
   expect(mockCreateHike.mock.calls[0]?.[0]).toHaveProperty("trailIdentifier", undefined);
-});
-
-it("sends the walked trail, and stays on its follow screen once saved", async () => {
-  await show({ ...hike(), trail: { identifier: "rya", name: "Rya åsar", stack: "trails" } });
-
-  await user.type(nameField(), "Rya åsar");
-  await save();
-
-  expect(mockCreateHike).toHaveBeenCalledWith(expect.objectContaining({ trailIdentifier: "rya" }));
-  expect(onSaveSuccess).toHaveBeenCalled();
-  expect(mockDismissTo).not.toHaveBeenCalled();
-  expect(mockReplace).not.toHaveBeenCalled();
 });
 
 // keep-comment: a save can land although its answer is lost, so saving again must be seen as a retry

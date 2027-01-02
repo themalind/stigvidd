@@ -19,4 +19,7 @@ public class CreateHikeRequest
 
     // keep-comment: the trail the user chose to walk ("Gå leden"), so the hike adds to their progress on it
     public string? TrailIdentifier { get; set; }
+
+    // keep-comment: the shared hike the user chose to walk ("Gå promenaden"), in the same way
+    public string? SharedHikeIdentifier { get; set; }
 }

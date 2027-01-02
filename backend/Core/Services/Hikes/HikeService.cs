@@ -83,20 +83,22 @@ public class HikeService : IHikeService
             CreatedByNickName = userResult.Value.NickName,
             ClientRequestId = request.ClientRequestId,
             TrackTimes = trackTimes,
-            Metrics = await CalculateMetricsAsync(coords, trackTimes, hikeLengthKm, userResult.Value.Id, ctoken),
+            Metrics = await CalculateMetricsAsync(coords, trackTimes, hikeLengthKm, userResult.Value.Id, request.ClientRequestId, ctoken),
         };
 
-        return Result.Ok(_hikeResponseFactory.Create(await _hikeRepository.CreateHikeAsync(hike, request.TrailIdentifier, ctoken)));
+        var saved = await _hikeRepository.CreateHikeAsync(hike, request.TrailIdentifier, request.SharedHikeIdentifier, ctoken);
+
+        return Result.Ok(_hikeResponseFactory.Create(saved));
     }
 
     // keep-comment: never fails the save; if the earlier hikes cannot be read the hike counts as calculated
-    private async Task<HikeMetrics> CalculateMetricsAsync(LineString path, HikeTrackTimes? trackTimes, decimal hikeLengthKm, int userId, CancellationToken ctoken)
+    private async Task<HikeMetrics> CalculateMetricsAsync(LineString path, HikeTrackTimes? trackTimes, decimal hikeLengthKm, int userId, Guid? clientRequestId, CancellationToken ctoken)
     {
         var metrics = HikeMetricsCalculator.Calculate(path, trackTimes, hikeLengthKm, _timeProvider.GetUtcNow().UtcDateTime, _metricsLimits);
 
         try
         {
-            var earlier = await _hikeRepository.GetCountingContextAsync(userId, metrics, ctoken);
+            var earlier = await _hikeRepository.GetCountingContextAsync(userId, metrics, clientRequestId, ctoken);
             metrics.CountedKm = HikeCountingRules.CountedKm(metrics, earlier, _metricsLimits);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ctoken.IsCancellationRequested)

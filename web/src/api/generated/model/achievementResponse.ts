@@ -5,7 +5,9 @@
  * Stigvidd API. This is free software, licensed under the GNU Affero General Public License version 3 or later. Under section 13 of that licence you are entitled to the Corresponding Source of this running service: https://github.com/themalind/stigvidd
  * OpenAPI spec version: 1.0.0
  */
+import type { AchievementAreaResponse } from "./achievementAreaResponse";
 import type { AchievementProgressResponse } from "./achievementProgressResponse";
+import type { AchievementTrailResponse } from "./achievementTrailResponse";
 
 export interface AchievementResponse {
   key: string;
@@ -19,4 +21,9 @@ export interface AchievementResponse {
   progress: AchievementProgressResponse | null;
   /** @nullable */
   targetKm: number | null;
+  area: AchievementAreaResponse | null;
+  /** @nullable */
+  boxTrails: AchievementTrailResponse[] | null;
+  /** @nullable */
+  sharedHikes: AchievementTrailResponse[] | null;
 }

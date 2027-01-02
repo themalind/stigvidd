@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace WebDataContracts.Enums;
 
-// keep-comment: in the order of the year from December, which AllSeasonsCondition counts by
+// keep-comment: in the order of the year from December, which SeasonCalendar counts by
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum Season
 {

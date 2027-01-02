@@ -15,14 +15,15 @@ public class AchievementServiceTests
 
     private readonly Mock<IAchievementSettingsRepository> _settings = new();
     private readonly Mock<IUserAchievementRepository> _achievements = new();
+    private readonly Mock<IDomainEventRepository> _events = new();
     private IReadOnlyCollection<UserAchievement> _saved = [];
 
     public AchievementServiceTests()
     {
         _settings.Setup(r => r.GetAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(RepositoryResult<UserAchievementSettings>.Success(new UserAchievementSettings { UserId = UserId, Enabled = true }));
-        _achievements.Setup(r => r.GetHikeFactsAsync(UserId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([Hike(3m), Hike(3m)]);
+        _achievements.Setup(r => r.GetFactsAsync(UserId, It.IsAny<int[]>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Hiked(Hike(3m), Hike(3m)));
         _achievements.Setup(r => r.GetUnlockedAsync(UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync([Unlocked("distance.total.1")]);
         _achievements.Setup(r => r.AddUnlockedAsync(UserId, It.IsAny<IReadOnlyCollection<UserAchievement>>(), It.IsAny<CancellationToken>()))
@@ -31,7 +32,7 @@ public class AchievementServiceTests
 
     private AchievementService Build()
     {
-        return new AchievementService(_settings.Object, _achievements.Object, new FixedClock(Now));
+        return new AchievementService(_settings.Object, _achievements.Object, _events.Object, new FixedClock(Now));
     }
 
     private static UserAchievement Unlocked(string key)
@@ -54,6 +55,29 @@ public class AchievementServiceTests
             badge.KmTotalAtUnlock.Should().Be(6m);
             badge.Backdated.Should().Be(backdated);
         });
+    }
+
+    [Fact]
+    public async Task Recount_SavesTheBadgesNewlyReached_AsBackdated()
+    {
+        await Build().RecountAsync(UserId, TestContext.Current.CancellationToken);
+
+        _saved.Should().HaveCount(5).And.OnlyContain(badge => badge.Backdated);
+    }
+
+    [Fact]
+    public async Task Recount_LeavesAWalkSavedWhileItReadsTheHikes_ToThatWalk()
+    {
+        // Arrange
+        _achievements.Setup(r => r.GetFactsAsync(UserId, It.IsAny<int[]>(), It.IsAny<CancellationToken>()))
+            .Callback(() => _events.Setup(r => r.HasUnsettledAsync("user:7", It.IsAny<CancellationToken>())).ReturnsAsync(true))
+            .ReturnsAsync(Hiked(Hike(3m), Hike(3m)));
+
+        // Act
+        await Build().RecountAsync(UserId, TestContext.Current.CancellationToken);
+
+        // Assert
+        _saved.Should().BeEmpty();
     }
 
     [Fact]

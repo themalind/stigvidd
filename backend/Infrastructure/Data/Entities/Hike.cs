@@ -7,7 +7,7 @@ namespace Infrastructure.Data.Entities;
 
 public class Hike : BaseEntity
 {
-    // keep-comment: set by the app, so a retried save finds the row instead of adding another
+    // keep-comment: set by the app, one per recording, so a retried save replaces the row instead of adding another
     public Guid? ClientRequestId { get; set; }
     public required string Name { get; set; }
     public decimal HikeLength { get; set; }
